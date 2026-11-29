@@ -285,116 +285,113 @@ function renderFieldSimulatorSection() {
       </div>
     </div>
 
-    <!-- LAYOUT PRINCIPALE: LIVE FEED TELEGRAM (SX) vs REGISTRO CARICHI (DX) -->
-    <div style="display:grid; grid-template-columns: minmax(320px, 380px) 1fr; gap:18px; margin-bottom:20px; align-items:start;">
-
-      <!-- COLONNA SX: LIVE FEED TELEGRAM (MESSAGGI REALI DAGLI OPERAI) -->
-      <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,0.3); display:flex; flex-direction:column; max-height:680px;">
-        
-        <!-- Header Chat Telegram Reale -->
-        <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center;">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #0EA5E9, #2563EB); display:flex; align-items:center; justify-content:center; font-size:18px;">
-              🌾
-            </div>
-            <div>
-              <div style="font-size:13.5px; font-weight:800; color:white; display:flex; align-items:center; gap:6px;">
-                <span>@${botCfg.name}</span>
-                <span style="font-size:9.5px; background:#0284C7; color:white; padding:1px 5px; border-radius:4px; font-weight:700;">BOT</span>
-              </div>
-              <div style="font-size:11px; color:#4ADE80; font-weight:600;">Feed messaggi in tempo reale</div>
-            </div>
-          </div>
-
-          <!-- Filtro Feed -->
-          <div style="display:flex; align-items:center; gap:6px;">
-            <button type="button" onclick="setHarvestLogFilter('current_field')" style="font-size:10.5px; font-weight:700; padding:3px 7px; border-radius:6px; cursor:pointer; background:${harvestMonitorState.logFilter === 'current_field' ? '#0284C7' : 'rgba(255,255,255,0.08)'}; color:white; border:none;">
-              ${currField.name}
-            </button>
-            <button type="button" onclick="setHarvestLogFilter('all')" style="font-size:10.5px; font-weight:700; padding:3px 7px; border-radius:6px; cursor:pointer; background:${harvestMonitorState.logFilter === 'all' ? '#0284C7' : 'rgba(255,255,255,0.08)'}; color:white; border:none;">
-              Tutti
-            </button>
+    <!-- BLOCCO 1: REGISTRO UFFICIALE CARICHI REALI (TABELLA A TUTTA LARGHEZZA) -->
+    <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; padding:16px 18px; box-shadow:0 4px 18px rgba(0,0,0,0.3);">
+      
+      <!-- Intestazione Tabella e Filtri -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h3 style="font-size:16px; font-weight:800; color:white; margin:0; display:flex; align-items:center; gap:8px;">
+            <span>📋</span>
+            <span>Registro Carichi Ufficiali Telegram</span>
+            <span style="font-size:11px; background:rgba(16,185,129,0.18); color:#34D399; padding:2px 8px; border-radius:10px; font-weight:700;">${displayedLots.length} carichi</span>
+          </h3>
+          <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">
+            Carichi ricevuti dal bot Telegram, assegnati al campo e notificati alla bilancia magazzino.
           </div>
         </div>
 
-        <!-- Area Scorrevole Feed Messaggi Reali -->
-        <div id="telegramFeedScrollArea" style="padding:14px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:12px; background:#0E1621;">
-          ${filteredFeed.length === 0 ? `
-            <div style="text-align:center; padding:30px 15px; color:#94A3B8;">
-              <div style="font-size:28px; margin-bottom:8px;">📡</div>
-              <div style="font-size:13px; font-weight:700; color:white;">In attesa di messaggi da Telegram</div>
-              <div style="font-size:11.5px; margin-top:4px; line-height:1.4;">
-                Gli operai possono inviare note vocali o messaggi al bot Telegram.<br>
-                I carichi appariranno qui automaticamente in pochi secondi!
-              </div>
-            </div>
-          ` : filteredFeed.map(renderTelegramFeedBubble).join('')}
-        </div>
-
-        <!-- Footer Istruzioni & Link per gli Operai -->
-        <div style="background:#17212B; padding:10px 14px; border-top:1px solid rgba(255,255,255,0.08); font-size:11.5px; color:#94A3B8; line-height:1.35;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-            <strong style="color:#38BDF8;">Come usano il Bot gli operai:</strong>
-            <span style="font-size:10px; color:#34D399;">🌐 Multilingua (Audio/Testo)</span>
-          </div>
-          <div>Basta inviare una nota vocale dicendo ad esempio: <em>"Squadra A, raccolte 30 casse di fragole da Campo 1"</em>. L'AI comprende qualsiasi lingua e registra il carico.</div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button type="button" class="action-btn" onclick="exportHarvestLotsCsv()" style="font-size:11px; padding:5px 10px; font-weight:700;">
+            📥 Esporta CSV
+          </button>
+          <button type="button" class="action-btn" onclick="svuotaTuttiCarichi()" style="font-size:11px; padding:5px 11px; font-weight:700; background:rgba(239,68,68,0.18); border:1px solid rgba(239,68,68,0.45); color:#FCA5A5; display:inline-flex; align-items:center; gap:5px; border-radius:8px; cursor:pointer;" title="Cancella tutti i carichi registrati nel registro di raccolta">
+            <span>🗑️</span>
+            <span>Cancella Carichi</span>
+          </button>
         </div>
       </div>
 
-      <!-- COLONNA DX: REGISTRO UFFICIALE CARICHI REALI (TABELLA) -->
-      <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; padding:16px 18px; box-shadow:0 4px 18px rgba(0,0,0,0.3);">
-        
-        <!-- Intestazione Tabella e Filtri -->
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+      <!-- Tabella Carichi Reali -->
+      <div style="overflow-x:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+        <table style="width:100%; border-collapse:collapse; font-size:12.5px; text-align:left;">
+          <thead>
+            <tr style="background:#0F172A; color:#94A3B8; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); font-size:11.5px; text-transform:uppercase; letter-spacing:0.4px;">
+              <th style="padding:10px 12px;">Ora / Data</th>
+              <th style="padding:10px 12px;">Lotto</th>
+              <th style="padding:10px 12px;">Campo</th>
+              <th style="padding:10px 12px;">Operaio / Mittente</th>
+              <th style="padding:10px 12px;">Prodotto</th>
+              <th style="padding:10px 12px;">Quantità</th>
+              <th style="padding:10px 12px;">Peso Stimato</th>
+              <th style="padding:10px 12px;">Canale</th>
+              <th style="padding:10px 12px;">Stato Magazzino</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${displayedLots.length === 0 ? `
+              <tr>
+                <td colspan="9" style="text-align:center; padding:30px; color:#94A3B8;">
+                  Nessun carico registrato per questo campo. Invia un messaggio su Telegram per iniziare!
+                </td>
+              </tr>
+            ` : displayedLots.map(renderHarvestLotRow).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- BLOCCO 2: STORICO LIVE FEED TELEGRAM (SOTTO AL REGISTRO CARICHI) -->
+    <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,0.3); display:flex; flex-direction:column;">
+      
+      <!-- Header Chat Telegram Reale -->
+      <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #0EA5E9, #2563EB); display:flex; align-items:center; justify-content:center; font-size:18px;">
+            🌾
+          </div>
           <div>
-            <h3 style="font-size:16px; font-weight:800; color:white; margin:0; display:flex; align-items:center; gap:8px;">
-              <span>📋</span>
-              <span>Registro Carichi Ufficiali Telegram</span>
-              <span style="font-size:11px; background:rgba(16,185,129,0.18); color:#34D399; padding:2px 8px; border-radius:10px; font-weight:700;">${displayedLots.length} carichi</span>
-            </h3>
-            <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">
-              Carichi ricevuti dal bot Telegram, assegnati al campo e notificati alla bilancia magazzino.
+            <div style="font-size:13.5px; font-weight:800; color:white; display:flex; align-items:center; gap:6px;">
+              <span>Storico Chat & Feed Vocali Telegram</span>
+              <span style="font-size:9.5px; background:#0284C7; color:white; padding:1px 5px; border-radius:4px; font-weight:700;">@${botCfg.name}</span>
+            </div>
+            <div style="font-size:11px; color:#4ADE80; font-weight:600;">Messaggi vocali e testuali degli operai interpretati in tempo reale dall'AI</div>
+          </div>
+        </div>
+
+        <!-- Filtro Feed -->
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span style="font-size:11px; color:#94A3B8; font-weight:600; margin-right:4px;">Mostra:</span>
+          <button type="button" onclick="setHarvestLogFilter('current_field')" style="font-size:10.5px; font-weight:700; padding:4px 9px; border-radius:6px; cursor:pointer; background:${harvestMonitorState.logFilter === 'current_field' ? '#0284C7' : 'rgba(255,255,255,0.08)'}; color:white; border:none;">
+            ${currField.name}
+          </button>
+          <button type="button" onclick="setHarvestLogFilter('all')" style="font-size:10.5px; font-weight:700; padding:4px 9px; border-radius:6px; cursor:pointer; background:${harvestMonitorState.logFilter === 'all' ? '#0284C7' : 'rgba(255,255,255,0.08)'}; color:white; border:none;">
+            Tutti i Campi
+          </button>
+        </div>
+      </div>
+
+      <!-- Area Scorrevole Feed Messaggi Reali -->
+      <div id="telegramFeedScrollArea" style="padding:16px; overflow-y:auto; max-height:440px; display:flex; flex-direction:column; gap:12px; background:#0E1621;">
+        ${filteredFeed.length === 0 ? `
+          <div style="text-align:center; padding:30px 15px; color:#94A3B8;">
+            <div style="font-size:28px; margin-bottom:8px;">📡</div>
+            <div style="font-size:13px; font-weight:700; color:white;">In attesa di messaggi da Telegram</div>
+            <div style="font-size:11.5px; margin-top:4px; line-height:1.4;">
+              Gli operai possono inviare note vocali o messaggi al bot Telegram.<br>
+              I carichi appariranno qui automaticamente in pochi secondi!
             </div>
           </div>
+        ` : filteredFeed.map(renderTelegramFeedBubble).join('')}
+      </div>
 
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button type="button" class="action-btn" onclick="exportHarvestLotsCsv()" style="font-size:11px; padding:5px 10px; font-weight:700;">
-              📥 Esporta CSV
-            </button>
-            <button type="button" class="action-btn" onclick="svuotaTuttiCarichi()" style="font-size:11px; padding:5px 11px; font-weight:700; background:rgba(239,68,68,0.18); border:1px solid rgba(239,68,68,0.45); color:#FCA5A5; display:inline-flex; align-items:center; gap:5px; border-radius:8px; cursor:pointer;" title="Cancella tutti i carichi registrati nel registro di raccolta">
-              <span>🗑️</span>
-              <span>Cancella Carichi</span>
-            </button>
-          </div>
+      <!-- Footer Istruzioni & Link per gli Operai -->
+      <div style="background:#17212B; padding:10px 16px; border-top:1px solid rgba(255,255,255,0.08); font-size:11.5px; color:#94A3B8; line-height:1.4; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <strong style="color:#38BDF8;">Come usano il Bot gli operai:</strong>
+          <span>Gli operai possono inviare una nota vocale libera in qualsiasi lingua (es. <em>"Turno chiuso campo 2, fatte 123 casse"</em>).</span>
         </div>
-
-        <!-- Tabella Carichi Reali -->
-        <div style="overflow-x:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
-          <table style="width:100%; border-collapse:collapse; font-size:12.5px; text-align:left;">
-            <thead>
-              <tr style="background:#0F172A; color:#94A3B8; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); font-size:11.5px; text-transform:uppercase; letter-spacing:0.4px;">
-                <th style="padding:10px 12px;">Ora / Data</th>
-                <th style="padding:10px 12px;">Lotto</th>
-                <th style="padding:10px 12px;">Campo</th>
-                <th style="padding:10px 12px;">Operaio / Mittente</th>
-                <th style="padding:10px 12px;">Prodotto</th>
-                <th style="padding:10px 12px;">Quantità</th>
-                <th style="padding:10px 12px;">Peso Stimato</th>
-                <th style="padding:10px 12px;">Canale</th>
-                <th style="padding:10px 12px;">Stato Magazzino</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${displayedLots.length === 0 ? `
-                <tr>
-                  <td colspan="9" style="text-align:center; padding:30px; color:#94A3B8;">
-                    Nessun carico registrato per questo campo. Invia un messaggio su Telegram per iniziare!
-                  </td>
-                </tr>
-              ` : displayedLots.map(renderHarvestLotRow).join('')}
-            </tbody>
-          </table>
-        </div>
+        <span style="font-size:10.5px; background:rgba(52,211,153,0.15); color:#34D399; padding:2px 8px; border-radius:6px; font-weight:700;">🌐 Multilingua Nativo (Audio/Testo)</span>
       </div>
     </div>
     </div> <!-- Fine Area Sinistra (KPI + Feed + Tabella) -->
