@@ -215,8 +215,8 @@ function renderFieldSimulatorSection() {
 
   // Costruzione HTML moderna, pulita e reattiva
   let html = `
-    <!-- TABS SELEZIONE CAMPI AZIENDALI -->
-    <div class="field-tabs-bar" style="margin-bottom:14px;">
+    <!-- TABS SELEZIONE CAMPI AZIENDALI (RACCOLTO SOTTO AL CAMPO ED EVIDENZIATO) -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-bottom:16px; background:var(--surface); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:8px;">
       ${farmFields.map(ff => {
         const isAct = (ff.id === currField.id);
         const lotsCount = allLots.filter(l => (l.campo === ff.name || l.campo === ff.id || l.fieldId === ff.id)).length;
@@ -224,15 +224,85 @@ function renderFieldSimulatorSection() {
         const crp = cyc ? (harvests.find(h => h.id === cyc.cropId) || { icon: '🌾', name: cyc.cropId }) : null;
         
         return `
-          <button type="button" class="field-tab-btn ${isAct ? 'active' : ''}" onclick="onHarvestFieldTabClick('${ff.id}')">
-            <span>${ff.name}</span>
+          <button type="button" 
+            onclick="onHarvestFieldTabClick('${ff.id}')"
+            style="
+              display:flex;
+              flex-direction:column;
+              align-items:center;
+              justify-content:center;
+              gap:5px;
+              min-height:74px;
+              padding:8px 10px;
+              border-radius:10px;
+              cursor:pointer;
+              text-align:center;
+              width:100%;
+              transition:all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+              ${isAct ? `
+                background: linear-gradient(135deg, rgba(13,148,136,0.32) 0%, rgba(20,184,166,0.48) 100%);
+                border: 2px solid #2DD4BF;
+                box-shadow: 0 0 16px rgba(45,212,191,0.35);
+              ` : `
+                background: rgba(8, 28, 18, 0.75);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+              `}
+            "
+            onmouseenter="if(!${isAct}){ this.style.borderColor='rgba(52,211,153,0.5)'; this.style.background='rgba(16,185,129,0.12)'; }"
+            onmouseleave="if(!${isAct}){ this.style.borderColor='rgba(255,255,255,0.1)'; this.style.background='rgba(8,28,18,0.75)'; }"
+          >
+            <!-- NOME CAMPO -->
+            <span style="font-size:14px; font-weight:800; ${isAct ? 'color:#FFFFFF;' : 'color:#E2E8F0;'} letter-spacing:0.3px;">
+              ${ff.name}
+            </span>
+
+            <!-- RACCOLTO / COLTURA SOTTO AL CAMPO (EVIDENZIATO) -->
             ${crp 
-              ? `<span class="harvest-live-pill" style="font-size:11px; padding:2px 7px;">
+              ? `<span style="
+                   display:inline-flex;
+                   align-items:center;
+                   justify-content:center;
+                   gap:5px;
+                   font-size:12px;
+                   font-weight:800;
+                   padding:3px 10px;
+                   border-radius:6px;
+                   max-width:100%;
+                   ${isAct ? `
+                     background:#2DD4BF;
+                     color:#042F2E;
+                     box-shadow:0 2px 8px rgba(0,0,0,0.3);
+                   ` : `
+                     background:rgba(16, 185, 129, 0.22);
+                     border:1.5px solid #10B981;
+                     color:#ECFDF5;
+                     box-shadow:0 1px 6px rgba(16,185,129,0.25);
+                   `}
+                 " title="Coltura attiva: ${crp.name}">
                    <span>${crp.icon}</span>
-                   <span>${crp.name}</span>
-                   ${lotsCount > 0 ? `<strong style="background:#22C55E; color:#052E16; border-radius:8px; padding:0 5px; margin-left:4px;">${lotsCount}</strong>` : ''}
+                   <span style="line-height:1.2; text-align:center;">${crp.name}</span>
+                   ${lotsCount > 0 ? `
+                     <strong style="
+                       font-size:10px;
+                       font-weight:900;
+                       padding:1px 6px;
+                       border-radius:10px;
+                       margin-left:3px;
+                       ${isAct ? 'background:#042F2E; color:#2DD4BF;' : 'background:#22C55E; color:#052E16;'}
+                     ">${lotsCount}</strong>
+                   ` : ''}
                  </span>`
-              : `<span class="idle-pill" style="font-size:11px;">A Riposo</span>`
+              : `<span style="
+                   font-size:11.5px;
+                   font-weight:700;
+                   padding:2px 8px;
+                   border-radius:6px;
+                   background:rgba(148, 163, 184, 0.12);
+                   border:1px solid rgba(148, 163, 184, 0.25);
+                   color:#94A3B8;
+                 ">
+                   💤 A Riposo
+                 </span>`
             }
           </button>
         `;
