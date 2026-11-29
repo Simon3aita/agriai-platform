@@ -44,11 +44,18 @@ function formatItalianLongDate(dateStr) {
 
 // Inizializza o recupera i lotti reali memorizzati
 function getRealHarvestLots() {
-  if (Array.isArray(window.lottiRaccolto) && window.lottiRaccolto.length > 0) {
+  if (Array.isArray(window.lottiRaccolto)) {
     return window.lottiRaccolto;
   }
-  // Fallback demo iniziale
-  return [
+  const saved = localStorage.getItem('agri_lotti_raccolto');
+  if (saved !== null) {
+    try {
+      window.lottiRaccolto = JSON.parse(saved);
+      return window.lottiRaccolto;
+    } catch (e) {}
+  }
+  // Fallback demo iniziale se prima inizializzazione
+  window.lottiRaccolto = [
     {
       id: "LOT-261129-001",
       timestamp: new Date().toISOString(),
@@ -82,14 +89,22 @@ function getRealHarvestLots() {
       note: "Pesato e stoccato in Cella Frigo 1"
     }
   ];
+  return window.lottiRaccolto;
 }
 
 // Inizializza o recupera il feed dei messaggi Telegram reali
 function getRealTelegramFeed() {
-  if (Array.isArray(window.telegramFeed) && window.telegramFeed.length > 0) {
+  if (Array.isArray(window.telegramFeed)) {
     return window.telegramFeed;
   }
-  return [
+  const saved = localStorage.getItem('agri_telegram_feed');
+  if (saved !== null) {
+    try {
+      window.telegramFeed = JSON.parse(saved);
+      return window.telegramFeed;
+    } catch (e) {}
+  }
+  window.telegramFeed = [
     {
       id: "tg_101",
       timestamp: new Date().toISOString(),
@@ -125,6 +140,7 @@ function getRealTelegramFeed() {
       lottoId: "LOT-261129-002"
     }
   ];
+  return window.telegramFeed;
 }
 
 // Recupera configurazione bot campo da window o JSON
@@ -433,6 +449,10 @@ function renderFieldSimulatorSection() {
           <div style="display:flex; align-items:center; gap:8px;">
             <button type="button" class="action-btn" onclick="exportHarvestLotsCsv()" style="font-size:11px; padding:5px 10px; font-weight:700;">
               📥 Esporta CSV
+            </button>
+            <button type="button" class="action-btn" onclick="svuotaTuttiCarichi()" style="font-size:11px; padding:5px 11px; font-weight:700; background:rgba(239,68,68,0.18); border:1px solid rgba(239,68,68,0.45); color:#FCA5A5; display:inline-flex; align-items:center; gap:5px; border-radius:8px; cursor:pointer;" title="Cancella tutti i carichi registrati nel registro di raccolta">
+              <span>🗑️</span>
+              <span>Cancella Carichi</span>
             </button>
           </div>
         </div>
@@ -832,6 +852,50 @@ function exportHarvestLotsCsv() {
   URL.revokeObjectURL(url);
 }
 
+// Cancellazione di tutti i carichi registrati
+async function svuotaTuttiCarichi() {
+  const lots = getRealHarvestLots() || [];
+  if (lots.length === 0) {
+    if (typeof showToast === 'function') {
+      showToast('ℹ️ Nessun carico registrato da cancellare.');
+    } else {
+      alert('Nessun carico registrato da cancellare.');
+    }
+    return;
+  }
+
+  const ok = confirm(`Confermi di voler cancellare tutti i ${lots.length} carichi registrati? L'operazione azzererà il registro ufficiale e i totali raccolti.`);
+  if (!ok) return;
+
+  try {
+    // Svuota array in memoria e localStorage
+    window.lottiRaccolto = [];
+    window.telegramFeed = [];
+    localStorage.setItem('agri_lotti_raccolto', JSON.stringify([]));
+    localStorage.setItem('agri_telegram_feed', JSON.stringify([]));
+
+    // Notifica backend per svuotare lo stato salvato su disco
+    try {
+      await fetch('/api/raccolte/svuota', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ azione: 'svuota' })
+      });
+    } catch (e) {
+      console.warn('Avviso sincronizzazione server:', e);
+    }
+
+    renderFieldSimulatorSection();
+
+    if (typeof showToast === 'function') {
+      showToast('🗑️ Tutti i carichi registrati sono stati cancellati.');
+    }
+  } catch (err) {
+    console.error('Errore durante la cancellazione carichi:', err);
+    alert('Errore durante la cancellazione: ' + err.message);
+  }
+}
+
 // Inizializza al caricamento
 window.renderFieldSimulatorSection = renderFieldSimulatorSection;
 window.onHarvestFieldTabClick = onHarvestFieldTabClick;
@@ -841,3 +905,4 @@ window.openQuickManualHarvestModal = openQuickManualHarvestModal;
 window.closeQuickManualHarvestModal = closeQuickManualHarvestModal;
 window.submitQuickManualHarvest = submitQuickManualHarvest;
 window.exportHarvestLotsCsv = exportHarvestLotsCsv;
+window.svuotaTuttiCarichi = svuotaTuttiCarichi;

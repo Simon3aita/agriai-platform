@@ -605,6 +605,24 @@ async def registra_carico_manuale(request: Request):
     save_company_state_file(azienda_id, state)
     return JSONResponse(content={"ok": True, "lotto": nuovo_lotto})
 
+@app.post("/api/raccolte/svuota")
+async def svuota_raccolte(request: Request):
+    user = get_current_company(request)
+    azienda_id = user["id"] if user else "rossi"
+    state_file, _ = get_company_paths(azienda_id)
+    state = {}
+    if os.path.exists(state_file):
+        with open(state_file, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    elif os.path.exists(TEMPLATE_STATE_PATH):
+        with open(TEMPLATE_STATE_PATH, "r", encoding="utf-8") as f:
+            state = json.load(f)
+
+    state["lottiRaccolto"] = []
+    state["telegramFeed"] = []
+    save_company_state_file(azienda_id, state)
+    return JSONResponse(content={"ok": True, "message": "Registro carichi svuotato"})
+
 # Endpoint per attivare il Webhook su Telegram con 1 clic
 @app.post("/api/telegram/attiva-webhook")
 async def attiva_telegram_webhook(request: Request):

@@ -193,11 +193,32 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                 self.wfile.write(resp)
             except Exception as e:
                 err = json.dumps({"ok": False, "error": str(e)}).encode("utf-8")
-                self.send_response(400)
+                self.send_response(500)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.end_headers()
                 self.wfile.write(err)
             return
+
+        if route == "/api/raccolte/svuota":
+            try:
+                state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
+                state["lottiRaccolto"] = []
+                state["telegramFeed"] = []
+                atomic_write_json(JSON_PATH, state)
+                resp = json.dumps({"ok": True, "message": "Registro carichi svuotato"}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+            except Exception as e:
+                err = json.dumps({"ok": False, "error": str(e)}).encode("utf-8")
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(err)
+            return
+
         if route == "/api/state":
             try:
                 length = int(self.headers.get("Content-Length", 0))
