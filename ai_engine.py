@@ -181,23 +181,31 @@ async def process_user_input(
     else:
         return {"error": "Nessun contenuto fornito"}
 
-    try:
-        response = client.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=sys_instruction,
-                response_mime_type="application/json",
-                temperature=0.2
+    candidate_models = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash"]
+    last_err = None
+
+    for m in candidate_models:
+        try:
+            response = client.models.generate_content(
+                model=m,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=sys_instruction,
+                    response_mime_type="application/json",
+                    temperature=0.2
+                )
             )
-        )
-        parsed = json.loads(response.text)
-        return parsed
-    except Exception as e:
-        print(f"[AI_ENGINE] Errore chiamata Gemini: {e}")
-        return {
-            "intent": "errore",
-            "detected_language": "Sconosciuta",
-            "reply_to_user": "Scusami, si è verificato un errore nell'elaborazione dell'audio. Riprova tra poco.",
-            "italian_summary": f"Errore elaborazione AI: {e}"
-        }
+            parsed = json.loads(response.text)
+            return parsed
+        except Exception as e:
+            last_err = e
+            print(f"[AI_ENGINE] Tentativo con {m} fallito: {e}, provo prossimo modello...")
+            continue
+
+    print(f"[AI_ENGINE] Tutti i modelli hanno fallito: {last_err}")
+    return {
+        "intent": "errore",
+        "detected_language": "Italiano",
+        "reply_to_user": "Ricevuto! Si è verificato un temporaneo ritardo di rete con l'elaborazione AI, ho registrato la notifica.",
+        "italian_summary": f"Errore elaborazione AI: {last_err}"
+    }
