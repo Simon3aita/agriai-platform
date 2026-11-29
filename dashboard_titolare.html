@@ -926,6 +926,28 @@
       padding-top: 14px; border-top: 1px solid var(--border); margin-top: 18px;
     }
 
+    .btn-logout {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 12px;
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      border-radius: 8px;
+      color: #FB7185;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .btn-logout:hover {
+      background: rgba(239, 68, 68, 0.18) !important;
+      border-color: rgba(239, 68, 68, 0.45) !important;
+      color: #F43F5E !important;
+    }
+
     /* Toast */
     .toast {
       position: fixed; bottom: 24px; right: 24px; background: var(--green); color: #052E16;
@@ -939,12 +961,18 @@
   <!-- SIDEBAR SETTORI -->
   <aside class="sidebar">
     <div>
-      <div class="brand">
-        <div class="brand-logo">🌾</div>
-        <div>
-          <h1>AgriAi</h1>
-          <p>Dashboard Titolare</p>
+      <div class="brand" style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="brand-logo">🌾</div>
+          <div>
+            <h1>AgriAi</h1>
+            <p>Dashboard Titolare</p>
+          </div>
         </div>
+        <button type="button" onclick="handleLogout()" title="Disconnettiti dalla piattaforma" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#FB7185; border-radius:6px; padding:5px 8px; font-size:11px; cursor:pointer; font-weight:800; display:inline-flex; align-items:center; gap:4px;">
+          <span>🚪</span>
+          <span>Esci</span>
+        </button>
       </div>
 
       <div class="nav-label">Gestione Direzionale</div>
@@ -977,6 +1005,13 @@
       <a href="portale_ordini_b2b.html" class="ext-link">🛒 Mini-Portale Ordini B2B</a>
       <a href="architettura_sistema_agri_ai.html" class="ext-link">⚙️ Architettura &amp; Simulatori</a>
       <a href="presentazione_agri_ai.html" class="ext-link">🖥️ Presentazione Slide</a>
+
+      <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);">
+        <button type="button" class="btn-logout" onclick="handleLogout()" title="Disconnettiti dalla piattaforma AgriAi">
+          <span>🚪</span>
+          <span>Disconnetti / Logout</span>
+        </button>
+      </div>
     </div>
   </aside>
 
@@ -991,9 +1026,13 @@
         <div>
           <h2 id="setupHeaderTitle">⚙️ Setup Azienda</h2>
         </div>
-        <div>
+        <div style="display:flex; align-items:center; gap:10px;">
           <button type="button" class="btn-back-setup" id="setupHeaderBackBtn" onclick="openSetupHub()" style="display:none;">
             ◀ Torna a Setup Azienda
+          </button>
+          <button type="button" onclick="handleLogout()" title="Disconnettiti dalla piattaforma" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#FB7185; border-radius:8px; padding:7px 14px; font-size:12.5px; cursor:pointer; font-weight:800; display:inline-flex; align-items:center; gap:6px;">
+            <span>🚪</span>
+            <span>Esci / Logout</span>
           </button>
         </div>
       </div>
@@ -1050,6 +1089,28 @@
             <div class="setup-hub-footer">
               <span class="setup-hub-badge" id="setupBadge_raccolti">9 raccolti</span>
               <span class="setup-hub-action">Entra nella scheda ➔</span>
+            </div>
+          </button>
+
+          <!-- Scheda 5 in Basso: Configurazione Bot Telegram (4 Ruoli) -->
+          <button type="button" class="setup-hub-card-btn setup-hub-card-telegram" onclick="openSetupDedicated('telegram')" style="grid-column: 1 / -1; min-height: auto; padding: 22px 26px; background: linear-gradient(135deg, rgba(14,38,27,0.95) 0%, rgba(10,36,56,0.92) 100%); border: 1.5px solid rgba(56, 189, 248, 0.4); box-shadow: 0 10px 28px rgba(0,0,0,0.45);">
+            <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; flex-wrap: wrap; gap: 16px;">
+              <div style="display: flex; align-items: center; gap: 18px;">
+                <div class="setup-hub-icon-wrap" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); font-size: 32px; margin-bottom: 0; min-width: 56px;">🤖</div>
+                <div class="setup-hub-content">
+                  <div class="setup-hub-title" style="color: #38BDF8; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px;">
+                    Configurazione Bot Telegram
+                    <span style="font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: rgba(56,189,248,0.2); color: #38BDF8; border: 1px solid rgba(56,189,248,0.3);">4 Bot per Ruolo</span>
+                  </div>
+                  <div class="setup-hub-desc" style="font-size: 12.5px; color: #94A3B8; margin-top: 4px; line-height: 1.4;">
+                    Collega i 4 Bot dedicati dell'azienda: 🌾 Caposquadra nei Campi, 📦 Magazzino &amp; Celle Frigorifere, 💼 Reparto Commerciale e 👑 Titolare Direzione.
+                  </div>
+                </div>
+              </div>
+              <div class="setup-hub-footer" style="margin-top: 0; display: flex; align-items: center; gap: 14px;">
+                <span class="setup-hub-badge" id="setupBadge_telegram" style="background: rgba(56, 189, 248, 0.18); color: #38BDF8; font-weight: 800;">4 Bot Multi-Ruolo</span>
+                <span class="setup-hub-action" style="color: #38BDF8; font-weight: 700;">Configura Bot ➔</span>
+              </div>
             </div>
           </button>
         </div>
@@ -1129,6 +1190,11 @@
         <!-- Sotto-Pannello 4: Ragione Sociale & Parametri di Fatturazione -->
         <div id="setupSub_azienda_fatturazione" class="setup-sub-panel" style="display:none;">
           <div id="aziendaFatturazioneContainer"></div>
+        </div>
+
+        <!-- Sotto-Pannello 5: Configurazione 4 Bot Telegram -->
+        <div id="setupSub_telegram" class="setup-sub-panel" style="display:none;">
+          <div id="telegramSetupContainer"></div>
         </div>
       </div>
     </section>
@@ -1611,6 +1677,7 @@
   <script src="settori_dashboard/06_spedizioni.js"></script>
   <script src="settori_dashboard/07_simulatore_campo_telegram.js"></script>
   <script src="settori_dashboard/08_azienda_fatturazione.js"></script>
+  <script src="settori_dashboard/09_telegram_setup.js"></script>
 
   <!-- Inizializzazione Principale -->
   <script>

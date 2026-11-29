@@ -103,7 +103,7 @@ window.renderAziendaFatturazioneSection = renderAziendaFatturazioneSection;
 // ========================================================
 function renderAnagraficaSubView(cp) {
   return `
-    <div class="card" style="background:var(--surface); border:1px solid rgba(255,255,255,0.08); border-left:4px solid #10B981; border-radius:16px; padding:24px 28px; margin-bottom:20px;">
+    <div class="card" style="background:#081C12; border:1px solid rgba(255,255,255,0.08); border-left:4px solid #10B981; border-radius:16px; padding:24px 28px; margin-bottom:20px;">
       <div style="font-size:16px; font-weight:800; color:#34D399; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:20px; display:flex; align-items:center; gap:8px;">
         <span>🏛️</span>
         <span>Dati Anagrafici &amp; Ragione Sociale dell'Azienda Agricola</span>
@@ -112,22 +112,22 @@ function renderAnagraficaSubView(cp) {
       <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:16px; margin-bottom:20px;">
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Ragione Sociale / Denominazione *</label>
-          <input type="text" id="af_ragioneSociale" value="${cp.ragioneSociale || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_ragioneSociale" value="${cp.ragioneSociale || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
 
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Forma Giuridica</label>
-          <input type="text" id="af_formaGiuridica" value="${cp.formaGiuridica || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_formaGiuridica" value="${cp.formaGiuridica || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
 
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Partita IVA *</label>
-          <input type="text" id="af_partitaIva" value="${cp.partitaIva || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_partitaIva" value="${cp.partitaIva || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
 
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Codice Fiscale</label>
-          <input type="text" id="af_codiceFiscale" value="${cp.codiceFiscale || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_codiceFiscale" value="${cp.codiceFiscale || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
       </div>
 
@@ -139,22 +139,22 @@ function renderAnagraficaSubView(cp) {
       <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:16px; margin-bottom:20px;">
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Codice Destinatario SDI (7 caratteri) *</label>
-          <input type="text" id="af_codiceSdi" value="${cp.codiceSdi || 'M5UXCR1'}" maxlength="7" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; text-transform:uppercase; letter-spacing:1px; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_codiceSdi" value="${cp.codiceSdi || 'M5UXCR1'}" maxlength="7" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; text-transform:uppercase; letter-spacing:1px; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
 
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Indirizzo PEC Istituzionale *</label>
-          <input type="text" id="af_pec" value="${cp.pec || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_pec" value="${cp.pec || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
 
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Email Ufficio Amministrazione</label>
-          <input type="text" id="af_email" value="${cp.email || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_email" value="${cp.email || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
 
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Telefono Sede Aziendale</label>
-          <input type="text" id="af_telefono" value="${cp.telefono || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_telefono" value="${cp.telefono || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
       </div>
 
@@ -166,19 +166,19 @@ function renderAnagraficaSubView(cp) {
       <div style="display:grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap:16px; margin-bottom:20px;">
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Indirizzo Sede *</label>
-          <input type="text" id="af_indirizzo" value="${cp.indirizzo || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_indirizzo" value="${cp.indirizzo || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">CAP</label>
-          <input type="text" id="af_cap" value="${cp.cap || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_cap" value="${cp.cap || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Comune</label>
-          <input type="text" id="af_comune" value="${cp.comune || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_comune" value="${cp.comune || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Provincia</label>
-          <input type="text" id="af_provincia" value="${cp.provincia || ''}" maxlength="2" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; text-transform:uppercase; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_provincia" value="${cp.provincia || ''}" maxlength="2" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; text-transform:uppercase; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
       </div>
 
@@ -190,19 +190,19 @@ function renderAnagraficaSubView(cp) {
       <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:16px; margin-bottom:10px;">
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Codice ATECO Agricolo</label>
-          <input type="text" id="af_ateco" value="${cp.ateco || ''}" style="width:100%; font-size:13px; font-weight:400; color:#CBD5E1; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_ateco" value="${cp.ateco || ''}" style="width:100%; font-size:13px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Regime Fiscale IVA</label>
-          <input type="text" id="af_regimeFiscale" value="${cp.regimeFiscale || ''}" style="width:100%; font-size:13px; font-weight:400; color:#CBD5E1; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_regimeFiscale" value="${cp.regimeFiscale || ''}" style="width:100%; font-size:13px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Istituto Bancario</label>
-          <input type="text" id="af_banca" value="${cp.banca || ''}" style="width:100%; font-size:13px; font-weight:400; color:#CBD5E1; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_banca" value="${cp.banca || ''}" style="width:100%; font-size:13px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">IBAN Aziendale Ufficiale</label>
-          <input type="text" id="af_iban" value="${cp.iban || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; font-family:monospace; background:#0E261B; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px;">
+          <input type="text" id="af_iban" value="${cp.iban || ''}" style="width:100%; font-size:13.5px; font-weight:400; color:#CBD5E1; font-family:monospace; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
         </div>
       </div>
 

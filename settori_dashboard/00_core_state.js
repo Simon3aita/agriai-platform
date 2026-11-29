@@ -399,7 +399,8 @@ function buildFullJsonPayload() {
     farmFields,
     harvests,
     dismissedAlerts,
-    trucks: trucksState
+    trucks: trucksState,
+    telegramBots: window.telegramBots || null
   };
 }
 
@@ -617,6 +618,10 @@ function applyLoadedState(data) {
   if (data.trucks && typeof data.trucks === 'object') {
     trucksState = data.trucks;
     applyTrucksUI();
+  }
+  if (data.telegramBots && typeof data.telegramBots === 'object') {
+    window.telegramBots = data.telegramBots;
+    if (typeof updateTelegramBadge === 'function') updateTelegramBadge();
   }
   syncAssignedFieldsWithRegistry();
   try {
@@ -845,7 +850,7 @@ function openSetupHub() {
 window.openSetupHub = openSetupHub;
 
 function openSetupDedicated(tabId) {
-  if (!['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione'].includes(tabId)) {
+  if (!['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'telegram'].includes(tabId)) {
     tabId = 'campi';
   }
   activeSetupTab = tabId;
@@ -873,9 +878,11 @@ function openSetupDedicated(tabId) {
     if (title) title.textContent = '📅 Pianificazione Rotazioni & Raccolti per Singolo Campo';
   } else if (tabId === 'azienda_fatturazione') {
     if (title) title.textContent = '🏢 Ragione Sociale';
+  } else if (tabId === 'telegram') {
+    if (title) title.textContent = '🤖 Configurazione Bot Telegram Aziendali (4 Ruoli)';
   }
 
-  ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione'].forEach(id => {
+  ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'telegram'].forEach(id => {
     const el = document.getElementById('setupSub_' + id);
     if (el) el.style.display = (id === tabId) ? 'block' : 'none';
   });
@@ -888,6 +895,9 @@ function openSetupDedicated(tabId) {
   }
   if (tabId === 'azienda_fatturazione' && typeof renderAziendaFatturazioneSection === 'function') {
     renderAziendaFatturazioneSection();
+  }
+  if (tabId === 'telegram' && typeof renderTelegramSetupSection === 'function') {
+    renderTelegramSetupSection();
   }
 }
 window.openSetupDedicated = openSetupDedicated;
@@ -963,6 +973,7 @@ function renderAll() {
   if (typeof renderFilterPills === 'function') renderFilterPills();
   if (typeof renderHarvestCards === 'function') renderHarvestCards();
   if (typeof renderFieldSimulatorSection === 'function') renderFieldSimulatorSection();
+  if (typeof updateTelegramBadge === 'function') updateTelegramBadge();
   const savedSub = localStorage.getItem('agriagent_setup_active_tab') || 'hub';
   if (savedSub === 'hub') {
     openSetupHub();
@@ -970,3 +981,16 @@ function renderAll() {
     openSetupDedicated(savedSub);
   }
 }
+
+// Gestione Logout Piattaforma
+async function handleLogout() {
+  try {
+    await fetch('/api/logout', { method: 'POST' });
+  } catch (e) {}
+  localStorage.removeItem('agriai_token');
+  localStorage.removeItem('agriai_master_token');
+  localStorage.removeItem('agriai_session');
+  document.cookie = "agriai_session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+  window.location.href = '/login';
+}
+window.handleLogout = handleLogout;
