@@ -325,26 +325,6 @@ function renderFieldSimulatorSection() {
       }).join('')}
     </div>
 
-    <!-- BARRA INFO CAMPO SELEZIONATO & COLTURE ATTIVE -->
-    <div style="background:var(--surface); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:10px 16px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <span style="font-size:15px; font-weight:800; color:white;">📍 ${currField.name}</span>
-        <span style="font-size:11.5px; font-weight:700; color:#93C5FD; background:rgba(59,130,246,0.15); border:1px solid rgba(59,130,246,0.3); padding:2px 7px; border-radius:6px;">${currField.type || 'Serra'}</span>
-        <span style="font-size:12px; color:var(--muted); font-weight:600;">📐 ${currField.sqm.toLocaleString('it-IT')} m² (${(currField.sqm / 10000).toFixed(2).replace('.', ',')} ha)</span>
-        <span style="font-size:12px; color:#34D399; font-weight:700; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:2px 8px; border-radius:6px;">
-          ${currCrop.icon} Coltura: ${currCrop.name}
-        </span>
-      </div>
-
-      <!-- Cicli colturali associati -->
-      <div style="display:flex; align-items:center; gap:8px;">
-        <span style="font-size:11px; font-weight:700; color:var(--muted);">Imballaggio di Raccolta:</span>
-        <span style="font-size:12px; font-weight:800; color:white; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); padding:2px 8px; border-radius:6px;">
-          📦 ${containerName} (~${containerKg} kg/collo)
-        </span>
-      </div>
-    </div>
-
     <!-- KPI REALI DA TELEGRAM PER QUESTO CAMPO -->
     <div class="kpi-grid" style="margin-bottom:18px;">
       <div class="kpi teal">
