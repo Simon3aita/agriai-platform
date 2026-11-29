@@ -291,6 +291,228 @@ async def get_planting_params(request: Request):
             return JSONResponse(content=json.load(f))
     return JSONResponse(content={})
 
+import httpx
+from ai_engine import (
+    process_user_input,
+    ROLE_CAMPO,
+    ROLE_MAGAZZINO,
+    ROLE_COMMERCIALE,
+    ROLE_TITOLARE
+)
+
+# --- UTILITY TELEGRAM & CROSS-BOT MESSAGING ---
+
+async def send_telegram_message(token: str, chat_id: Any, text: str):
+    if not token or not chat_id:
+        return
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    payload = {"chat_id": str(chat_id), "text": text, "parse_mode": "HTML"}
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            await client.post(url, json=payload)
+    except Exception as e:
+        print(f"[TELEGRAM] Errore invio messaggio su bot: {e}")
+
+async def download_telegram_voice_file(token: str, file_id: str) -> Optional[bytes]:
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            res = await client.get(f"https://api.telegram.org/bot{token}/getFile?file_id={file_id}")
+            if res.status_code != 200:
+                return None
+            data = res.json()
+            file_path = data.get("result", {}).get("file_path")
+            if not file_path:
+                return None
+            down_res = await client.get(f"https://api.telegram.org/file/bot{token}/{file_path}")
+            if down_res.status_code == 200:
+                return down_res.content
+    except Exception as e:
+        print(f"[TELEGRAM] Errore download file audio: {e}")
+    return None
+
+def resolve_bot_context(bot_token: str):
+    bot_token = bot_token.strip()
+    if os.path.exists(AZIENDE_DATA_DIR):
+        for az_id in os.listdir(AZIENDE_DATA_DIR):
+            st_path = os.path.join(AZIENDE_DATA_DIR, az_id, "dati_azienda_agriagent.json")
+            if os.path.exists(st_path):
+                try:
+                    with open(st_path, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                    tb = data.get("telegramBots", {})
+                    for role_key, role_name in [
+                        ("botCampo", ROLE_CAMPO),
+                        ("botMagazzino", ROLE_MAGAZZINO),
+                        ("botCommerciale", ROLE_COMMERCIALE),
+                        ("botTitolare", ROLE_TITOLARE)
+                    ]:
+                        if tb.get(role_key, {}).get("token", "").strip() == bot_token:
+                            return az_id, role_name, data
+                except Exception:
+                    pass
+    
+    # Controllo sul registro generale
+    reg = load_registry()
+    for az_id, az in reg.get("aziende", {}).items():
+        if az.get("botCampoToken", "").strip() == bot_token:
+            st_path = os.path.join(AZIENDE_DATA_DIR, az_id, "dati_azienda_agriagent.json")
+            data = json.load(open(st_path)) if os.path.exists(st_path) else {}
+            return az_id, ROLE_CAMPO, data
+        if az.get("botMagazzinoToken", "").strip() == bot_token:
+            st_path = os.path.join(AZIENDE_DATA_DIR, az_id, "dati_azienda_agriagent.json")
+            data = json.load(open(st_path)) if os.path.exists(st_path) else {}
+            return az_id, ROLE_MAGAZZINO, data
+
+    st_path = os.path.join(AZIENDE_DATA_DIR, "rossi", "dati_azienda_agriagent.json")
+    data = json.load(open(st_path)) if os.path.exists(st_path) else {}
+    return "rossi", ROLE_CAMPO, data
+
+def save_company_state_file(azienda_id: str, state_data: dict):
+    state_file, planting_file = get_company_paths(azienda_id)
+    tmp_path = state_file + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(state_data, f, indent=2, ensure_ascii=False)
+    os.replace(tmp_path, state_file)
+
+# --- WEBHOOK TELEGRAM DINAMICO MULTI-AZIENDA E MULTI-BOT ---
+
+@app.post("/api/webhook/telegram/{bot_token}")
+async def telegram_webhook_handler(bot_token: str, request: Request):
+    payload = await request.json()
+    message = payload.get("message") or payload.get("edited_message")
+    if not message:
+        return {"ok": True}
+    
+    chat_id = message.get("chat", {}).get("id")
+    if not chat_id:
+        return {"ok": True}
+    
+    azienda_id, role, company_state = resolve_bot_context(bot_token)
+    
+    audio_bytes = None
+    audio_mime = "audio/ogg"
+    text_content = message.get("text", "")
+
+    # Gestione vocale Telegram (voice note OGG/Opus o file audio)
+    voice_obj = message.get("voice") or message.get("audio")
+    if voice_obj:
+        file_id = voice_obj.get("file_id")
+        audio_mime = voice_obj.get("mime_type", "audio/ogg")
+        audio_bytes = await download_telegram_voice_file(bot_token, file_id)
+
+    # Invia a Gemini 3 Flash multilingua
+    ai_result = await process_user_input(
+        audio_bytes=audio_bytes,
+        audio_mime=audio_mime,
+        text_content=text_content if not audio_bytes else None,
+        role=role,
+        company_context=company_state
+    )
+
+    # 1. Rispondi all'utente su Telegram NELLA SUA LINGUA MADRE
+    reply_text = ai_result.get("reply_to_user", "✅ Messaggio registrato.")
+    await send_telegram_message(bot_token, chat_id, reply_text)
+
+    # 2. Esegui l'azione sul database dell'azienda
+    tb_config = company_state.get("telegramBots", {})
+    now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
+
+    if role == ROLE_CAMPO:
+        if ai_result.get("intent") == "raccolto" and ai_result.get("raccolto"):
+            r_info = ai_result["raccolto"]
+            lot_code = f"LOT-{datetime.now().strftime('%y%m%d%H%M')}"
+            nuovo_lotto = {
+                "id": lot_code,
+                "timestamp": now_iso,
+                "campo": r_info.get("campo_nome", "Campo"),
+                "coltura": r_info.get("coltura_nome", "Coltura"),
+                "unita": r_info.get("unita_raccolte", 0),
+                "contenitore": r_info.get("tipo_contenitore", "cassetta"),
+                "kgStimati": r_info.get("kg_stimati", 0),
+                "stato": "In Viaggio Verso Magazzino",
+                "linguaRilevata": ai_result.get("detected_language", "Italiano"),
+                "note": ai_result.get("italian_summary", "")
+            }
+            if "lottiRaccolto" not in company_state or not isinstance(company_state["lottiRaccolto"], list):
+                company_state["lottiRaccolto"] = []
+            company_state["lottiRaccolto"].insert(0, nuovo_lotto)
+            save_company_state_file(azienda_id, company_state)
+
+            # Notifica automatica Cross-Bot al Magazziniere (Bot 2)!
+            mag_token = tb_config.get("botMagazzino", {}).get("token")
+            mag_chat = tb_config.get("botMagazzino", {}).get("chatId")
+            if mag_token and mag_chat:
+                notif_magazzino = (
+                    f"📦 <b>NUOVO CARICO IN ARRIVO DAI CAMPI!</b>\n"
+                    f"• <b>Lotto:</b> <code>{lot_code}</code>\n"
+                    f"• <b>Campo:</b> {nuovo_lotto['campo']}\n"
+                    f"• <b>Prodotto:</b> {nuovo_lotto['coltura']}\n"
+                    f"• <b>Carico Stimato:</b> {nuovo_lotto['unita']} {nuovo_lotto['contenitore']} (~{nuovo_lotto['kgStimati']} kg)\n"
+                    f"<i>Pesare il carico all'arrivo alla bilancia per convalidare lo stoccaggio in cella frigo.</i>"
+                )
+                await send_telegram_message(mag_token, mag_chat, notif_magazzino)
+
+        elif ai_result.get("intent") == "problema_campo":
+            # Alert urgente al Titolare (Bot 4)!
+            tit_token = tb_config.get("botTitolare", {}).get("token")
+            tit_chat = tb_config.get("botTitolare", {}).get("chatId")
+            if tit_token and tit_chat:
+                prob = ai_result.get("problema_campo", {})
+                alert_msg = (
+                    f"⚠️ <b>SEGNALAZIONE GUASTO / PROBLEMA DAL CAMPO</b>\n"
+                    f"• <b>Descrizione:</b> {prob.get('descrizione', ai_result.get('italian_summary'))}\n"
+                    f"• <b>Urgenza:</b> {prob.get('urgenza', 'alta').upper()}\n"
+                    f"• <b>Lingua operatore:</b> {ai_result.get('detected_language')}"
+                )
+                await send_telegram_message(tit_token, tit_chat, alert_msg)
+
+    elif role == ROLE_MAGAZZINO:
+        if ai_result.get("intent") == "pesatura_stoccaggio" and ai_result.get("pesatura"):
+            p_info = ai_result["pesatura"]
+            # Aggiorna il lotto se trovato
+            lotti = company_state.get("lottiRaccolto", [])
+            if lotti:
+                lotto_target = lotti[0]  # assegna all'ultimo in attesa
+                lotto_target["pesoLordo"] = p_info.get("peso_lordo_kg")
+                lotto_target["tara"] = p_info.get("tara_kg")
+                lotto_target["pesoNettoReale"] = p_info.get("peso_netto_kg")
+                lotto_target["cellaStoccaggio"] = p_info.get("destinazione_stoccaggio", "Cella Frigo 1")
+                lotto_target["stato"] = "Disponibile alla Vendita (In Cella)"
+                save_company_state_file(azienda_id, company_state)
+
+    return {"ok": True}
+
+# Endpoint per attivare il Webhook su Telegram con 1 clic
+@app.post("/api/telegram/attiva-webhook")
+async def attiva_telegram_webhook(request: Request):
+    user = get_current_company(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Non autenticato")
+    
+    body = await request.json()
+    token = body.get("token", "").strip()
+    if not token or ":" not in token:
+        raise HTTPException(status_code=400, detail="Token Telegram non valido")
+    
+    # URL pubblico dell'app (es. da Render o configurato)
+    base_url = body.get("appUrl") or str(request.base_url).rstrip("/")
+    if base_url.startswith("http://") and "localhost" not in base_url and "127.0.0.1" not in base_url:
+        base_url = base_url.replace("http://", "https://")
+    
+    webhook_url = f"{base_url}/api/webhook/telegram/{token}"
+    set_url = f"https://api.telegram.org/bot{token}/setWebhook?url={webhook_url}"
+    
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            res = await client.get(set_url)
+            data = res.json()
+            if data.get("ok"):
+                return {"success": True, "webhook_url": webhook_url, "telegram_resp": data}
+            else:
+                return {"success": False, "error": data.get("description", "Errore impostazione webhook")}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore di connessione a Telegram: {e}")
+
 # --- HEALTHCHECK PER RENDER ---
 @app.get("/health")
 async def health():

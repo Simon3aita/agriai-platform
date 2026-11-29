@@ -105,6 +105,10 @@ function renderTelegramSetupSection() {
           <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Chat ID o Gruppo Telegram Autorizzato (Opzionale)</label>
           <input type="text" id="tg_chat_botCampo" value="${tb.botCampo?.chatId || ''}" placeholder="es. -100123456789 oppure ID utente" style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
         </div>
+
+        <button type="button" onclick="attivaWebhookBot('botCampo')" style="margin-top:12px; width:100%; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#34D399; font-weight:700; font-size:12.5px; padding:8px 12px; border-radius:8px; cursor:pointer;">
+          🔗 Attiva Webhook Telegram (Ascolto Vocale)
+        </button>
       </div>
 
       <!-- BOT 2: MAGAZZINO, BILANCIA & CELLE FRIGO -->
@@ -134,6 +138,10 @@ function renderTelegramSetupSection() {
           <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Chat ID o Gruppo Magazzino Autorizzato</label>
           <input type="text" id="tg_chat_botMagazzino" value="${tb.botMagazzino?.chatId || ''}" placeholder="es. -100987654321" style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
         </div>
+
+        <button type="button" onclick="attivaWebhookBot('botMagazzino')" style="margin-top:12px; width:100%; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.4); color:#FBBF24; font-weight:700; font-size:12.5px; padding:8px 12px; border-radius:8px; cursor:pointer;">
+          🔗 Attiva Webhook Telegram (Ascolto Magazzino)
+        </button>
       </div>
 
       <!-- BOT 3: REPARTO COMMERCIALE & ORDINI -->
@@ -163,6 +171,10 @@ function renderTelegramSetupSection() {
           <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Chat ID Canale / Gruppo Ordini B2B</label>
           <input type="text" id="tg_chat_botCommerciale" value="${tb.botCommerciale?.chatId || ''}" placeholder="es. -100555666777" style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
         </div>
+
+        <button type="button" onclick="attivaWebhookBot('botCommerciale')" style="margin-top:12px; width:100%; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.4); color:#38BDF8; font-weight:700; font-size:12.5px; padding:8px 12px; border-radius:8px; cursor:pointer;">
+          🔗 Attiva Webhook Telegram (Ascolto Commerciale)
+        </button>
       </div>
 
       <!-- BOT 4: TITOLARE & DIREZIONE -->
@@ -192,6 +204,10 @@ function renderTelegramSetupSection() {
           <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Chat ID Personale del Titolare (per ricevere report e alert)</label>
           <input type="text" id="tg_chat_botTitolare" value="${tb.botTitolare?.chatId || ''}" placeholder="es. 123456789 (il tuo ID utente Telegram)" style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
         </div>
+
+        <button type="button" onclick="attivaWebhookBot('botTitolare')" style="margin-top:12px; width:100%; background:rgba(167,139,250,0.15); border:1px solid rgba(167,139,250,0.4); color:#C084FC; font-weight:700; font-size:12.5px; padding:8px 12px; border-radius:8px; cursor:pointer;">
+          🔗 Attiva Webhook Telegram (Ascolto Direzione)
+        </button>
       </div>
 
     </div>
@@ -254,3 +270,35 @@ function saveTelegramBotsConfig() {
 window.renderTelegramSetupSection = renderTelegramSetupSection;
 window.saveTelegramBotsConfig = saveTelegramBotsConfig;
 window.updateTelegramBadge = updateTelegramBadge;
+
+async function attivaWebhookBot(roleKey) {
+  const tokenInput = document.getElementById('tg_token_' + roleKey);
+  const token = (tokenInput ? tokenInput.value : '').trim();
+  if (!token || token.length < 10) {
+    alert("Inserisci prima un Token valido generato da @BotFather su Telegram!");
+    return;
+  }
+  
+  saveTelegramBotsConfig();
+
+  try {
+    const res = await fetch('/api/telegram/attiva-webhook', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: token, appUrl: window.location.origin })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      alert("✅ Webhook Telegram collegato con successo!\nIl Bot è ora attivo e in ascolto vocale con Gemini.");
+      const stEl = document.getElementById('status_' + roleKey);
+      if (stEl) {
+        stEl.innerHTML = `<span style="font-size:11px; padding:3px 9px; border-radius:6px; background:rgba(16,185,129,0.2); color:#34D399; font-weight:700; border:1px solid rgba(16,185,129,0.4);">🟢 WEBHOOK ATTIVO</span>`;
+      }
+    } else {
+      alert("❌ Errore attivazione Telegram: " + (data.error || data.detail || "Verifica che il token sia corretto"));
+    }
+  } catch (err) {
+    alert("❌ Errore di connessione: " + err.message);
+  }
+}
+window.attivaWebhookBot = attivaWebhookBot;
