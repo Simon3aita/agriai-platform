@@ -86,6 +86,34 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         route = self.path.split("?")[0]
+        if route == "/api/raccolte/live":
+            try:
+                state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
+                tb = state.get("telegramBots", {}).get("botCampo", {})
+                res = {
+                    "ok": True,
+                    "botConfig": {
+                        "name": tb.get("name", "RossiCampo_bot"),
+                        "token": tb.get("token", ""),
+                        "active": tb.get("active", False)
+                    },
+                    "lottiRaccolto": state.get("lottiRaccolto", []),
+                    "telegramFeed": state.get("telegramFeed", [])
+                }
+                data = json.dumps(res, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+            except Exception as e:
+                err = json.dumps({"ok": False, "error": str(e)}).encode("utf-8")
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(err)
+            return
+
         if route in ("/api/state", "/api/planting-params"):
             target = JSON_PATH if route == "/api/state" else PLANTING_JSON_PATH
             try:
@@ -106,6 +134,70 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         route = self.path.split("?")[0]
+        if route == "/api/raccolte/registra-manuale":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
+                now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
+                lot_code = f"LOT-{datetime.now().strftime('%y%m%d%H%M')}"
+                
+                nuovo_lotto = {
+                    "id": lot_code,
+                    "timestamp": now_iso,
+                    "campo": body.get("campo", "Campo 1"),
+                    "coltura": body.get("coltura", "Fragole"),
+                    "unita": int(body.get("unita", 1)),
+                    "contenitore": body.get("contenitore", "cassetta"),
+                    "kgStimati": float(body.get("kgStimati", 0)),
+                    "stato": "In Viaggio Verso Magazzino",
+                    "linguaRilevata": "Italiano",
+                    "operaio": body.get("operaio", "Caposquadra Campo"),
+                    "username": body.get("username", ""),
+                    "tipoCanale": body.get("tipoCanale", "text"),
+                    "testoTrascritto": body.get("messaggio", ""),
+                    "note": body.get("note", "Carico registrato")
+                }
+                
+                if "lottiRaccolto" not in state or not isinstance(state["lottiRaccolto"], list):
+                    state["lottiRaccolto"] = []
+                state["lottiRaccolto"].insert(0, nuovo_lotto)
+                
+                if "telegramFeed" not in state or not isinstance(state["telegramFeed"], list):
+                    state["telegramFeed"] = []
+                feed_item = {
+                    "id": f"tg_local_{int(datetime.now().timestamp())}",
+                    "timestamp": now_iso,
+                    "role": "campo",
+                    "sender": body.get("operaio", "Caposquadra"),
+                    "username": body.get("username", ""),
+                    "type": body.get("tipoCanale", "text"),
+                    "text": body.get("messaggio", f"Registrato carico: {nuovo_lotto['unita']} {nuovo_lotto['contenitore']} di {nuovo_lotto['coltura']}"),
+                    "aiSummary": f"Carico registrato su {nuovo_lotto['campo']}: {nuovo_lotto['unita']} {nuovo_lotto['contenitore']} (~{nuovo_lotto['kgStimati']} kg)",
+                    "intent": "raccolto",
+                    "reply": f"✅ Carico registrato con codice lotto {lot_code}.",
+                    "campo": nuovo_lotto["campo"],
+                    "prodotto": nuovo_lotto["coltura"],
+                    "quantita": f"{nuovo_lotto['unita']} {nuovo_lotto['contenitore']}",
+                    "kg": nuovo_lotto["kgStimati"],
+                    "lottoId": lot_code
+                }
+                state["telegramFeed"].insert(0, feed_item)
+                
+                atomic_write_json(JSON_PATH, state)
+                resp = json.dumps({"ok": True, "lotto": nuovo_lotto}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+            except Exception as e:
+                err = json.dumps({"ok": False, "error": str(e)}).encode("utf-8")
+                self.send_response(400)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(err)
+            return
         if route == "/api/state":
             try:
                 length = int(self.headers.get("Content-Length", 0))

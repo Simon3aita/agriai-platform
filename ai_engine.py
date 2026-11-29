@@ -181,7 +181,7 @@ async def process_user_input(
     else:
         return {"error": "Nessun contenuto fornito"}
 
-    candidate_models = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash"]
+    candidate_models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
     last_err = None
 
     for m in candidate_models:

@@ -400,7 +400,9 @@ function buildFullJsonPayload() {
     harvests,
     dismissedAlerts,
     trucks: trucksState,
-    telegramBots: window.telegramBots || null
+    telegramBots: window.telegramBots || null,
+    lottiRaccolto: window.lottiRaccolto || [],
+    telegramFeed: window.telegramFeed || []
   };
 }
 
@@ -600,6 +602,12 @@ function applyLoadedState(data) {
   if (Array.isArray(data.harvests) && data.harvests.length > 0) {
     harvests = data.harvests;
     harvests.forEach(ensureCropPackagingParams);
+  }
+  if (Array.isArray(data.lottiRaccolto)) {
+    window.lottiRaccolto = data.lottiRaccolto;
+  }
+  if (Array.isArray(data.telegramFeed)) {
+    window.telegramFeed = data.telegramFeed;
   }
   if (data.refDate) {
     const rIn = document.getElementById('refDateInput');

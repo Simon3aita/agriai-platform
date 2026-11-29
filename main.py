@@ -400,6 +400,13 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         audio_mime = voice_obj.get("mime_type", "audio/ogg")
         audio_bytes = await download_telegram_voice_file(bot_token, file_id)
 
+    sender_name = message.get("from", {}).get("first_name", "")
+    if message.get("from", {}).get("last_name"):
+        sender_name += " " + message.get("from", {}).get("last_name")
+    username = message.get("from", {}).get("username", "")
+    if not sender_name.strip():
+        sender_name = f"@{username}" if username else "Caposquadra Campo"
+
     # Invia a Gemini 3 Flash multilingua
     ai_result = await process_user_input(
         audio_bytes=audio_bytes,
@@ -416,6 +423,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     # 2. Esegui l'azione sul database dell'azienda
     tb_config = company_state.get("telegramBots", {})
     now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
+    lot_code = None
 
     if role == ROLE_CAMPO:
         if ai_result.get("intent") == "raccolto" and ai_result.get("raccolto"):
@@ -424,19 +432,22 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             nuovo_lotto = {
                 "id": lot_code,
                 "timestamp": now_iso,
-                "campo": r_info.get("campo_nome", "Campo"),
-                "coltura": r_info.get("coltura_nome", "Coltura"),
+                "campo": r_info.get("campo_nome", "Campo 1"),
+                "coltura": r_info.get("coltura_nome", "Fragole"),
                 "unita": r_info.get("unita_raccolte", 0),
                 "contenitore": r_info.get("tipo_contenitore", "cassetta"),
                 "kgStimati": r_info.get("kg_stimati", 0),
                 "stato": "In Viaggio Verso Magazzino",
                 "linguaRilevata": ai_result.get("detected_language", "Italiano"),
+                "operaio": sender_name,
+                "username": username,
+                "tipoCanale": "voice" if voice_obj else "text",
+                "testoTrascritto": text_content if not voice_obj else (ai_result.get("transcription") or "Nota vocale Telegram"),
                 "note": ai_result.get("italian_summary", "")
             }
             if "lottiRaccolto" not in company_state or not isinstance(company_state["lottiRaccolto"], list):
                 company_state["lottiRaccolto"] = []
             company_state["lottiRaccolto"].insert(0, nuovo_lotto)
-            save_company_state_file(azienda_id, company_state)
 
             # Notifica automatica Cross-Bot al Magazziniere (Bot 2)!
             mag_token = tb_config.get("botMagazzino", {}).get("token")
@@ -478,9 +489,121 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 lotto_target["pesoNettoReale"] = p_info.get("peso_netto_kg")
                 lotto_target["cellaStoccaggio"] = p_info.get("destinazione_stoccaggio", "Cella Frigo 1")
                 lotto_target["stato"] = "Disponibile alla Vendita (In Cella)"
-                save_company_state_file(azienda_id, company_state)
 
+    # Registra nel Feed Telegram in tempo reale
+    if "telegramFeed" not in company_state or not isinstance(company_state["telegramFeed"], list):
+        company_state["telegramFeed"] = []
+    
+    r_detail = ai_result.get("raccolto") or {}
+    feed_item = {
+        "id": f"tg_{message.get('message_id', 0)}_{int(datetime.now().timestamp())}",
+        "timestamp": now_iso,
+        "role": role,
+        "sender": sender_name,
+        "username": username,
+        "type": "voice" if voice_obj else "text",
+        "text": text_content if not voice_obj else (ai_result.get("transcription") or "🎙️ Nota Vocale Telegram"),
+        "aiSummary": ai_result.get("italian_summary", ""),
+        "intent": ai_result.get("intent", "info"),
+        "reply": reply_text,
+        "campo": r_detail.get("campo_nome", ""),
+        "prodotto": r_detail.get("coltura_nome", ""),
+        "quantita": f"{r_detail.get('unita_raccolte', '')} {r_detail.get('tipo_contenitore', '')}".strip(),
+        "kg": r_detail.get("kg_stimati", 0),
+        "lottoId": lot_code
+    }
+    company_state["telegramFeed"].insert(0, feed_item)
+    company_state["telegramFeed"] = company_state["telegramFeed"][:200]
+    
+    save_company_state_file(azienda_id, company_state)
     return {"ok": True}
+
+@app.get("/api/raccolte/live")
+async def get_live_raccolte(request: Request):
+    user = get_current_company(request)
+    azienda_id = user["id"] if user else "rossi"
+    state_file, _ = get_company_paths(azienda_id)
+    state = {}
+    if os.path.exists(state_file):
+        with open(state_file, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    elif os.path.exists(TEMPLATE_STATE_PATH):
+        with open(TEMPLATE_STATE_PATH, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    
+    tb_campo = state.get("telegramBots", {}).get("botCampo", {})
+    return JSONResponse(content={
+        "ok": True,
+        "botConfig": {
+            "name": tb_campo.get("name", "RossiCampo_bot"),
+            "token": tb_campo.get("token", ""),
+            "active": tb_campo.get("active", False)
+        },
+        "lottiRaccolto": state.get("lottiRaccolto", []),
+        "telegramFeed": state.get("telegramFeed", [])
+    })
+
+@app.post("/api/raccolte/registra-manuale")
+async def registra_carico_manuale(request: Request):
+    user = get_current_company(request)
+    azienda_id = user["id"] if user else "rossi"
+    state_file, _ = get_company_paths(azienda_id)
+    state = {}
+    if os.path.exists(state_file):
+        with open(state_file, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    elif os.path.exists(TEMPLATE_STATE_PATH):
+        with open(TEMPLATE_STATE_PATH, "r", encoding="utf-8") as f:
+            state = json.load(f)
+
+    body = await request.json()
+    now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
+    lot_code = f"LOT-{datetime.now().strftime('%y%m%d%H%M')}"
+
+    nuovo_lotto = {
+        "id": lot_code,
+        "timestamp": now_iso,
+        "campo": body.get("campo", "Campo 1"),
+        "coltura": body.get("coltura", "Fragole"),
+        "unita": int(body.get("unita", 1)),
+        "contenitore": body.get("contenitore", "cassetta"),
+        "kgStimati": float(body.get("kgStimati", 0)),
+        "stato": "In Viaggio Verso Magazzino",
+        "linguaRilevata": "Italiano",
+        "operaio": body.get("operaio", "Caposquadra Campo"),
+        "username": body.get("username", ""),
+        "tipoCanale": body.get("tipoCanale", "text"),
+        "testoTrascritto": body.get("messaggio", ""),
+        "note": body.get("note", "Carico registrato da portale")
+    }
+
+    if "lottiRaccolto" not in state or not isinstance(state["lottiRaccolto"], list):
+        state["lottiRaccolto"] = []
+    state["lottiRaccolto"].insert(0, nuovo_lotto)
+
+    if "telegramFeed" not in state or not isinstance(state["telegramFeed"], list):
+        state["telegramFeed"] = []
+    feed_item = {
+        "id": f"manual_{int(datetime.now().timestamp())}",
+        "timestamp": now_iso,
+        "role": ROLE_CAMPO,
+        "sender": body.get("operaio", "Caposquadra"),
+        "username": body.get("username", ""),
+        "type": body.get("tipoCanale", "text"),
+        "text": body.get("messaggio", f"Registrato carico: {nuovo_lotto['unita']} {nuovo_lotto['contenitore']} di {nuovo_lotto['coltura']}"),
+        "aiSummary": f"Carico su {nuovo_lotto['campo']}: {nuovo_lotto['unita']} {nuovo_lotto['contenitore']} (~{nuovo_lotto['kgStimati']} kg)",
+        "intent": "raccolto",
+        "reply": f"✅ Carico registrato con codice lotto {lot_code}.",
+        "campo": nuovo_lotto["campo"],
+        "prodotto": nuovo_lotto["coltura"],
+        "quantita": f"{nuovo_lotto['unita']} {nuovo_lotto['contenitore']}",
+        "kg": nuovo_lotto["kgStimati"],
+        "lottoId": lot_code
+    }
+    state["telegramFeed"].insert(0, feed_item)
+
+    save_company_state_file(azienda_id, state)
+    return JSONResponse(content={"ok": True, "lotto": nuovo_lotto})
 
 # Endpoint per attivare il Webhook su Telegram con 1 clic
 @app.post("/api/telegram/attiva-webhook")
