@@ -204,12 +204,33 @@ function renderFieldSimulatorSection() {
   const fieldTotalKg = fieldLots.reduce((sum, l) => sum + (Number(l.kgStimati || l.totalKg) || 0), 0);
   const fieldTotalQli = (fieldTotalKg / 100).toFixed(2).replace('.', ',');
 
-  // Calcolo resa agronomica attesa
+  // Calcolo Raccolti Ultima Settimana (ultimi 7 giorni)
+  const nowTs = Date.now();
+  const sevenDaysAgo = nowTs - (7 * 24 * 60 * 60 * 1000);
+  const weekLots = fieldLots.filter(l => {
+    if (!l.timestamp) return true;
+    const t = new Date(l.timestamp).getTime();
+    return !isNaN(t) && t >= sevenDaysAgo;
+  });
+  const fieldWeekUnits = weekLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+
+  // Calcolo Raccolti Oggi
+  const todayLots = fieldLots.filter(l => {
+    if (!l.timestamp) return false;
+    const d = new Date(l.timestamp);
+    if (isNaN(d.getTime())) return false;
+    const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    return ds === todayStr;
+  });
+  const fieldTodayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+
+  // Calcolo resa agronomica attesa / Peso previsto
   let plantStats = { estKg: 1000, estHarvestUnits: 200, estUnits: 200 };
   if (typeof computePlantingStats === 'function' && currCrop) {
     plantStats = computePlantingStats(currCrop, currField.sqm);
   }
   const estYieldKg = Math.max(1, plantStats.estKg || 1000);
+  const estYieldQli = (estYieldKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const estTotalUnits = plantStats.estHarvestUnits || plantStats.estUnits || Math.ceil(estYieldKg / containerKg);
   const pctYield = Math.min(100, (fieldTotalKg / estYieldKg) * 100);
 
@@ -328,29 +349,27 @@ function renderFieldSimulatorSection() {
     <!-- KPI REALI DA TELEGRAM PER QUESTO CAMPO -->
     <div class="kpi-grid" style="margin-bottom:18px;">
       <div class="kpi teal">
-        <div class="kpi-lbl">Colli Raccolti Reali (${currField.name})</div>
+        <div class="kpi-lbl">Colli Raccolti Totali</div>
         <div class="kpi-num">${fieldTotalUnits.toLocaleString('it-IT')} colli</div>
-        <div class="kpi-sub">${fieldLots.length} lotti registrati da Telegram</div>
+        <div class="kpi-sub">${fieldLots.length} lotti registrati (${currField.name})</div>
+      </div>
+
+      <div class="kpi blue">
+        <div class="kpi-lbl">Raccolti Ultima Settimana</div>
+        <div class="kpi-num">${fieldWeekUnits.toLocaleString('it-IT')} colli</div>
+        <div class="kpi-sub">${weekLots.length} carichi negli ultimi 7 giorni</div>
       </div>
 
       <div class="kpi green">
-        <div class="kpi-lbl">Peso Registrato (${currCrop.name})</div>
-        <div class="kpi-num">${fieldTotalQli} Q.li</div>
-        <div class="kpi-sub">${fieldTotalKg.toLocaleString('it-IT')} kg comunicati dagli operai</div>
+        <div class="kpi-lbl">Raccolti Oggi</div>
+        <div class="kpi-num">${fieldTodayUnits.toLocaleString('it-IT')} colli</div>
+        <div class="kpi-sub">${todayLots.length} carichi registrati oggi</div>
       </div>
 
       <div class="kpi amber">
-        <div class="kpi-lbl">Avanzamento sulla Resa Stimata</div>
-        <div class="kpi-num">${pctYield.toFixed(1).replace('.', ',')}% raccolto</div>
-        <div class="kpi-sub">su ${(estYieldKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Q.li stimati</div>
-      </div>
-
-      <div class="kpi purple">
-        <div class="kpi-lbl">Ultimo Carico Arrivato dal Bot</div>
-        <div class="kpi-num" style="font-size:15px; font-weight:800; line-height:1.3; color:#E0E7FF;">
-          ${lastLotText}
-        </div>
-        <div class="kpi-sub">${lastLot ? lastLot.id : 'In attesa di comunicazioni'}</div>
+        <div class="kpi-lbl">Peso Previsto</div>
+        <div class="kpi-num">${estYieldQli} Q.li</div>
+        <div class="kpi-sub">${estYieldKg.toLocaleString('it-IT')} kg stima resa (${currCrop.name})</div>
       </div>
     </div>
 
