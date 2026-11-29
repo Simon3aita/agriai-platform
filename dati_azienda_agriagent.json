@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-29T23:16:12+01:00",
+  "updatedAt": "2026-11-29T23:20:14+01:00",
   "refDate": "2026-11-25",
   "companyProfile": {
     "ragioneSociale": "Azienda Rossi",
@@ -690,10 +690,10 @@
   },
   "telegramBots": {
     "botCampo": {
-      "name": "",
-      "token": "",
-      "chatId": "",
-      "active": false
+      "name": "RossiCampo_bot",
+      "token": "9105860888:AAG10gTyJSqWnvrJSW8yhhtxOC-fMWaAh-g",
+      "chatId": "RossiCampo_Bot",
+      "active": true
     },
     "botMagazzino": {
       "name": "",
