@@ -974,6 +974,7 @@ function renderAll() {
   if (typeof renderHarvestCards === 'function') renderHarvestCards();
   if (typeof renderFieldSimulatorSection === 'function') renderFieldSimulatorSection();
   if (typeof updateTelegramBadge === 'function') updateTelegramBadge();
+  if (typeof updateSidebarCompanyName === 'function') updateSidebarCompanyName();
   const savedSub = localStorage.getItem('agriagent_setup_active_tab') || 'hub';
   if (savedSub === 'hub') {
     openSetupHub();

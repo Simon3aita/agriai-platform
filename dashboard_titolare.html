@@ -962,14 +962,14 @@
   <aside class="sidebar">
     <div>
       <div class="brand" style="display:flex; justify-content:space-between; align-items:center;">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <div class="brand-logo">🌾</div>
-          <div>
-            <h1>AgriAi</h1>
-            <p>Dashboard Titolare</p>
+        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+          <div class="brand-logo" style="flex-shrink:0;">🌾</div>
+          <div style="min-width:0;">
+            <h1 style="font-size:17px; font-weight:800; color:white; line-height:1.2;">AgriAi</h1>
+            <p id="sidebarCompanySubtitle" style="font-size:11px; color:var(--muted); font-weight:600; line-height:1.25; margin-top:2px; word-break:break-word;" title="AgriAi Società Agricola S.r.l.">AgriAi Società Agricola S.r.l.</p>
           </div>
         </div>
-        <button type="button" onclick="handleLogout()" title="Disconnettiti dalla piattaforma" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#FB7185; border-radius:6px; padding:5px 8px; font-size:11px; cursor:pointer; font-weight:800; display:inline-flex; align-items:center; gap:4px;">
+        <button type="button" onclick="handleLogout()" title="Disconnettiti dalla piattaforma" style="flex-shrink:0; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#FB7185; border-radius:6px; padding:5px 8px; font-size:11px; cursor:pointer; font-weight:800; display:inline-flex; align-items:center; gap:4px;">
           <span>🚪</span>
           <span>Esci</span>
         </button>

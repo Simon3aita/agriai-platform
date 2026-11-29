@@ -75,12 +75,23 @@ function getCompanyProfileObj() {
   return companyProfile;
 }
 
+function updateSidebarCompanyName() {
+  const el = document.getElementById('sidebarCompanySubtitle');
+  if (!el) return;
+  const cp = (typeof getCompanyProfileObj === 'function') ? getCompanyProfileObj() : null;
+  const name = (cp && cp.ragioneSociale) ? cp.ragioneSociale : 'AgriAi Società Agricola S.r.l.';
+  el.textContent = name;
+  el.title = name;
+}
+window.updateSidebarCompanyName = updateSidebarCompanyName;
+
 function saveCompanyProfileToStorage() {
   if (!companyProfile) return;
   try {
     localStorage.setItem('agriagent_company_profile_v1', JSON.stringify(companyProfile));
   } catch (e) {}
   markUnsavedChanges();
+  updateSidebarCompanyName();
 }
 
 function switchAziendaSubTab(tab) {

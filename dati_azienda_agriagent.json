@@ -1,7 +1,125 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-29T21:14:43+01:00",
+  "updatedAt": "2026-11-29T23:16:12+01:00",
   "refDate": "2026-11-25",
+  "companyProfile": {
+    "ragioneSociale": "Azienda Rossi",
+    "formaGiuridica": "Società Agricola a Responsabilità Limitata",
+    "partitaIva": "IT01482930771",
+    "codiceFiscale": "01482930771",
+    "codiceSdi": "M5UXCR1",
+    "pec": "amministrazione@pec.agriaisrl.it",
+    "indirizzo": "Strada Provinciale 12, km 4.5",
+    "cap": "75025",
+    "comune": "Policoro",
+    "provincia": "MT",
+    "telefono": "+39 0835 982144",
+    "email": "amministrazione@agriai.farm",
+    "ateco": "01.13.10 - Coltivazione di ortaggi in piena aria e in colture protette",
+    "regimeFiscale": "Regime Speciale Agricolo (Art. 34 DPR 633/72)",
+    "banca": "Banca Popolare Agricola • Filiale Policoro",
+    "iban": "IT60X0542811101000000123456",
+    "bicSwift": "BPOIT22MXXX",
+    "fatturazioneIngresso": {
+      "canaleRicezione": "SDI & PEC Integrata",
+      "pagamentoPredefinito": "Bonifico Bancario 30/60 gg d.f.f.m.",
+      "splitPayment": false,
+      "centroCostoAuto": true,
+      "fornitoriPrincipali": [
+        {
+          "id": "f1",
+          "nome": "Vivai Piantine d'Autore S.r.l.",
+          "categoria": "Piantine & Sementi",
+          "piva": "IT02345678901",
+          "sdi": "SUBM70N",
+          "pagamento": "Bonifico 30 gg",
+          "spesaAnnua": "€ 48.500",
+          "stato": "Attivo"
+        },
+        {
+          "id": "f2",
+          "nome": "AgroBio Nutrizione & Difesa S.p.A.",
+          "categoria": "Concimi & Fitofarmaci",
+          "piva": "IT03456789012",
+          "sdi": "M5UXCR1",
+          "pagamento": "Bonifico 60 gg f.m.",
+          "spesaAnnua": "€ 24.200",
+          "stato": "Attivo"
+        },
+        {
+          "id": "f3",
+          "nome": "Cartotecnica Ortofrutticola Lucana",
+          "categoria": "Imballaggi & Packaging",
+          "piva": "IT04567890123",
+          "sdi": "KRRH6B9",
+          "pagamento": "Ri.Ba. 30 gg",
+          "spesaAnnua": "€ 31.800",
+          "stato": "Attivo"
+        },
+        {
+          "id": "f4",
+          "nome": "Consorzio Agrario Carburanti UMA",
+          "categoria": "Gasolio Agricolo UMA",
+          "piva": "IT05678901234",
+          "sdi": "M5UXCR1",
+          "pagamento": "RID / SDD 15 gg",
+          "spesaAnnua": "€ 18.600",
+          "stato": "Attivo"
+        }
+      ]
+    },
+    "fatturazioneUscita": {
+      "sezionale": "1/AGRI (Fatture Vendita Ortaggi Freschi)",
+      "formatoXml": "FatturaPA B2B XML (FPR12)",
+      "aliquotaPredefinita": "4% (Tab. A, Parte II, DPR 633/72 - Ortaggi Freschi)",
+      "normativaDeperibili": "Termini ex D.Lgs. 198/2021 (30 giorni merci deperibili)",
+      "terminiPagamentoDeperibili": "30 giorni data fattura (Obbligatorio per legge)",
+      "terminiNonDeperibili": "60 giorni fine mese",
+      "allegatoDdtObbligatorio": true,
+      "clientiPrincipali": [
+        {
+          "id": "c1",
+          "nome": "Conad Centro-Sud / PAC 2000A",
+          "canale": "GDO (Grande Distribuzione)",
+          "piva": "IT00892470542",
+          "sdi": "W7YVJK9",
+          "pagamento": "30 gg d.f. (Deperibili)",
+          "fatturatoAnnuo": "€ 184.000",
+          "ddtAllegato": true
+        },
+        {
+          "id": "c2",
+          "nome": "Coop Italia Distribuzione",
+          "canale": "GDO (Grande Distribuzione)",
+          "piva": "IT01234980371",
+          "sdi": "BA6ET11",
+          "pagamento": "30 gg d.f. (Deperibili)",
+          "fatturatoAnnuo": "€ 142.500",
+          "ddtAllegato": true
+        },
+        {
+          "id": "c3",
+          "nome": "OrtoMercato Milano Grossisti",
+          "canale": "Mercato Ortofrutticolo",
+          "piva": "IT02891340156",
+          "sdi": "0000000",
+          "pagamento": "Bonifico 15 gg",
+          "fatturatoAnnuo": "€ 95.800",
+          "ddtAllegato": false
+        },
+        {
+          "id": "c4",
+          "nome": "Conserve Italia Agroindustria",
+          "canale": "Industria Trasformazione",
+          "piva": "IT03387120378",
+          "sdi": "M5UXCR1",
+          "pagamento": "Bonifico 60 gg contratto filiera",
+          "fatturatoAnnuo": "€ 76.400",
+          "ddtAllegato": true
+        }
+      ]
+    }
+  },
   "farmFields": [
     {
       "id": "ff_1795627611746",
@@ -569,5 +687,31 @@
     "t1": "done",
     "t2": "transit",
     "t3": "prep"
+  },
+  "telegramBots": {
+    "botCampo": {
+      "name": "",
+      "token": "",
+      "chatId": "",
+      "active": false
+    },
+    "botMagazzino": {
+      "name": "",
+      "token": "",
+      "chatId": "",
+      "active": false
+    },
+    "botCommerciale": {
+      "name": "",
+      "token": "",
+      "chatId": "",
+      "active": false
+    },
+    "botTitolare": {
+      "name": "",
+      "token": "",
+      "chatId": "",
+      "active": false
+    }
   }
 }
