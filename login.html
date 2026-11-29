@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgriAi — Accesso Azienda Agricola</title>
+  <style>
+    :root {
+      --bg: #06140D;
+      --surface: #0E261B;
+      --surface-2: #143526;
+      --border: #1E4E38;
+      --green: #10B981;
+      --green-hover: #059669;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --red: #FB7185;
+      --red-bg: rgba(251, 113, 133, 0.15);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 420px;
+      padding: 36px 30px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .brand-icon {
+      font-size: 28px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .brand-text h1 {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .brand-text p {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .form-group {
+      margin-bottom: 18px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+    input {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus {
+      border-color: var(--green);
+    }
+    button.btn-login {
+      width: 100%;
+      background: var(--green);
+      color: #06140D;
+      font-weight: 700;
+      font-size: 15px;
+      border: none;
+      border-radius: 8px;
+      padding: 13px;
+      cursor: pointer;
+      margin-top: 10px;
+      transition: background 0.2s;
+    }
+    button.btn-login:hover {
+      background: var(--green-hover);
+    }
+    .alert-error {
+      display: none;
+      background: var(--red-bg);
+      border: 1px solid var(--red);
+      color: var(--red);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+    .footer-note {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="brand">
+      <div class="brand-icon">🌾</div>
+      <div class="brand-text">
+        <h1>AgriAi Enterprise</h1>
+        <p>Portale Gestione Raccolto & Magazzino</p>
+      </div>
+    </div>
+
+    <div id="errorAlert" class="alert-error"></div>
+
+    <form id="loginForm">
+      <div class="form-group">
+        <label for="username">Email o Nome Utente Azienda</label>
+        <input type="text" id="username" name="username" placeholder="es. rossi@agricola.it" required autofocus>
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="••••••••" required>
+      </div>
+      <button type="submit" class="btn-login" id="submitBtn">Accedi al Dashboard</button>
+    </form>
+
+    <div class="footer-note">
+      Sistema Protetto e Crittografato • Database Isolato
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('loginForm');
+    const alertBox = document.getElementById('errorAlert');
+    const submitBtn = document.getElementById('submitBtn');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alertBox.style.display = 'none';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Verifica in corso...';
+
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || 'Credenziali non valide');
+        }
+        // Login riuscito -> reindirizza alla dashboard
+        window.location.href = '/';
+      } catch (err) {
+        alertBox.textContent = err.message;
+        alertBox.style.display = 'block';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Accedi al Dashboard';
+      }
+    });
+  </script>
+</body>
+</html>

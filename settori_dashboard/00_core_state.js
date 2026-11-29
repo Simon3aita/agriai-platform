@@ -261,7 +261,7 @@ let calMonth = 10; // 0-indexed: 10 = Novembre
 let selectedCalDate = '2026-11-25';
 
 let hasExistingLocalEdits = false;
-const JSON_API_URL = 'http://127.0.0.1:8090/api/state';
+const JSON_API_URL = (window.location.protocol === 'file:') ? 'http://127.0.0.1:8090/api/state' : '/api/state';
 let jsonFileHandle = null;
 let serverSyncAvailable = false;
 let dismissedAlerts = [];

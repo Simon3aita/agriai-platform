@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgriAi — Master SuperAdmin</title>
+  <style>
+    :root {
+      --bg: #030a06;
+      --sidebar: #06140D;
+      --surface: #0E261B;
+      --surface-2: #143526;
+      --border: #1E4E38;
+      --green: #10B981;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --red: #FB7185;
+      --red-bg: rgba(251, 113, 133, 0.15);
+      --amber: #F59E0B;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 30px 20px; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 30px; }
+    .header h1 { font-size: 24px; color: var(--green); display: flex; align-items: center; gap: 10px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; margin-bottom: 30px; }
+    .card h2 { font-size: 18px; margin-bottom: 16px; color: var(--text); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input { width: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 14px; color: var(--text); outline: none; }
+    input:focus { border-color: var(--green); }
+    button.btn-primary { background: var(--green); color: #06140D; font-weight: 700; border: none; border-radius: 8px; padding: 11px 20px; cursor: pointer; }
+    button.btn-primary:hover { background: #059669; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 14px; }
+    th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; background: rgba(16, 185, 129, 0.15); color: var(--green); border: 1px solid var(--border); }
+    .auth-banner { background: var(--surface); border: 1px solid var(--amber); border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+    .msg-box { padding: 10px; border-radius: 8px; margin-bottom: 15px; font-size: 13px; display: none; }
+    .msg-success { background: rgba(16, 185, 129, 0.2); color: var(--green); border: 1px solid var(--green); }
+    .msg-error { background: var(--red-bg); color: var(--red); border: 1px solid var(--red); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🛡️ AgriAi — Master Control Panel</h1>
+      <div>
+        <a href="/" style="color: var(--muted); text-decoration: none; font-size: 14px; margin-right: 15px;">Vai alla Dashboard</a>
+        <button id="logoutBtn" style="background: transparent; border: 1px solid var(--border); color: var(--red); padding: 6px 12px; border-radius: 6px; cursor: pointer;">Disconnetti</button>
+      </div>
+    </div>
+
+    <!-- Sezione Inserimento Password Master se non ancora sbloccato -->
+    <div id="authSection" class="auth-banner" style="display: none;">
+      <h3 style="margin-bottom: 8px;">Inserisci la Password Master SuperAdmin</h3>
+      <p style="font-size: 13px; color: var(--muted); margin-bottom: 12px;">Questo pannello è riservato all'amministratore per la creazione e configurazione delle aziende.</p>
+      <div style="display: flex; gap: 10px; max-width: 400px;">
+        <input type="password" id="masterPassInput" placeholder="Password SuperAdmin">
+        <button id="authBtn" class="btn-primary">Accedi</button>
+      </div>
+    </div>
+
+    <div id="mainContent" style="display: block;">
+      <div id="toastMsg" class="msg-box"></div>
+
+      <!-- Card Creazione Nuova Azienda -->
+      <div class="card">
+        <h2>➕ Registra Nuova Azienda Agricola</h2>
+        <form id="createCompanyForm">
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Codice Identificativo Azienda (ID univoco, solo lettere minuscole e numeri)</label>
+              <input type="text" id="aziendaId" placeholder="es. rossi" required>
+            </div>
+            <div class="form-group">
+              <label>Ragione Sociale / Nome Azienda</label>
+              <input type="text" id="nomeAzienda" placeholder="es. Azienda Agricola Rossi F.lli" required>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Email o Username di Accesso Titolare</label>
+              <input type="text" id="emailTitolare" placeholder="es. titolare@rossi.it" required>
+            </div>
+            <div class="form-group">
+              <label>Password Iniziale Titolare</label>
+              <input type="password" id="passwordTitolare" placeholder="••••••••" required>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Token Bot Telegram Campo (Opzionale)</label>
+              <input type="text" id="botCampoToken" placeholder="123456789:ABCDEF...">
+            </div>
+            <div class="form-group">
+              <label>Token Bot Telegram Magazzino (Opzionale)</label>
+              <input type="text" id="botMagazzinoToken" placeholder="987654321:XYZ...">
+            </div>
+          </div>
+          <button type="submit" class="btn-primary" style="margin-top: 10px;">Crea Azienda e Inizializza Database Isolato</button>
+        </form>
+      </div>
+
+      <!-- Elenco Aziende Registrate -->
+      <div class="card">
+        <h2>🏢 Aziende Agricole Attive</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>ID Azienda</th>
+              <th>Ragione Sociale</th>
+              <th>Credenziali Login</th>
+              <th>Stato Database</th>
+              <th>Data Creazione</th>
+            </tr>
+          </thead>
+          <tbody id="aziendeTableBody">
+            <tr><td colspan="5" style="color: var(--muted); text-align: center;">Caricamento elenco aziende...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let masterToken = localStorage.getItem('agriai_master_token') || '';
+
+    const authSection = document.getElementById('authSection');
+    const mainContent = document.getElementById('mainContent');
+    const toastMsg = document.getElementById('toastMsg');
+    const tableBody = document.getElementById('aziendeTableBody');
+
+    function showToast(text, isError = false) {
+      toastMsg.textContent = text;
+      toastMsg.className = 'msg-box ' + (isError ? 'msg-error' : 'msg-success');
+      toastMsg.style.display = 'block';
+      setTimeout(() => { toastMsg.style.display = 'none'; }, 4000);
+    }
+
+    async function loadAziende() {
+      try {
+        const res = await fetch('/api/superadmin/aziende', {
+          headers: { 'X-Master-Key': masterToken }
+        });
+        if (res.status === 401) {
+          authSection.style.display = 'block';
+          mainContent.style.display = 'none';
+          return;
+        }
+        authSection.style.display = 'none';
+        mainContent.style.display = 'block';
+        const data = await res.json();
+        renderTable(data.aziende || []);
+      } catch (err) {
+        showToast('Errore nel caricamento aziende', true);
+      }
+    }
+
+    function renderTable(aziende) {
+      if (aziende.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="5" style="color: var(--muted); text-align: center;">Nessuna azienda registrata. Compila il modulo sopra per iniziare.</td></tr>';
+        return;
+      }
+      tableBody.innerHTML = aziende.map(a => `
+        <tr>
+          <td><strong style="color: var(--green);">${a.id}</strong></td>
+          <td>${a.nome}</td>
+          <td><code>${a.username}</code></td>
+          <td><span class="badge">Isolato • JSON/DB Attivo</span></td>
+          <td style="color: var(--muted); font-size: 13px;">${a.createdAt || 'Oggi'}</td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('authBtn').addEventListener('click', () => {
+      masterToken = document.getElementById('masterPassInput').value;
+      localStorage.setItem('agriai_master_token', masterToken);
+      loadAziende();
+    });
+
+    document.getElementById('createCompanyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        id: document.getElementById('aziendaId').value.trim().toLowerCase(),
+        nome: document.getElementById('nomeAzienda').value.trim(),
+        username: document.getElementById('emailTitolare').value.trim(),
+        password: document.getElementById('passwordTitolare').value,
+        botCampoToken: document.getElementById('botCampoToken').value.trim(),
+        botMagazzinoToken: document.getElementById('botMagazzinoToken').value.trim()
+      };
+
+      try {
+        const res = await fetch('/api/superadmin/crea-azienda', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Master-Key': masterToken
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Errore nella creazione');
+        showToast(`Azienda "${payload.nome}" creata con successo! Database isolato inizializzato.`);
+        document.getElementById('createCompanyForm').reset();
+        loadAziende();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      localStorage.removeItem('agriai_master_token');
+      await fetch('/api/logout', { method: 'POST' });
+      window.location.href = '/login';
+    });
+
+    loadAziende();
+  </script>
+</body>
+</html>

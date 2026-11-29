@@ -3,3 +3,6 @@ __pycache__/
 .DS_Store
 venv/
 .env
+aziende_data/
+aziende_registry.json
+*.tmp
