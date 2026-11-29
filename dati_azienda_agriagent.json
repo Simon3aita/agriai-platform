@@ -1,0 +1,573 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-11-29T21:14:43+01:00",
+  "refDate": "2026-11-25",
+  "farmFields": [
+    {
+      "id": "ff_1795627611746",
+      "name": "Campo 1",
+      "type": "Serra / Tunnel",
+      "widthM": 80,
+      "lengthM": 150,
+      "sqm": 12000,
+      "notes": "",
+      "harvestCycles": [
+        {
+          "id": "cy_ff_1795627611746_fagiolini",
+          "cropId": "fragole",
+          "startDate": "2027-03-20",
+          "harvestWeeks": 8,
+          "endDate": "2027-05-15",
+          "notes": ""
+        },
+        {
+          "id": "cy_ff_1795627611746_1795977476493",
+          "cropId": "fragole_industria",
+          "startDate": "2027-05-29",
+          "harvestWeeks": 6,
+          "endDate": "2027-07-10",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "ff_1795628321466",
+      "name": "Campo 2",
+      "type": "Pieno Campo",
+      "widthM": 100,
+      "lengthM": 200,
+      "sqm": 20000,
+      "notes": "",
+      "harvestCycles": [
+        {
+          "id": "cy_ff_1795628321466_1795977793932",
+          "cropId": "datterino",
+          "startDate": "2026-11-16",
+          "harvestWeeks": 40,
+          "endDate": "2027-08-23",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "ff_1795628345418",
+      "name": "Campo 3",
+      "type": "Serra / Tunnel",
+      "widthM": 80,
+      "lengthM": 100,
+      "sqm": 8000,
+      "notes": "",
+      "harvestCycles": [
+        {
+          "id": "cy_ff_1795628345418_1795977904592",
+          "cropId": "pomodoro_normale",
+          "startDate": "2027-05-10",
+          "harvestWeeks": 8,
+          "endDate": "2027-07-05",
+          "notes": ""
+        },
+        {
+          "id": "cy_ff_1795628345418_1795978082036",
+          "cropId": "pomodoro_industria",
+          "startDate": "2027-07-08",
+          "harvestWeeks": 3,
+          "endDate": "2027-07-29",
+          "notes": ""
+        },
+        {
+          "id": "cy_ff_1795628345418_1795978146587",
+          "cropId": "finocchi",
+          "startDate": "2027-10-20",
+          "harvestWeeks": 4,
+          "endDate": "2027-11-17",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "ff_1795628359962",
+      "name": "Campo 4",
+      "type": "Serra / Tunnel",
+      "widthM": 50,
+      "lengthM": 100,
+      "sqm": 5000,
+      "notes": "",
+      "harvestCycles": [
+        {
+          "id": "cy_ff_1795628359962_1795978108279",
+          "cropId": "fagiolini",
+          "startDate": "2027-04-20",
+          "harvestWeeks": 4,
+          "endDate": "2027-05-18",
+          "notes": ""
+        },
+        {
+          "id": "cy_ff_1795628359962_1795978248291",
+          "cropId": "peperoni",
+          "startDate": "2027-07-02",
+          "harvestWeeks": 4,
+          "endDate": "2027-07-30",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "ff_1795977677937",
+      "name": "Campo 5",
+      "type": "Pieno Campo",
+      "widthM": 40,
+      "lengthM": 750,
+      "sqm": 30000,
+      "notes": "",
+      "harvestCycles": [
+        {
+          "id": "cy_ff_1795977677937_1795978318785",
+          "cropId": "zucchine",
+          "startDate": "2027-07-02",
+          "harvestWeeks": 3,
+          "endDate": "2027-07-23",
+          "notes": ""
+        }
+      ]
+    }
+  ],
+  "harvests": [
+    {
+      "id": "fragole",
+      "name": "Fragole",
+      "icon": "🍓",
+      "color": "#FB7185",
+      "planting": {
+        "method": "piantina",
+        "bedType": "baule",
+        "rowCm": 120,
+        "plantCm": 30,
+        "rowsPerBed": 2,
+        "yieldVal": 0.7,
+        "plantDate": "2026-09-15",
+        "harvestWeeks": 8
+      },
+      "harvestContainer": "Cartone",
+      "harvestContainerWeight": 2,
+      "saleContainer": "Cartone",
+      "saleContainerWeight": 5,
+      "salePackage": "Vaschetta 500 g",
+      "salePackageWeight": 0.5,
+      "container": "Cartone",
+      "unitWeight": 2,
+      "salePack": "Vaschetta 500 g",
+      "priceKg": 4.5,
+      "startDate": "2026-11-05",
+      "endDate": "2026-12-31",
+      "fields": [
+        {
+          "fieldId": "ff_1795627611746",
+          "name": "Campo 1",
+          "type": "Serra / Tunnel",
+          "sqm": 12000,
+          "cycleId": "cy_ff_1795627611746_fagiolini",
+          "startDate": "2027-03-20",
+          "harvestWeeks": 8,
+          "endDate": "2027-05-15"
+        }
+      ],
+      "harvestWeeks": 8
+    },
+    {
+      "id": "fragole_industria",
+      "name": "Fragole per Industria",
+      "icon": "🍓",
+      "color": "#E11D48",
+      "planting": {
+        "method": "piantina",
+        "bedType": "baule",
+        "rowCm": 120,
+        "plantCm": 30,
+        "rowsPerBed": 2,
+        "yieldVal": 0.85,
+        "plantDate": "2026-09-15",
+        "harvestWeeks": 6
+      },
+      "harvestContainer": "Cassa",
+      "harvestContainerWeight": 5,
+      "saleContainer": "Cassone (Bins)",
+      "saleContainerWeight": 25,
+      "salePackage": "Sfuso conferimento industria",
+      "salePackageWeight": 25,
+      "container": "Cassa",
+      "unitWeight": 5,
+      "salePack": "Sfuso conferimento industria",
+      "priceKg": 1.2,
+      "startDate": "2026-11-05",
+      "endDate": "2026-12-17",
+      "harvestWeeks": 6,
+      "fields": [
+        {
+          "fieldId": "ff_1795627611746",
+          "name": "Campo 1",
+          "type": "Serra / Tunnel",
+          "sqm": 12000,
+          "cycleId": "cy_ff_1795627611746_1795977476493",
+          "startDate": "2027-05-29",
+          "harvestWeeks": 6,
+          "endDate": "2027-07-10"
+        }
+      ]
+    },
+    {
+      "id": "datterino",
+      "name": "Pomodoro Datterino / Ciliegino",
+      "icon": "🍅",
+      "color": "#EF4444",
+      "planting": {
+        "method": "piantina",
+        "bedType": "baule",
+        "rowCm": 180,
+        "plantCm": 30,
+        "rowsPerBed": 2,
+        "yieldVal": 3.5,
+        "plantDate": "2026-08-20",
+        "harvestWeeks": 40
+      },
+      "harvestContainer": "Cassa",
+      "harvestContainerWeight": 5,
+      "saleContainer": "Cassetta / Cartone",
+      "saleContainerWeight": 5,
+      "salePackage": "Cestino 500 g",
+      "salePackageWeight": 0.5,
+      "container": "Cassa",
+      "unitWeight": 5,
+      "salePack": "Cestino 500 g",
+      "priceKg": 1.8,
+      "startDate": "2026-10-20",
+      "endDate": "2027-07-27",
+      "fields": [
+        {
+          "fieldId": "ff_1795628321466",
+          "name": "Campo 2",
+          "type": "Pieno Campo",
+          "sqm": 20000,
+          "cycleId": "cy_ff_1795628321466_1795977793932",
+          "startDate": "2026-11-16",
+          "harvestWeeks": 40,
+          "endDate": "2027-08-23"
+        }
+      ],
+      "harvestWeeks": 40
+    },
+    {
+      "id": "pomodoro_normale",
+      "name": "Pomodoro Normale / da Tavola",
+      "icon": "🍅",
+      "color": "#F97316",
+      "planting": {
+        "method": "piantina",
+        "bedType": "baule",
+        "rowCm": 180,
+        "plantCm": 30,
+        "rowsPerBed": 2,
+        "yieldVal": 4,
+        "plantDate": "2026-08-10",
+        "harvestWeeks": 8
+      },
+      "harvestContainer": "Cassa",
+      "harvestContainerWeight": 20,
+      "saleContainer": "Cassetta",
+      "saleContainerWeight": 10,
+      "salePackage": "Alveolo / Strato",
+      "salePackageWeight": 1,
+      "container": "Cassa",
+      "unitWeight": 20,
+      "salePack": "Alveolo / Strato",
+      "priceKg": 1.4,
+      "startDate": "2026-10-15",
+      "endDate": "2026-12-10",
+      "fields": [
+        {
+          "fieldId": "ff_1795628345418",
+          "name": "Campo 3",
+          "type": "Serra / Tunnel",
+          "sqm": 8000,
+          "cycleId": "cy_ff_1795628345418_1795977904592",
+          "startDate": "2027-05-10",
+          "harvestWeeks": 8,
+          "endDate": "2027-07-05"
+        }
+      ],
+      "harvestWeeks": 8
+    },
+    {
+      "id": "pomodoro_industria",
+      "name": "Pomodoro da Industria",
+      "icon": "🥫",
+      "color": "#DC2626",
+      "planting": {
+        "method": "piantina",
+        "bedType": "baule",
+        "rowCm": 180,
+        "plantCm": 30,
+        "rowsPerBed": 2,
+        "yieldVal": 2.8,
+        "plantDate": "2026-05-15",
+        "harvestWeeks": 3
+      },
+      "harvestContainer": "Cassone (Bins)",
+      "harvestContainerWeight": 35,
+      "saleContainer": "Cassone (Bins)",
+      "saleContainerWeight": 25,
+      "salePackage": "Sfuso conferimento",
+      "salePackageWeight": 25,
+      "container": "Cassone (Bins)",
+      "unitWeight": 35,
+      "salePack": "Sfuso conferimento",
+      "priceKg": 0.22,
+      "startDate": "2026-08-10",
+      "endDate": "2026-08-31",
+      "fields": [
+        {
+          "fieldId": "ff_1795628345418",
+          "name": "Campo 3",
+          "type": "Serra / Tunnel",
+          "sqm": 8000,
+          "cycleId": "cy_ff_1795628345418_1795978082036",
+          "startDate": "2027-07-08",
+          "harvestWeeks": 3,
+          "endDate": "2027-07-29"
+        }
+      ],
+      "harvestWeeks": 3
+    },
+    {
+      "id": "finocchi",
+      "name": "Finocchi",
+      "icon": "🥬",
+      "color": "#10B981",
+      "planting": {
+        "method": "piantina",
+        "bedType": "baule",
+        "rowCm": 100,
+        "plantCm": 25,
+        "rowsPerBed": 1,
+        "yieldVal": 0.9,
+        "plantDate": "2026-09-01",
+        "harvestWeeks": 4
+      },
+      "harvestContainer": "Cassone (Bins)",
+      "harvestContainerWeight": 35,
+      "saleContainer": "Cassetta",
+      "saleContainerWeight": 5,
+      "salePackage": "Bauletto / Sfuso",
+      "salePackageWeight": 1,
+      "container": "Cassone (Bins)",
+      "unitWeight": 35,
+      "salePack": "Bauletto / Sfuso",
+      "priceKg": 1.1,
+      "startDate": "2026-11-01",
+      "endDate": "2026-11-29",
+      "fields": [
+        {
+          "fieldId": "ff_1795628345418",
+          "name": "Campo 3",
+          "type": "Serra / Tunnel",
+          "sqm": 8000,
+          "cycleId": "cy_ff_1795628345418_1795978146587",
+          "startDate": "2027-10-20",
+          "harvestWeeks": 4,
+          "endDate": "2027-11-17"
+        }
+      ],
+      "harvestWeeks": 4
+    },
+    {
+      "id": "fagiolini",
+      "name": "Fagiolini",
+      "icon": "🌱",
+      "color": "#22C55E",
+      "planting": {
+        "method": "seme",
+        "bedType": "fila",
+        "rowCm": 50,
+        "plantCm": 10,
+        "rowsPerBed": 1,
+        "seedKg1000": 1.5,
+        "yieldVal": 1.4,
+        "plantDate": "2026-09-10",
+        "harvestWeeks": 4
+      },
+      "harvestContainer": "Cassa",
+      "harvestContainerWeight": 5,
+      "saleContainer": "Cartone",
+      "saleContainerWeight": 4,
+      "salePackage": "Vaschetta 500 g",
+      "salePackageWeight": 0.5,
+      "container": "Cassa",
+      "unitWeight": 5,
+      "salePack": "Vaschetta 500 g",
+      "priceKg": 2.8,
+      "startDate": "2026-11-10",
+      "endDate": "2026-12-08",
+      "fields": [
+        {
+          "fieldId": "ff_1795628359962",
+          "name": "Campo 4",
+          "type": "Serra / Tunnel",
+          "sqm": 5000,
+          "cycleId": "cy_ff_1795628359962_1795978108279",
+          "startDate": "2027-04-20",
+          "harvestWeeks": 4,
+          "endDate": "2027-05-18"
+        }
+      ],
+      "harvestWeeks": 4
+    },
+    {
+      "id": "piselli",
+      "name": "Piselli",
+      "icon": "🌱",
+      "color": "#38BDF8",
+      "planting": {
+        "method": "seme",
+        "bedType": "fila",
+        "rowCm": 45,
+        "plantCm": 8,
+        "rowsPerBed": 1,
+        "seedKg1000": 8,
+        "yieldVal": 1.1,
+        "plantDate": "2026-09-25",
+        "harvestWeeks": 5
+      },
+      "harvestContainer": "Cassa",
+      "harvestContainerWeight": 10,
+      "saleContainer": "Cassetta",
+      "saleContainerWeight": 5,
+      "salePackage": "Vaschetta / Busta 500 g",
+      "salePackageWeight": 0.5,
+      "container": "Cassa",
+      "unitWeight": 10,
+      "salePack": "Vaschetta / Busta 500 g",
+      "priceKg": 2.6,
+      "startDate": "2026-11-28",
+      "endDate": "2027-01-02",
+      "fields": [],
+      "harvestWeeks": 5
+    },
+    {
+      "id": "melanzane",
+      "name": "Melanzane",
+      "icon": "🍆",
+      "color": "#A78BFA",
+      "planting": {
+        "method": "piantina",
+        "bedType": "baule",
+        "rowCm": 120,
+        "plantCm": 50,
+        "rowsPerBed": 1,
+        "yieldVal": 5,
+        "plantDate": "2026-08-05",
+        "harvestWeeks": 6
+      },
+      "harvestContainer": "Cassa",
+      "harvestContainerWeight": 18,
+      "saleContainer": "Cassetta",
+      "saleContainerWeight": 10,
+      "salePackage": "Alveolo / Strato",
+      "salePackageWeight": 1,
+      "container": "Cassa",
+      "unitWeight": 18,
+      "salePack": "Alveolo / Strato",
+      "priceKg": 1.3,
+      "startDate": "2026-10-25",
+      "endDate": "2026-12-06",
+      "fields": [],
+      "harvestWeeks": 6
+    },
+    {
+      "id": "zucchine",
+      "name": "Zucchine",
+      "icon": "🥒",
+      "color": "#2DD4BF",
+      "planting": {
+        "method": "piantina",
+        "bedType": "baule",
+        "rowCm": 120,
+        "plantCm": 80,
+        "rowsPerBed": 1,
+        "yieldVal": 3.2,
+        "plantDate": "2026-09-05",
+        "harvestWeeks": 3
+      },
+      "harvestContainer": "Cassa",
+      "harvestContainerWeight": 10,
+      "saleContainer": "Cassetta",
+      "saleContainerWeight": 5,
+      "salePackage": "Vassoio filmato 1 kg",
+      "salePackageWeight": 1,
+      "container": "Cassa",
+      "unitWeight": 10,
+      "salePack": "Vassoio filmato 1 kg",
+      "priceKg": 1.5,
+      "startDate": "2026-11-02",
+      "endDate": "2026-11-23",
+      "fields": [
+        {
+          "fieldId": "ff_1795977677937",
+          "name": "Campo 5",
+          "type": "Pieno Campo",
+          "sqm": 30000,
+          "cycleId": "cy_ff_1795977677937_1795978318785",
+          "startDate": "2027-07-02",
+          "harvestWeeks": 3,
+          "endDate": "2027-07-23"
+        }
+      ],
+      "harvestWeeks": 3
+    },
+    {
+      "id": "peperoni",
+      "name": "Peperoni",
+      "icon": "🫑",
+      "color": "#F59E0B",
+      "planting": {
+        "method": "piantina",
+        "bedType": "baule",
+        "rowCm": 120,
+        "plantCm": 40,
+        "rowsPerBed": 1,
+        "yieldVal": 4.2,
+        "plantDate": "2026-08-12",
+        "harvestWeeks": 4
+      },
+      "harvestContainer": "Cassa",
+      "harvestContainerWeight": 20,
+      "saleContainer": "Cassetta",
+      "saleContainerWeight": 10,
+      "salePackage": "Tricolore Flowpack 1 kg",
+      "salePackageWeight": 1,
+      "container": "Cassa",
+      "unitWeight": 20,
+      "salePack": "Tricolore Flowpack 1 kg",
+      "priceKg": 1.4,
+      "startDate": "2026-10-28",
+      "endDate": "2026-11-25",
+      "fields": [
+        {
+          "fieldId": "ff_1795628359962",
+          "name": "Campo 4",
+          "type": "Serra / Tunnel",
+          "sqm": 5000,
+          "cycleId": "cy_ff_1795628359962_1795978248291",
+          "startDate": "2027-07-02",
+          "harvestWeeks": 4,
+          "endDate": "2027-07-30"
+        }
+      ],
+      "harvestWeeks": 4
+    }
+  ],
+  "dismissedAlerts": [],
+  "trucks": {
+    "t1": "done",
+    "t2": "transit",
+    "t3": "prep"
+  }
+}

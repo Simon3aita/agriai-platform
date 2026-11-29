@@ -1,0 +1,477 @@
+/**
+ * AgriAi — Dashboard Titolare
+ * Modulo: 01_campi_azienda.js
+ * Settore: 🗺️ Campi Azienda (sector-campi)
+ * Descrizione: Gestione dell'anagrafica campi aziendali, superfici in m² ed ettari,
+ *              modale di censimento nuovo campo, modale di modifica parametri e render tabella.
+ */
+
+// ========================================================
+// MODALE NUOVO CAMPO AZIENDALE
+// ========================================================
+function openNewFieldModal() {
+  const overlay = document.getElementById('newFieldModalOverlay');
+  if (!overlay) return;
+  overlay.classList.add('open');
+  onModalFieldTypeChange();
+  setTimeout(() => {
+    const nameEl = document.getElementById('newFieldName');
+    if (nameEl) nameEl.focus();
+  }, 60);
+}
+
+function closeNewFieldModal() {
+  const overlay = document.getElementById('newFieldModalOverlay');
+  if (overlay) overlay.classList.remove('open');
+}
+
+function onModalFieldTypeChange() {
+  const typeEl = document.getElementById('newFieldType');
+  if (!typeEl) return;
+  const type = typeEl.value;
+  const sqmInput = document.getElementById('newFieldSqm');
+  const widthInput = document.getElementById('newFieldWidth');
+  const lengthInput = document.getElementById('newFieldLength');
+  const badge = document.getElementById('newFieldTypeSpecBadge');
+  const wTip = document.getElementById('newFieldWidthTip');
+
+  let curSqm = Math.max(50, parseInt(sqmInput.value) || 3000);
+
+  if (type === 'Serra / Tunnel') {
+    badge.innerHTML = '🏠 Modulo Tunnel (Campate standard 8m)';
+    badge.style.color = '#93C5FD';
+    badge.style.background = 'rgba(59,130,246,0.18)';
+    wTip.textContent = 'Campate da 8m (es. 40m = 5 campate, 80m = 10 campate)';
+    let w = (curSqm >= 10000) ? 80 : (curSqm >= 4000 ? 40 : 24);
+    widthInput.value = w;
+    lengthInput.value = Math.max(1, Math.round(curSqm / w));
+  } else if (type === 'Irriguo') {
+    badge.innerHTML = '💧 Settore Irriguo (Manichette / Goccia)';
+    badge.style.color = '#7DD3FC';
+    badge.style.background = 'rgba(14,165,233,0.18)';
+    wTip.textContent = 'Larghezza settore con testata irrigua';
+    let w = (curSqm >= 10000) ? 80 : (curSqm >= 4000 ? 50 : 40);
+    widthInput.value = w;
+    lengthInput.value = Math.max(1, Math.round(curSqm / w));
+  } else if (type === 'Rete / Ombraio') {
+    badge.innerHTML = '⛺ Struttura Protetta con Rete (Ombraio)';
+    badge.style.color = '#FDE68A';
+    badge.style.background = 'rgba(245,158,11,0.18)';
+    wTip.textContent = 'Larghezza campata rete / struttura';
+    let w = (curSqm >= 6000) ? 60 : 30;
+    widthInput.value = w;
+    lengthInput.value = Math.max(1, Math.round(curSqm / w));
+  } else {
+    // Pieno Campo
+    badge.innerHTML = '🌤️ Appezzamento Aperto (Fronte × Profondità)';
+    badge.style.color = '#6EE7B7';
+    badge.style.background = 'rgba(16,185,129,0.18)';
+    wTip.textContent = 'Fronte appezzamento (m)';
+    let w = (curSqm >= 15000) ? 100 : (curSqm >= 5000 ? 50 : 40);
+    widthInput.value = w;
+    lengthInput.value = Math.max(1, Math.round(curSqm / w));
+  }
+  updateModalDimensionsCalc();
+}
+
+function onModalDimensionInput(which) {
+  const w = Math.max(1, parseFloat(document.getElementById('newFieldWidth').value) || 1);
+  const l = Math.max(1, parseFloat(document.getElementById('newFieldLength').value) || 1);
+  const sqm = Math.round(w * l);
+  document.getElementById('newFieldSqm').value = sqm;
+  updateModalHaPreview();
+  updateModalDimensionsCalc();
+}
+
+function onModalSqmInput() {
+  const sqm = Math.max(50, parseInt(document.getElementById('newFieldSqm').value) || 1000);
+  const w = Math.max(1, parseFloat(document.getElementById('newFieldWidth').value) || 50);
+  const l = Math.max(1, Math.round(sqm / w));
+  document.getElementById('newFieldLength').value = l;
+  updateModalHaPreview();
+  updateModalDimensionsCalc();
+}
+
+function updateModalHaPreview() {
+  const sqm = Math.max(0, parseFloat(document.getElementById('newFieldSqm').value) || 0);
+  const prev = document.getElementById('newFieldHaPreview');
+  if (prev) prev.textContent = `(${(sqm / 10000).toFixed(2).replace('.', ',')} ha)`;
+}
+
+function updateModalDimensionsCalc() {
+  const type = document.getElementById('newFieldType').value;
+  const w = Math.max(1, parseFloat(document.getElementById('newFieldWidth').value) || 1);
+  const l = Math.max(1, parseFloat(document.getElementById('newFieldLength').value) || 1);
+  const sqm = Math.round(w * l);
+  const lTip = document.getElementById('newFieldLengthTip');
+  if (!lTip) return;
+
+  if (type === 'Serra / Tunnel') {
+    const campate8m = Math.max(1, Math.round(w / 8));
+    lTip.innerHTML = `<strong>${w} m × ${l} m = ${sqm.toLocaleString('it-IT')} m²</strong> • ~${campate8m} campate (8m) × ${l}m`;
+  } else {
+    lTip.innerHTML = `<strong>${w} m × ${l} m = ${sqm.toLocaleString('it-IT')} m²</strong> (${(sqm / 10000).toFixed(2).replace('.', ',')} ha)`;
+  }
+}
+
+function addNewFarmField() {
+  const nameEl = document.getElementById('newFieldName');
+  const typeEl = document.getElementById('newFieldType');
+  const widthEl = document.getElementById('newFieldWidth');
+  const lengthEl = document.getElementById('newFieldLength');
+  const sqmEl = document.getElementById('newFieldSqm');
+  const notesEl = document.getElementById('newFieldNotes');
+
+  const name = (nameEl.value || '').trim();
+  if (!name) {
+    showToast('Inserisci il nome del nuovo campo aziendale (es. Campo 19 — Nord).');
+    nameEl.focus();
+    return;
+  }
+  const widthM = Math.max(1, parseFloat(widthEl.value) || 50);
+  const lengthM = Math.max(1, parseFloat(lengthEl.value) || 60);
+  const sqm = Math.max(50, parseInt(sqmEl.value) || Math.round(widthM * lengthM));
+  const id = 'ff_' + Date.now();
+
+  farmFields.push({
+    id,
+    name,
+    type: typeEl.value,
+    widthM,
+    lengthM,
+    sqm,
+    notes: (notesEl.value || '').trim()
+  });
+
+  nameEl.value = '';
+  notesEl.value = '';
+  closeNewFieldModal();
+  saveHarvests();
+  markUnsavedChanges();
+  renderAll();
+  showToast(`Campo "${name}" (${widthM}×${lengthM}m = ${sqm.toLocaleString('it-IT')} m²) aggiunto! Clicca "Salva Modifiche" per memorizzare.`);
+}
+
+// ========================================================
+// MODALE MODIFICA PARAMETRI CAMPO AZIENDALE
+// ========================================================
+function openEditFieldModal(fieldId) {
+  const ff = farmFields.find(x => x.id === fieldId);
+  if (!ff) return;
+  ensureFieldDimensions(ff);
+
+  document.getElementById('editFieldId').value = ff.id;
+  document.getElementById('editFieldName').value = ff.name;
+  document.getElementById('editFieldType').value = ff.type || 'Pieno Campo';
+  document.getElementById('editFieldWidth').value = ff.widthM;
+  document.getElementById('editFieldLength').value = ff.lengthM;
+  document.getElementById('editFieldSqm').value = ff.sqm;
+  document.getElementById('editFieldNotes').value = ff.notes || '';
+  document.getElementById('editFieldModalTitle').innerHTML = `✏️ Modifica Parametri: <strong>${ff.name}</strong>`;
+
+  updateEditModalDimensionsCalc();
+  updateEditModalHaPreview();
+
+  const overlay = document.getElementById('editFieldModalOverlay');
+  overlay.classList.add('open');
+  setTimeout(() => {
+    const nameEl = document.getElementById('editFieldName');
+    if (nameEl) nameEl.focus();
+  }, 60);
+}
+
+function closeEditFieldModal() {
+  const overlay = document.getElementById('editFieldModalOverlay');
+  if (overlay) overlay.classList.remove('open');
+}
+
+function onEditModalFieldTypeChange() {
+  const type = document.getElementById('editFieldType').value;
+  const sqmInput = document.getElementById('editFieldSqm');
+  const widthInput = document.getElementById('editFieldWidth');
+  const lengthInput = document.getElementById('editFieldLength');
+  const badge = document.getElementById('editFieldTypeSpecBadge');
+  const wTip = document.getElementById('editFieldWidthTip');
+
+  let curSqm = Math.max(50, parseInt(sqmInput.value) || 3000);
+
+  if (type === 'Serra / Tunnel') {
+    badge.innerHTML = '🏠 Modulo Tunnel (Campate standard 8m)';
+    badge.style.color = '#93C5FD';
+    badge.style.background = 'rgba(59,130,246,0.18)';
+    wTip.textContent = 'Campate da 8m (es. 40m = 5 campate, 80m = 10 campate)';
+    let w = (curSqm >= 10000) ? 80 : (curSqm >= 4000 ? 40 : 24);
+    widthInput.value = w;
+    lengthInput.value = Math.max(1, Math.round(curSqm / w));
+  } else if (type === 'Irriguo') {
+    badge.innerHTML = '💧 Settore Irriguo (Manichette / Goccia)';
+    badge.style.color = '#7DD3FC';
+    badge.style.background = 'rgba(14,165,233,0.18)';
+    wTip.textContent = 'Larghezza settore con testata irrigua';
+    let w = (curSqm >= 10000) ? 80 : (curSqm >= 4000 ? 50 : 40);
+    widthInput.value = w;
+    lengthInput.value = Math.max(1, Math.round(curSqm / w));
+  } else if (type === 'Rete / Ombraio') {
+    badge.innerHTML = '⛺ Struttura Protetta con Rete (Ombraio)';
+    badge.style.color = '#FDE68A';
+    badge.style.background = 'rgba(245,158,11,0.18)';
+    wTip.textContent = 'Larghezza campata rete / struttura';
+    let w = (curSqm >= 6000) ? 60 : 30;
+    widthInput.value = w;
+    lengthInput.value = Math.max(1, Math.round(curSqm / w));
+  } else {
+    badge.innerHTML = '🌤️ Appezzamento Aperto (Fronte × Profondità)';
+    badge.style.color = '#6EE7B7';
+    badge.style.background = 'rgba(16,185,129,0.18)';
+    wTip.textContent = 'Fronte appezzamento (m)';
+    let w = (curSqm >= 15000) ? 100 : (curSqm >= 5000 ? 50 : 40);
+    widthInput.value = w;
+    lengthInput.value = Math.max(1, Math.round(curSqm / w));
+  }
+  updateEditModalDimensionsCalc();
+  updateEditModalHaPreview();
+}
+
+function onEditModalDimensionInput(which) {
+  const w = Math.max(1, parseFloat(document.getElementById('editFieldWidth').value) || 1);
+  const l = Math.max(1, parseFloat(document.getElementById('editFieldLength').value) || 1);
+  const sqm = Math.round(w * l);
+  document.getElementById('editFieldSqm').value = sqm;
+  updateEditModalHaPreview();
+  updateEditModalDimensionsCalc();
+}
+
+function onEditModalSqmInput() {
+  const sqm = Math.max(50, parseInt(document.getElementById('editFieldSqm').value) || 1000);
+  const w = Math.max(1, parseFloat(document.getElementById('editFieldWidth').value) || 50);
+  const l = Math.max(1, Math.round(sqm / w));
+  document.getElementById('editFieldLength').value = l;
+  updateEditModalHaPreview();
+  updateEditModalDimensionsCalc();
+}
+
+function updateEditModalHaPreview() {
+  const sqm = Math.max(0, parseFloat(document.getElementById('editFieldSqm').value) || 0);
+  const prev = document.getElementById('editFieldHaPreview');
+  if (prev) prev.textContent = `(${(sqm / 10000).toFixed(2).replace('.', ',')} ha)`;
+}
+
+function updateEditModalDimensionsCalc() {
+  const type = document.getElementById('editFieldType').value;
+  const w = Math.max(1, parseFloat(document.getElementById('editFieldWidth').value) || 1);
+  const l = Math.max(1, parseFloat(document.getElementById('editFieldLength').value) || 1);
+  const sqm = Math.round(w * l);
+  const lTip = document.getElementById('editFieldLengthTip');
+  if (!lTip) return;
+
+  if (type === 'Serra / Tunnel') {
+    const campate8m = Math.max(1, Math.round(w / 8));
+    lTip.innerHTML = `<strong>${w} m × ${l} m = ${sqm.toLocaleString('it-IT')} m²</strong> • ~${campate8m} campate (8m) × ${l}m`;
+  } else {
+    lTip.innerHTML = `<strong>${w} m × ${l} m = ${sqm.toLocaleString('it-IT')} m²</strong> (${(sqm / 10000).toFixed(2).replace('.', ',')} ha)`;
+  }
+}
+
+function saveEditedFarmField() {
+  const fieldId = document.getElementById('editFieldId').value;
+  const ff = farmFields.find(x => x.id === fieldId);
+  if (!ff) return;
+
+  const name = (document.getElementById('editFieldName').value || '').trim();
+  if (!name) {
+    showToast('Inserisci il nome del campo.');
+    document.getElementById('editFieldName').focus();
+    return;
+  }
+  const type = document.getElementById('editFieldType').value;
+  const widthM = Math.max(1, parseFloat(document.getElementById('editFieldWidth').value) || 50);
+  const lengthM = Math.max(1, parseFloat(document.getElementById('editFieldLength').value) || 60);
+  const sqm = Math.max(50, parseInt(document.getElementById('editFieldSqm').value) || Math.round(widthM * lengthM));
+  const notes = (document.getElementById('editFieldNotes').value || '').trim();
+
+  ff.name = name;
+  ff.type = type;
+  ff.widthM = widthM;
+  ff.lengthM = lengthM;
+  ff.sqm = sqm;
+  ff.notes = notes;
+
+  // Sincronizza anche nei raccolti che usano questo campo
+  harvests.forEach(c => {
+    c.fields.forEach(f => {
+      if (f.fieldId === fieldId) {
+        f.name = name;
+        f.type = type;
+        f.sqm = sqm;
+      }
+    });
+  });
+
+  closeEditFieldModal();
+  syncAssignedFieldsWithRegistry();
+  saveHarvests();
+  markUnsavedChanges();
+  renderAll();
+  showToast(`Parametri del campo "${name}" aggiornati! Clicca "Salva Modifiche" per confermare.`);
+}
+
+// Gestione tasto Esc per chiusura rapida modali
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeNewFieldModal();
+    closeEditFieldModal();
+  }
+});
+
+function updateFarmField(fieldId, prop, val) {
+  const ff = farmFields.find(x => x.id === fieldId);
+  if (!ff) return;
+  ensureFieldDimensions(ff);
+
+  if (prop === 'sqm') {
+    ff.sqm = Math.max(50, parseInt(val) || 500);
+    ff.lengthM = Math.max(1, Math.round(ff.sqm / (ff.widthM || 50)));
+  } else if (prop === 'widthM') {
+    ff.widthM = Math.max(1, parseFloat(val) || 10);
+    ff.sqm = Math.round(ff.widthM * (ff.lengthM || 50));
+  } else if (prop === 'lengthM') {
+    ff.lengthM = Math.max(1, parseFloat(val) || 10);
+    ff.sqm = Math.round((ff.widthM || 50) * ff.lengthM);
+  } else if (prop === 'type') {
+    ff.type = val;
+    const s = ff.sqm;
+    if (val === 'Serra / Tunnel') {
+      ff.widthM = (s >= 10000) ? 80 : (s >= 4000 ? 40 : 24);
+      ff.lengthM = Math.max(1, Math.round(s / ff.widthM));
+    } else if (val === 'Irriguo') {
+      ff.widthM = (s >= 10000) ? 80 : (s >= 4000 ? 50 : 40);
+      ff.lengthM = Math.max(1, Math.round(s / ff.widthM));
+    } else if (val === 'Rete / Ombraio') {
+      ff.widthM = (s >= 6000) ? 60 : 30;
+      ff.lengthM = Math.max(1, Math.round(s / ff.widthM));
+    } else {
+      ff.widthM = (s >= 15000) ? 100 : (s >= 5000 ? 50 : 40);
+      ff.lengthM = Math.max(1, Math.round(s / ff.widthM));
+    }
+  } else if (prop === 'name') {
+    if (!val.trim()) return;
+    ff.name = val.trim();
+  } else {
+    ff[prop] = val;
+  }
+  syncAssignedFieldsWithRegistry();
+  saveHarvests();
+  markUnsavedChanges();
+  renderAll();
+  showToast(`Campo "${ff.name}" aggiornato. Clicca "Salva Modifiche" per memorizzare.`);
+}
+
+function deleteFarmField(fieldId) {
+  const idx = farmFields.findIndex(x => x.id === fieldId);
+  if (idx === -1) return;
+  const removed = farmFields.splice(idx, 1)[0];
+  // Rimuove eventuali assegnazioni di questo campo nei prodotti
+  harvests.forEach(c => {
+    c.fields = c.fields.filter(f => f.fieldId !== fieldId);
+  });
+  saveHarvests();
+  markUnsavedChanges();
+  renderAll();
+  showToast(`Campo "${removed.name}" rimosso. Clicca "Salva Modifiche" per memorizzare.`);
+}
+
+// ========================================================
+// RENDERING TABELLA CAMPI AZIENDALI
+// ========================================================
+function renderFarmFieldsSection() {
+  const navBadge = document.getElementById('navBadgeFarmFields');
+  if (navBadge) navBadge.textContent = `${farmFields.length} campi`;
+
+  // Mappa quali prodotti usano ciascun campo aziendale per i calcoli KPI
+  const usageMap = new Map();
+  harvests.forEach(c => {
+    c.fields.forEach(f => {
+      if (f.fieldId) {
+        if (!usageMap.has(f.fieldId)) usageMap.set(f.fieldId, []);
+        usageMap.get(f.fieldId).push(`${c.icon} ${c.name}`);
+      }
+    });
+  });
+
+  let totalSqm = 0;
+  let usedCount = 0;
+  let usedSqm = 0;
+
+  farmFields.forEach(ff => {
+    ensureFieldDimensions(ff);
+    const s = Number(ff.sqm) || 0;
+    totalSqm += s;
+    if (usageMap.has(ff.id)) {
+      usedCount++;
+      usedSqm += s;
+    }
+  });
+
+  const freeCount = farmFields.length - usedCount;
+  const freeSqm = Math.max(0, totalSqm - usedSqm);
+
+  const kCount = document.getElementById('kpiFarmFieldsCount');
+  if (kCount) kCount.textContent = farmFields.length;
+  const kTotSqm = document.getElementById('kpiFarmTotalSqm');
+  if (kTotSqm) kTotSqm.textContent = `${totalSqm.toLocaleString('it-IT')} m²`;
+  const kTotHa = document.getElementById('kpiFarmTotalHa');
+  if (kTotHa) kTotHa.textContent = `${(totalSqm / 10000).toFixed(2).replace('.', ',')} ettari complessivi`;
+
+  const tbody = document.getElementById('farmFieldsTableBody');
+  if (!tbody) return;
+
+  tbody.innerHTML = farmFields.map((ff, i) => {
+    ensureFieldDimensions(ff);
+    const safeName = String(ff.name).replace(/"/g, '&quot;');
+    const safeNotes = String(ff.notes || '').replace(/"/g, '&quot;');
+
+    let typeHelper = '';
+    let typeColor = 'var(--teal)';
+    let typeBadgeHtml = '';
+    if (ff.type === 'Serra / Tunnel') {
+      const campate8m = Math.max(1, Math.round(ff.widthM / 8));
+      typeHelper = `🏠 ~${campate8m} campate (8m) × ${ff.lengthM}m`;
+      typeColor = '#60A5FA';
+      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:6px; font-size:12px; font-weight:700; background:rgba(96,165,250,0.14); color:#93c5fd; border:1px solid rgba(96,165,250,0.3);">🏠 Serra / Tunnel</span>`;
+    } else if (ff.type === 'Irriguo') {
+      typeHelper = `💧 Settore ${ff.widthM}m × ${ff.lengthM}m`;
+      typeColor = '#38BDF8';
+      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:6px; font-size:12px; font-weight:700; background:rgba(56,189,248,0.14); color:#7dd3fc; border:1px solid rgba(56,189,248,0.3);">💧 Irriguo</span>`;
+    } else if (ff.type === 'Rete / Ombraio') {
+      typeHelper = `⛺ Ombraio ${ff.widthM}m × ${ff.lengthM}m`;
+      typeColor = '#FBBF24';
+      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:6px; font-size:12px; font-weight:700; background:rgba(251,191,36,0.14); color:#fcd34d; border:1px solid rgba(251,191,36,0.3);">⛺ Rete / Ombraio</span>`;
+    } else {
+      typeHelper = `🌤️ Appezz. ${ff.widthM}m × ${ff.lengthM}m`;
+      typeColor = '#34D399';
+      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:6px; font-size:12px; font-weight:700; background:rgba(52,211,153,0.14); color:#6ee7b7; border:1px solid rgba(52,211,153,0.3);">🌤️ Pieno Campo</span>`;
+    }
+
+    return `
+      <tr>
+        <td style="color:var(--muted); font-weight:700; font-size:12.5px;">#${i + 1}</td>
+        <td>
+          <div style="font-weight:700; color:white; font-size:13.5px; letter-spacing:-0.2px;">${safeName}</div>
+        </td>
+        <td>${typeBadgeHtml}</td>
+        <td>
+          <span style="font-weight:800; color:var(--teal); font-size:13.5px; background:rgba(20,184,166,0.12); padding:3px 9px; border-radius:6px; border:1px solid rgba(20,184,166,0.25); display:inline-block;">${ff.sqm.toLocaleString('it-IT')} m²</span>
+        </td>
+        <td>
+          <span style="color:${safeNotes ? '#CBD5E1' : 'var(--muted)'}; font-size:12.5px;">${safeNotes || '<em style="opacity:0.35;">—</em>'}</span>
+        </td>
+        <td>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button class="btn-edit-field" onclick="openEditFieldModal('${ff.id}')" title="Modifica parametri di ${safeName}">✏️</button>
+            <button class="btn-remove-field" onclick="deleteFarmField('${ff.id}')" title="Elimina campo dall'azienda">✕</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
