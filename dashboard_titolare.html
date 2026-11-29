@@ -358,12 +358,19 @@
     }
 
     /* Setup Azienda Hub View (I 4 Bottoni Dedicati - Layout 2 in alto e 2 in basso) */
+    #setupPageHeader {
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+    }
+    #setupPageHeader h2 {
+      font-size: 22px;
+    }
     .setup-hub-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 20px;
-      margin-top: 15px;
-      margin-bottom: 25px;
+      gap: 12px;
+      margin-top: 4px;
+      margin-bottom: 12px;
     }
     @media (max-width: 768px) {
       .setup-hub-grid {
@@ -377,77 +384,95 @@
       align-items: flex-start;
       background: linear-gradient(145deg, #0E261B 0%, #143526 100%);
       border: 1.5px solid rgba(255, 255, 255, 0.09);
-      border-radius: 18px;
-      padding: 24px 26px;
+      border-radius: 14px;
+      padding: 13px 18px;
       cursor: pointer;
       text-align: left;
       transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
       position: relative;
       overflow: hidden;
-      min-height: 170px;
+      min-height: 114px;
       width: 100%;
       box-sizing: border-box;
     }
     .setup-hub-card-btn:hover {
-      transform: translateY(-4px);
+      transform: translateY(-2px);
       border-color: rgba(52, 211, 153, 0.6);
       background: linear-gradient(145deg, #133324 0%, #1A4431 100%);
-      box-shadow: 0 16px 32px rgba(16, 185, 129, 0.2);
+      box-shadow: 0 10px 24px rgba(16, 185, 129, 0.2);
+    }
+    .setup-hub-card-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 13px;
+      width: 100%;
+    }
+    .setup-hub-content {
+      flex: 1;
+      min-width: 0;
     }
     .setup-hub-icon-wrap {
-      font-size: 34px;
-      margin-bottom: 12px;
+      font-size: 24px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 56px;
-      height: 56px;
-      border-radius: 14px;
+      width: 42px;
+      height: 42px;
+      min-width: 42px;
+      border-radius: 11px;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
       transition: transform 0.2s ease, background 0.2s ease;
     }
     .setup-hub-card-btn:hover .setup-hub-icon-wrap {
-      transform: scale(1.06);
+      transform: scale(1.05);
       background: rgba(16, 185, 129, 0.15);
       border-color: rgba(52, 211, 153, 0.4);
     }
     .setup-hub-title {
-      font-size: 19px;
-      font-weight: 800;
+      font-size: 16px;
+      font-weight: 750;
       color: #FFFFFF;
-      margin-bottom: 6px;
+      margin-bottom: 2px;
+      line-height: 1.25;
+    }
+    .setup-hub-desc {
+      font-size: 11.5px;
+      color: #94A3B8;
+      line-height: 1.35;
+      margin-top: 2px;
     }
     .setup-hub-footer {
       width: 100%;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-top: 16px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      margin-top: 16px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      margin-top: 9px;
     }
     .setup-hub-badge {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 12px;
+      padding: 3px 8px;
+      border-radius: 7px;
       background: rgba(16, 185, 129, 0.15);
       color: #34D399;
       border: 1px solid rgba(16, 185, 129, 0.3);
     }
     .setup-hub-action {
-      font-size: 13px;
-      font-weight: 800;
+      font-size: 12px;
+      font-weight: 750;
       color: #34D399;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       transition: transform 0.2s ease, color 0.2s ease;
     }
     .setup-hub-card-btn:hover .setup-hub-action {
-      transform: translateX(4px);
+      transform: translateX(3px);
       color: #6EE7B7;
     }
 
@@ -1042,10 +1067,12 @@
         <div class="setup-hub-grid">
           <!-- Scheda 1: Ragione Sociale -->
           <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('azienda_fatturazione')">
-            <div class="setup-hub-icon-wrap">🏢</div>
-            <div class="setup-hub-content">
-              <div class="setup-hub-title">Ragione Sociale</div>
-              <div class="setup-hub-desc" style="font-size:12.5px; color:#94A3B8; margin-top:6px; line-height:1.4;">Anagrafica societaria, dati fiscali SDI/PEC, sede legale e coordinate bancarie.</div>
+            <div class="setup-hub-card-header">
+              <div class="setup-hub-icon-wrap">🏢</div>
+              <div class="setup-hub-content">
+                <div class="setup-hub-title">Ragione Sociale</div>
+                <div class="setup-hub-desc">Anagrafica societaria, dati fiscali SDI/PEC, sede legale e coordinate bancarie.</div>
+              </div>
             </div>
             <div class="setup-hub-footer">
               <span class="setup-hub-badge" id="setupBadge_azienda" style="background:rgba(16,185,129,0.18); color:#34D399; font-weight:800;">Dati Fiscali &amp; Sede</span>
@@ -1055,10 +1082,12 @@
 
           <!-- Scheda 2: Campi Azienda -->
           <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('campi')">
-            <div class="setup-hub-icon-wrap">🗺️</div>
-            <div class="setup-hub-content">
-              <div class="setup-hub-title">Campi Azienda</div>
-              <div class="setup-hub-desc" style="font-size:12.5px; color:#94A3B8; margin-top:6px; line-height:1.4;">Anagrafica appezzamenti, serre, tunnel e superfici (m² / ettari).</div>
+            <div class="setup-hub-card-header">
+              <div class="setup-hub-icon-wrap">🗺️</div>
+              <div class="setup-hub-content">
+                <div class="setup-hub-title">Campi Azienda</div>
+                <div class="setup-hub-desc">Anagrafica appezzamenti, serre, tunnel e superfici (m² / ettari).</div>
+              </div>
             </div>
             <div class="setup-hub-footer">
               <span class="setup-hub-badge" id="setupBadge_campi">5 campi</span>
@@ -1068,10 +1097,12 @@
 
           <!-- Scheda 3: Schede Parametri Raccolta -->
           <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('piantumazione')">
-            <div class="setup-hub-icon-wrap">🌾</div>
-            <div class="setup-hub-content">
-              <div class="setup-hub-title">Schede Parametri Raccolta</div>
-              <div class="setup-hub-desc" style="font-size:12.5px; color:#94A3B8; margin-top:6px; line-height:1.4;">Sesto d'impianto, rese per pianta/m², cicli e imballaggi di raccolta.</div>
+            <div class="setup-hub-card-header">
+              <div class="setup-hub-icon-wrap">🌾</div>
+              <div class="setup-hub-content">
+                <div class="setup-hub-title">Schede Parametri Raccolta</div>
+                <div class="setup-hub-desc">Sesto d'impianto, rese per pianta/m², cicli e imballaggi di raccolta.</div>
+              </div>
             </div>
             <div class="setup-hub-footer">
               <span class="setup-hub-badge" id="setupBadge_piantumazione">11 schede</span>
@@ -1081,10 +1112,12 @@
 
           <!-- Scheda 4: Pianificazione per Campo -->
           <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('raccolti')">
-            <div class="setup-hub-icon-wrap">📅</div>
-            <div class="setup-hub-content">
-              <div class="setup-hub-title">Pianificazione per Campo</div>
-              <div class="setup-hub-desc" style="font-size:12.5px; color:#94A3B8; margin-top:6px; line-height:1.4;">Rotazioni colturali, cicli annui, fabbisogno sementi e calendario.</div>
+            <div class="setup-hub-card-header">
+              <div class="setup-hub-icon-wrap">📅</div>
+              <div class="setup-hub-content">
+                <div class="setup-hub-title">Pianificazione per Campo</div>
+                <div class="setup-hub-desc">Rotazioni colturali, cicli annui, fabbisogno sementi e calendario.</div>
+              </div>
             </div>
             <div class="setup-hub-footer">
               <span class="setup-hub-badge" id="setupBadge_raccolti">9 raccolti</span>
@@ -1093,23 +1126,23 @@
           </button>
 
           <!-- Scheda 5 in Basso: Configurazione Bot Telegram (4 Ruoli) -->
-          <button type="button" class="setup-hub-card-btn setup-hub-card-telegram" onclick="openSetupDedicated('telegram')" style="grid-column: 1 / -1; min-height: auto; padding: 22px 26px; background: linear-gradient(135deg, rgba(14,38,27,0.95) 0%, rgba(10,36,56,0.92) 100%); border: 1.5px solid rgba(56, 189, 248, 0.4); box-shadow: 0 10px 28px rgba(0,0,0,0.45);">
-            <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; flex-wrap: wrap; gap: 16px;">
-              <div style="display: flex; align-items: center; gap: 18px;">
-                <div class="setup-hub-icon-wrap" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); font-size: 32px; margin-bottom: 0; min-width: 56px;">🤖</div>
+          <button type="button" class="setup-hub-card-btn setup-hub-card-telegram" onclick="openSetupDedicated('telegram')" style="grid-column: 1 / -1; min-height: auto; padding: 12px 18px; background: linear-gradient(135deg, rgba(14,38,27,0.95) 0%, rgba(10,36,56,0.92) 100%); border: 1.5px solid rgba(56, 189, 248, 0.4); box-shadow: 0 6px 20px rgba(0,0,0,0.35);">
+            <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; flex-wrap: wrap; gap: 12px;">
+              <div style="display: flex; align-items: center; gap: 13px;">
+                <div class="setup-hub-icon-wrap" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); font-size: 22px; width: 42px; height: 42px; min-width: 42px; border-radius: 11px;">🤖</div>
                 <div class="setup-hub-content">
-                  <div class="setup-hub-title" style="color: #38BDF8; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px;">
+                  <div class="setup-hub-title" style="color: #38BDF8; font-size: 15.5px; font-weight: 750; display: flex; align-items: center; gap: 8px;">
                     Configurazione Bot Telegram
-                    <span style="font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: rgba(56,189,248,0.2); color: #38BDF8; border: 1px solid rgba(56,189,248,0.3);">4 Bot per Ruolo</span>
+                    <span style="font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(56,189,248,0.2); color: #38BDF8; border: 1px solid rgba(56,189,248,0.3);">4 Bot per Ruolo</span>
                   </div>
-                  <div class="setup-hub-desc" style="font-size: 12.5px; color: #94A3B8; margin-top: 4px; line-height: 1.4;">
+                  <div class="setup-hub-desc" style="font-size: 11.5px; color: #94A3B8; margin-top: 2px; line-height: 1.3;">
                     Collega i 4 Bot dedicati dell'azienda: 🌾 Caposquadra nei Campi, 📦 Magazzino &amp; Celle Frigorifere, 💼 Reparto Commerciale e 👑 Titolare Direzione.
                   </div>
                 </div>
               </div>
-              <div class="setup-hub-footer" style="margin-top: 0; display: flex; align-items: center; gap: 14px;">
-                <span class="setup-hub-badge" id="setupBadge_telegram" style="background: rgba(56, 189, 248, 0.18); color: #38BDF8; font-weight: 800;">4 Bot Multi-Ruolo</span>
-                <span class="setup-hub-action" style="color: #38BDF8; font-weight: 700;">Configura Bot ➔</span>
+              <div class="setup-hub-footer" style="margin-top: 0; padding-top: 0; border-top: none; display: flex; align-items: center; gap: 12px; width: auto;">
+                <span class="setup-hub-badge" id="setupBadge_telegram" style="background: rgba(56, 189, 248, 0.18); color: #38BDF8; font-weight: 800; font-size: 11px;">4 Bot Multi-Ruolo</span>
+                <span class="setup-hub-action" style="color: #38BDF8; font-weight: 700; font-size: 11.5px;">Configura Bot ➔</span>
               </div>
             </div>
           </button>
