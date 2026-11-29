@@ -1003,8 +1003,8 @@
       <div class="nav-label">Gestione Direzionale</div>
       <nav class="sector-nav">
         <button class="sector-btn" data-sector="simulatore-campo" onclick="openSector('simulatore-campo', this)">
-          <span class="left"><span>📲</span><span>Raccolta Campo (Telegram)</span></span>
-          <span class="dot-badge" id="navBadgeSimulatore" style="background:rgba(14,165,233,0.18); color:#38BDF8; font-weight:800;">LIVE BOT</span>
+          <span class="left"><span>🌾</span><span>Raccolta nei Campi</span></span>
+          <span class="dot-badge" id="navBadgeSimulatore" style="background:rgba(14,165,233,0.18); color:#38BDF8; font-weight:800;">LIVE</span>
         </button>
         <button class="sector-btn" data-sector="magazzino" onclick="openSector('magazzino', this)">
           <span class="left"><span>📦</span><span>Magazzino</span></span>
@@ -1233,18 +1233,18 @@
     </section>
 
     <!-- ========================================================
-         SETTORE 1B: SIMULATORE RACCOLTA IN CAMPO & BOT TELEGRAM
+         SETTORE 1B: RACCOLTA NEI CAMPI AZIENDALI
          ======================================================== -->
     <section class="sector-page" id="sector-simulatore-campo">
       <div class="page-header">
         <div>
-          <h2>📲 Simulatore Raccolta in Campo &amp; Bot Telegram</h2>
-          <p>Simula l'invio dei carichi raccolti direttamente dal campo da parte degli operai tramite messaggi o note vocali al Bot Telegram, con calcolo automatico dei colli, kg e stoccaggio in magazzino.</p>
+          <h2>Raccolta nei Campi Aziendali</h2>
         </div>
-        <div class="header-controls">
-          <button class="btn-save-main" onclick="manualSaveState()">💾 Salva Modifiche</button>
-          <button class="action-btn blue" onclick="openSectorById('campi')">🗺️ Campi Azienda</button>
-          <button class="action-btn green" onclick="openSectorById('raccolti')">🗺️ Pianificazione Campi</button>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button type="button" onclick="handleLogout()" title="Disconnettiti dalla piattaforma" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#FB7185; border-radius:8px; padding:7px 14px; font-size:12.5px; cursor:pointer; font-weight:800; display:inline-flex; align-items:center; gap:6px;">
+            <span>🚪</span>
+            <span>Esci / Logout</span>
+          </button>
         </div>
       </div>
 
