@@ -22,9 +22,13 @@ def get_genai_client():
         return None
 
 def build_system_prompt(role: str, company_context: Dict[str, Any]) -> str:
+    crops_map = {h.get("id"): h.get("name", h.get("id")) for h in company_context.get("harvests", [])}
     campi_info = []
     for f in company_context.get("farmFields", []):
-        campi_info.append(f"- {f.get('name', 'Campo')}: {f.get('type', '')} ({f.get('sqm', 0)} m²)")
+        cycles = f.get("harvestCycles", [])
+        current_crop_names = [crops_map.get(c.get("cropId"), c.get("cropId")) for c in cycles if c.get("cropId")]
+        crop_desc = f" [Coltura presente: {', '.join(current_crop_names)}]" if current_crop_names else ""
+        campi_info.append(f"- {f.get('name', 'Campo')}: {f.get('type', '')} ({f.get('sqm', 0)} m²){crop_desc}")
     
     colture_info = []
     for h in company_context.get("harvests", []):
@@ -181,7 +185,7 @@ async def process_user_input(
     else:
         return {"error": "Nessun contenuto fornito"}
 
-    candidate_models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+    candidate_models = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash"]
     last_err = None
 
     for m in candidate_models:
