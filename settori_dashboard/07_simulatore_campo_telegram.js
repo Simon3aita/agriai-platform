@@ -215,48 +215,6 @@ function renderFieldSimulatorSection() {
 
   // Costruzione HTML moderna, pulita e reattiva
   let html = `
-    <!-- BANNER MONITOR TELEGRAM REALE & STATO RICEZIONE LIVE -->
-    <div style="background:linear-gradient(135deg, rgba(8,28,18,0.95) 0%, rgba(10,34,48,0.92) 100%); border:1.5px solid rgba(56,189,248,0.35); border-radius:14px; padding:12px 18px; margin-bottom:14px; box-shadow:0 6px 20px rgba(0,0,0,0.35); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-      
-      <!-- Lato Sinistro: Data Reale e Connessione Bot -->
-      <div style="display:flex; align-items:center; gap:14px;">
-        <div style="width:42px; height:42px; border-radius:10px; background:rgba(56,189,248,0.18); border:1px solid rgba(56,189,248,0.4); display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0;">
-          🤖
-        </div>
-        <div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span style="font-size:15px; font-weight:800; color:#FFFFFF;">Bot Telegram Campo:</span>
-            <span style="font-size:13.5px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.3); padding:2px 8px; border-radius:6px;">@${botCfg.name}</span>
-            <span style="display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:800; color:#4ADE80; background:rgba(34,197,94,0.18); border:1px solid rgba(34,197,94,0.3); padding:2px 8px; border-radius:12px;">
-              <span style="width:6px; height:6px; border-radius:50%; background:#22C55E; display:inline-block; box-shadow:0 0 6px #22C55E;"></span>
-              LIVE WEBHOOK ATTIVO
-            </span>
-          </div>
-          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">
-            📅 Oggi: <strong style="color:#CBD5E1;">${formatItalianLongDate(todayStr)}</strong> • Ricezione automatica vocale &amp; testo con elaborazione AI multilingua
-          </div>
-        </div>
-      </div>
-
-      <!-- Lato Destro: Azioni Rapide Operai e Sync -->
-      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <a href="https://t.me/${botCfg.name}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg, #0284C7, #0369A1); border:1px solid rgba(56,189,248,0.5); color:white; font-size:12px; font-weight:800; padding:7px 14px; border-radius:8px; text-decoration:none; box-shadow:0 3px 10px rgba(2,132,199,0.3); transition:all 0.2s ease;">
-          <span>💬</span>
-          <span>Apri @${botCfg.name} su Telegram</span>
-          <span>➔</span>
-        </a>
-
-        <button type="button" onclick="manualSyncRealtimeTelegram()" class="action-btn" style="font-size:12px; font-weight:700; padding:6px 12px; display:inline-flex; align-items:center; gap:6px; border-radius:8px;" title="Controlla subito nuovi messaggi dal server">
-          <span>🔄</span>
-          <span id="syncBtnLabel">Sincronizza Ora</span>
-        </button>
-
-        <button type="button" onclick="openQuickManualHarvestModal()" class="action-btn teal" style="font-size:12px; font-weight:800; padding:6px 12px; border-radius:8px;" title="Registra un carico di emergenza o test senza smartphone">
-          <span>➕ Registra Carico</span>
-        </button>
-      </div>
-    </div>
-
     <!-- TABS SELEZIONE CAMPI AZIENDALI -->
     <div class="field-tabs-bar" style="margin-bottom:14px;">
       ${farmFields.map(ff => {
