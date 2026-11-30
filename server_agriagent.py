@@ -98,7 +98,29 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                         "active": tb.get("active", False)
                     },
                     "lottiRaccolto": state.get("lottiRaccolto", []),
-                    "telegramFeed": state.get("telegramFeed", [])
+                    "telegramFeed": state.get("telegramFeed", []),
+                    "capisquadra": state.get("capisquadra", [])
+                }
+                data = json.dumps(res, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+            except Exception as e:
+                err = json.dumps({"ok": False, "error": str(e)}).encode("utf-8")
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(err)
+            return
+
+        if route == "/api/capisquadra":
+            try:
+                state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
+                res = {
+                    "ok": True,
+                    "capisquadra": state.get("capisquadra", [])
                 }
                 data = json.dumps(res, ensure_ascii=False).encode("utf-8")
                 self.send_response(200)
@@ -206,6 +228,93 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                 state["telegramFeed"] = []
                 atomic_write_json(JSON_PATH, state)
                 resp = json.dumps({"ok": True, "message": "Registro carichi svuotato"}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+            except Exception as e:
+                err = json.dumps({"ok": False, "error": str(e)}).encode("utf-8")
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(err)
+            return
+
+        if route == "/api/capisquadra":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
+                if "capisquadra" not in state or not isinstance(state["capisquadra"], list):
+                    state["capisquadra"] = []
+                cs_id = body.get("id")
+                if not cs_id:
+                    cs_id = f"cs_{int(datetime.now().timestamp())}"
+                    body["id"] = cs_id
+                    state["capisquadra"].append(body)
+                else:
+                    found = False
+                    for idx, cs in enumerate(state["capisquadra"]):
+                        if cs.get("id") == cs_id:
+                            state["capisquadra"][idx] = {**cs, **body}
+                            found = True
+                            break
+                    if not found:
+                        state["capisquadra"].append(body)
+                atomic_write_json(JSON_PATH, state)
+                resp = json.dumps({"ok": True, "capisquadra": state["capisquadra"], "saved": body}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+            except Exception as e:
+                err = json.dumps({"ok": False, "error": str(e)}).encode("utf-8")
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(err)
+            return
+
+        if route == "/api/capisquadra/assegna":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
+                cs_id = body.get("caposquadraId")
+                nuovo_campo = body.get("campo", "Campo 1")
+                capisquadra = state.get("capisquadra", [])
+                updated = None
+                for cs in capisquadra:
+                    if cs.get("id") == cs_id:
+                        cs["campoAssegnato"] = nuovo_campo
+                        updated = cs
+                        break
+                atomic_write_json(JSON_PATH, state)
+                resp = json.dumps({"ok": True, "capisquadra": updated, "capisquadraList": capisquadra}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+            except Exception as e:
+                err = json.dumps({"ok": False, "error": str(e)}).encode("utf-8")
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(err)
+            return
+
+        if route == "/api/capisquadra/elimina":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
+                cs_id = body.get("caposquadraId")
+                state["capisquadra"] = [cs for cs in state.get("capisquadra", []) if cs.get("id") != cs_id]
+                atomic_write_json(JSON_PATH, state)
+                resp = json.dumps({"ok": True, "capisquadra": state["capisquadra"]}).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(resp)))

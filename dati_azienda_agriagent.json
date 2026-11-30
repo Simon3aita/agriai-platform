@@ -715,5 +715,27 @@
     }
   },
   "lottiRaccolto": [],
-  "telegramFeed": []
+  "telegramFeed": [],
+  "capisquadra": [
+    {
+      "id": "cs_1",
+      "nome": "Mario Rossi",
+      "ruolo": "Caposquadra Serre",
+      "telegramUsername": "mariorossi_agri",
+      "telegramChatId": "",
+      "campoAssegnato": "Campo 2",
+      "attivo": true,
+      "note": "Responsabile raccolta Fragole"
+    },
+    {
+      "id": "cs_2",
+      "nome": "Giuseppe Verdi",
+      "ruolo": "Caposquadra Pieno Campo",
+      "telegramUsername": "giuseppeverdi_agri",
+      "telegramChatId": "",
+      "campoAssegnato": "Campo 2",
+      "attivo": true,
+      "note": "Responsabile Pomodoro Datterino"
+    }
+  ]
 }

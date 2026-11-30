@@ -41,7 +41,20 @@ def build_system_prompt(role: str, company_context: Dict[str, Any], active_field
     company_name = company_context.get("companyProfile", {}).get("ragioneSociale", "Azienda Agricola")
 
     sel_hint = ""
-    if active_field_context and active_field_context.get("campo"):
+    if active_field_context and active_field_context.get("caposquadra"):
+        cs_nome = active_field_context.get("caposquadra")
+        f_pre = active_field_context.get("campo", "Campo 1")
+        c_pre = active_field_context.get("coltura", "")
+        sel_hint = f"""
+CONTESTO OPERATIVO CAPOSQUADRA ASSEGNATO OGGI:
+Questo messaggio proviene dal Caposquadra '{cs_nome}', che OGGI è assegnato alla raccolta nel '{f_pre}' (Coltura: '{c_pre}').
+REGOLA DI PRIORITÀ FONDAMENTALE:
+Salvo che il caposquadra non indichi chiaramente un campo differente nel suo messaggio (es: "Oggi siamo a Campo 3"), ASSEGNA AUTOMATICAMENTE questo carico a:
+- campo_nome: "{f_pre}"
+- coltura_nome: "{c_pre}"
+Nella risposta a lui indirizzata, ringrazialo per nome (es: "Ricevuto {cs_nome.split()[0]}!") e conferma chiaramente che il carico è registrato per {f_pre}.
+"""
+    elif active_field_context and active_field_context.get("campo"):
         f_pre = active_field_context.get("campo")
         c_pre = active_field_context.get("coltura", "")
         sel_hint = f"""

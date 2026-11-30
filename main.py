@@ -552,6 +552,36 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     if not sender_name.strip():
         sender_name = f"@{username}" if username else "Caposquadra Campo"
 
+    # --- MATCHING CAPOSQUADRA ASSEGNATO AL CAMPO OGGI ---
+    matched_cs = None
+    user_handle = username.strip().lstrip("@").lower() if username else ""
+    user_id_str = str(chat_id)
+    capisquadra = company_state.get("capisquadra", [])
+
+    for cs in capisquadra:
+        if not cs.get("attivo", True):
+            continue
+        cs_user = (cs.get("telegramUsername") or "").strip().lstrip("@").lower()
+        cs_chat = str(cs.get("telegramChatId") or "").strip()
+        cs_nome = (cs.get("nome") or "").strip().lower()
+
+        if user_handle and cs_user and user_handle == cs_user:
+            matched_cs = cs
+            break
+        if cs_chat and user_id_str == cs_chat:
+            matched_cs = cs
+            break
+        if cs_nome and (cs_nome in sender_name.lower() or sender_name.lower() in cs_nome):
+            matched_cs = cs
+            break
+
+    if matched_cs:
+        # Memorizza chat_id se non presente
+        if not matched_cs.get("telegramChatId") or matched_cs.get("telegramChatId") != user_id_str:
+            matched_cs["telegramChatId"] = user_id_str
+            save_company_state_file(azienda_id, company_state)
+        sender_name = f"{matched_cs.get('nome', sender_name)} (Caposquadra)"
+
     # Riconoscimento rapido campo da tag (@campo1) o testo esplicito (es: "campo 2", "nel campo 2")
     detected_field = None
     if text_content:
@@ -582,10 +612,24 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 await send_telegram_message(bot_token, chat_id, ack_msg, reply_markup=kb)
                 return {"ok": True}
 
-    # Recupera l'ultimo campo selezionato dall'operatore
-    active_field_ctx = OPERATOR_FIELD_SELECTIONS.get(str(chat_id))
-    if detected_field:
-        active_field_ctx = {"campo": detected_field}
+    # Se il caposquadra ha un campo assegnato per oggi e non è stato digitato un altro campo nel messaggio
+    if not detected_field and matched_cs and matched_cs.get("campoAssegnato"):
+        detected_field = matched_cs.get("campoAssegnato")
+        assigned_crop = get_crop_for_field(detected_field, company_state)
+        active_field_ctx = {
+            "campo": detected_field,
+            "coltura": assigned_crop,
+            "caposquadra": matched_cs.get("nome")
+        }
+    else:
+        active_field_ctx = OPERATOR_FIELD_SELECTIONS.get(str(chat_id))
+        if detected_field:
+            assigned_crop = get_crop_for_field(detected_field, company_state)
+            active_field_ctx = {
+                "campo": detected_field,
+                "coltura": assigned_crop,
+                "caposquadra": matched_cs.get("nome") if matched_cs else None
+            }
 
     # Invia a Gemini 3 Flash multilingua
     ai_result = await process_user_input(
@@ -771,8 +815,107 @@ async def get_live_raccolte(request: Request):
             "active": tb_campo.get("active", False)
         },
         "lottiRaccolto": lots_to_return,
-        "telegramFeed": feed_to_return
+        "telegramFeed": feed_to_return,
+        "capisquadra": state.get("capisquadra", [])
     })
+
+# --- ENDPOINT GESTIONE CAPISQUADRA TELEGRAM & ASSEGNAZIONE CAMPI ---
+
+@app.get("/api/capisquadra")
+async def get_capisquadra(request: Request):
+    user = get_current_company(request)
+    azienda_id = user["id"] if user else "rossi"
+    state_file, _ = get_company_paths(azienda_id)
+    state = {}
+    if os.path.exists(state_file):
+        with open(state_file, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    elif os.path.exists(TEMPLATE_STATE_PATH):
+        with open(TEMPLATE_STATE_PATH, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    return JSONResponse(content={"ok": True, "capisquadra": state.get("capisquadra", [])})
+
+@app.post("/api/capisquadra")
+async def save_caposquadra(request: Request):
+    user = get_current_company(request)
+    azienda_id = user["id"] if user else "rossi"
+    state_file, _ = get_company_paths(azienda_id)
+    state = {}
+    if os.path.exists(state_file):
+        with open(state_file, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    elif os.path.exists(TEMPLATE_STATE_PATH):
+        with open(TEMPLATE_STATE_PATH, "r", encoding="utf-8") as f:
+            state = json.load(f)
+            
+    body = await request.json()
+    if "capisquadra" not in state or not isinstance(state["capisquadra"], list):
+        state["capisquadra"] = []
+        
+    cs_id = body.get("id")
+    if not cs_id:
+        cs_id = f"cs_{int(datetime.now().timestamp())}"
+        body["id"] = cs_id
+        state["capisquadra"].append(body)
+    else:
+        found = False
+        for idx, cs in enumerate(state["capisquadra"]):
+            if cs.get("id") == cs_id:
+                state["capisquadra"][idx] = {**cs, **body}
+                found = True
+                break
+        if not found:
+            state["capisquadra"].append(body)
+            
+    save_company_state_file(azienda_id, state)
+    return JSONResponse(content={"ok": True, "capisquadra": state["capisquadra"], "saved": body})
+
+@app.post("/api/capisquadra/assegna")
+async def assegna_campo_caposquadra(request: Request):
+    user = get_current_company(request)
+    azienda_id = user["id"] if user else "rossi"
+    state_file, _ = get_company_paths(azienda_id)
+    state = {}
+    if os.path.exists(state_file):
+        with open(state_file, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    elif os.path.exists(TEMPLATE_STATE_PATH):
+        with open(TEMPLATE_STATE_PATH, "r", encoding="utf-8") as f:
+            state = json.load(f)
+            
+    body = await request.json()
+    cs_id = body.get("caposquadraId")
+    nuovo_campo = body.get("campo", "Campo 1")
+    
+    capisquadra = state.get("capisquadra", [])
+    updated = None
+    for cs in capisquadra:
+        if cs.get("id") == cs_id:
+            cs["campoAssegnato"] = nuovo_campo
+            updated = cs
+            break
+            
+    save_company_state_file(azienda_id, state)
+    return JSONResponse(content={"ok": True, "caposquadra": updated, "capisquadraList": capisquadra})
+
+@app.post("/api/capisquadra/elimina")
+async def elimina_caposquadra(request: Request):
+    user = get_current_company(request)
+    azienda_id = user["id"] if user else "rossi"
+    state_file, _ = get_company_paths(azienda_id)
+    state = {}
+    if os.path.exists(state_file):
+        with open(state_file, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    elif os.path.exists(TEMPLATE_STATE_PATH):
+        with open(TEMPLATE_STATE_PATH, "r", encoding="utf-8") as f:
+            state = json.load(f)
+            
+    body = await request.json()
+    cs_id = body.get("caposquadraId")
+    state["capisquadra"] = [cs for cs in state.get("capisquadra", []) if cs.get("id") != cs_id]
+    save_company_state_file(azienda_id, state)
+    return JSONResponse(content={"ok": True, "capisquadra": state["capisquadra"]})
 
 @app.post("/api/raccolte/registra-manuale")
 async def registra_carico_manuale(request: Request):

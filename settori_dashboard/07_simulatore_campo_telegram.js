@@ -90,6 +90,46 @@ function getBotCampoConfig() {
   };
 }
 
+// Inizializza o recupera la lista dei capisquadra aziendali
+function getCapisquadraList() {
+  if (Array.isArray(window.capisquadra) && window.capisquadra.length > 0) {
+    return window.capisquadra;
+  }
+  const saved = localStorage.getItem('agri_capisquadra');
+  if (saved !== null) {
+    try {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        window.capisquadra = parsed;
+        return window.capisquadra;
+      }
+    } catch (e) {}
+  }
+  window.capisquadra = [
+    {
+      id: "cs_1",
+      nome: "Mario Rossi",
+      ruolo: "Caposquadra Serre",
+      telegramUsername: "mariorossi_agri",
+      telegramChatId: "",
+      campoAssegnato: "Campo 1",
+      attivo: true,
+      note: "Responsabile raccolta giornaliera Fragole"
+    },
+    {
+      id: "cs_2",
+      nome: "Giuseppe Verdi",
+      ruolo: "Caposquadra Pieno Campo",
+      telegramUsername: "giuseppeverdi_agri",
+      telegramChatId: "",
+      campoAssegnato: "Campo 2",
+      attivo: true,
+      note: "Responsabile Pomodoro Datterino"
+    }
+  ];
+  return window.capisquadra;
+}
+
 // ========================================================
 // RENDERING PRINCIPALE MONITOR RACCOLTA REALE
 // ========================================================
@@ -101,6 +141,7 @@ function renderFieldSimulatorSection() {
   const botCfg = getBotCampoConfig();
   const allLots = getRealHarvestLots();
   const allFeed = getRealTelegramFeed();
+  const capisquadraList = getCapisquadraList();
 
   // Assicura campo selezionato valido: se presente un carico recente, seleziona direttamente quel campo
   if (!harvestMonitorState.selectedFieldId || !farmFields.some(f => f.id === harvestMonitorState.selectedFieldId)) {
@@ -240,6 +281,98 @@ function renderFieldSimulatorSection() {
         <div class="kpi-num">${estYieldQli} Q.li</div>
         <div class="kpi-sub">${estYieldKg.toLocaleString('it-IT')} kg stima resa (${currCrop.name})</div>
       </div>
+    </div>
+
+    <!-- BLOCCO CAPISQUADRA TELEGRAM & ASSEGNAZIONE CAMPI OGGI -->
+    <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; padding:16px 18px; box-shadow:0 4px 18px rgba(0,0,0,0.3);">
+      
+      <!-- Intestazione Sezione Capisquadra -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+        <div>
+          <div style="font-size:15px; font-weight:800; color:#FFFFFF; display:flex; align-items:center; gap:8px;">
+            <span>👷‍♂️</span>
+            <span>Capisquadra Telegram &amp; Destinazione Campi (Oggi)</span>
+            <span style="font-size:11px; background:rgba(56,189,248,0.18); color:#38BDF8; border:1px solid rgba(56,189,248,0.3); padding:2px 8px; border-radius:10px; font-weight:700;">
+              ${capisquadraList.length} Capisquadra
+            </span>
+          </div>
+          <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">
+            Ogni messaggio vocale o testo inviato da quel caposquadra via Telegram viene automaticamente registrato come raccolto nel campo a cui è assegnato oggi.
+          </div>
+        </div>
+
+        <button type="button" class="action-btn teal" onclick="openAggiungiCaposquadraModal()" style="font-size:11.5px; font-weight:800; padding:6px 14px; border-radius:8px; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+          <span>➕ Aggiungi Caposquadra</span>
+        </button>
+      </div>
+
+      <!-- Grid Schede Capisquadra -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:12px;">
+        ${capisquadraList.map(cs => {
+          const isCurrField = (cs.campoAssegnato === currField.name || cs.campoAssegnato === currField.id);
+          const cleanUser = (cs.telegramUsername || '').replace('@','');
+
+          return `
+            <div style="background:rgba(8,28,18,0.75); border:1.5px solid ${isCurrField ? '#34D399' : 'rgba(255,255,255,0.08)'}; border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; gap:10px; box-shadow:0 3px 10px rgba(0,0,0,0.25);">
+              
+              <!-- Intestazione Caposquadra: Nome, Ruolo e Azioni -->
+              <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                <div>
+                  <div style="font-size:14px; font-weight:800; color:white; display:flex; align-items:center; gap:6px;">
+                    <span>👷‍♂️</span>
+                    <span>${cs.nome}</span>
+                  </div>
+                  <div style="font-size:11px; color:#94A3B8; margin-top:1px;">
+                    ${cs.ruolo || 'Caposquadra Raccolta'}
+                  </div>
+                  <div style="display:flex; align-items:center; gap:6px; margin-top:5px; flex-wrap:wrap;">
+                    <a href="https://t.me/${cleanUser}" target="_blank" rel="noopener noreferrer" style="font-size:11px; font-weight:700; color:#38BDF8; background:rgba(56,189,248,0.12); padding:1px 7px; border-radius:5px; border:1px solid rgba(56,189,248,0.25); text-decoration:none;" title="Apri chat Telegram">
+                      ✈️ @${cleanUser || 'da associare'}
+                    </a>
+                    ${isCurrField ? `
+                      <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.3); padding:1px 6px; border-radius:6px;">
+                        📍 Su ${currField.name}
+                      </span>
+                    ` : ''}
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:5px;">
+                  <button type="button" onclick="openAggiungiCaposquadraModal('${cs.id}')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#CBD5E1; border-radius:6px; padding:3px 7px; font-size:11px; cursor:pointer;" title="Modifica dati">
+                    ✏️
+                  </button>
+                  <button type="button" onclick="eliminaCaposquadraConfirm('${cs.id}')" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); color:#FCA5A5; border-radius:6px; padding:3px 7px; font-size:11px; cursor:pointer;" title="Rimuovi Caposquadra">
+                    🗑️
+                  </button>
+                </div>
+              </div>
+
+              <!-- Selezione Rapida Campo Assegnato Oggi (Dropdown) -->
+              <div style="background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 10px;">
+                <div style="font-size:10px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:5px; display:flex; justify-content:space-between; align-items:center;">
+                  <span>📍 Campo Assegnato Oggi:</span>
+                  <span style="color:#34D399; font-weight:700;">DESTINAZIONE ATTIVA</span>
+                </div>
+
+                <select onchange="onCambiaCampoAssegnatoCaposquadra('${cs.id}', this.value)" style="width:100%; background:#081C12; border:1.5px solid rgba(52,211,153,0.45); color:#FFFFFF; font-size:12.5px; font-weight:800; border-radius:7px; padding:6px 10px; cursor:pointer;">
+                  ${farmFields.map(ff => {
+                    const fCyc = (ff.harvestCycles && ff.harvestCycles.length > 0) ? ff.harvestCycles[0] : null;
+                    const fCrp = fCyc ? (harvests.find(h => h.id === fCyc.cropId) || { icon: '🌾', name: fCyc.cropId }) : null;
+                    const isSel = (cs.campoAssegnato === ff.name || cs.campoAssegnato === ff.id);
+                    return `
+                      <option value="${ff.name}" ${isSel ? 'selected' : ''}>
+                        ${ff.name} ${fCrp ? `(${fCrp.icon} ${fCrp.name})` : '(A Riposo)'}
+                      </option>
+                    `;
+                  }).join('')}
+                </select>
+              </div>
+
+            </div>
+          `;
+        }).join('')}
+      </div>
+
     </div>
 
     <!-- BLOCCO 1: REGISTRO UFFICIALE CARICHI REALI (TABELLA A TUTTA LARGHEZZA) -->
@@ -719,6 +852,11 @@ async function fetchLiveTelegramUpdates() {
           }
         }
 
+        if (Array.isArray(data.capisquadra) && data.capisquadra.length > 0) {
+          window.capisquadra = data.capisquadra;
+          localStorage.setItem('agri_capisquadra', JSON.stringify(data.capisquadra));
+        }
+
         harvestMonitorState.lastSyncTime = new Date();
         return hasChanges;
       }
@@ -1100,6 +1238,236 @@ async function eliminaSingoloCarico(lotId) {
     showToast(`🗑️ Carico ${lotId} eliminato con successo.`);
   }
 }
+
+// ========================================================
+// GESTIONE CAPISQUADRA TELEGRAM & ASSEGNAZIONE CAMPI OGGI
+// ========================================================
+
+async function onCambiaCampoAssegnatoCaposquadra(csId, nuovoCampo) {
+  const capisquadra = getCapisquadraList();
+  const cs = capisquadra.find(c => c.id === csId);
+  if (!cs) return;
+
+  cs.campoAssegnato = nuovoCampo;
+  localStorage.setItem('agri_capisquadra', JSON.stringify(capisquadra));
+
+  try {
+    await fetch('/api/capisquadra/assegna', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ caposquadraId: csId, campo: nuovoCampo })
+    });
+  } catch (err) {
+    console.warn('[CAPISQUADRA] Errore sincronizzazione assegnazione:', err);
+  }
+
+  renderFieldSimulatorSection();
+
+  if (typeof showToast === 'function') {
+    showToast(`✅ ${cs.nome} assegnato a ${nuovoCampo} per la raccolta di oggi!`);
+  }
+}
+
+function openAggiungiCaposquadraModal(csId = null) {
+  let modal = document.getElementById('caposquadraModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'caposquadraModal';
+    modal.style.position = 'fixed';
+    modal.style.top = '0';
+    modal.style.left = '0';
+    modal.style.width = '100vw';
+    modal.style.height = '100vh';
+    modal.style.background = 'rgba(0,0,0,0.78)';
+    modal.style.display = 'flex';
+    modal.style.alignItems = 'center';
+    modal.style.justifyContent = 'center';
+    modal.style.zIndex = '99999';
+    modal.style.backdropFilter = 'blur(4px)';
+    document.body.appendChild(modal);
+  }
+
+  const capisquadra = getCapisquadraList();
+  const cs = csId ? capisquadra.find(c => c.id === csId) : null;
+  const isEdit = !!cs;
+
+  modal.innerHTML = `
+    <div style="background:#081C12; border:1.5px solid #34D399; border-radius:16px; width:92%; max-width:480px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.7); color:white; font-family:inherit;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
+        <h3 style="margin:0; font-size:16px; font-weight:800; color:#34D399; display:flex; align-items:center; gap:8px;">
+          <span>👷‍♂️</span>
+          <span>${isEdit ? 'Modifica Caposquadra' : 'Nuovo Caposquadra Raccolta'}</span>
+        </h3>
+        <button type="button" onclick="closeAggiungiCaposquadraModal()" style="background:none; border:none; color:#94A3B8; font-size:22px; cursor:pointer; font-weight:bold;">&times;</button>
+      </div>
+
+      <input type="hidden" id="csModalId" value="${isEdit ? cs.id : ''}">
+
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Nome e Cognome *</label>
+          <input type="text" id="csModalNome" value="${isEdit ? cs.nome : ''}" placeholder="Es: Mario Rossi" style="width:100%; background:#0D2A1C; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:600; outline:none; box-sizing:border-box;">
+        </div>
+
+        <div>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Ruolo Aziendale / Squadra</label>
+          <input type="text" id="csModalRuolo" value="${isEdit ? (cs.ruolo || '') : ''}" placeholder="Es: Caposquadra Serre Nord" style="width:100%; background:#0D2A1C; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:600; outline:none; box-sizing:border-box;">
+        </div>
+
+        <div>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Username Telegram (senza @) *</label>
+          <div style="position:relative; display:flex; align-items:center;">
+            <span style="position:absolute; left:10px; color:#38BDF8; font-weight:800;">@</span>
+            <input type="text" id="csModalTelegram" value="${isEdit ? (cs.telegramUsername || '').replace('@','') : ''}" placeholder="mariorossi_agri" style="width:100%; background:#0D2A1C; border:1px solid rgba(56,189,248,0.4); border-radius:8px; padding:8px 12px 8px 28px; color:#38BDF8; font-size:13px; font-weight:700; outline:none; box-sizing:border-box;">
+          </div>
+          <div style="font-size:10.5px; color:#94A3B8; margin-top:3px;">
+            L'account con cui il caposquadra invia messaggi o note vocali al Bot Telegram.
+          </div>
+        </div>
+
+        <div>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Campo di Raccolta Assegnato Oggi *</label>
+          <select id="csModalCampo" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
+            ${farmFields.map(ff => {
+              const fCyc = (ff.harvestCycles && ff.harvestCycles.length > 0) ? ff.harvestCycles[0] : null;
+              const fCrp = fCyc ? (harvests.find(h => h.id === fCyc.cropId) || { icon: '🌾', name: fCyc.cropId }) : null;
+              const isSel = isEdit ? (cs.campoAssegnato === ff.name || cs.campoAssegnato === ff.id) : (ff.id === farmFields[0]?.id);
+              return `<option value="${ff.name}" ${isSel ? 'selected' : ''}>${ff.name} ${fCrp ? `(${fCrp.icon} ${fCrp.name})` : '(A Riposo)'}</option>`;
+            }).join('')}
+          </select>
+        </div>
+
+        <div>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Note Operative (Opzionali)</label>
+          <input type="text" id="csModalNote" value="${isEdit ? (cs.note || '') : ''}" placeholder="Es: Responsabile prima scelta, carico bilico" style="width:100%; background:#0D2A1C; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:white; font-size:12px; outline:none; box-sizing:border-box;">
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px; border-top:1px solid rgba(255,255,255,0.1); padding-top:14px;">
+        <button type="button" onclick="closeAggiungiCaposquadraModal()" style="background:rgba(255,255,255,0.08); border:none; color:#CBD5E1; font-weight:700; font-size:12px; padding:8px 16px; border-radius:8px; cursor:pointer;">
+          Annulla
+        </button>
+        <button type="button" onclick="salvaCaposquadraModal()" style="background:linear-gradient(135deg, #059669, #10B981); border:none; color:white; font-weight:800; font-size:12.5px; padding:8px 20px; border-radius:8px; cursor:pointer; box-shadow:0 4px 12px rgba(16,185,129,0.35);">
+          💾 ${isEdit ? 'Salva Modifiche' : 'Salva Caposquadra'}
+        </button>
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'flex';
+}
+
+function closeAggiungiCaposquadraModal() {
+  const modal = document.getElementById('caposquadraModal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function salvaCaposquadraModal() {
+  const csId = document.getElementById('csModalId')?.value;
+  const nome = (document.getElementById('csModalNome')?.value || '').trim();
+  const ruolo = (document.getElementById('csModalRuolo')?.value || '').trim();
+  const tgUserRaw = (document.getElementById('csModalTelegram')?.value || '').trim();
+  const campo = document.getElementById('csModalCampo')?.value || 'Campo 1';
+  const note = (document.getElementById('csModalNote')?.value || '').trim();
+
+  if (!nome) {
+    alert('Inserisci il nome e cognome del caposquadra.');
+    return;
+  }
+  if (!tgUserRaw) {
+    alert('Inserisci lo username Telegram del caposquadra.');
+    return;
+  }
+
+  const telegramUsername = tgUserRaw.replace('@', '');
+  const capisquadra = getCapisquadraList();
+
+  let targetCs = csId ? capisquadra.find(c => c.id === csId) : null;
+  if (!targetCs) {
+    targetCs = {
+      id: `cs_${Date.now()}`,
+      nome: nome,
+      ruolo: ruolo,
+      telegramUsername: telegramUsername,
+      telegramChatId: '',
+      campoAssegnato: campo,
+      attivo: true,
+      note: note
+    };
+    capisquadra.push(targetCs);
+  } else {
+    targetCs.nome = nome;
+    targetCs.ruolo = ruolo;
+    targetCs.telegramUsername = telegramUsername;
+    targetCs.campoAssegnato = campo;
+    targetCs.note = note;
+  }
+
+  window.capisquadra = capisquadra;
+  localStorage.setItem('agri_capisquadra', JSON.stringify(capisquadra));
+
+  try {
+    await fetch('/api/capisquadra', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(targetCs)
+    });
+  } catch (err) {
+    console.warn('[CAPISQUADRA] Errore salvataggio server:', err);
+  }
+
+  closeAggiungiCaposquadraModal();
+  renderFieldSimulatorSection();
+
+  if (typeof showToast === 'function') {
+    showToast(`✅ Caposquadra ${nome} salvato con destinazione ${campo}!`);
+  }
+}
+
+async function eliminaCaposquadraConfirm(csId) {
+  const capisquadra = getCapisquadraList();
+  const cs = capisquadra.find(c => c.id === csId);
+  if (!cs) return;
+
+  const ok = confirm(`Vuoi rimuovere il caposquadra ${cs.nome}?`);
+  if (!ok) return;
+
+  window.capisquadra = capisquadra.filter(c => c.id !== csId);
+  localStorage.setItem('agri_capisquadra', JSON.stringify(window.capisquadra));
+
+  try {
+    await fetch('/api/capisquadra/elimina', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ caposquadraId: csId })
+    });
+  } catch (err) {
+    console.warn('[CAPISQUADRA] Errore eliminazione server:', err);
+  }
+
+  renderFieldSimulatorSection();
+
+  if (typeof showToast === 'function') {
+    showToast(`🗑️ Caposquadra ${cs.nome} rimosso.`);
+  }
+}
+
+// Inizializza al caricamento
+window.renderFieldSimulatorSection = renderFieldSimulatorSection;
+window.onHarvestFieldTabClick = onHarvestFieldTabClick;
+window.setHarvestLogFilter = setHarvestLogFilter;
+window.manualSyncRealtimeTelegram = manualSyncRealtimeTelegram;
+window.openQuickManualHarvestModal = openQuickManualHarvestModal;
+window.closeQuickManualHarvestModal = closeQuickManualHarvestModal;
+window.submitQuickManualHarvest = submitQuickManualHarvest;
+window.exportHarvestLotsCsv = exportHarvestLotsCsv;
+window.svuotaTuttiCarichi = svuotaTuttiCarichi;
+window.eliminaSingoloCarico = eliminaSingoloCarico;
+window.onCambiaCampoAssegnatoCaposquadra = onCambiaCampoAssegnatoCaposquadra;
+window.openAggiungiCaposquadraModal = openAggiungiCaposquadraModal;
+window.closeAggiungiCaposquadraModal = closeAggiungiCaposquadraModal;
+window.salvaCaposquadraModal = salvaCaposquadraModal;
+window.eliminaCaposquadraConfirm = eliminaCaposquadraConfirm;
 
 // Sincronizzazione immediata automatica all'avvio
 if (typeof fetchLiveTelegramUpdates === 'function') {
