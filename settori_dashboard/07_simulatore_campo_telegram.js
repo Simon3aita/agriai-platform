@@ -93,32 +93,43 @@ function getBotCampoConfig() {
 
 // Inizializza o recupera la lista dei capisquadra aziendali (da Personale & Ruoli)
 function getCapisquadraList() {
+  let list = [];
   if (Array.isArray(window.personale) && window.personale.length > 0) {
-    return window.personale.filter(p => p.reparto === 'campo');
+    list = window.personale.filter(p => p.reparto === 'campo');
+  } else {
+    const savedPers = localStorage.getItem('agri_personale');
+    if (savedPers) {
+      try {
+        const parsed = JSON.parse(savedPers);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          list = parsed.filter(p => p.reparto === 'campo');
+        }
+      } catch (e) {}
+    }
   }
-  const savedPers = localStorage.getItem('agri_personale');
-  if (savedPers) {
-    try {
-      const parsed = JSON.parse(savedPers);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.filter(p => p.reparto === 'campo');
-      }
-    } catch (e) {}
+  if (list.length === 0 && Array.isArray(window.capisquadra) && window.capisquadra.length > 0) {
+    list = window.capisquadra;
   }
-  if (Array.isArray(window.capisquadra) && window.capisquadra.length > 0) {
-    return window.capisquadra;
+  if (list.length === 0) {
+    const saved = localStorage.getItem('agri_capisquadra');
+    if (saved !== null) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          list = parsed;
+        }
+      } catch (e) {}
+    }
   }
-  const saved = localStorage.getItem('agri_capisquadra');
-  if (saved !== null) {
-    try {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        window.capisquadra = parsed;
-        return window.capisquadra;
-      }
-    } catch (e) {}
-  }
-  return [];
+
+  // Normalizza proprietà Telegram (chatId / telegramChatId e username / telegramUsername)
+  return list.map(c => ({
+    ...c,
+    chatId: c.chatId || c.telegramChatId || '',
+    telegramChatId: c.telegramChatId || c.chatId || '',
+    username: c.username || c.telegramUsername || '',
+    telegramUsername: c.telegramUsername || c.username || ''
+  }));
 }
 
 // Helper per ottenere i capisquadra destinati/assegnati ad uno specifico campo
@@ -270,8 +281,8 @@ function renderHarvestFieldsOverview() {
         // Caposquadra assegnato
         const capis = getCapisquadraForField(ff);
         const capoDisplay = capis.length > 0 ? capis.map(c => c.nome).join(', ') : 'Da assegnare';
-        const capoTelegram = capis.length > 0 && capis[0].username ? `@${capis[0].username.replace('@','')}` : '';
-        const isBotConnected = capis.some(c => !!c.chatId);
+        const capoTelegram = capis.length > 0 && (capis[0].username || capis[0].telegramUsername) ? `@${(capis[0].username || capis[0].telegramUsername).replace('@','')}` : '';
+        const isBotConnected = capis.some(c => !!(c.chatId || c.telegramChatId));
 
         return `
           <div 
