@@ -593,6 +593,48 @@ function chiudiDettaglioReparto() {
 // 3. COMUNICAZIONE INIZIO TURNO (CANALI TELEGRAM & MANSIONI)
 // ========================================================
 
+// ========================================================
+// 3. COMUNICAZIONE INIZIO TURNO PERSONALIZZATA PER CAPOSQUADRA
+// ========================================================
+
+let turnoModalActiveReparto = 'campo';
+let turnoModalSelectedPersonId = null;
+
+function generaMessaggioPersonalizzatoSingolo(p, notaExtra = '') {
+  const d = new Date();
+  const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+  const dataOggiStr = d.toLocaleDateString('it-IT', options);
+  const cfg = getRepartoConfig(p.reparto || 'campo');
+  const assegnazione = p.campoAssegnato || p.assegnazione || p.ruolo || 'Reparto Operativo';
+
+  let msg = `☀️ <b>AGRIAI — BRIEFING INIZIO TURNO</b>\n`;
+  msg += `📅 <i>${dataOggiStr.charAt(0).toUpperCase() + dataOggiStr.slice(1)}</i>\n\n`;
+
+  if (p.reparto === 'campo') {
+    msg += `🌾 Ciao <b>${p.nome}</b>!\n`;
+    msg += `📍 <b>Oggi ti occuperai esclusivamente di:</b>\n`;
+    msg += `👉 <b>${assegnazione}</b>\n\n`;
+    msg += `🤖 <b>Canale Telegram per report & invio carichi:</b>\n${cfg.botHandle}\n`;
+  } else if (p.reparto === 'magazzino') {
+    msg += `📦 Ciao <b>${p.nome}</b>!\n`;
+    msg += `📍 <b>Oggi ti occuperai di:</b>\n`;
+    msg += `👉 <b>${assegnazione}</b>\n\n`;
+    msg += `🤖 <b>Canale Telegram per bilancia e celle:</b>\n${cfg.botHandle}\n`;
+  } else {
+    msg += `💼 Ciao <b>${p.nome}</b>!\n`;
+    msg += `📍 <b>Oggi ti occuperai di:</b>\n`;
+    msg += `👉 <b>${assegnazione}</b>\n\n`;
+    msg += `🤖 <b>Canale Telegram per ordini e spedizioni:</b>\n${cfg.botHandle}\n`;
+  }
+
+  if (notaExtra && notaExtra.trim()) {
+    msg += `\n📢 <b>Istruzioni della Direzione:</b>\n<i>${notaExtra.trim()}</i>\n`;
+  }
+
+  msg += `\n💬 <i>Invia note vocali o messaggi al bot appena effettuata ogni operazione. Buon lavoro!</i>`;
+  return msg;
+}
+
 function generaTestoInizioTurno(repartoTarget = null) {
   const list = getPersonaleList();
   const d = new Date();
@@ -646,14 +688,49 @@ function openInizioTurnoModal(repartoPredefinito = null) {
     document.body.appendChild(modal);
   }
 
-  const selectedRep = repartoPredefinito || 'all';
-  const testoIniziale = generaTestoInizioTurno(selectedRep);
+  turnoModalActiveReparto = repartoPredefinito || activeRepartoView || 'campo';
+  const list = getPersonaleList();
+  const targetAddetti = (turnoModalActiveReparto === 'all') 
+    ? list 
+    : list.filter(p => p.reparto === turnoModalActiveReparto);
+
+  turnoModalSelectedPersonId = (targetAddetti.length > 0) ? targetAddetti[0].id : null;
+
+  renderInizioTurnoModalContent(modal);
+  modal.style.display = 'flex';
+}
+
+function renderInizioTurnoModalContent(modalEl = null) {
+  const modal = modalEl || document.getElementById('inizioTurnoModal');
+  if (!modal) return;
+
+  const list = getPersonaleList();
+  const targetAddetti = (turnoModalActiveReparto === 'all') 
+    ? list 
+    : list.filter(p => p.reparto === turnoModalActiveReparto);
+
+  // Seleziona la persona corrente per l'anteprima
+  let personaSelezionata = targetAddetti.find(p => p.id === turnoModalSelectedPersonId);
+  if (!personaSelezionata && targetAddetti.length > 0) {
+    personaSelezionata = targetAddetti[0];
+    turnoModalSelectedPersonId = personaSelezionata.id;
+  }
+
+  const notaInput = document.getElementById('turnoModalNotaGenerale');
+  const notaGenerale = notaInput ? notaInput.value : '';
+
+  let anteprimaTesto = '';
+  if (personaSelezionata) {
+    anteprimaTesto = generaMessaggioPersonalizzatoSingolo(personaSelezionata, notaGenerale).replace(/<[^>]*>?/gm, '');
+  } else {
+    anteprimaTesto = generaTestoInizioTurno(turnoModalActiveReparto).replace(/<[^>]*>?/gm, '');
+  }
 
   modal.innerHTML = `
-    <div style="background:#081C12; border:1.5px solid #38BDF8; border-radius:16px; width:92%; max-width:540px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.7); color:white; font-family:inherit;">
+    <div style="background:#081C12; border:1.5px solid #38BDF8; border-radius:16px; width:92%; max-width:560px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.7); color:white; font-family:inherit;">
       
       <!-- Intestazione Modale -->
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
         <h3 style="margin:0; font-size:16px; font-weight:800; color:#38BDF8; display:flex; align-items:center; gap:8px;">
           <span>📢</span>
           <span>Invia Comunicazione Inizio Turno</span>
@@ -661,24 +738,66 @@ function openInizioTurnoModal(repartoPredefinito = null) {
         <button type="button" onclick="closeInizioTurnoModal()" style="background:none; border:none; color:#94A3B8; font-size:22px; cursor:pointer; font-weight:bold;">&times;</button>
       </div>
 
+      <!-- Banner Informativo Notifica Indipendente -->
+      <div style="background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.3); border-radius:10px; padding:10px 14px; margin-bottom:14px; display:flex; align-items:center; gap:10px;">
+        <span style="font-size:20px;">🎯</span>
+        <div style="font-size:11.5px; color:#A7F3D0; line-height:1.4;">
+          <b>Notifica Dedicata al Singolo Caposquadra:</b> Ciascun operatore riceverà via Telegram <u>esclusivamente il campo di cui si occuperà</u> oggi, senza visualizzare le assegnazioni altrui.
+        </div>
+      </div>
+
       <!-- Selezione Destinatari -->
       <div style="margin-bottom:12px;">
         <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Destinatari del Messaggio:</label>
         <select id="turnoModalRepartoSelect" onchange="onCambiaDestinatariTurno(this.value)" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(56,189,248,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
-          <option value="all" ${selectedRep === 'all' ? 'selected' : ''}>🌐 Tutto il Personale (Campo, Magazzino, Ordini)</option>
-          <option value="campo" ${selectedRep === 'campo' ? 'selected' : ''}>🌾 Solo Personale di Campo (Capisquadra ➔ @RossiCampo_bot)</option>
-          <option value="magazzino" ${selectedRep === 'magazzino' ? 'selected' : ''}>📦 Solo Personale Magazzino (Pesa &amp; Celle ➔ @RossiMagazzino_bot)</option>
-          <option value="ordini" ${selectedRep === 'ordini' ? 'selected' : ''}>💼 Solo Personale Ordine e Spedizioni (➔ @RossiCommerciale_bot)</option>
+          <option value="campo" ${turnoModalActiveReparto === 'campo' ? 'selected' : ''}>🌾 Solo Personale di Campo (Capisquadra ➔ @RossiCampo_bot)</option>
+          <option value="magazzino" ${turnoModalActiveReparto === 'magazzino' ? 'selected' : ''}>📦 Solo Personale Magazzino (Pesa &amp; Celle ➔ @RossiMagazzino_bot)</option>
+          <option value="ordini" ${turnoModalActiveReparto === 'ordini' ? 'selected' : ''}>💼 Solo Personale Ordine e Spedizioni (➔ @RossiCommerciale_bot)</option>
+          <option value="all" ${turnoModalActiveReparto === 'all' ? 'selected' : ''}>🌐 Tutto il Personale (Campo, Magazzino, Ordini)</option>
         </select>
       </div>
 
-      <!-- Anteprima e Modifica Messaggio -->
-      <div style="margin-bottom:14px;">
-        <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Testo del Messaggio (Telegram / WhatsApp):</label>
-        <textarea id="turnoModalTesto" rows="9" style="width:100%; background:#0A1C13; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:10px 12px; color:#E2E8F0; font-size:12.5px; font-family:monospace; line-height:1.45; outline:none; box-sizing:border-box; resize:vertical;">${testoIniziale.replace(/<[^>]*>?/gm, '')}</textarea>
-        <div style="font-size:11px; color:#94A3B8; margin-top:4px;">
-          I collaboratori sapranno immediatamente quale bot Telegram utilizzare per inviare note vocali o messaggi durante la giornata.
+      <!-- Switcher Pillole Collaboratori per Anteprima -->
+      ${targetAddetti.length > 0 ? `
+        <div style="margin-bottom:10px;">
+          <label style="display:block; font-size:11px; font-weight:700; color:#94A3B8; margin-bottom:5px;">
+            👁️ Clicca un collaboratore per vedere cosa riceverà sul suo Telegram:
+          </label>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            ${targetAddetti.map(p => {
+              const isSel = (p.id === turnoModalSelectedPersonId);
+              const campoTxt = p.campoAssegnato || p.assegnazione || p.ruolo;
+              return `
+                <button type="button" onclick="onSelezionaPersonaAnteprima('${p.id}')" style="background:${isSel ? 'rgba(56,189,248,0.25)' : 'rgba(255,255,255,0.06)'}; border:1.5px solid ${isSel ? '#38BDF8' : 'rgba(255,255,255,0.12)'}; color:${isSel ? '#38BDF8' : '#CBD5E1'}; font-weight:${isSel ? '800' : '600'}; font-size:11.5px; padding:5px 10px; border-radius:7px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                  <span>👤</span>
+                  <span>${p.nome}</span>
+                  <span style="font-size:10px; background:rgba(0,0,0,0.3); padding:1px 5px; border-radius:4px; color:${isSel ? '#7DD3FC' : '#94A3B8'};">${campoTxt}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
         </div>
+      ` : ''}
+
+      <!-- Box Anteprima Messaggio Individuale -->
+      <div style="margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <label style="font-size:11.5px; font-weight:700; color:#94A3B8;">
+            Anteprima Messaggio Telegram per <b>${personaSelezionata ? personaSelezionata.nome : 'Collaboratore'}</b>:
+          </label>
+          <span style="font-size:10px; color:#34D399; font-weight:700;">
+            ${personaSelezionata && personaSelezionata.telegramChatId ? '🟢 BOT ATTIVO' : '🟡 IN ATTESA /START'}
+          </span>
+        </div>
+        <textarea id="turnoModalTesto" rows="8" style="width:100%; background:#0A1C13; border:1px solid rgba(56,189,248,0.3); border-radius:8px; padding:10px 12px; color:#E2E8F0; font-size:12.5px; font-family:monospace; line-height:1.42; outline:none; box-sizing:border-box; resize:vertical;">${anteprimaTesto}</textarea>
+      </div>
+
+      <!-- Istruzioni / Note Aggiuntive Opzionali della Direzione -->
+      <div style="margin-bottom:14px;">
+        <label style="display:block; font-size:11px; font-weight:700; color:#94A3B8; margin-bottom:4px;">
+          📢 Note / Istruzioni Speciali della Direzione (opzionale, aggiunte in calce a ciascun messaggio):
+        </label>
+        <input type="text" id="turnoModalNotaGenerale" value="${notaGenerale}" oninput="onAggiornaNotaGenerale(this.value)" placeholder="Es: Attenzione alla selezione calibro per bilico delle 13:00" style="width:100%; background:#0D2A1C; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:7px 12px; color:white; font-size:12px; outline:none; box-sizing:border-box;">
       </div>
 
       <!-- Azioni Modale -->
@@ -693,22 +812,39 @@ function openInizioTurnoModal(repartoPredefinito = null) {
             Chiudi
           </button>
           <button type="button" onclick="inviaMessaggioTurnoTelegram()" style="background:linear-gradient(135deg, #0284C7, #38BDF8); border:none; color:white; font-weight:800; font-size:12.5px; padding:8px 18px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(56,189,248,0.35);">
-            <span>🚀 Invia via Bot Telegram</span>
+            <span>🚀 Invia Notifiche Telegram (${targetAddetti.length})</span>
           </button>
         </div>
       </div>
 
     </div>
   `;
-
-  modal.style.display = 'flex';
 }
 
 function onCambiaDestinatariTurno(nuovoRep) {
+  turnoModalActiveReparto = nuovoRep;
+  const list = getPersonaleList();
+  const targetAddetti = (turnoModalActiveReparto === 'all') 
+    ? list 
+    : list.filter(p => p.reparto === turnoModalActiveReparto);
+  turnoModalSelectedPersonId = (targetAddetti.length > 0) ? targetAddetti[0].id : null;
+  renderInizioTurnoModalContent();
+}
+
+function onSelezionaPersonaAnteprima(pId) {
+  turnoModalSelectedPersonId = pId;
+  renderInizioTurnoModalContent();
+}
+
+function onAggiornaNotaGenerale(nuovaNota) {
+  const list = getPersonaleList();
+  const targetAddetti = (turnoModalActiveReparto === 'all') 
+    ? list 
+    : list.filter(p => p.reparto === turnoModalActiveReparto);
+  const p = targetAddetti.find(x => x.id === turnoModalSelectedPersonId);
   const area = document.getElementById('turnoModalTesto');
-  if (area) {
-    const raw = generaTestoInizioTurno(nuovoRep);
-    area.value = raw.replace(/<[^>]*>?/gm, '');
+  if (p && area) {
+    area.value = generaMessaggioPersonalizzatoSingolo(p, nuovaNota).replace(/<[^>]*>?/gm, '');
   }
 }
 
@@ -722,7 +858,7 @@ function copiaMessaggioTurno() {
   if (!area) return;
   navigator.clipboard.writeText(area.value).then(() => {
     if (typeof showToast === 'function') {
-      showToast('📋 Testo inizio turno copiato negli appunti per WhatsApp!');
+      showToast('📋 Testo notifica copiato negli appunti!');
     } else {
       alert('Testo copiato negli appunti!');
     }
@@ -730,24 +866,39 @@ function copiaMessaggioTurno() {
     area.select();
     document.execCommand('copy');
     if (typeof showToast === 'function') {
-      showToast('📋 Testo inizio turno copiato!');
+      showToast('📋 Testo notifica copiato!');
     }
   });
 }
 
 async function inviaMessaggioTurnoTelegram() {
-  const repSelect = document.getElementById('turnoModalRepartoSelect');
-  const reparto = repSelect ? repSelect.value : 'all';
-  const area = document.getElementById('turnoModalTesto');
-  const testo = area ? area.value : '';
+  const list = getPersonaleList();
+  const targetAddetti = (turnoModalActiveReparto === 'all') 
+    ? list 
+    : list.filter(p => p.reparto === turnoModalActiveReparto);
+
+  const notaInput = document.getElementById('turnoModalNotaGenerale');
+  const notaExtra = notaInput ? notaInput.value : '';
+
+  // Costruisci le notifiche individuali mirate: ciascuno riceve SOLO il proprio campo
+  const notificheIndividuali = targetAddetti.map(p => ({
+    id: p.id,
+    nome: p.nome,
+    reparto: p.reparto,
+    campo: p.campoAssegnato || p.assegnazione,
+    telegramChatId: p.telegramChatId,
+    telegramUsername: p.telegramUsername,
+    messaggio: generaMessaggioPersonalizzatoSingolo(p, notaExtra)
+  }));
 
   try {
     const res = await callPersonaleApi('/api/personale/notifica-turno', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        reparto: reparto,
-        messaggio: testo,
+        reparto: turnoModalActiveReparto,
+        notaGenerale: notaExtra,
+        notificheIndividuali: notificheIndividuali,
         timestamp: new Date().toISOString()
       })
     });
@@ -757,18 +908,18 @@ async function inviaMessaggioTurnoTelegram() {
 
       if (data.totaleInviati > 0 && data.totaleFalliti === 0) {
         if (typeof showToast === 'function') {
-          showToast(`🚀 Notifica inviata con successo via Telegram a: ${data.inviati.join(', ')}!`);
+          showToast(`🚀 Notifiche mirate inviate con successo su Telegram a: ${data.inviati.join(', ')}!`);
         } else {
-          alert(`🚀 Notifica inviata con successo via Telegram a: ${data.inviati.join(', ')}!`);
+          alert(`🚀 Notifiche mirate inviate con successo su Telegram a: ${data.inviati.join(', ')}!`);
         }
       } else if (data.totaleInviati > 0 && data.totaleFalliti > 0) {
         const fallitiTxt = data.falliti.map(f => `• ${f.nome}: ${f.motivo}`).join('\n');
-        alert(`✅ Notifica consegnata su Telegram a:\n${data.inviati.join(', ')}\n\n⚠️ Non consegnata a:\n${fallitiTxt}\n\n👉 NOTA: Per ricevere i messaggi dal bot, l'utente deve prima aprire il Bot su Telegram e premere AVVIA (/start).`);
+        alert(`✅ Notifiche consegnate su Telegram a:\n${data.inviati.join(', ')}\n\n⚠️ Non consegnate a:\n${fallitiTxt}\n\n👉 NOTA: Ciascun collaboratore deve aver avviato il Bot (@RossiCampo_bot) con /start per ricevere la notifica.`);
       } else {
         const fallitiTxt = data.falliti && data.falliti.length > 0 
           ? data.falliti.map(f => `• ${f.nome}: ${f.motivo}`).join('\n')
           : 'Nessun addetto ha il Chat ID Telegram collegato.';
-        alert(`⚠️ ATTENZIONE: Nessun messaggio recapitato su Telegram!\n\nMotivo:\n${fallitiTxt}\n\n👉 COME RISOLVERE SUBITO:\n1. Apri Telegram sul tuo smartphone o PC.\n2. Cerca il bot @RossiCampo_bot (oppure tocca il link "Premi AVVIA nel Bot").\n3. Premi "AVVIA" (o scrivi /start).\n\nNon appena premi AVVIA, il bot riconosce il tuo account e collega istantaneamente il Chat ID numerico!`);
+        alert(`⚠️ ATTENZIONE: Nessun messaggio recapitato su Telegram!\n\nMotivo:\n${fallitiTxt}\n\n👉 COME RISOLVERE:\nCiascun collaboratore deve aprire il Bot (@RossiCampo_bot) e premere AVVIA (/start).`);
       }
       return;
     }
@@ -1132,6 +1283,9 @@ window.onCambiaDestinatariTurno = onCambiaDestinatariTurno;
 window.copiaMessaggioTurno = copiaMessaggioTurno;
 window.inviaMessaggioTurnoTelegram = inviaMessaggioTurnoTelegram;
 window.syncPersonaleWithServer = syncPersonaleWithServer;
+window.onSelezionaPersonaAnteprima = onSelezionaPersonaAnteprima;
+window.onAggiornaNotaGenerale = onAggiornaNotaGenerale;
+window.generaMessaggioPersonalizzatoSingolo = generaMessaggioPersonalizzatoSingolo;
 
 // Sincronizzazione automatica iniziale
 syncPersonaleWithServer();

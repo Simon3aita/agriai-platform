@@ -365,7 +365,8 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                 state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
                 
                 reparto = body.get("reparto", "all")
-                testo = body.get("messaggio", "").strip()
+                testo_fallback = body.get("messaggio", "").strip()
+                nota_extra = body.get("notaGenerale", "").strip()
 
                 tb = state.get("telegramBots", {})
                 tokens = {
@@ -381,40 +382,74 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                 personale = state.get("personale", [])
                 target_personale = personale if reparto == "all" else [p for p in personale if p.get("reparto") == reparto]
 
+                # Mappa di messaggi individuali dedicati (solo il proprio campo/mansione)
+                custom_notifs = {}
+                if "notificheIndividuali" in body and isinstance(body["notificheIndividuali"], list):
+                    for n in body["notificheIndividuali"]:
+                        if n.get("id"):
+                            custom_notifs[n["id"]] = n.get("messaggio")
+                        if n.get("nome"):
+                            custom_notifs[n["nome"]] = n.get("messaggio")
+
                 import urllib.request, ssl
                 ctx = ssl._create_unverified_context()
+                d_str = datetime.now().strftime("%d/%m/%Y")
 
                 for p in target_personale:
                     p_chat_id = (p.get("telegramChatId") or "").strip()
                     p_rep = p.get("reparto", "campo")
                     tok = tokens.get(p_rep) or default_token
+                    p_nome = p.get("nome", "Collaboratore")
+                    p_id = p.get("id")
 
                     if not tok:
-                        falliti.append({"nome": p.get("nome"), "motivo": f"Token Bot Telegram {p_rep} non configurato"})
+                        falliti.append({"nome": p_nome, "motivo": f"Token Bot Telegram {p_rep} non configurato"})
                         continue
 
                     if not p_chat_id:
-                        falliti.append({"nome": p.get("nome"), "motivo": f"Chat ID non collegato. L'utente @{p.get('telegramUsername')} deve prima avviare (/start) il Bot su Telegram"})
+                        falliti.append({"nome": p_nome, "motivo": f"Chat ID non collegato. L'utente @{p.get('telegramUsername')} deve prima avviare (/start) il Bot su Telegram"})
                         continue
+
+                    # Determina messaggio dedicato: solo il proprio campo/mansione assegnata
+                    if p_id in custom_notifs:
+                        testo_personale = custom_notifs[p_id]
+                    elif p_nome in custom_notifs:
+                        testo_personale = custom_notifs[p_nome]
+                    elif testo_fallback and not ("•" in testo_fallback and ":" in testo_fallback):
+                        testo_personale = testo_fallback
+                    else:
+                        p_campo = p.get("campoAssegnato") or p.get("assegnazione") or p.get("ruolo", "Reparto")
+                        handle_bot = "@RossiCampo_bot" if p_rep == "campo" else ("@RossiMagazzino_bot" if p_rep == "magazzino" else "@RossiCommerciale_bot")
+                        testo_personale = (
+                            f"☀️ <b>AGRIAI — BRIEFING INIZIO TURNO</b>\n"
+                            f"📅 <i>{d_str}</i>\n\n"
+                            f"🌾 Ciao <b>{p_nome}</b>!\n"
+                            f"📍 <b>Oggi ti occuperai esclusivamente di:</b>\n"
+                            f"👉 <b>{p_campo}</b>\n\n"
+                            f"🤖 <b>Canale Telegram per report & invio carichi:</b> {handle_bot}\n"
+                        )
+                        if nota_extra:
+                            testo_personale += f"\n📢 <b>Istruzioni direzione:</b>\n<i>{nota_extra}</i>\n"
+                        testo_personale += f"\n💬 <i>Invia note vocali o messaggi al bot appena completata ogni operazione. Buon lavoro!</i>"
 
                     try:
                         url = f"https://api.telegram.org/bot{tok}/sendMessage"
-                        payload = json.dumps({"chat_id": p_chat_id, "text": testo, "parse_mode": "HTML"}).encode("utf-8")
+                        payload = json.dumps({"chat_id": p_chat_id, "text": testo_personale, "parse_mode": "HTML"}).encode("utf-8")
                         req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
                         with urllib.request.urlopen(req, context=ctx, timeout=8) as tg_res:
                             tg_json = json.loads(tg_res.read().decode("utf-8"))
                             if tg_json.get("ok"):
-                                inviati.append(p.get("nome"))
+                                inviati.append(p_nome)
                             else:
-                                falliti.append({"nome": p.get("nome"), "motivo": tg_json.get("description")})
+                                falliti.append({"nome": p_nome, "motivo": tg_json.get("description")})
                     except Exception as tg_err:
-                        falliti.append({"nome": p.get("nome"), "motivo": str(tg_err)})
+                        falliti.append({"nome": p_nome, "motivo": str(tg_err)})
 
                 feed_item = {
                     "id": f"notif_{int(datetime.now().timestamp())}",
                     "tipo": "notifica_inizio_turno",
                     "reparto": reparto,
-                    "messaggio": testo,
+                    "messaggio": testo_fallback or "Notifiche mirate per singolo caposquadra",
                     "inviati": inviati,
                     "falliti": falliti,
                     "timestamp": datetime.now().isoformat(),
