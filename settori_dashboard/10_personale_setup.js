@@ -1141,19 +1141,8 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null) {
           </div>
         </div>
 
-        <!-- Chat ID Telegram Numerico -->
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-            <label style="font-size:11.5px; font-weight:700; color:#94A3B8;">Chat ID Telegram Numerico</label>
-            <span style="font-size:10px; color:${p && p.telegramChatId ? '#34D399' : '#F59E0B'}; font-weight:700;">
-              ${p && p.telegramChatId ? '🟢 BOT COLLEGATO' : '🟡 BASTA SCRIVERE "CIAO" NEL BOT'}
-            </span>
-          </div>
-          <input type="text" id="pModalChatId" value="${isEdit ? (p.telegramChatId || '') : ''}" placeholder="Es: 123456789 (o scrivi 'Ciao' nel Bot)" style="width:100%; background:#0D2A1C; border:1px solid ${p && p.telegramChatId ? 'rgba(52,211,153,0.4)' : 'rgba(255,255,255,0.15)'}; border-radius:8px; padding:8px 12px; color:#34D399; font-size:13px; font-weight:700; outline:none; box-sizing:border-box;">
-          <div style="font-size:10.5px; color:#94A3B8; margin-top:3px; line-height:1.35;">
-            💡 <i>Viene collegato in automatico: basta aprire il bot Telegram e scrivere semplicemente <b>"Ciao"</b> (oppure premere AVVIA).</i>
-          </div>
-        </div>
+        <!-- Chat ID Telegram Numerico (Nascosto) -->
+        <input type="hidden" id="pModalChatId" value="${isEdit ? (p.telegramChatId || '') : ''}">
 
         <!-- Assegnazione Principale / Destinazione -->
         <div id="pModalAssegnazioneWrap">
