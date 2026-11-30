@@ -608,17 +608,17 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
               ` : ''}
             </div>
 
-            <!-- 4. Username Telegram con Link Cliccabile & Badge Stato Bot -->
+            <!-- 4. Username Telegram (non cliccabile) & Badge Canale Attivo -->
             <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
               <div>
                 <div style="font-size:10px; font-weight:700; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">
                   Account Telegram:
                 </div>
                 ${cleanUser ? `
-                  <a href="https://t.me/${cleanUser}" target="_blank" rel="noopener noreferrer" style="font-size:12px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:3px 10px; border-radius:6px; text-decoration:none; display:inline-flex; align-items:center; gap:5px;" title="Apri Chat Telegram con ${p.nome}">
+                  <span style="font-size:12px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:3px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px; user-select:text;">
                     <span>✈️</span>
                     <span>@${cleanUser}</span>
-                  </a>
+                  </span>
                 ` : `
                   <span style="font-size:11.5px; color:#64748B; font-weight:600; font-style:italic;">
                     Nessun account associato
@@ -626,15 +626,15 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                 `}
               </div>
 
-              <!-- Badge Stato Bot Collegato -->
+              <!-- Badge Stato Canale Attivo -->
               <div>
                 ${p.telegramChatId ? `
-                  <span style="font-size:11px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.35); padding:4px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;" title="Chat ID Telegram attivo: ${p.telegramChatId}">
+                  <span style="font-size:11px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.35); padding:4px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;" title="Canale Telegram attivo: ${p.telegramChatId}">
                     <span>🟢</span>
-                    <span>Bot Collegato</span>
+                    <span>Canale Attivo</span>
                   </span>
                 ` : `
-                  <span style="font-size:11px; font-weight:800; color:#F59E0B; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3); padding:4px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;" title="In attesa di primo messaggio nel bot">
+                  <span style="font-size:11px; font-weight:800; color:#F59E0B; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3); padding:4px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;" title="In attesa di attivazione canale">
                     <span>🟡</span>
                     <span>In attesa</span>
                   </span>
