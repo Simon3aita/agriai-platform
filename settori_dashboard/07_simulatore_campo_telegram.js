@@ -120,6 +120,25 @@ function getCapisquadraList() {
   return [];
 }
 
+// Helper per ottenere i capisquadra destinati/assegnati ad uno specifico campo
+function getCapisquadraForField(field) {
+  const capisquadra = getCapisquadraList();
+  if (!field || !Array.isArray(capisquadra)) return [];
+  
+  const fieldMatchesLocal = (fVal, f) => {
+    if (!fVal || !f) return false;
+    const c1 = String(fVal).toLowerCase().replace(/\s+/g, '').replace('@', '');
+    const c2 = String(f.name || '').toLowerCase().replace(/\s+/g, '');
+    const c3 = String(f.id || '').toLowerCase().replace(/\s+/g, '');
+    return c1 === c2 || c1 === c3 || c1.includes(c2) || c2.includes(c1);
+  };
+
+  return capisquadra.filter(cs => {
+    const assignedField = cs.campoAssegnato || cs.assegnazione || cs.campo || cs.mansione || '';
+    return fieldMatchesLocal(assignedField, field);
+  });
+}
+
 // ========================================================
 // RENDERING PRINCIPALE MONITOR RACCOLTA REALE
 // ========================================================
@@ -179,31 +198,28 @@ function renderFieldSimulatorSection() {
     return c1 === c2 || c1 === c3;
   };
 
-  // Lotti registrati per il campo selezionato
+  // Lotti registrati ESCLUSIVAMENTE per il campo selezionato
   const fieldLots = allLots.filter(l => 
     (fieldMatches(l.campo, currField) || l.fieldId === currField.id)
   );
 
-  const isAllView = (harvestMonitorState.logFilter === 'all');
-  const targetLots = isAllView ? allLots : fieldLots;
-
-  // Calcolo KPI reali da Telegram (su vista attuale)
-  const targetTotalUnits = targetLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
-  const targetTotalKg = targetLots.reduce((sum, l) => sum + (Number(l.kgStimati || l.totalKg) || 0), 0);
+  // Calcolo KPI reali da Telegram (solo per il campo selezionato)
+  const targetTotalUnits = fieldLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+  const targetTotalKg = fieldLots.reduce((sum, l) => sum + (Number(l.kgStimati || l.totalKg) || 0), 0);
   const targetTotalQli = (targetTotalKg / 100).toFixed(2).replace('.', ',');
 
-  // Calcolo Raccolti Ultima Settimana (ultimi 7 giorni)
+  // Calcolo Raccolti Ultima Settimana (ultimi 7 giorni per questo campo)
   const nowTs = Date.now();
   const sevenDaysAgo = nowTs - (7 * 24 * 60 * 60 * 1000);
-  const weekLots = targetLots.filter(l => {
+  const weekLots = fieldLots.filter(l => {
     if (!l.timestamp) return true;
     const t = new Date(l.timestamp).getTime();
     return !isNaN(t) && t >= sevenDaysAgo;
   });
   const targetWeekUnits = weekLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
 
-  // Calcolo Raccolti Oggi
-  const todayLots = targetLots.filter(l => {
+  // Calcolo Raccolti Oggi per questo campo
+  const todayLots = fieldLots.filter(l => {
     if (!l.timestamp) return false;
     const d = new Date(l.timestamp);
     if (isNaN(d.getTime())) return false;
@@ -222,286 +238,280 @@ function renderFieldSimulatorSection() {
   const estTotalUnits = plantStats.estHarvestUnits || plantStats.estUnits || Math.ceil(estYieldKg / containerKg);
   const pctYield = Math.min(100, (targetTotalKg / estYieldKg) * 100);
 
-  // Feed filtrato per il campo o globale
-  const filteredFeed = harvestMonitorState.logFilter === 'all' 
-    ? allFeed 
-    : allFeed.filter(m => !m.campo || fieldMatches(m.campo, currField));
+  // Capisquadra assegnati a questo campo specifico
+  const capisquadraDelCampo = getCapisquadraForField(currField);
+  const capoNames = capisquadraDelCampo.map(c => (c.nome || '').toLowerCase().trim()).filter(Boolean);
+  const capoUsernames = capisquadraDelCampo.map(c => (c.username || '').replace('@', '').toLowerCase().trim()).filter(Boolean);
+  const capoChatIds = capisquadraDelCampo.map(c => String(c.chatId || '')).filter(Boolean);
+  const capoDisplay = capisquadraDelCampo.length > 0 
+    ? capisquadraDelCampo.map(c => c.nome + (c.username ? ` (@${c.username.replace('@','')})` : '')).join(', ')
+    : 'Caposquadra';
 
-  // Tabella lotti filtrata
-  const displayedLots = harvestMonitorState.logFilter === 'all' ? allLots : fieldLots;
+  // Filtra lo storico Telegram per mostrare SOLO i messaggi inviati dal caposquadra destinato/i a questo campo
+  const filteredFeed = allFeed.filter(m => {
+    if (!m) return false;
 
-  // Ultimo carico registrato
-  const lastLot = targetLots.length > 0 ? targetLots[0] : null;
-  let lastLotText = 'Nessun carico oggi';
-  if (lastLot) {
-    const t = lastLot.timestamp ? new Date(lastLot.timestamp).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
-    lastLotText = `${lastLot.unita} ${lastLot.contenitore} alle ${t} (${lastLot.operaio || 'Operaio'})`;
-  }
+    // 1. Username del mittente corrisponde al caposquadra di questo campo
+    if (m.username) {
+      const u = m.username.replace('@', '').toLowerCase().trim();
+      if (capoUsernames.includes(u)) return true;
+    }
 
-  // Costruzione HTML moderna, pulita e reattiva con Colonna Campi a Destra
+    // 2. Nome del mittente corrisponde al caposquadra di questo campo
+    if (m.sender) {
+      const s = m.sender.toLowerCase().trim();
+      if (capoNames.some(cn => s === cn || s.includes(cn) || cn.includes(s))) return true;
+    }
+
+    // 3. Telegram Chat ID o From ID corrisponde al caposquadra di questo campo
+    if (m.fromId && capoChatIds.includes(String(m.fromId))) return true;
+    if (m.chatId && capoChatIds.includes(String(m.chatId))) return true;
+
+    // 4. Notifica di turno consegnata specificamente al caposquadra di questo campo
+    if (Array.isArray(m.inviati) && m.inviati.some(inv => capoNames.some(cn => inv.toLowerCase().trim() === cn))) {
+      return true;
+    }
+
+    // 5. Messaggio esplicitamente taggato con questo campo (purché non provenga da un altro caposquadra noto)
+    if (m.campo && fieldMatches(m.campo, currField)) {
+      if (capoNames.length > 0 && m.sender) {
+        const s = m.sender.toLowerCase().trim();
+        const otherCapos = getCapisquadraList().filter(cs => !fieldMatches(cs.campoAssegnato || cs.assegnazione, currField));
+        if (otherCapos.some(oc => (oc.nome || '').toLowerCase().trim() === s)) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    return false;
+  });
+
+  // Costruzione HTML moderna con Bottoni Campi Orizzontali in alto e 2 Colonne sotto (Sinistra: Chat, Destra: Carichi)
   let html = `
-    <!-- CONTENITORE PRINCIPALE CON COLONNA CAMPI A DESTRA -->
-    <div style="display:grid; grid-template-columns: minmax(0, 1fr) 290px; gap:20px; align-items:start;">
+    <!-- 1. BOTTONI ORIZZONTALI DEI CAMPI SOTTO IL TITOLO (Spostati dalla colonna destra) -->
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:18px;">
+      ${farmFields.map(ff => {
+        const isAct = (ff.id === currField.id);
+        const lotsCount = allLots.filter(l => (fieldMatches(l.campo, ff) || l.fieldId === ff.id)).length;
+        const colturaInfo = window.getColturaInfoPerCampo ? window.getColturaInfoPerCampo(ff.name) : null;
+        const cyc = (ff.harvestCycles && ff.harvestCycles.length > 0) ? ff.harvestCycles[0] : null;
+        const crp = colturaInfo || (cyc ? (harvests.find(h => h.id === cyc.cropId) || { icon: '🌾', name: cyc.cropId }) : null) || { icon: '🌱', name: 'Ortaggi' };
+        
+        const capis = getCapisquadraForField(ff);
+        const capoStr = capis.length > 0 ? capis.map(c => c.nome).join(', ') : 'Da assegnare';
 
-      <!-- AREA SINISTRA/CENTRALE: KPI, LIVE FEED TELEGRAM & REGISTRO CARICHI -->
-      <div style="min-width:0; display:flex; flex-direction:column; gap:18px;">
+        return `
+          <button type="button" 
+            onclick="onHarvestFieldTabClick('${ff.id}')"
+            style="
+              display:flex;
+              flex-direction:column;
+              gap:8px;
+              padding:12px 14px;
+              border-radius:12px;
+              cursor:pointer;
+              text-align:left;
+              width:100%;
+              transition:all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+              ${isAct ? `
+                background: linear-gradient(135deg, rgba(13,148,136,0.32) 0%, rgba(20,184,166,0.48) 100%);
+                border: 2px solid #2DD4BF;
+                box-shadow: 0 0 16px rgba(45,212,191,0.35);
+              ` : `
+                background: #081C12;
+                border: 1.5px solid rgba(255, 255, 255, 0.1);
+              `}
+            "
+            onmouseenter="if(!${isAct}){ this.style.borderColor='rgba(52,211,153,0.5)'; this.style.background='rgba(16,185,129,0.12)'; }"
+            onmouseleave="if(!${isAct}){ this.style.borderColor='rgba(255,255,255,0.1)'; this.style.background='#081C12'; }"
+          >
+            <!-- Riga Superiore: Nome Campo + Numero Lotti -->
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:14.5px; font-weight:800; ${isAct ? 'color:#FFFFFF;' : 'color:#E2E8F0;'}">
+                ${ff.name}
+              </span>
+              ${lotsCount > 0 ? `
+                <span style="
+                  font-size:10.5px;
+                  font-weight:850;
+                  padding:2px 7px;
+                  border-radius:8px;
+                  ${isAct ? 'background:#042F2E; color:#2DD4BF;' : 'background:rgba(34,197,94,0.2); color:#4ADE80;'}
+                ">
+                  ${lotsCount} ${lotsCount === 1 ? 'carico' : 'carichi'}
+                </span>
+              ` : ''}
+            </div>
 
-    <!-- KPI REALI DA TELEGRAM PER QUESTO CAMPO -->
-    <div class="kpi-grid" style="margin-bottom:18px;">
+            <!-- Riga Inferiore: Coltura Attiva + Caposquadra -->
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+              <div style="
+                display:inline-flex;
+                align-items:center;
+                gap:5px;
+                font-size:11.5px;
+                font-weight:800;
+                padding:3px 8px;
+                border-radius:6px;
+                ${isAct ? `
+                  background:#2DD4BF;
+                  color:#042F2E;
+                  box-shadow:0 2px 8px rgba(0,0,0,0.3);
+                ` : `
+                  background:rgba(16, 185, 129, 0.2);
+                  border:1px solid #10B981;
+                  color:#ECFDF5;
+                `}
+              " title="Coltura attiva: ${crp.nome || crp.name}">
+                <span>${crp.icon || '🌱'}</span>
+                <span>${crp.nomeBreve || crp.name || crp.nome || 'Coltura'}</span>
+              </div>
+
+              <div style="font-size:11px; color:${isAct ? '#A7F3D0' : '#94A3B8'}; display:flex; align-items:center; gap:4px; font-weight:650;">
+                <span>👤</span>
+                <span>${capoStr}</span>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('')}
+    </div>
+
+    <!-- 2. KPI SPECIFICI PER IL CAMPO SELEZIONATO -->
+    <div class="kpi-grid" style="margin-bottom:20px;">
       <div class="kpi teal">
-        <div class="kpi-lbl">${isAllView ? 'Colli Raccolti (Tutti i Campi)' : 'Colli Raccolti Totali'}</div>
+        <div class="kpi-lbl">Colli Raccolti (${currField.name})</div>
         <div class="kpi-num">${targetTotalUnits.toLocaleString('it-IT')} colli</div>
-        <div class="kpi-sub">${targetLots.length} carichi registrati ${isAllView ? '(Tutti i Campi)' : `(${currField.name})`}</div>
+        <div class="kpi-sub">${fieldLots.length} carichi registrati (${currField.name})</div>
       </div>
 
       <div class="kpi blue">
-        <div class="kpi-lbl">${isAllView ? 'Raccolti Settimana (Tutti)' : 'Raccolti Ultima Settimana'}</div>
+        <div class="kpi-lbl">Raccolti Settimana (${currField.name})</div>
         <div class="kpi-num">${targetWeekUnits.toLocaleString('it-IT')} colli</div>
         <div class="kpi-sub">${weekLots.length} carichi negli ultimi 7 giorni</div>
       </div>
 
       <div class="kpi green">
-        <div class="kpi-lbl">${isAllView ? 'Raccolti Oggi (Tutti)' : 'Raccolti Oggi'}</div>
+        <div class="kpi-lbl">Raccolti Oggi (${currField.name})</div>
         <div class="kpi-num">${targetTodayUnits.toLocaleString('it-IT')} colli</div>
         <div class="kpi-sub">${todayLots.length} carichi registrati oggi</div>
       </div>
 
       <div class="kpi amber">
-        <div class="kpi-lbl">Peso Previsto</div>
+        <div class="kpi-lbl">Peso Previsto (${currCrop.name || 'Coltura'})</div>
         <div class="kpi-num">${estYieldQli} Q.li</div>
-        <div class="kpi-sub">${estYieldKg.toLocaleString('it-IT')} kg stima resa (${currCrop.name})</div>
+        <div class="kpi-sub">${estYieldKg.toLocaleString('it-IT')} kg stima resa (${currField.sqm ? currField.sqm + ' mq' : 'Superficie'})</div>
       </div>
     </div>
 
-    <!-- BLOCCO 1: REGISTRO UFFICIALE CARICHI REALI (TABELLA A TUTTA LARGHEZZA) -->
-    <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; padding:16px 18px; box-shadow:0 4px 18px rgba(0,0,0,0.3);">
-      
-      <!-- Intestazione Tabella e Filtri -->
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
-        <div>
-          <h3 style="font-size:16px; font-weight:800; color:white; margin:0; display:flex; align-items:center; gap:8px;">
-            <span>📋</span>
-            <span>Registro Carichi Ufficiali Telegram</span>
-            <span style="font-size:11px; background:rgba(16,185,129,0.18); color:#34D399; padding:2px 8px; border-radius:10px; font-weight:700;">${displayedLots.length} carichi</span>
-          </h3>
-          <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">
-            Carichi ricevuti dal bot Telegram, assegnati al campo e notificati alla bilancia magazzino.
-          </div>
-        </div>
+    <!-- 3. DUE COLONNE: SINISTRA = STORICO CHAT, DESTRA = REGISTRO CARICHI -->
+    <div style="display:grid; grid-template-columns: 420px minmax(0, 1fr); gap:20px; align-items:start;">
 
-        <div style="display:flex; align-items:center; gap:8px;">
-          <!-- FILTRI VISTA: TUTTI I CAMPI vs CAMPO SELEZIONATO -->
-          <div style="display:flex; align-items:center; gap:4px; background:rgba(0,0,0,0.3); padding:3px; border-radius:8px; border:1px solid rgba(255,255,255,0.08); margin-right:4px;">
-            <button type="button" onclick="setHarvestLogFilter('all')" style="font-size:11px; font-weight:700; padding:4px 9px; border-radius:6px; cursor:pointer; border:none; ${harvestMonitorState.logFilter === 'all' ? 'background:#0284C7; color:white;' : 'background:transparent; color:#94A3B8;'}">
-              Tutti i Campi (${allLots.length})
-            </button>
-            <button type="button" onclick="setHarvestLogFilter('current_field')" style="font-size:11px; font-weight:700; padding:4px 9px; border-radius:6px; cursor:pointer; border:none; ${harvestMonitorState.logFilter === 'current_field' ? 'background:#0284C7; color:white;' : 'background:transparent; color:#94A3B8;'}">
-              Solo ${currField.name} (${fieldLots.length})
-            </button>
-          </div>
-
-          <button type="button" class="action-btn" onclick="exportHarvestLotsCsv()" style="font-size:11px; padding:5px 10px; font-weight:700;">
-            📥 Esporta CSV
-          </button>
-          <button type="button" class="action-btn" onclick="svuotaTuttiCarichi()" style="font-size:11px; padding:5px 11px; font-weight:700; background:rgba(239,68,68,0.18); border:1px solid rgba(239,68,68,0.45); color:#FCA5A5; display:inline-flex; align-items:center; gap:5px; border-radius:8px; cursor:pointer;" title="Cancella tutti i carichi registrati nel registro di raccolta">
-            <span>🗑️</span>
-            <span>Cancella Carichi</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Tabella Carichi Reali -->
-      <div style="overflow-x:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
-        <table style="width:100%; border-collapse:collapse; font-size:12.5px; text-align:left;">
-          <thead>
-            <tr style="background:#0F172A; color:#94A3B8; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); font-size:11.5px; text-transform:uppercase; letter-spacing:0.4px;">
-              <th style="padding:10px 12px;">Ora / Data</th>
-              <th style="padding:10px 12px;">Operaio / Mittente</th>
-              <th style="padding:10px 12px;">Quantità</th>
-              <th style="padding:10px 12px;">Peso Stimato</th>
-              <th style="padding:10px 12px;">Canale</th>
-              <th style="padding:10px 12px;">Stato Magazzino</th>
-              <th style="padding:10px 12px; text-align:center;">Azioni</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${displayedLots.length === 0 ? `
-              <tr>
-                <td colspan="7" style="text-align:center; padding:30px; color:#94A3B8;">
-                  Nessun carico registrato per questo campo. Invia un messaggio su Telegram per iniziare!
-                </td>
-              </tr>
-            ` : displayedLots.map(renderHarvestLotRow).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- BLOCCO 2: STORICO LIVE FEED TELEGRAM (SOTTO AL REGISTRO CARICHI) -->
-    <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,0.3); display:flex; flex-direction:column;">
-      
-      <!-- Header Chat Telegram Reale -->
-      <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center;">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #0EA5E9, #2563EB); display:flex; align-items:center; justify-content:center; font-size:18px;">
-            🌾
-          </div>
-          <div>
-            <div style="font-size:13.5px; font-weight:800; color:white; display:flex; align-items:center; gap:6px;">
-              <span>Storico Chat & Feed Vocali Telegram</span>
-              <span style="font-size:9.5px; background:#0284C7; color:white; padding:1px 5px; border-radius:4px; font-weight:700;">@${botCfg.name}</span>
+      <!-- COLONNA SINISTRA: STORICO CHAT & FEED TELEGRAM DEL CAPOSQUADRA -->
+      <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,0.3); display:flex; flex-direction:column;">
+        
+        <!-- Header Chat Telegram -->
+        <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #0EA5E9, #2563EB); display:flex; align-items:center; justify-content:center; font-size:18px;">
+              💬
             </div>
-            <div style="font-size:11px; color:#4ADE80; font-weight:600;">Messaggi vocali e testuali degli operai interpretati in tempo reale dall'AI</div>
-          </div>
-        </div>
-
-        <!-- Filtro Feed -->
-        <div style="display:flex; align-items:center; gap:6px;">
-          <span style="font-size:11px; color:#94A3B8; font-weight:600; margin-right:4px;">Mostra:</span>
-          <button type="button" onclick="setHarvestLogFilter('current_field')" style="font-size:10.5px; font-weight:700; padding:4px 9px; border-radius:6px; cursor:pointer; background:${harvestMonitorState.logFilter === 'current_field' ? '#0284C7' : 'rgba(255,255,255,0.08)'}; color:white; border:none;">
-            ${currField.name}
-          </button>
-          <button type="button" onclick="setHarvestLogFilter('all')" style="font-size:10.5px; font-weight:700; padding:4px 9px; border-radius:6px; cursor:pointer; background:${harvestMonitorState.logFilter === 'all' ? '#0284C7' : 'rgba(255,255,255,0.08)'}; color:white; border:none;">
-            Tutti i Campi
-          </button>
-        </div>
-      </div>
-
-      <!-- Area Scorrevole Feed Messaggi Reali -->
-      <div id="telegramFeedScrollArea" style="padding:16px; overflow-y:auto; max-height:440px; display:flex; flex-direction:column; gap:12px; background:#0E1621;">
-        ${filteredFeed.length === 0 ? `
-          <div style="text-align:center; padding:30px 15px; color:#94A3B8;">
-            <div style="font-size:28px; margin-bottom:8px;">📡</div>
-            <div style="font-size:13px; font-weight:700; color:white;">In attesa di messaggi da Telegram</div>
-            <div style="font-size:11.5px; margin-top:4px; line-height:1.4;">
-              Gli operai possono inviare note vocali o messaggi al bot Telegram.<br>
-              I carichi appariranno qui automaticamente in pochi secondi!
-            </div>
-          </div>
-        ` : filteredFeed.map(renderTelegramFeedBubble).join('')}
-      </div>
-
-      <!-- Footer Istruzioni & Link per gli Operai -->
-      <div style="background:#17212B; padding:10px 16px; border-top:1px solid rgba(255,255,255,0.08); font-size:11.5px; color:#94A3B8; line-height:1.4; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <strong style="color:#38BDF8;">Come usano il Bot gli operai:</strong>
-          <span>Gli operai possono inviare una nota vocale libera in qualsiasi lingua (es. <em>"Turno chiuso campo 2, fatte 123 casse"</em>).</span>
-        </div>
-        <span style="font-size:10.5px; background:rgba(52,211,153,0.15); color:#34D399; padding:2px 8px; border-radius:6px; font-weight:700;">🌐 Multilingua Nativo (Audio/Testo)</span>
-      </div>
-    </div>
-    </div> <!-- Fine Area Sinistra (KPI + Feed + Tabella) -->
-
-    <!-- COLONNA DESTRA: SELEZIONE VERTICALE DEI CAMPI AZIENDALI -->
-    <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; padding:16px; box-shadow:0 4px 18px rgba(0,0,0,0.3); position:sticky; top:20px;">
-      
-      <!-- Intestazione Colonna Destra -->
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08);">
-        <div style="font-size:14px; font-weight:800; color:#FFFFFF; display:flex; align-items:center; gap:8px;">
-          <span style="font-size:18px;">🌱</span>
-          <span>Campi Aziendali</span>
-        </div>
-        <span style="font-size:11px; font-weight:700; background:rgba(45,212,191,0.15); color:#2DD4BF; padding:2px 8px; border-radius:10px;">
-          ${farmFields.length} Campi
-        </span>
-      </div>
-
-      <!-- Lista Verticale Campi -->
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        ${farmFields.map(ff => {
-          const isAct = (ff.id === currField.id);
-          const lotsCount = allLots.filter(l => (l.campo === ff.name || l.campo === ff.id || l.fieldId === ff.id)).length;
-          const cyc = (ff.harvestCycles && ff.harvestCycles.length > 0) ? ff.harvestCycles[0] : null;
-          const crp = cyc ? (harvests.find(h => h.id === cyc.cropId) || { icon: '🌾', name: cyc.cropId }) : null;
-          
-          return `
-            <button type="button" 
-              onclick="onHarvestFieldTabClick('${ff.id}')"
-              style="
-                display:flex;
-                flex-direction:column;
-                gap:8px;
-                padding:12px 14px;
-                border-radius:10px;
-                cursor:pointer;
-                text-align:left;
-                width:100%;
-                transition:all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-                ${isAct ? `
-                  background: linear-gradient(135deg, rgba(13,148,136,0.32) 0%, rgba(20,184,166,0.48) 100%);
-                  border: 2px solid #2DD4BF;
-                  box-shadow: 0 0 16px rgba(45,212,191,0.35);
-                ` : `
-                  background: rgba(8, 28, 18, 0.75);
-                  border: 1px solid rgba(255, 255, 255, 0.1);
-                `}
-              "
-              onmouseenter="if(!${isAct}){ this.style.borderColor='rgba(52,211,153,0.5)'; this.style.background='rgba(16,185,129,0.12)'; }"
-              onmouseleave="if(!${isAct}){ this.style.borderColor='rgba(255,255,255,0.1)'; this.style.background='rgba(8,28,18,0.75)'; }"
-            >
-              <!-- Riga Superiore: Nome Campo + Numero Lotti -->
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:14px; font-weight:800; ${isAct ? 'color:#FFFFFF;' : 'color:#E2E8F0;'} letter-spacing:0.3px;">
-                  ${ff.name}
-                </span>
-                ${lotsCount > 0 ? `
-                  <span style="
-                    font-size:10.5px;
-                    font-weight:900;
-                    padding:2px 7px;
-                    border-radius:10px;
-                    ${isAct ? 'background:#042F2E; color:#2DD4BF;' : 'background:rgba(34,197,94,0.2); color:#4ADE80;'}
-                  ">
-                    ${lotsCount} lotti
-                  </span>
-                ` : ''}
+            <div>
+              <div style="font-size:13.5px; font-weight:800; color:white; display:flex; align-items:center; gap:6px;">
+                <span>Storico Chat Telegram</span>
+                <span style="font-size:9.5px; background:#0284C7; color:white; padding:1px 5px; border-radius:4px; font-weight:700;">@${botCfg.name}</span>
               </div>
+              <div style="font-size:11px; color:#34D399; font-weight:600; display:flex; align-items:center; gap:4px;">
+                <span>👤 Caposquadra:</span>
+                <span style="color:#FFFFFF; font-weight:750;">${capoDisplay}</span>
+                <span style="color:#94A3B8;">(${currField.name})</span>
+              </div>
+            </div>
+          </div>
 
-              <!-- Coltura Attiva Evidenziata -->
-              ${crp 
-                ? `<div style="
-                     display:inline-flex;
-                     align-items:center;
-                     gap:6px;
-                     font-size:12px;
-                     font-weight:800;
-                     padding:4px 9px;
-                     border-radius:6px;
-                     width:fit-content;
-                     ${isAct ? `
-                       background:#2DD4BF;
-                       color:#042F2E;
-                       box-shadow:0 2px 8px rgba(0,0,0,0.3);
-                     ` : `
-                       background:rgba(16, 185, 129, 0.22);
-                       border:1.5px solid #10B981;
-                       color:#ECFDF5;
-                       box-shadow:0 1px 6px rgba(16,185,129,0.25);
-                     `}
-                   " title="Coltura attiva: ${crp.name}">
-                     <span>${crp.icon}</span>
-                     <span style="line-height:1.2;">${crp.name}</span>
-                   </div>`
-                : `<div style="
-                     font-size:11px;
-                     font-weight:700;
-                     padding:3px 8px;
-                     border-radius:6px;
-                     background:rgba(148, 163, 184, 0.12);
-                     border:1px solid rgba(148, 163, 184, 0.25);
-                     color:#94A3B8;
-                     width:fit-content;
-                   ">
-                     💤 A Riposo
-                   </div>`
-              }
-            </button>
-          `;
-        }).join('')}
+          <span style="font-size:11px; background:rgba(52,211,153,0.18); color:#34D399; padding:2px 8px; border-radius:10px; font-weight:700;">
+            ${filteredFeed.length} messaggi
+          </span>
+        </div>
+
+        <!-- Area Scorrevole Feed Messaggi Reali -->
+        <div id="telegramFeedScrollArea" style="padding:16px; overflow-y:auto; max-height:480px; min-height:360px; display:flex; flex-direction:column; gap:12px; background:#0E1621;">
+          ${filteredFeed.length === 0 ? `
+            <div style="text-align:center; padding:40px 18px; color:#94A3B8;">
+              <div style="font-size:32px; margin-bottom:10px;">📡</div>
+              <div style="font-size:14px; font-weight:800; color:white;">In attesa di messaggi da ${capoDisplay}</div>
+              <div style="font-size:11.5px; margin-top:6px; line-height:1.5; color:#94A3B8;">
+                I messaggi testuali e le note vocali inviate dal caposquadra a <b>@${botCfg.name}</b> per <b>${currField.name}</b> appariranno qui in tempo reale con trascrizione e sintesi AI.
+              </div>
+            </div>
+          ` : filteredFeed.map(renderTelegramFeedBubble).join('')}
+        </div>
+
+        <!-- Footer Istruzioni -->
+        <div style="background:#17212B; padding:10px 16px; border-top:1px solid rgba(255,255,255,0.08); font-size:11px; color:#94A3B8; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <span>Trascrizione ed estrazione carichi in tempo reale</span>
+          <span style="font-size:10px; background:rgba(52,211,153,0.15); color:#34D399; padding:2px 7px; border-radius:6px; font-weight:700;">Canale Attivo</span>
+        </div>
       </div>
-    </div>
 
-  </div> <!-- Fine Grid Principale con Colonna Campi a Destra -->
+      <!-- COLONNA DESTRA: REGISTRO CARICHI UFFICIALI TELEGRAM (SOLO CAMPO SELEZIONATO) -->
+      <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; padding:16px 18px; box-shadow:0 4px 18px rgba(0,0,0,0.3); min-width:0;">
+        
+        <!-- Intestazione Tabella -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h3 style="font-size:16px; font-weight:800; color:white; margin:0; display:flex; align-items:center; gap:8px;">
+              <span>📋</span>
+              <span>Registro Carichi Ufficiali • ${currField.name}</span>
+              <span style="font-size:11px; background:rgba(16,185,129,0.18); color:#34D399; padding:2px 8px; border-radius:10px; font-weight:700;">${fieldLots.length} carichi</span>
+            </h3>
+            <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">
+              Carichi di <b>${currCrop.name || 'Coltura'}</b> ricevuti via Telegram per ${currField.name} e notificati alla bilancia magazzino.
+            </div>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button type="button" class="action-btn" onclick="exportHarvestLotsCsv()" style="font-size:11px; padding:5px 10px; font-weight:700;">
+              📥 Esporta CSV
+            </button>
+            <button type="button" class="action-btn" onclick="svuotaTuttiCarichi()" style="font-size:11px; padding:5px 11px; font-weight:700; background:rgba(239,68,68,0.18); border:1px solid rgba(239,68,68,0.45); color:#FCA5A5; display:inline-flex; align-items:center; gap:5px; border-radius:8px; cursor:pointer;" title="Cancella tutti i carichi registrati">
+              <span>🗑️</span>
+              <span>Cancella Carichi</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabella Carichi Reali -->
+        <div style="overflow-x:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+          <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
+            <thead>
+              <tr style="background:#0F172A; color:#94A3B8; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); font-size:11px; text-transform:uppercase; letter-spacing:0.4px;">
+                <th style="padding:10px 12px;">Ora / Data</th>
+                <th style="padding:10px 12px;">Caposquadra</th>
+                <th style="padding:10px 12px;">Quantità</th>
+                <th style="padding:10px 12px;">Peso Stimato</th>
+                <th style="padding:10px 12px;">Canale</th>
+                <th style="padding:10px 12px;">Stato Magazzino</th>
+                <th style="padding:10px 12px; text-align:center;">Azioni</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${fieldLots.length === 0 ? `
+                <tr>
+                  <td colspan="7" style="text-align:center; padding:32px 16px; color:#94A3B8;">
+                    <div style="font-size:24px; margin-bottom:6px;">📦</div>
+                    <div style="font-weight:700; color:white; font-size:13px;">Nessun carico registrato per ${currField.name}</div>
+                    <div style="font-size:11.5px; margin-top:3px; color:#94A3B8;">Quando il caposquadra invia un messaggio o nota vocale a Telegram, il carico apparirà qui.</div>
+                  </td>
+                </tr>
+              ` : fieldLots.map(renderHarvestLotRow).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div> <!-- Fine Grid 2 Colonne (Sinistra Chat, Destra Carichi) -->
 
   <!-- MODALE MODIFICA CARICO REGISTRATO DALL'AI -->
   <div id="modalModificaCarico" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.8); z-index:9999; align-items:center; justify-content:center; backdrop-filter:blur(5px);">
@@ -570,15 +580,38 @@ function renderFieldSimulatorSection() {
 
 // Rendering bolla feed Telegram
 function renderTelegramFeedBubble(m) {
+  if (m.tipo === 'notifica_inizio_turno') {
+    const timeStr = m.timestamp ? new Date(m.timestamp).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
+    const dateStr = m.timestamp ? new Date(m.timestamp).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
+    return `
+      <div style="background:linear-gradient(135deg, rgba(14,165,233,0.12) 0%, rgba(2,132,199,0.2) 100%); border:1px solid rgba(56,189,248,0.3); border-radius:12px; padding:10px 14px; box-shadow:0 2px 8px rgba(0,0,0,0.25);">
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:10.5px; font-weight:800; color:#38BDF8; margin-bottom:4px;">
+          <span>📢 Notifica Inizio Turno</span>
+          <span>${timeStr} (${dateStr})</span>
+        </div>
+        <div style="font-size:12px; color:#E2E8F0; line-height:1.4; white-space:pre-line;">
+          ${m.messaggio || m.text || ''}
+        </div>
+        ${Array.isArray(m.inviati) && m.inviati.length > 0 ? `
+          <div style="font-size:10px; color:#34D399; margin-top:5px; font-weight:700;">
+            ✓ Inviato a: ${m.inviati.join(', ')}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
   const isVoice = (m.type === 'voice');
   const timeStr = m.timestamp ? new Date(m.timestamp).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '12:00';
+  const senderName = m.sender || 'Caposquadra';
+  const usernameStr = m.username ? `@${m.username.replace('@','')}` : '';
   
   return `
     <div style="display:flex; flex-direction:column; gap:6px;">
-      <!-- Messaggio dell'operaio -->
-      <div style="align-self:flex-end; max-width:88%; background:#2B5278; color:white; border-radius:12px 12px 2px 12px; padding:10px 14px; box-shadow:0 2px 6px rgba(0,0,0,0.25);">
+      <!-- Messaggio del caposquadra -->
+      <div style="align-self:flex-end; max-width:90%; background:#2B5278; color:white; border-radius:12px 12px 2px 12px; padding:10px 14px; box-shadow:0 2px 6px rgba(0,0,0,0.25);">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px; font-size:10.5px; color:#93C5FD; font-weight:700;">
-          <span>👤 ${m.sender || 'Operaio'} ${m.username ? `@${m.username}` : ''}</span>
+          <span>👤 ${senderName} ${usernameStr}</span>
           <span>${isVoice ? '🎙️ Nota Vocale' : '💬 Testo'}</span>
         </div>
         <div style="font-size:12.5px; line-height:1.4; word-break:break-word;">
@@ -591,7 +624,7 @@ function renderTelegramFeedBubble(m) {
 
       <!-- Risposta automatica di AgriAi Bot -->
       ${m.reply ? `
-        <div style="align-self:flex-start; max-width:88%; background:#182533; border:1px solid rgba(56,189,248,0.3); color:white; border-radius:12px 12px 12px 2px; padding:10px 14px; box-shadow:0 2px 6px rgba(0,0,0,0.25);">
+        <div style="align-self:flex-start; max-width:90%; background:#182533; border:1px solid rgba(56,189,248,0.3); color:white; border-radius:12px 12px 12px 2px; padding:10px 14px; box-shadow:0 2px 6px rgba(0,0,0,0.25);">
           <div style="font-size:10.5px; font-weight:800; color:#38BDF8; margin-bottom:4px; display:flex; align-items:center; gap:4px;">
             <span>🤖 AgriAi Bot</span>
             ${m.campo ? `<span style="font-size:10px; color:#94A3B8; font-weight:600;">[${m.campo}]</span>` : ''}
@@ -948,15 +981,31 @@ async function submitQuickManualHarvest() {
   }
 }
 
-// Esportazione CSV carichi reali
+// Esportazione CSV carichi reali (per il campo selezionato)
 function exportHarvestLotsCsv() {
-  const lots = getRealHarvestLots();
+  const currField = farmFields.find(f => f.id === harvestMonitorState.selectedFieldId) || farmFields[0];
+  const allLots = getRealHarvestLots() || [];
+  
+  const fieldMatches = (lCampo, f) => {
+    if (!lCampo || !f) return false;
+    const c1 = String(lCampo).toLowerCase().replace(/\s+/g, '').replace('@', '');
+    const c2 = String(f.name || '').toLowerCase().replace(/\s+/g, '');
+    const c3 = String(f.id || '').toLowerCase().replace(/\s+/g, '');
+    return c1 === c2 || c1 === c3;
+  };
+
+  const lots = currField ? allLots.filter(l => (fieldMatches(l.campo, currField) || l.fieldId === currField.id)) : allLots;
+
   if (!lots || lots.length === 0) {
-    alert("Nessun carico registrato da esportare.");
+    if (typeof showToast === 'function') {
+      showToast(`ℹ️ Nessun carico registrato da esportare per ${currField ? currField.name : 'questo campo'}.`);
+    } else {
+      alert(`Nessun carico registrato da esportare per ${currField ? currField.name : 'questo campo'}.`);
+    }
     return;
   }
 
-  let csv = "ID_Lotto;Data_Ora;Campo;Operaio;Account_Telegram;Coltura;Contenitore;Colli;Kg_Stimati;Canale;Stato_Magazzino\n";
+  let csv = "ID_Lotto;Data_Ora;Campo;Caposquadra;Account_Telegram;Coltura;Contenitore;Colli;Kg_Stimati;Canale;Stato_Magazzino\n";
   lots.forEach(l => {
     const dt = l.timestamp || '';
     csv += `"${l.id}";"${dt}";"${l.campo}";"${l.operaio || ''}";"${l.username || ''}";"${l.coltura}";"${l.contenitore}";${l.unita};${l.kgStimati};"${l.tipoCanale || ''}";"${l.stato || ''}"\n`;
@@ -966,7 +1015,8 @@ function exportHarvestLotsCsv() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Carichi_Raccolta_AgriAi_${getRealTodayStr()}.csv`;
+  const fileName = currField ? `Carichi_${currField.name.replace(/\s+/g, '_')}_${getRealTodayStr()}.csv` : `Carichi_Raccolta_${getRealTodayStr()}.csv`;
+  a.download = fileName;
   a.click();
   URL.revokeObjectURL(url);
 }
