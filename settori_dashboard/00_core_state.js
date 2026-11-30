@@ -1021,9 +1021,15 @@ function renderAll() {
   if (typeof updateSidebarCompanyName === 'function') updateSidebarCompanyName();
   const savedSub = localStorage.getItem('agriagent_setup_active_tab') || 'hub';
   if (savedSub === 'hub') {
-    openSetupHub();
+    if (typeof openSetupHub === 'function') openSetupHub();
   } else {
-    openSetupDedicated(savedSub);
+    if (typeof openSetupDedicated === 'function') openSetupDedicated(savedSub);
+  }
+
+  // Imposta come pannello iniziale all'avvio: Raccolta nei Campi
+  const btnSimulatore = document.querySelector('.sector-btn[data-sector="simulatore-campo"]');
+  if (btnSimulatore && typeof openSector === 'function') {
+    openSector('simulatore-campo', btnSimulatore);
   }
 }
 

@@ -1002,7 +1002,7 @@
 
       <div class="nav-label">Gestione Direzionale</div>
       <nav class="sector-nav">
-        <button class="sector-btn" data-sector="simulatore-campo" onclick="openSector('simulatore-campo', this)">
+        <button class="sector-btn active" data-sector="simulatore-campo" onclick="openSector('simulatore-campo', this)">
           <span class="left"><span>🌾</span><span>Raccolta nei Campi</span></span>
           <span class="dot-badge" id="navBadgeSimulatore" style="background:rgba(14,165,233,0.18); color:#38BDF8; font-weight:800;">LIVE</span>
         </button>
@@ -1018,7 +1018,7 @@
           <span class="left"><span>🚚</span><span>Spedizioni</span></span>
           <span class="dot-badge">3 mezzi</span>
         </button>
-        <button class="sector-btn active" data-sector="setup-azienda" onclick="openSector('setup-azienda', this)">
+        <button class="sector-btn" data-sector="setup-azienda" onclick="openSector('setup-azienda', this)">
           <span class="left"><span>⚙️</span><span>Setup Azienda</span></span>
         </button>
       </nav>
@@ -1046,7 +1046,7 @@
     <!-- ========================================================
          SETTORE PRINCIPALE: SETUP AZIENDA (HUB CONFIGURAZIONE)
          ======================================================== -->
-    <section class="sector-page active" id="sector-setup-azienda">
+    <section class="sector-page" id="sector-setup-azienda">
       <div class="page-header" id="setupPageHeader">
         <div>
           <h2 id="setupHeaderTitle">⚙️ Setup Azienda</h2>
@@ -1248,7 +1248,7 @@
     <!-- ========================================================
          SETTORE 1B: RACCOLTA NEI CAMPI AZIENDALI
          ======================================================== -->
-    <section class="sector-page" id="sector-simulatore-campo">
+    <section class="sector-page active" id="sector-simulatore-campo">
       <div class="page-header">
         <div>
           <h2>Raccolta nei Campi Aziendali</h2>
