@@ -357,13 +357,8 @@ function renderTreCardReparti(container, list) {
                 ${cfg.desc}
               </div>
 
-              <!-- BOX IN EVIDENZA: NOMI DELLE PERSONE DESTINATE A QUESTO RUOLO -->
-              <div style="background:rgba(8,28,18,0.85); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px; margin-bottom:14px;">
-                <div style="font-size:10.5px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
-                  <span>👥 Nomi Assegnati a questo Ruolo:</span>
-                  <span style="color:${cfg.color}; font-weight:700;">${addettiRep.length} Collaboratori</span>
-                </div>
-
+              <!-- BOX IN EVIDENZA: TABELLA COLLABORATORI DESTINATI A QUESTO RUOLO -->
+              <div style="background:rgba(8,28,18,0.85); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 12px; margin-bottom:14px;">
                 ${repKey === 'campo' ? `
                   <!-- INTESTAZIONE 3 COLONNE: NOME - CAMPO - RACCOLTO -->
                   <div style="display:grid; grid-template-columns: 1fr 0.75fr 1.55fr; gap:6px; padding:0 8px 6px 8px; font-size:10px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; border-bottom:1px solid rgba(255,255,255,0.08); margin-bottom:6px;">
