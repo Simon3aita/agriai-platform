@@ -568,25 +568,44 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             print(f"[TELEGRAM] Collegato telegramChatId={user_id_str} per {matched_cs.get('nome')} (@{username})")
         sender_name = f"{matched_cs.get('nome', sender_name)} ({matched_cs.get('ruolo', 'Collaboratore')})"
 
-    # Se l'utente scrive /start, /campi o chiede la lista dei campi disponibili
-    if role == ROLE_CAMPO and text_content.lower() in ["/start", "/campi", "campi", "campo", "start", "ciao", "help", "inizio"]:
-        kb = build_fields_keyboard(company_state)
-        if matched_cs:
+    # Gestione Saluti & Avvio Bot (basta scrivere "ciao", "start", o premere AVVIA)
+    saluti_start = ["/start", "start", "ciao", "salve", "buongiorno", "buonasera", "buondi", "buondì", "eccomi", "inizio", "help", "/campi", "campi", "campo"]
+    clean_txt = text_content.lower().strip().rstrip("!.,?")
+    is_start_or_greeting = (clean_txt in saluti_start) or any(clean_txt.startswith(s) for s in ["ciao", "salve", "buongiorno", "buondi", "eccomi", "/start"])
+
+    if is_start_or_greeting:
+        if role == ROLE_CAMPO:
+            kb = build_fields_keyboard(company_state)
+            if matched_cs:
+                welcome_msg = (
+                    f"👋 <b>Ciao {matched_cs.get('nome')}!</b>\n\n"
+                    f"✅ <b>Sei collegato con successo come {matched_cs.get('ruolo')} ad AgriAi!</b>\n"
+                    f"📍 Destinazione Oggi: <b>{matched_cs.get('assegnazione') or matched_cs.get('campoAssegnato', 'Campo')}</b>\n\n"
+                    f"🌱 Da questo momento riceverai qui le <b>notifiche di inizio turno</b> per il tuo campo e potrai inviare note vocali o carichi.\n"
+                    f"<i>Tocca un campo qui sotto per precompilare il carico, oppure invia direttamente un vocale!</i>"
+                )
+            else:
+                welcome_msg = (
+                    f"👋 <b>Benvenuto nel Bot Raccolta & Campo!</b>\n\n"
+                    f"Il tuo Telegram ID è: <code>{chat_id}</code> (@{username})\n"
+                    f"🌱 <b>Tocca qui sotto un campo per precompilare il messaggio:</b>\n"
+                    f"<i>Toccando il pulsante apparirà ad es. <code>@campo1</code> nella barra del messaggio, poi aggiungi le casse caricate e invia!</i>"
+                )
+            await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup=kb)
+        elif role == ROLE_MAGAZZINO:
             welcome_msg = (
-                f"👋 <b>Ciao {matched_cs.get('nome')}!</b>\n\n"
-                f"✅ <b>Sei collegato con successo come {matched_cs.get('ruolo')} ad AgriAi!</b>\n"
-                f"📍 Destinazione Oggi: <b>{matched_cs.get('assegnazione') or matched_cs.get('campoAssegnato', 'Campo')}</b>\n\n"
-                f"🌱 Da questo momento riceverai qui le <b>notifiche di inizio turno</b> e potrai inviare note vocali o carichi.\n"
-                f"<i>Tocca un campo qui sotto per precompilare il carico, oppure invia un vocale!</i>"
+                f"👋 <b>Ciao {matched_cs.get('nome') if matched_cs else 'Collaboratore'}!</b>\n\n"
+                f"✅ <b>Sei collegato al Bot Magazzino & Bilancia Ricevimento!</b>\n"
+                f"📦 Qui riceverai gli alert dei carichi in arrivo dal campo e potrai confermare le pesate e lo stoccaggio in cella frigo."
             )
+            await send_telegram_message(bot_token, chat_id, welcome_msg)
         else:
             welcome_msg = (
-                f"👋 <b>Benvenuto nel Bot Raccolta & Campo!</b>\n\n"
-                f"Il tuo Telegram ID è: <code>{chat_id}</code> (@{username})\n"
-                f"🌱 <b>Tocca qui sotto un campo per precompilare il messaggio:</b>\n"
-                f"<i>Toccando il pulsante apparirà ad es. <code>@campo1</code> nella barra del messaggio, poi aggiungi le casse caricate e invia!</i>"
+                f"👋 <b>Ciao {matched_cs.get('nome') if matched_cs else 'Collaboratore'}!</b>\n\n"
+                f"✅ <b>Sei collegato al Bot Gestione Ordini & Spedizioni!</b>\n"
+                f"💼 Qui riceverai le notifiche di inizio turno e potrai registrare confezionamento e pedane per il bilico."
             )
-        await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup=kb)
+            await send_telegram_message(bot_token, chat_id, welcome_msg)
         return {"ok": True}
     
     audio_bytes = None

@@ -541,11 +541,11 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                   ` : `
                     <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                       <span style="font-size:10.5px; font-weight:800; color:#F59E0B; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3); padding:2px 7px; border-radius:5px;">
-                        🟡 In attesa di avvio Bot
+                        🟡 In attesa
                       </span>
-                      <a href="${cfg.botLink}?start=start" target="_blank" rel="noopener noreferrer" style="font-size:10.5px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.18); border:1px solid rgba(56,189,248,0.35); padding:2px 7px; border-radius:5px; text-decoration:none; display:inline-flex; align-items:center; gap:3px;" title="Apri il bot su Telegram e premi AVVIA">
-                        <span>⚡</span>
-                        <span>Premi AVVIA nel Bot</span>
+                      <a href="${cfg.botLink}" target="_blank" rel="noopener noreferrer" style="font-size:10.5px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.18); border:1px solid rgba(56,189,248,0.35); padding:2px 7px; border-radius:5px; text-decoration:none; display:inline-flex; align-items:center; gap:3px;" title="Apri il bot su Telegram e scrivi 'Ciao'">
+                        <span>💬</span>
+                        <span>Scrivi "Ciao" nel Bot</span>
                       </a>
                     </div>
                   `}
@@ -1052,12 +1052,12 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null) {
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
             <label style="font-size:11.5px; font-weight:700; color:#94A3B8;">Chat ID Telegram Numerico</label>
             <span style="font-size:10px; color:${p && p.telegramChatId ? '#34D399' : '#F59E0B'}; font-weight:700;">
-              ${p && p.telegramChatId ? '🟢 BOT COLLEGATO' : '🟡 RILEVAMENTO AUTOMATICO AL /START'}
+              ${p && p.telegramChatId ? '🟢 BOT COLLEGATO' : '🟡 BASTA SCRIVERE "CIAO" NEL BOT'}
             </span>
           </div>
-          <input type="text" id="pModalChatId" value="${isEdit ? (p.telegramChatId || '') : ''}" placeholder="Es: 123456789 (o premi AVVIA sul Bot)" style="width:100%; background:#0D2A1C; border:1px solid ${p && p.telegramChatId ? 'rgba(52,211,153,0.4)' : 'rgba(255,255,255,0.15)'}; border-radius:8px; padding:8px 12px; color:#34D399; font-size:13px; font-weight:700; outline:none; box-sizing:border-box;">
+          <input type="text" id="pModalChatId" value="${isEdit ? (p.telegramChatId || '') : ''}" placeholder="Es: 123456789 (o scrivi 'Ciao' nel Bot)" style="width:100%; background:#0D2A1C; border:1px solid ${p && p.telegramChatId ? 'rgba(52,211,153,0.4)' : 'rgba(255,255,255,0.15)'}; border-radius:8px; padding:8px 12px; color:#34D399; font-size:13px; font-weight:700; outline:none; box-sizing:border-box;">
           <div style="font-size:10.5px; color:#94A3B8; margin-top:3px; line-height:1.35;">
-            💡 <i>Viene salvato in automatico quando apri <b>@RossiCampo_bot</b> su Telegram e premi <b>AVVIA (/start)</b>. Se conosci già il tuo ID Telegram da @userinfobot puoi anche scriverlo direttamente qui.</i>
+            💡 <i>Viene collegato in automatico: basta aprire il bot Telegram e scrivere semplicemente <b>"Ciao"</b> (oppure premere AVVIA).</i>
           </div>
         </div>
 
