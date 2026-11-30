@@ -318,10 +318,7 @@ function renderFieldSimulatorSection() {
           <thead>
             <tr style="background:#0F172A; color:#94A3B8; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); font-size:11.5px; text-transform:uppercase; letter-spacing:0.4px;">
               <th style="padding:10px 12px;">Ora / Data</th>
-              <th style="padding:10px 12px;">Lotto</th>
-              <th style="padding:10px 12px;">Campo</th>
               <th style="padding:10px 12px;">Operaio / Mittente</th>
-              <th style="padding:10px 12px;">Prodotto</th>
               <th style="padding:10px 12px;">Quantità</th>
               <th style="padding:10px 12px;">Peso Stimato</th>
               <th style="padding:10px 12px;">Canale</th>
@@ -331,7 +328,7 @@ function renderFieldSimulatorSection() {
           <tbody>
             ${displayedLots.length === 0 ? `
               <tr>
-                <td colspan="9" style="text-align:center; padding:30px; color:#94A3B8;">
+                <td colspan="6" style="text-align:center; padding:30px; color:#94A3B8;">
                   Nessun carico registrato per questo campo. Invia un messaggio su Telegram per iniziare!
                 </td>
               </tr>
@@ -568,20 +565,9 @@ function renderHarvestLotRow(lot, idx) {
         <div>${timeStr}</div>
         <div style="font-size:10.5px; color:#94A3B8;">${dateStr}</div>
       </td>
-      <td style="padding:10px 12px;">
-        <span style="font-family:monospace; font-size:11px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.1); padding:2px 6px; border-radius:4px; border:1px solid rgba(56,189,248,0.25);">
-          ${lot.id}
-        </span>
-      </td>
-      <td style="padding:10px 12px; font-weight:700; color:white;">
-        ${lot.campo}
-      </td>
       <td style="padding:10px 12px; color:#CBD5E1;">
-        <div>${lot.operaio || 'Operaio'}</div>
+        <div style="font-weight:700; color:white;">${lot.operaio || 'Operaio'}</div>
         ${lot.username ? `<div style="font-size:10px; color:#38BDF8;">@${lot.username}</div>` : ''}
-      </td>
-      <td style="padding:10px 12px; font-weight:700; color:#34D399;">
-        ${lot.coltura}
       </td>
       <td style="padding:10px 12px; font-weight:800; color:white;">
         ${lot.unita} ${lot.contenitore || 'colli'}
