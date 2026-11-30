@@ -939,6 +939,16 @@ function openSector(sectorId, btn) {
     } else {
       openSetupHub();
     }
+  } else if (sectorId === 'simulatore-campo') {
+    if (typeof fetchLiveTelegramUpdates === 'function') {
+      fetchLiveTelegramUpdates().then(() => {
+        if (typeof renderFieldSimulatorSection === 'function') {
+          renderFieldSimulatorSection();
+        }
+      });
+    } else if (typeof renderFieldSimulatorSection === 'function') {
+      renderFieldSimulatorSection();
+    }
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }

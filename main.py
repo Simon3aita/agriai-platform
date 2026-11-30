@@ -337,6 +337,25 @@ async def answer_telegram_callback_query(token: str, callback_query_id: str, tex
     except Exception as e:
         print(f"[TELEGRAM] Errore answerCallbackQuery: {e}")
 
+def normalize_field_name(c_nome: str, company_state: dict) -> str:
+    if not c_nome:
+        return "Campo 1"
+    c_clean = str(c_nome).lower().replace("@", "").replace("campo", "").replace(" ", "").strip()
+    for f in company_state.get("farmFields", []):
+        f_clean = f.get("name", "").lower().replace("campo", "").replace(" ", "").strip()
+        if c_clean == f_clean or str(c_nome).lower().strip() == f.get("name", "").lower().strip() or str(c_nome).lower().strip() == f.get("id", "").lower().strip():
+            return f.get("name", c_nome)
+    return str(c_nome).title()
+
+def get_crop_for_field(c_nome: str, company_state: dict, fallback_crop: str = "Pomodori") -> str:
+    crops_map = {h.get("id"): h.get("name", h.get("id")) for h in company_state.get("harvests", [])}
+    for f in company_state.get("farmFields", []):
+        if f.get("name", "").lower() == str(c_nome).lower() or f.get("id", "").lower() == str(c_nome).lower():
+            cycles = f.get("harvestCycles", [])
+            if cycles and cycles[0].get("cropId"):
+                return crops_map.get(cycles[0].get("cropId"), fallback_crop)
+    return fallback_crop
+
 def build_fields_keyboard(company_state: dict) -> dict:
     crops_map = {h.get("id"): h for h in company_state.get("harvests", [])}
     fields = company_state.get("farmFields") or company_state.get("campi") or []
@@ -533,24 +552,26 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     if not sender_name.strip():
         sender_name = f"@{username}" if username else "Caposquadra Campo"
 
-    # Riconoscimento rapido tag @campo1, @campo2, ecc.
+    # Riconoscimento rapido campo da tag (@campo1) o testo esplicito (es: "campo 2", "nel campo 2")
     detected_field = None
     if text_content:
-        campo_match = re.search(r"@campo\s*(\d+)", text_content, re.IGNORECASE)
+        campo_match = re.search(r'(?:@campo|nel campo|su campo|al campo|campo)\s*(\d+)', text_content, re.IGNORECASE)
         if campo_match:
             c_num = campo_match.group(1)
             detected_field = f"Campo {c_num}"
-            # Rimuovi il tag e l'eventuale tag del bot per analizzare le quantità pulite
-            text_without_tag = re.sub(r"@campo\s*\d+", "", text_content, flags=re.IGNORECASE)
-            text_without_tag = re.sub(r"@\w+bot", "", text_without_tag, flags=re.IGNORECASE).strip()
-
+            
             OPERATOR_FIELD_SELECTIONS[str(chat_id)] = {
                 "campo": detected_field,
                 "timestamp": datetime.now().isoformat()
             }
 
-            # Se l'utente ha inviato SOLO "@campoX" senza testo aggiuntivo:
-            if not text_without_tag and not voice_obj:
+            # Verifica se il messaggio è SOLO la pressione del pulsante di selezione campo
+            cleaned = re.sub(r'@campo\s*\d+', '', text_content, flags=re.IGNORECASE)
+            cleaned = re.sub(r'campo\s*\d+', '', cleaned, flags=re.IGNORECASE)
+            cleaned = re.sub(r'\([^)]*\)', '', cleaned)
+            cleaned = re.sub(r'[^\w\s]', '', cleaned).strip()
+
+            if not cleaned and not voice_obj:
                 kb = build_fields_keyboard(company_state)
                 ack_msg = (
                     f"✅ <b>{detected_field} selezionato!</b>\n\n"
@@ -560,8 +581,6 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 )
                 await send_telegram_message(bot_token, chat_id, ack_msg, reply_markup=kb)
                 return {"ok": True}
-
-            text_content = text_without_tag
 
     # Recupera l'ultimo campo selezionato dall'operatore
     active_field_ctx = OPERATOR_FIELD_SELECTIONS.get(str(chat_id))
@@ -599,21 +618,30 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             lot_code = f"LOT-{datetime.now().strftime('%y%m%d%H%M')}"
             
             c_nome = r_info.get("campo_nome")
-            if (not c_nome or c_nome == "Campo 1") and active_field_ctx:
+            if (not c_nome or str(c_nome).lower() == "campo 1") and active_field_ctx:
                 c_nome = active_field_ctx.get("campo", c_nome)
+            c_nome = normalize_field_name(c_nome, company_state)
             
             colt_nome = r_info.get("coltura_nome")
-            if (not colt_nome or colt_nome == "Fragole") and active_field_ctx:
-                colt_nome = active_field_ctx.get("coltura", colt_nome)
+            if not colt_nome or str(colt_nome).lower() in ["fragole", "coltura", "none", "null"]:
+                colt_nome = get_crop_for_field(c_nome, company_state)
+
+            unita_val = int(r_info.get("unita_raccolte") or 0)
+            cont_val = r_info.get("tipo_contenitore") or "casse"
+            kg_val = r_info.get("kg_stimati")
+            if not kg_val or float(kg_val) == 0:
+                kg_val = round(unita_val * 5.0, 1)
+            else:
+                kg_val = float(kg_val)
 
             nuovo_lotto = {
                 "id": lot_code,
                 "timestamp": now_iso,
-                "campo": c_nome or "Campo 1",
-                "coltura": colt_nome or "Coltura",
-                "unita": r_info.get("unita_raccolte", 0),
-                "contenitore": r_info.get("tipo_contenitore", "cassetta"),
-                "kgStimati": r_info.get("kg_stimati", 0),
+                "campo": c_nome,
+                "coltura": colt_nome,
+                "unita": unita_val,
+                "contenitore": cont_val,
+                "kgStimati": kg_val,
                 "stato": "In Viaggio Verso Magazzino",
                 "linguaRilevata": ai_result.get("detected_language", "Italiano"),
                 "operaio": sender_name,

@@ -14,7 +14,7 @@
 let harvestMonitorState = {
   selectedFieldId: '',
   selectedCropId: '',
-  logFilter: 'current_field', // 'current_field' | 'all'
+  logFilter: 'all', // 'all' (mostra tutti i carichi di default) | 'current_field'
   isSyncing: false,
   lastSyncTime: null,
   activeDateFilter: 'today', // 'today' | 'all'
@@ -50,45 +50,14 @@ function getRealHarvestLots() {
   const saved = localStorage.getItem('agri_lotti_raccolto');
   if (saved !== null) {
     try {
-      window.lottiRaccolto = JSON.parse(saved);
-      return window.lottiRaccolto;
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        window.lottiRaccolto = parsed;
+        return window.lottiRaccolto;
+      }
     } catch (e) {}
   }
-  // Fallback demo iniziale se prima inizializzazione
-  window.lottiRaccolto = [
-    {
-      id: "LOT-261129-001",
-      timestamp: new Date().toISOString(),
-      campo: "Campo 1",
-      coltura: "Fragole",
-      unita: 20,
-      contenitore: "Cartone (2 kg)",
-      kgStimati: 40,
-      stato: "In Viaggio Verso Magazzino",
-      linguaRilevata: "Italiano",
-      operaio: "Mario Rossi (Caposquadra)",
-      username: "mariorossi_agri",
-      tipoCanale: "voice",
-      testoTrascritto: "Qui squadra A da Campo 1, abbiamo terminato la prima passata: 20 cartoni di fragole pronti per il magazzino.",
-      note: "Grado Brix eccellente, prodotto pronto per refrigerazione"
-    },
-    {
-      id: "LOT-261129-002",
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-      campo: "Campo 1",
-      coltura: "Fragole",
-      unita: 45,
-      contenitore: "Cartone (5 kg)",
-      kgStimati: 225,
-      stato: "Stoccato in Cella",
-      linguaRilevata: "Italiano",
-      operaio: "Mario Rossi (Caposquadra)",
-      username: "mariorossi_agri",
-      tipoCanale: "text",
-      testoTrascritto: "Completati altri 45 cartoni da 5kg filari centrali.",
-      note: "Pesato e stoccato in Cella Frigo 1"
-    }
-  ];
+  window.lottiRaccolto = [];
   return window.lottiRaccolto;
 }
 
@@ -100,46 +69,14 @@ function getRealTelegramFeed() {
   const saved = localStorage.getItem('agri_telegram_feed');
   if (saved !== null) {
     try {
-      window.telegramFeed = JSON.parse(saved);
-      return window.telegramFeed;
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        window.telegramFeed = parsed;
+        return window.telegramFeed;
+      }
     } catch (e) {}
   }
-  window.telegramFeed = [
-    {
-      id: "tg_101",
-      timestamp: new Date().toISOString(),
-      role: "campo",
-      sender: "Mario Rossi",
-      username: "mariorossi_agri",
-      type: "voice",
-      text: "🎙️ \"Qui squadra A da Campo 1, abbiamo terminato la prima passata: 20 cartoni di fragole pronti per il magazzino.\"",
-      aiSummary: "Registrato raccolto su Campo 1: 20 cartoni di Fragole (~40 kg).",
-      intent: "raccolto",
-      reply: "✅ Ricevuto Mario! Ho registrato 20 cartoni di fragole (40 kg) su Campo 1. Il carico è stato notificato al magazzino.",
-      campo: "Campo 1",
-      prodotto: "Fragole",
-      quantita: "20 Cartone (2 kg)",
-      kg: 40,
-      lottoId: "LOT-261129-001"
-    },
-    {
-      id: "tg_100",
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-      role: "campo",
-      sender: "Mario Rossi",
-      username: "mariorossi_agri",
-      type: "text",
-      text: "Completati altri 45 cartoni da 5kg filari centrali.",
-      aiSummary: "Registrato raccolto su Campo 1: 45 cartoni Fragole (~225 kg).",
-      intent: "raccolto",
-      reply: "✅ Perfetto, registrati 45 cartoni da 5 kg. Carico inviato a magazzino per la pesata.",
-      campo: "Campo 1",
-      prodotto: "Fragole",
-      quantita: "45 Cartone (5 kg)",
-      kg: 225,
-      lottoId: "LOT-261129-002"
-    }
-  ];
+  window.telegramFeed = [];
   return window.telegramFeed;
 }
 
@@ -165,9 +102,17 @@ function renderFieldSimulatorSection() {
   const allLots = getRealHarvestLots();
   const allFeed = getRealTelegramFeed();
 
-  // Assicura campo selezionato valido
+  // Assicura campo selezionato valido: se presente un carico recente, seleziona direttamente quel campo
   if (!harvestMonitorState.selectedFieldId || !farmFields.some(f => f.id === harvestMonitorState.selectedFieldId)) {
-    harvestMonitorState.selectedFieldId = farmFields.length > 0 ? farmFields[0].id : '';
+    if (allLots && allLots.length > 0 && allLots[0].campo) {
+      const matchF = farmFields.find(f => f.name === allLots[0].campo || f.id === allLots[0].campo);
+      if (matchF) {
+        harvestMonitorState.selectedFieldId = matchF.id;
+      }
+    }
+    if (!harvestMonitorState.selectedFieldId) {
+      harvestMonitorState.selectedFieldId = farmFields.length > 0 ? farmFields[0].id : '';
+    }
   }
   const currField = farmFields.find(f => f.id === harvestMonitorState.selectedFieldId) || farmFields[0];
   if (!currField) {
@@ -194,35 +139,47 @@ function renderFieldSimulatorSection() {
   const containerName = currCrop ? (currCrop.harvestContainer || 'Cassa') : 'Cassa';
   const containerKg = currCrop ? (currCrop.harvestContainerWeight || 5) : 5;
 
+  // Helper per matching flessibile del nome campo (es: "Campo 2", "campo 2", "2")
+  const fieldMatches = (lCampo, f) => {
+    if (!lCampo || !f) return false;
+    const c1 = String(lCampo).toLowerCase().replace(/\s+/g, '').replace('@', '');
+    const c2 = String(f.name || '').toLowerCase().replace(/\s+/g, '');
+    const c3 = String(f.id || '').toLowerCase().replace(/\s+/g, '');
+    return c1 === c2 || c1 === c3;
+  };
+
   // Lotti registrati per il campo selezionato
   const fieldLots = allLots.filter(l => 
-    (l.campo === currField.name || l.campo === currField.id || l.fieldId === currField.id)
+    (fieldMatches(l.campo, currField) || l.fieldId === currField.id)
   );
 
-  // Calcolo KPI reali da Telegram
-  const fieldTotalUnits = fieldLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
-  const fieldTotalKg = fieldLots.reduce((sum, l) => sum + (Number(l.kgStimati || l.totalKg) || 0), 0);
-  const fieldTotalQli = (fieldTotalKg / 100).toFixed(2).replace('.', ',');
+  const isAllView = (harvestMonitorState.logFilter === 'all');
+  const targetLots = isAllView ? allLots : fieldLots;
+
+  // Calcolo KPI reali da Telegram (su vista attuale)
+  const targetTotalUnits = targetLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+  const targetTotalKg = targetLots.reduce((sum, l) => sum + (Number(l.kgStimati || l.totalKg) || 0), 0);
+  const targetTotalQli = (targetTotalKg / 100).toFixed(2).replace('.', ',');
 
   // Calcolo Raccolti Ultima Settimana (ultimi 7 giorni)
   const nowTs = Date.now();
   const sevenDaysAgo = nowTs - (7 * 24 * 60 * 60 * 1000);
-  const weekLots = fieldLots.filter(l => {
+  const weekLots = targetLots.filter(l => {
     if (!l.timestamp) return true;
     const t = new Date(l.timestamp).getTime();
     return !isNaN(t) && t >= sevenDaysAgo;
   });
-  const fieldWeekUnits = weekLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+  const targetWeekUnits = weekLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
 
   // Calcolo Raccolti Oggi
-  const todayLots = fieldLots.filter(l => {
+  const todayLots = targetLots.filter(l => {
     if (!l.timestamp) return false;
     const d = new Date(l.timestamp);
     if (isNaN(d.getTime())) return false;
     const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     return ds === todayStr;
   });
-  const fieldTodayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+  const targetTodayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
 
   // Calcolo resa agronomica attesa / Peso previsto
   let plantStats = { estKg: 1000, estHarvestUnits: 200, estUnits: 200 };
@@ -232,18 +189,18 @@ function renderFieldSimulatorSection() {
   const estYieldKg = Math.max(1, plantStats.estKg || 1000);
   const estYieldQli = (estYieldKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const estTotalUnits = plantStats.estHarvestUnits || plantStats.estUnits || Math.ceil(estYieldKg / containerKg);
-  const pctYield = Math.min(100, (fieldTotalKg / estYieldKg) * 100);
+  const pctYield = Math.min(100, (targetTotalKg / estYieldKg) * 100);
 
   // Feed filtrato per il campo o globale
   const filteredFeed = harvestMonitorState.logFilter === 'all' 
     ? allFeed 
-    : allFeed.filter(m => !m.campo || m.campo === currField.name || m.campo === currField.id);
+    : allFeed.filter(m => !m.campo || fieldMatches(m.campo, currField));
 
   // Tabella lotti filtrata
   const displayedLots = harvestMonitorState.logFilter === 'all' ? allLots : fieldLots;
 
   // Ultimo carico registrato
-  const lastLot = fieldLots.length > 0 ? fieldLots[0] : null;
+  const lastLot = targetLots.length > 0 ? targetLots[0] : null;
   let lastLotText = 'Nessun carico oggi';
   if (lastLot) {
     const t = lastLot.timestamp ? new Date(lastLot.timestamp).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -261,20 +218,20 @@ function renderFieldSimulatorSection() {
     <!-- KPI REALI DA TELEGRAM PER QUESTO CAMPO -->
     <div class="kpi-grid" style="margin-bottom:18px;">
       <div class="kpi teal">
-        <div class="kpi-lbl">Colli Raccolti Totali</div>
-        <div class="kpi-num">${fieldTotalUnits.toLocaleString('it-IT')} colli</div>
-        <div class="kpi-sub">${fieldLots.length} lotti registrati (${currField.name})</div>
+        <div class="kpi-lbl">${isAllView ? 'Colli Raccolti (Tutti i Campi)' : 'Colli Raccolti Totali'}</div>
+        <div class="kpi-num">${targetTotalUnits.toLocaleString('it-IT')} colli</div>
+        <div class="kpi-sub">${targetLots.length} carichi registrati ${isAllView ? '(Tutti i Campi)' : `(${currField.name})`}</div>
       </div>
 
       <div class="kpi blue">
-        <div class="kpi-lbl">Raccolti Ultima Settimana</div>
-        <div class="kpi-num">${fieldWeekUnits.toLocaleString('it-IT')} colli</div>
+        <div class="kpi-lbl">${isAllView ? 'Raccolti Settimana (Tutti)' : 'Raccolti Ultima Settimana'}</div>
+        <div class="kpi-num">${targetWeekUnits.toLocaleString('it-IT')} colli</div>
         <div class="kpi-sub">${weekLots.length} carichi negli ultimi 7 giorni</div>
       </div>
 
       <div class="kpi green">
-        <div class="kpi-lbl">Raccolti Oggi</div>
-        <div class="kpi-num">${fieldTodayUnits.toLocaleString('it-IT')} colli</div>
+        <div class="kpi-lbl">${isAllView ? 'Raccolti Oggi (Tutti)' : 'Raccolti Oggi'}</div>
+        <div class="kpi-num">${targetTodayUnits.toLocaleString('it-IT')} colli</div>
         <div class="kpi-sub">${todayLots.length} carichi registrati oggi</div>
       </div>
 
@@ -302,6 +259,16 @@ function renderFieldSimulatorSection() {
         </div>
 
         <div style="display:flex; align-items:center; gap:8px;">
+          <!-- FILTRI VISTA: TUTTI I CAMPI vs CAMPO SELEZIONATO -->
+          <div style="display:flex; align-items:center; gap:4px; background:rgba(0,0,0,0.3); padding:3px; border-radius:8px; border:1px solid rgba(255,255,255,0.08); margin-right:4px;">
+            <button type="button" onclick="setHarvestLogFilter('all')" style="font-size:11px; font-weight:700; padding:4px 9px; border-radius:6px; cursor:pointer; border:none; ${harvestMonitorState.logFilter === 'all' ? 'background:#0284C7; color:white;' : 'background:transparent; color:#94A3B8;'}">
+              Tutti i Campi (${allLots.length})
+            </button>
+            <button type="button" onclick="setHarvestLogFilter('current_field')" style="font-size:11px; font-weight:700; padding:4px 9px; border-radius:6px; cursor:pointer; border:none; ${harvestMonitorState.logFilter === 'current_field' ? 'background:#0284C7; color:white;' : 'background:transparent; color:#94A3B8;'}">
+              Solo ${currField.name} (${fieldLots.length})
+            </button>
+          </div>
+
           <button type="button" class="action-btn" onclick="exportHarvestLotsCsv()" style="font-size:11px; padding:5px 10px; font-weight:700;">
             📥 Esporta CSV
           </button>
@@ -625,7 +592,10 @@ function renderHarvestLotRow(lot, idx) {
         <div style="font-size:10.5px; color:#94A3B8;">${dateStr}</div>
       </td>
       <td style="padding:10px 12px; color:#CBD5E1;">
-        <div style="font-weight:700; color:white;">${lot.operaio || 'Operaio'}</div>
+        <div style="font-weight:700; color:white; display:flex; align-items:center; gap:6px;">
+          <span>${lot.operaio || 'Operaio'}</span>
+          ${lot.campo ? `<span style="font-size:10px; background:rgba(45,212,191,0.2); color:#2DD4BF; border:1px solid rgba(45,212,191,0.4); padding:1px 6px; border-radius:4px; font-weight:800;">${lot.campo}</span>` : ''}
+        </div>
         ${lot.username ? `<div style="font-size:10px; color:#38BDF8;">@${lot.username}</div>` : ''}
       </td>
       <td style="padding:10px 12px; font-weight:800; color:white;">
@@ -1099,4 +1069,16 @@ async function eliminaSingoloCarico(lotId) {
   if (typeof showToast === 'function') {
     showToast(`🗑️ Carico ${lotId} eliminato con successo.`);
   }
+}
+
+// Sincronizzazione immediata automatica all'avvio
+if (typeof fetchLiveTelegramUpdates === 'function') {
+  fetchLiveTelegramUpdates().then(() => {
+    if (typeof renderFieldSimulatorSection === 'function') {
+      const sec = document.getElementById('settore-simulatore-campo');
+      if (sec && sec.style.display !== 'none') {
+        renderFieldSimulatorSection();
+      }
+    }
+  });
 }
