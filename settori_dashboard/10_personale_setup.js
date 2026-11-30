@@ -460,47 +460,49 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
 
   container.innerHTML = `
     <!-- HEADER DI NAVIGAZIONE DEL REPARTO -->
-    <div style="background:var(--surface); border:1.5px solid ${cfg.border}; border-radius:14px; padding:16px 20px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; box-shadow:0 6px 20px rgba(0,0,0,0.32);">
+    <div style="background:var(--surface); border:1.5px solid ${cfg.border}; border-radius:14px; padding:18px 20px; margin-bottom:18px; box-shadow:0 6px 20px rgba(0,0,0,0.32);">
       
-      <div style="display:flex; align-items:center; gap:14px;">
-        <!-- Pulsante Torna alle 3 Card -->
-        <button type="button" onclick="chiudiDettaglioReparto()" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); color:#CBD5E1; padding:7px 14px; border-radius:8px; font-size:12px; font-weight:750; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
-          <span>◀</span>
-          <span>Torna alle Card Reparti</span>
-        </button>
-
-        <div style="display:flex; align-items:center; gap:10px;">
-          <div style="font-size:24px; background:${cfg.bg}; border:1px solid ${cfg.border}; width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center;">
-            ${cfg.icon}
+      <!-- 1. RIGA SUPERIORE: TITOLO A SINISTRA -->
+      <div style="display:flex; align-items:center; gap:12px;">
+        <div style="font-size:26px; background:${cfg.bg}; border:1px solid ${cfg.border}; width:46px; height:46px; border-radius:12px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+          ${cfg.icon}
+        </div>
+        <div>
+          <div style="font-size:18px; font-weight:800; color:white; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span>${cfg.title}</span>
+            <span style="font-size:11px; padding:3px 9px; border-radius:6px; background:${cfg.badgeBg}; color:${cfg.color}; font-weight:750;">
+              ${addetti.length} Addetti Assegnati
+            </span>
           </div>
-          <div>
-            <div style="font-size:17px; font-weight:800; color:white; display:flex; align-items:center; gap:8px;">
-              <span>${cfg.title}</span>
-              <span style="font-size:11px; padding:2px 8px; border-radius:6px; background:${cfg.badgeBg}; color:${cfg.color}; font-weight:700;">
-                ${addetti.length} Addetti Assegnati
-              </span>
-            </div>
-            <div style="font-size:11.5px; color:#94A3B8; margin-top:1px;">
-              Canale operativo: <strong style="color:#38BDF8;">${cfg.botHandle}</strong> • Ricezione automatica attività giornaliera
-            </div>
+          <div style="font-size:12px; color:#94A3B8; margin-top:3px;">
+            Canale operativo: <strong style="color:#38BDF8;">${cfg.botHandle}</strong> • Ricezione automatica attività giornaliera
           </div>
         </div>
       </div>
 
-      <!-- Azioni di Reparto -->
-      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <button type="button" onclick="syncPersonaleWithServer(true)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.18); color:#CBD5E1; padding:8px 14px; border-radius:8px; font-size:12px; font-weight:750; cursor:pointer; display:inline-flex; align-items:center; gap:6px;" title="Aggiorna i collegamenti bot Telegram">
-          <span>🔄</span>
-          <span>Aggiorna Bot</span>
+      <!-- 2. RIGA INFERIORE: BOTTONI IN BASSO -->
+      <div style="border-top:1px solid rgba(255,255,255,0.08); margin-top:14px; padding-top:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <!-- Pulsante Torna alle Card -->
+        <button type="button" onclick="chiudiDettaglioReparto()" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#CBD5E1; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:750; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.2s;" onmouseenter="this.style.background='rgba(255,255,255,0.14)';" onmouseleave="this.style.background='rgba(255,255,255,0.08)';">
+          <span>◀</span>
+          <span>Torna alle Card Reparti</span>
         </button>
 
-        <button type="button" onclick="openInizioTurnoModal('${cfg.id}')" style="background:linear-gradient(135deg, #0284C7, #38BDF8); color:white; border:none; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(56,189,248,0.3);">
-          <span>📢 Notifica Turno a questo Reparto</span>
-        </button>
+        <!-- Azioni Operative del Reparto -->
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <button type="button" onclick="syncPersonaleWithServer(true)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.18); color:#CBD5E1; padding:8px 14px; border-radius:8px; font-size:12px; font-weight:750; cursor:pointer; display:inline-flex; align-items:center; gap:6px;" title="Aggiorna i collegamenti bot Telegram">
+            <span>🔄</span>
+            <span>Aggiorna Bot</span>
+          </button>
 
-        <button type="button" onclick="openPersonaleModal(null, '${cfg.id}')" style="background:linear-gradient(135deg, #059669, #10B981); color:white; border:none; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.3);">
-          <span>➕ Aggiungi Addetto</span>
-        </button>
+          <button type="button" onclick="openInizioTurnoModal('${cfg.id}')" style="background:linear-gradient(135deg, #0284C7, #38BDF8); color:white; border:none; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(56,189,248,0.3);">
+            <span>📢 Notifica Turno a questo Reparto</span>
+          </button>
+
+          <button type="button" onclick="openPersonaleModal(null, '${cfg.id}')" style="background:linear-gradient(135deg, #059669, #10B981); color:white; border:none; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.3);">
+            <span>➕ Aggiungi Addetto</span>
+          </button>
+        </div>
       </div>
 
     </div>
