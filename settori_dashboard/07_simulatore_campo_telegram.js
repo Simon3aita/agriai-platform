@@ -551,7 +551,7 @@ function renderHarvestFieldDetail() {
   // Costruzione HTML Dettaglio Campo
   let html = `
     <!-- Barra Superiore Dettaglio con Pulsante Torna alle Schede Campi -->
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:10px;">
       <button type="button" onclick="tornaAPanoramicaCampi()" 
         style="background:rgba(255,255,255,0.08); border:1.5px solid rgba(255,255,255,0.18); color:white; font-size:12.5px; font-weight:800; padding:8px 16px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; transition:all 0.2s ease;"
         onmouseenter="this.style.background='rgba(52,211,153,0.2)'; this.style.borderColor='#34D399'; this.style.color='#34D399';"
@@ -569,96 +569,7 @@ function renderHarvestFieldDetail() {
       </div>
     </div>
 
-    <!-- 1. BOTTONI ORIZZONTALI DEI CAMPI (Per cambiare campo rapidamente) -->
-    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:18px;">
-      ${farmFields.map(ff => {
-        const isAct = (ff.id === currField.id);
-        const lotsCount = allLots.filter(l => (fieldMatches(l.campo, ff) || l.fieldId === ff.id)).length;
-        const colturaInfo = window.getColturaInfoPerCampo ? window.getColturaInfoPerCampo(ff.name) : null;
-        const cyc = (ff.harvestCycles && ff.harvestCycles.length > 0) ? ff.harvestCycles[0] : null;
-        const crp = colturaInfo || (cyc ? (harvests.find(h => h.id === cyc.cropId) || { icon: '🌾', name: cyc.cropId }) : null) || { icon: '🌱', name: 'Ortaggi' };
-        
-        const capis = getCapisquadraForField(ff);
-        const capoStr = capis.length > 0 ? capis.map(c => c.nome).join(', ') : 'Da assegnare';
-
-        return `
-          <button type="button" 
-            onclick="onHarvestFieldTabClick('${ff.id}')"
-            style="
-              display:flex;
-              flex-direction:column;
-              gap:8px;
-              padding:12px 14px;
-              border-radius:12px;
-              cursor:pointer;
-              text-align:left;
-              width:100%;
-              transition:all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-              ${isAct ? `
-                background: linear-gradient(135deg, rgba(13,148,136,0.32) 0%, rgba(20,184,166,0.48) 100%);
-                border: 2px solid #2DD4BF;
-                box-shadow: 0 0 16px rgba(45,212,191,0.35);
-              ` : `
-                background: #081C12;
-                border: 1.5px solid rgba(255, 255, 255, 0.1);
-              `}
-            "
-            onmouseenter="if(!${isAct}){ this.style.borderColor='rgba(52,211,153,0.5)'; this.style.background='rgba(16,185,129,0.12)'; }"
-            onmouseleave="if(!${isAct}){ this.style.borderColor='rgba(255,255,255,0.1)'; this.style.background='#081C12'; }"
-          >
-            <!-- Riga Superiore: Nome Campo + Numero Lotti -->
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-size:14.5px; font-weight:800; ${isAct ? 'color:#FFFFFF;' : 'color:#E2E8F0;'}">
-                ${ff.name}
-              </span>
-              ${lotsCount > 0 ? `
-                <span style="
-                  font-size:10.5px;
-                  font-weight:850;
-                  padding:2px 7px;
-                  border-radius:8px;
-                  ${isAct ? 'background:#042F2E; color:#2DD4BF;' : 'background:rgba(34,197,94,0.2); color:#4ADE80;'}
-                ">
-                  ${lotsCount} ${lotsCount === 1 ? 'carico' : 'carichi'}
-                </span>
-              ` : ''}
-            </div>
-
-            <!-- Riga Inferiore: Coltura Attiva + Caposquadra -->
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-              <div style="
-                display:inline-flex;
-                align-items:center;
-                gap:5px;
-                font-size:11.5px;
-                font-weight:800;
-                padding:3px 8px;
-                border-radius:6px;
-                ${isAct ? `
-                  background:#2DD4BF;
-                  color:#042F2E;
-                  box-shadow:0 2px 8px rgba(0,0,0,0.3);
-                ` : `
-                  background:rgba(16, 185, 129, 0.2);
-                  border:1px solid #10B981;
-                  color:#ECFDF5;
-                `}
-              " title="Coltura attiva: ${crp.nome || crp.name}">
-                <span>${crp.icon || '🌱'}</span>
-                <span>${crp.nomeBreve || crp.name || crp.nome || 'Coltura'}</span>
-              </div>
-
-              <div style="font-size:11px; color:${isAct ? '#A7F3D0' : '#94A3B8'}; display:flex; align-items:center; gap:4px; font-weight:650;">
-                <span>👤</span>
-                <span>${capoStr}</span>
-              </div>
-            </div>
-          </button>
-        `;
-      }).join('')}
-    </div>
-
-    <!-- 2. KPI SPECIFICI PER IL CAMPO SELEZIONATO -->
+    <!-- KPI SPECIFICI PER IL CAMPO SELEZIONATO -->
     <div class="kpi-grid" style="margin-bottom:20px;">
       <div class="kpi teal">
         <div class="kpi-lbl">Colli Raccolti (${currField.name})</div>
