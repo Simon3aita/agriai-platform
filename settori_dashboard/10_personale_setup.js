@@ -537,9 +537,8 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                           Caposquadra ${campo}
                         </div>
                         <!-- Riga 2: Raccolto -->
-                        <div style="font-size:11.5px; font-weight:650; color:#34D399; margin-top:1px; display:flex; align-items:center; gap:4px;">
-                          <span>${icon}</span>
-                          <span>Raccolta ${colturaNome}</span>
+                        <div style="font-size:11.5px; font-weight:650; color:#34D399; margin-top:1px;">
+                          Raccolta ${colturaNome}
                         </div>
                       `;
                     })() : `
