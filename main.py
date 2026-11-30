@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import passlib.hash as pwd_context
 from jose import jwt, JWTError
+import database
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 AZIENDE_DATA_DIR = os.path.join(BASE_DIR, "aziende_data")
@@ -102,6 +103,13 @@ app = FastAPI(title="AgriAi Enterprise Platform")
 # Monta file statici per le cartelle della dashboard
 if os.path.exists(os.path.join(BASE_DIR, "settori_dashboard")):
     app.mount("/settori_dashboard", StaticFiles(directory=os.path.join(BASE_DIR, "settori_dashboard")), name="settori")
+
+@app.on_event("startup")
+def on_startup():
+    try:
+        database.init_db()
+    except Exception as e:
+        print(f"[STARTUP] Inizializzazione DB: {e}")
 
 class LoginRequest(BaseModel):
     username: str
@@ -553,6 +561,12 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 company_state["lottiRaccolto"] = []
             company_state["lottiRaccolto"].insert(0, nuovo_lotto)
 
+            # SALVATAGGIO PERSISTENTE NEL DATABASE
+            try:
+                database.save_harvest_lot(nuovo_lotto, azienda_id=azienda_id)
+            except Exception as e:
+                print(f"[DB] Errore salvataggio lotto nel DB: {e}")
+
             # Notifica automatica Cross-Bot al Magazziniere (Bot 2)!
             mag_token = tb_config.get("botMagazzino", {}).get("token")
             mag_chat = tb_config.get("botMagazzino", {}).get("chatId")
@@ -619,6 +633,12 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     company_state["telegramFeed"].insert(0, feed_item)
     company_state["telegramFeed"] = company_state["telegramFeed"][:200]
     
+    # SALVATAGGIO PERSISTENTE FEED NEL DATABASE
+    try:
+        database.save_telegram_feed_message(feed_item, azienda_id=azienda_id)
+    except Exception as e:
+        print(f"[DB] Errore salvataggio feed nel DB: {e}")
+    
     save_company_state_file(azienda_id, company_state)
     return {"ok": True}
 
@@ -636,6 +656,20 @@ async def get_live_raccolte(request: Request):
             state = json.load(f)
     
     tb_campo = state.get("telegramBots", {}).get("botCampo", {})
+    
+    # Recupera i dati direttamente dal Database persistente
+    db_lots = []
+    db_feed = []
+    try:
+        db_lots = database.get_harvest_lots(azienda_id=azienda_id)
+        db_feed = database.get_telegram_feed_messages(azienda_id=azienda_id)
+    except Exception as e:
+        print(f"[LIVE] Errore lettura DB: {e}")
+    
+    # Se il DB ha dati, usa i dati persistenti dal DB; altrimenti fallback al JSON
+    lots_to_return = db_lots if db_lots else state.get("lottiRaccolto", [])
+    feed_to_return = db_feed if db_feed else state.get("telegramFeed", [])
+    
     return JSONResponse(content={
         "ok": True,
         "botConfig": {
@@ -643,8 +677,8 @@ async def get_live_raccolte(request: Request):
             "token": tb_campo.get("token", ""),
             "active": tb_campo.get("active", False)
         },
-        "lottiRaccolto": state.get("lottiRaccolto", []),
-        "telegramFeed": state.get("telegramFeed", [])
+        "lottiRaccolto": lots_to_return,
+        "telegramFeed": feed_to_return
     })
 
 @app.post("/api/raccolte/registra-manuale")
@@ -681,12 +715,16 @@ async def registra_carico_manuale(request: Request):
         "note": body.get("note", "Carico registrato da portale")
     }
 
+    # Salva su DB persistente
+    try:
+        database.save_harvest_lot(nuovo_lotto, azienda_id=azienda_id)
+    except Exception as e:
+        print(f"[DB] Errore salvataggio lotto manuale: {e}")
+
     if "lottiRaccolto" not in state or not isinstance(state["lottiRaccolto"], list):
         state["lottiRaccolto"] = []
     state["lottiRaccolto"].insert(0, nuovo_lotto)
 
-    if "telegramFeed" not in state or not isinstance(state["telegramFeed"], list):
-        state["telegramFeed"] = []
     feed_item = {
         "id": f"manual_{int(datetime.now().timestamp())}",
         "timestamp": now_iso,
@@ -704,15 +742,92 @@ async def registra_carico_manuale(request: Request):
         "kg": nuovo_lotto["kgStimati"],
         "lottoId": lot_code
     }
+    try:
+        database.save_telegram_feed_message(feed_item, azienda_id=azienda_id)
+    except Exception as e:
+        print(f"[DB] Errore salvataggio feed manuale: {e}")
+
+    if "telegramFeed" not in state or not isinstance(state["telegramFeed"], list):
+        state["telegramFeed"] = []
     state["telegramFeed"].insert(0, feed_item)
 
     save_company_state_file(azienda_id, state)
     return JSONResponse(content={"ok": True, "lotto": nuovo_lotto})
 
+@app.post("/api/raccolte/modifica")
+async def modifica_carico(request: Request):
+    user = get_current_company(request)
+    azienda_id = user["id"] if user else "rossi"
+    body = await request.json()
+    lot_id = body.get("id")
+    if not lot_id:
+        return JSONResponse({"ok": False, "error": "ID lotto mancante"}, status_code=400)
+    
+    # 1. Modifica nel Database persistente
+    try:
+        database.update_harvest_lot(lot_id, body, azienda_id=azienda_id)
+    except Exception as e:
+        print(f"[DB] Errore modifica lotto: {e}")
+    
+    # 2. Aggiorna mirror JSON
+    state_file, _ = get_company_paths(azienda_id)
+    if os.path.exists(state_file):
+        try:
+            with open(state_file, "r", encoding="utf-8") as f:
+                c_data = json.load(f)
+            for l in c_data.get("lottiRaccolto", []):
+                if l.get("id") == lot_id:
+                    if "unita" in body: l["unita"] = int(body["unita"])
+                    if "contenitore" in body: l["contenitore"] = str(body["contenitore"])
+                    if "kgStimati" in body: l["kgStimati"] = float(body["kgStimati"])
+                    if "note" in body: l["note"] = str(body["note"])
+                    break
+            save_company_state_file(azienda_id, c_data)
+        except Exception as e:
+            print(f"[EDIT] Errore mirror json: {e}")
+            
+    return JSONResponse({"ok": True, "lotId": lot_id})
+
+@app.post("/api/raccolte/elimina-singolo")
+async def elimina_singolo_carico(request: Request):
+    user = get_current_company(request)
+    azienda_id = user["id"] if user else "rossi"
+    body = await request.json()
+    lot_id = body.get("id")
+    if not lot_id:
+        return JSONResponse({"ok": False, "error": "ID lotto mancante"}, status_code=400)
+    
+    # 1. Elimina dal Database persistente
+    try:
+        database.delete_harvest_lot(lot_id, azienda_id=azienda_id)
+    except Exception as e:
+        print(f"[DB] Errore cancellazione lotto: {e}")
+    
+    # 2. Elimina dal mirror JSON
+    state_file, _ = get_company_paths(azienda_id)
+    if os.path.exists(state_file):
+        try:
+            with open(state_file, "r", encoding="utf-8") as f:
+                c_data = json.load(f)
+            c_data["lottiRaccolto"] = [l for l in c_data.get("lottiRaccolto", []) if l.get("id") != lot_id]
+            save_company_state_file(azienda_id, c_data)
+        except Exception:
+            pass
+            
+    return JSONResponse({"ok": True, "lotId": lot_id})
+
 @app.post("/api/raccolte/svuota")
 async def svuota_raccolte(request: Request):
     user = get_current_company(request)
     azienda_id = user["id"] if user else "rossi"
+    
+    # 1. Svuota il database persistente
+    try:
+        database.clear_all_harvest_lots(azienda_id=azienda_id)
+    except Exception as e:
+        print(f"[DB] Errore svuotamento DB: {e}")
+
+    # 2. Svuota mirror JSON
     state_file, _ = get_company_paths(azienda_id)
     state = {}
     if os.path.exists(state_file):

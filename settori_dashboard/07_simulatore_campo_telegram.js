@@ -323,12 +323,13 @@ function renderFieldSimulatorSection() {
               <th style="padding:10px 12px;">Peso Stimato</th>
               <th style="padding:10px 12px;">Canale</th>
               <th style="padding:10px 12px;">Stato Magazzino</th>
+              <th style="padding:10px 12px; text-align:center;">Azioni</th>
             </tr>
           </thead>
           <tbody>
             ${displayedLots.length === 0 ? `
               <tr>
-                <td colspan="6" style="text-align:center; padding:30px; color:#94A3B8;">
+                <td colspan="7" style="text-align:center; padding:30px; color:#94A3B8;">
                   Nessun carico registrato per questo campo. Invia un messaggio su Telegram per iniziare!
                 </td>
               </tr>
@@ -503,6 +504,64 @@ function renderFieldSimulatorSection() {
     </div>
 
   </div> <!-- Fine Grid Principale con Colonna Campi a Destra -->
+
+  <!-- MODALE MODIFICA CARICO REGISTRATO DALL'AI -->
+  <div id="modalModificaCarico" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.8); z-index:9999; align-items:center; justify-content:center; backdrop-filter:blur(5px);">
+    <div style="background:#0F2319; border:1.5px solid var(--border); border-radius:14px; width:92%; max-width:440px; padding:22px; box-shadow:0 12px 36px rgba(0,0,0,0.7); display:flex; flex-direction:column; gap:16px;">
+      
+      <!-- Intestazione Modale -->
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:12px;">
+        <h3 style="font-size:16px; font-weight:800; color:white; margin:0; display:flex; align-items:center; gap:8px;">
+          <span>✏️</span>
+          <span>Modifica Carico Registrato</span>
+        </h3>
+        <button type="button" onclick="chiudiModaleModificaCarico()" style="background:transparent; border:none; color:#94A3B8; font-size:18px; cursor:pointer; padding:4px;">✕</button>
+      </div>
+
+      <input type="hidden" id="editLotId" />
+
+      <!-- Unità / Colli -->
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <label style="font-size:12px; font-weight:700; color:#CBD5E1;">Numero Colli / Unità:</label>
+        <input type="number" id="editLotUnita" min="1" oninput="aggiornaKgModificaAutomatica()" style="background:#06140D; border:1px solid rgba(255,255,255,0.15); color:white; padding:9px 12px; border-radius:8px; font-size:14px; font-weight:700; outline:none;" />
+      </div>
+
+      <!-- Tipo Contenitore -->
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <label style="font-size:12px; font-weight:700; color:#CBD5E1;">Tipo Contenitore:</label>
+        <select id="editLotContenitore" onchange="aggiornaKgModificaAutomatica()" style="background:#06140D; border:1px solid rgba(255,255,255,0.15); color:white; padding:9px 12px; border-radius:8px; font-size:13.5px; outline:none;">
+          <option value="casse">casse</option>
+          <option value="platoncini">platoncini</option>
+          <option value="padelline">padelline</option>
+          <option value="bins">bins / cassoni</option>
+          <option value="colli">colli generici</option>
+        </select>
+      </div>
+
+      <!-- Peso Stimato Totale (kg) -->
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <label style="font-size:12px; font-weight:700; color:#CBD5E1;">Peso Stimato Totale (kg):</label>
+        <input type="number" step="0.5" id="editLotKg" style="background:#06140D; border:1px solid rgba(255,255,255,0.15); color:#FCD34D; padding:9px 12px; border-radius:8px; font-size:14px; font-weight:800; outline:none;" />
+      </div>
+
+      <!-- Note Operatore -->
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <label style="font-size:12px; font-weight:700; color:#CBD5E1;">Note Operatore / Correzioni:</label>
+        <input type="text" id="editLotNote" placeholder="Es: conteggio verificato a mano dal titolare" style="background:#06140D; border:1px solid rgba(255,255,255,0.15); color:white; padding:9px 12px; border-radius:8px; font-size:13px; outline:none;" />
+      </div>
+
+      <!-- Azioni Modale -->
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
+        <button type="button" onclick="chiudiModaleModificaCarico()" style="background:rgba(255,255,255,0.08); border:none; color:white; padding:8px 15px; border-radius:8px; font-size:12.5px; font-weight:700; cursor:pointer;">
+          Annulla
+        </button>
+        <button type="button" id="btnSalvaModifica" onclick="confermaSalvaModificaCarico()" style="background:linear-gradient(135deg, #0EA5E9, #0284C7); border:none; color:white; padding:8px 18px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer;">
+          💾 Salva Modifiche
+        </button>
+      </div>
+
+    </div>
+  </div>
 `;
 
   container.innerHTML = html;
@@ -584,6 +643,24 @@ function renderHarvestLotRow(lot, idx) {
         <span style="font-size:11px; padding:3px 8px; border-radius:12px; font-weight:700; background:${isStoccato ? 'rgba(34,197,94,0.15)' : 'rgba(234,179,8,0.15)'}; color:${isStoccato ? '#4ADE80' : '#FDE047'}; border:1px solid ${isStoccato ? 'rgba(34,197,94,0.3)' : 'rgba(234,179,8,0.3)'};">
           ${isStoccato ? '📦 In Cella Frigo' : '🚚 In Viaggio'}
         </span>
+      </td>
+      <td style="padding:8px 12px; text-align:center; white-space:nowrap;">
+        <button type="button" 
+          onclick="apriModaleModificaCarico('${lot.id}', ${lot.unita}, '${lot.contenitore || 'casse'}', ${lot.kgStimati}, '${(lot.note || '').replace(/'/g, "\\'")}')" 
+          style="background:rgba(56,189,248,0.18); border:1px solid rgba(56,189,248,0.45); color:#38BDF8; padding:4px 8px; border-radius:6px; cursor:pointer; font-size:11px; font-weight:700; margin-right:5px; transition:all 0.15s ease;"
+          onmouseenter="this.style.background='rgba(56,189,248,0.3)';"
+          onmouseleave="this.style.background='rgba(56,189,248,0.18)';"
+          title="Modifica valori registrati dall'AI">
+          ✏️ Modifica
+        </button>
+        <button type="button" 
+          onclick="eliminaSingoloCarico('${lot.id}')" 
+          style="background:rgba(239,68,68,0.18); border:1px solid rgba(239,68,68,0.45); color:#FCA5A5; padding:4px 8px; border-radius:6px; cursor:pointer; font-size:11px; font-weight:700; transition:all 0.15s ease;"
+          onmouseenter="this.style.background='rgba(239,68,68,0.3)';"
+          onmouseleave="this.style.background='rgba(239,68,68,0.18)';"
+          title="Elimina definitivamente carico">
+          🗑️
+        </button>
       </td>
     </tr>
   `;
@@ -912,3 +989,114 @@ window.closeQuickManualHarvestModal = closeQuickManualHarvestModal;
 window.submitQuickManualHarvest = submitQuickManualHarvest;
 window.exportHarvestLotsCsv = exportHarvestLotsCsv;
 window.svuotaTuttiCarichi = svuotaTuttiCarichi;
+window.apriModaleModificaCarico = apriModaleModificaCarico;
+window.chiudiModaleModificaCarico = chiudiModaleModificaCarico;
+window.aggiornaKgModificaAutomatica = aggiornaKgModificaAutomatica;
+window.confermaSalvaModificaCarico = confermaSalvaModificaCarico;
+window.eliminaSingoloCarico = eliminaSingoloCarico;
+
+// ========================================================
+// GESTIONE MODIFICA ED ELIMINAZIONE CARICHI AI
+// ========================================================
+function apriModaleModificaCarico(lotId, unita, contenitore, kgStimati, note) {
+  const modal = document.getElementById('modalModificaCarico');
+  if (!modal) return;
+  
+  document.getElementById('editLotId').value = lotId || '';
+  document.getElementById('editLotUnita').value = unita || 1;
+  document.getElementById('editLotContenitore').value = contenitore || 'casse';
+  document.getElementById('editLotKg').value = kgStimati || 0;
+  document.getElementById('editLotNote').value = note || '';
+  
+  modal.style.display = 'flex';
+}
+
+function chiudiModaleModificaCarico() {
+  const modal = document.getElementById('modalModificaCarico');
+  if (modal) modal.style.display = 'none';
+}
+
+function aggiornaKgModificaAutomatica() {
+  const unita = parseInt(document.getElementById('editLotUnita').value, 10) || 0;
+  const cont = document.getElementById('editLotContenitore').value;
+  let unitKg = 5.0; // default casse pomodoro/verdura
+  if (cont === 'padelline' || cont === 'platoncini') unitKg = 2.5;
+  if (cont === 'bins') unitKg = 300.0;
+  
+  const kgField = document.getElementById('editLotKg');
+  if (kgField && unita > 0) {
+    kgField.value = (unita * unitKg).toFixed(1);
+  }
+}
+
+async function confermaSalvaModificaCarico() {
+  const lotId = document.getElementById('editLotId').value;
+  const unita = parseInt(document.getElementById('editLotUnita').value, 10) || 1;
+  const contenitore = document.getElementById('editLotContenitore').value;
+  const kgStimati = parseFloat(document.getElementById('editLotKg').value) || 0;
+  const note = document.getElementById('editLotNote').value;
+  
+  const btn = document.getElementById('btnSalvaModifica');
+  if (btn) btn.textContent = 'Salvataggio...';
+
+  // 1. Aggiorna in memoria locale
+  const lots = window.lottiRaccolto || [];
+  const target = lots.find(l => l.id === lotId);
+  if (target) {
+    target.unita = unita;
+    target.contenitore = contenitore;
+    target.kgStimati = kgStimati;
+    target.note = note;
+  }
+  localStorage.setItem('agri_lotti_raccolto', JSON.stringify(lots));
+
+  // 2. Invia al backend e al database persistente
+  try {
+    await fetch('/api/raccolte/modifica', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: lotId,
+        unita: unita,
+        contenitore: contenitore,
+        kgStimati: kgStimati,
+        note: note
+      })
+    });
+  } catch (err) {
+    console.warn('[EDIT] Errore sincronizzazione backend:', err);
+  }
+
+  chiudiModaleModificaCarico();
+  renderFieldSimulatorSection();
+  
+  if (typeof showToast === 'function') {
+    showToast(`✅ Carico modificato: ${unita} ${contenitore} (~${kgStimati} kg)`);
+  }
+}
+
+async function eliminaSingoloCarico(lotId) {
+  const ok = confirm(`Vuoi davvero eliminare definitivamente questo carico (${lotId})?`);
+  if (!ok) return;
+
+  // 1. Rimuovi dall'array locale
+  window.lottiRaccolto = (window.lottiRaccolto || []).filter(l => l.id !== lotId);
+  localStorage.setItem('agri_lotti_raccolto', JSON.stringify(window.lottiRaccolto));
+
+  // 2. Elimina dal database persistente del server
+  try {
+    await fetch('/api/raccolte/elimina-singolo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: lotId })
+    });
+  } catch (err) {
+    console.warn('[DELETE] Errore cancellazione server:', err);
+  }
+
+  renderFieldSimulatorSection();
+  
+  if (typeof showToast === 'function') {
+    showToast(`🗑️ Carico ${lotId} eliminato con successo.`);
+  }
+}

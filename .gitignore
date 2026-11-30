@@ -6,3 +6,4 @@ venv/
 aziende_data/
 aziende_registry.json
 *.tmp
+*.db

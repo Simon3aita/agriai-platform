@@ -1,0 +1,318 @@
+"""
+AgriAi — Modulo Database Persistente per Raccolta nei Campi & Telegram
+Supporta sia SQLite locale che PostgreSQL (Render / Supabase / Neon via DATABASE_URL).
+Garantisce la conservazione di tutti i carichi, messaggi e note vocali anche dopo il riavvio o il redeploy.
+"""
+
+import os
+import json
+import sqlite3
+from datetime import datetime
+from typing import List, Dict, Any, Optional
+
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agriai_harvest.db")
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+
+def get_db_connection():
+    """
+    Ritorna una connessione al database.
+    Se DATABASE_URL è presente (es. Render Postgres), connette Postgres; altrimenti SQLite.
+    """
+    if DATABASE_URL:
+        try:
+            import psycopg2
+            from psycopg2.extras import RealDictCursor
+            url = DATABASE_URL
+            if url.startswith("postgres://"):
+                url = url.replace("postgres://", "postgresql://", 1)
+            conn = psycopg2.connect(url)
+            return conn, "postgres"
+        except Exception as e:
+            print(f"[DB] Avviso: Connessione PostgreSQL fallita ({e}), uso fallback SQLite locale.")
+    
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn, "sqlite"
+
+def init_db():
+    """Crea le tabelle se non esistono già"""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    
+    if db_type == "postgres":
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS carichi_raccolta (
+                id VARCHAR(64) PRIMARY KEY,
+                azienda_id VARCHAR(64) NOT NULL,
+                timestamp VARCHAR(64),
+                campo VARCHAR(128),
+                coltura VARCHAR(128),
+                unita INTEGER DEFAULT 0,
+                contenitore VARCHAR(64) DEFAULT 'casse',
+                kg_stimati NUMERIC DEFAULT 0,
+                stato VARCHAR(64) DEFAULT 'In Viaggio Verso Magazzino',
+                operaio VARCHAR(128),
+                username VARCHAR(128),
+                tipo_canale VARCHAR(32) DEFAULT 'text',
+                testo_trascritto TEXT,
+                note TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS telegram_messaggi (
+                id VARCHAR(64) PRIMARY KEY,
+                azienda_id VARCHAR(64) NOT NULL,
+                timestamp VARCHAR(64),
+                role VARCHAR(32),
+                sender VARCHAR(128),
+                username VARCHAR(128),
+                type VARCHAR(32),
+                text TEXT,
+                ai_summary TEXT,
+                intent VARCHAR(64),
+                reply TEXT,
+                campo VARCHAR(128),
+                prodotto VARCHAR(128),
+                quantita VARCHAR(64),
+                kg NUMERIC DEFAULT 0,
+                lotto_id VARCHAR(64),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+    else:
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS carichi_raccolta (
+                id TEXT PRIMARY KEY,
+                azienda_id TEXT NOT NULL,
+                timestamp TEXT,
+                campo TEXT,
+                coltura TEXT,
+                unita INTEGER DEFAULT 0,
+                contenitore TEXT DEFAULT 'casse',
+                kg_stimati REAL DEFAULT 0,
+                stato TEXT DEFAULT 'In Viaggio Verso Magazzino',
+                operaio TEXT,
+                username TEXT,
+                tipo_canale TEXT DEFAULT 'text',
+                testo_trascritto TEXT,
+                note TEXT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS telegram_messaggi (
+                id TEXT PRIMARY KEY,
+                azienda_id TEXT NOT NULL,
+                timestamp TEXT,
+                role TEXT,
+                sender TEXT,
+                username TEXT,
+                type TEXT,
+                text TEXT,
+                ai_summary TEXT,
+                intent TEXT,
+                reply TEXT,
+                campo TEXT,
+                prodotto TEXT,
+                quantita TEXT,
+                kg REAL DEFAULT 0,
+                lotto_id TEXT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+    
+    conn.commit()
+    conn.close()
+    print("[DB] Database tabelle inizializzate con successo.")
+
+def save_harvest_lot(lot: Dict[str, Any], azienda_id: str = "rossi") -> bool:
+    """Salva o aggiorna un lotto di raccolta"""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    
+    lot_id = lot.get("id") or f"LOT-{datetime.now().strftime('%y%m%d%H%M%S')}"
+    ph = "%s" if db_type == "postgres" else "?"
+    
+    sql = f"""
+        INSERT INTO carichi_raccolta (
+            id, azienda_id, timestamp, campo, coltura, unita, contenitore, 
+            kg_stimati, stato, operaio, username, tipo_canale, testo_trascritto, note
+        ) VALUES ({','.join([ph]*14)})
+        ON CONFLICT(id) DO UPDATE SET
+            unita = EXCLUDED.unita,
+            contenitore = EXCLUDED.contenitore,
+            kg_stimati = EXCLUDED.kg_stimati,
+            note = EXCLUDED.note,
+            stato = EXCLUDED.stato;
+    """
+    
+    params = (
+        lot_id,
+        azienda_id,
+        lot.get("timestamp") or datetime.now().isoformat(),
+        lot.get("campo", "Campo 1"),
+        lot.get("coltura", "Coltura"),
+        int(lot.get("unita", 0)),
+        lot.get("contenitore", "casse"),
+        float(lot.get("kgStimati", lot.get("kg_stimati", 0))),
+        lot.get("stato", "In Viaggio Verso Magazzino"),
+        lot.get("operaio", "Caposquadra"),
+        lot.get("username", ""),
+        lot.get("tipoCanale", lot.get("tipo_canale", "text")),
+        lot.get("testoTrascritto", lot.get("testo_trascritto", "")),
+        lot.get("note", "")
+    )
+    
+    cursor.execute(sql, params)
+    conn.commit()
+    conn.close()
+    return True
+
+def get_harvest_lots(azienda_id: str = "rossi") -> List[Dict[str, Any]]:
+    """Recupera tutti i carichi registrati per l'azienda ordinati dal più recente"""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    
+    ph = "%s" if db_type == "postgres" else "?"
+    sql = f"SELECT * FROM carichi_raccolta WHERE azienda_id = {ph} ORDER BY timestamp DESC, created_at DESC"
+    cursor.execute(sql, (azienda_id,))
+    
+    rows = cursor.fetchall()
+    lots = []
+    for r in rows:
+        d = dict(r)
+        lots.append({
+            "id": d["id"],
+            "timestamp": d["timestamp"],
+            "campo": d["campo"],
+            "coltura": d["coltura"],
+            "unita": d["unita"],
+            "contenitore": d["contenitore"],
+            "kgStimati": float(d["kg_stimati"] or 0),
+            "stato": d["stato"],
+            "operaio": d["operaio"],
+            "username": d["username"],
+            "tipoCanale": d["tipo_canale"],
+            "testoTrascritto": d["testo_trascritto"],
+            "note": d["note"]
+        })
+    conn.close()
+    return lots
+
+def update_harvest_lot(lot_id: str, updates: Dict[str, Any], azienda_id: str = "rossi") -> bool:
+    """Modifica i valori registrati di un lotto esistente"""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    
+    unita = updates.get("unita")
+    contenitore = updates.get("contenitore")
+    kg_stimati = updates.get("kgStimati", updates.get("kg_stimati"))
+    note = updates.get("note")
+    
+    sql = f"""
+        UPDATE carichi_raccolta 
+        SET unita = COALESCE({ph}, unita),
+            contenitore = COALESCE({ph}, contenitore),
+            kg_stimati = COALESCE({ph}, kg_stimati),
+            note = COALESCE({ph}, note)
+        WHERE id = {ph} AND azienda_id = {ph}
+    """
+    cursor.execute(sql, (unita, contenitore, kg_stimati, note, lot_id, azienda_id))
+    conn.commit()
+    affected = cursor.rowcount > 0
+    conn.close()
+    return affected
+
+def delete_harvest_lot(lot_id: str, azienda_id: str = "rossi") -> bool:
+    """Elimina definitivamente un singolo carico registrato"""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    
+    cursor.execute(f"DELETE FROM carichi_raccolta WHERE id = {ph} AND azienda_id = {ph}", (lot_id, azienda_id))
+    conn.commit()
+    affected = cursor.rowcount > 0
+    conn.close()
+    return affected
+
+def clear_all_harvest_lots(azienda_id: str = "rossi") -> bool:
+    """Cancella tutti i lotti registrati dell'azienda"""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    
+    cursor.execute(f"DELETE FROM carichi_raccolta WHERE azienda_id = {ph}", (azienda_id,))
+    cursor.execute(f"DELETE FROM telegram_messaggi WHERE azienda_id = {ph}", (azienda_id,))
+    conn.commit()
+    conn.close()
+    return True
+
+def save_telegram_feed_message(m: Dict[str, Any], azienda_id: str = "rossi") -> bool:
+    """Salva un messaggio o nota vocale nel log persistente"""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    
+    msg_id = m.get("id") or f"tg_{int(datetime.now().timestamp()*1000)}"
+    sql = f"""
+        INSERT INTO telegram_messaggi (
+            id, azienda_id, timestamp, role, sender, username, type,
+            text, ai_summary, intent, reply, campo, prodotto, quantita, kg, lotto_id
+        ) VALUES ({','.join([ph]*16)})
+        ON CONFLICT(id) DO NOTHING;
+    """
+    params = (
+        msg_id,
+        azienda_id,
+        m.get("timestamp") or datetime.now().isoformat(),
+        m.get("role", "campo"),
+        m.get("sender", "Operaio"),
+        m.get("username", ""),
+        m.get("type", "text"),
+        m.get("text", ""),
+        m.get("aiSummary", m.get("ai_summary", "")),
+        m.get("intent", "info"),
+        m.get("reply", ""),
+        m.get("campo", ""),
+        m.get("prodotto", ""),
+        m.get("quantita", ""),
+        float(m.get("kg", 0)),
+        m.get("lottoId", m.get("lotto_id"))
+    )
+    cursor.execute(sql, params)
+    conn.commit()
+    conn.close()
+    return True
+
+def get_telegram_feed_messages(azienda_id: str = "rossi", limit: int = 150) -> List[Dict[str, Any]]:
+    """Recupera lo storico dei messaggi salvati nel DB"""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    
+    sql = f"SELECT * FROM telegram_messaggi WHERE azienda_id = {ph} ORDER BY created_at DESC LIMIT {limit}"
+    cursor.execute(sql, (azienda_id,))
+    rows = cursor.fetchall()
+    
+    feed = []
+    for r in rows:
+        d = dict(r)
+        feed.append({
+            "id": d["id"],
+            "timestamp": d["timestamp"],
+            "role": d["role"],
+            "sender": d["sender"],
+            "username": d["username"],
+            "type": d["type"],
+            "text": d["text"],
+            "aiSummary": d["ai_summary"],
+            "intent": d["intent"],
+            "reply": d["reply"],
+            "campo": d["campo"],
+            "prodotto": d["prodotto"],
+            "quantita": d["quantita"],
+            "kg": float(d["kg"] or 0),
+            "lottoId": d["lotto_id"]
+        })
+    conn.close()
+    return feed
