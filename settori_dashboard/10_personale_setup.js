@@ -321,35 +321,6 @@ function renderTreCardReparti(container, list) {
   const reparti = ['campo', 'magazzino', 'ordini'];
 
   container.innerHTML = `
-    <!-- BARRA AZIONE RAPIDA INIZIO TURNO -->
-    <div style="background:linear-gradient(135deg, rgba(14,38,27,0.95) 0%, rgba(10,36,56,0.92) 100%); border:1.5px solid rgba(56,189,248,0.35); border-radius:14px; padding:14px 20px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; box-shadow:0 6px 20px rgba(0,0,0,0.35);">
-      <div style="display:flex; align-items:center; gap:12px;">
-        <div style="font-size:24px; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.3); width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center;">
-          📢
-        </div>
-        <div>
-          <div style="font-size:14.5px; font-weight:800; color:white; display:flex; align-items:center; gap:8px;">
-            <span>Comunicazione Inizio Turno di Lavoro</span>
-            <span style="font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:6px; background:rgba(52,211,153,0.2); color:#34D399; border:1px solid rgba(52,211,153,0.3);">
-              Canali Telegram Pronti
-            </span>
-          </div>
-          <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
-            Invia al personale il briefing della giornata con le mansioni assegnate e il canale Telegram ufficiale dove comunicare l'attività.
-          </div>
-        </div>
-      </div>
-
-      <div style="display:flex; align-items:center; gap:10px;">
-        <button type="button" onclick="openInizioTurnoModal()" style="background:linear-gradient(135deg, #0284C7, #38BDF8); color:white; border:none; padding:8px 18px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 14px rgba(56,189,248,0.35);">
-          <span>📢 Invia Messaggio Inizio Turno</span>
-        </button>
-        <button type="button" onclick="openPersonaleModal()" style="background:rgba(255,255,255,0.08); color:#CBD5E1; border:1px solid rgba(255,255,255,0.15); padding:8px 14px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
-          <span>➕ Nuovo Addetto</span>
-        </button>
-      </div>
-    </div>
-
     <!-- GRIGLIA ESCLUSIVA CON LE 3 CARD REPARTO -->
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:18px;">
       ${reparti.map(repKey => {
