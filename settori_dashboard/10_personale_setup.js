@@ -1119,12 +1119,6 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null) {
           <input type="text" id="pModalNome" value="${isEdit ? p.nome : ''}" placeholder="Es: Mario Rossi" style="width:100%; background:#0D2A1C; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:600; outline:none; box-sizing:border-box;">
         </div>
 
-        <!-- Ruolo / Mansione -->
-        <div>
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Mansione / Ruolo Specifico *</label>
-          <input type="text" id="pModalRuolo" value="${isEdit ? p.ruolo : ''}" placeholder="Es: Caposquadra Serre / Pesa Raccolto / Linea Vaschette" style="width:100%; background:#0D2A1C; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:600; outline:none; box-sizing:border-box;">
-        </div>
-
         <!-- Username Telegram -->
         <div>
           <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Username Telegram (senza @) *</label>
@@ -1146,7 +1140,7 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null) {
 
         <!-- Assegnazione Principale / Destinazione -->
         <div id="pModalAssegnazioneWrap">
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Postazione / Destinazione Assegnata *</label>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">${currentRep === 'campo' ? 'Campo Assegnato *' : 'Postazione / Destinazione Assegnata *'}</label>
           ${currentRep === 'campo' ? `
             <select id="pModalAssegnazione" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
               ${(window.farmFields || []).map(ff => {
@@ -1240,7 +1234,6 @@ async function salvaPersonaleModal() {
   const pId = document.getElementById('pModalId')?.value;
   const reparto = document.getElementById('pModalReparto')?.value || 'campo';
   const nome = (document.getElementById('pModalNome')?.value || '').trim();
-  const ruolo = (document.getElementById('pModalRuolo')?.value || '').trim();
   const tgUserRaw = (document.getElementById('pModalTelegram')?.value || '').trim();
   const tgChatIdRaw = (document.getElementById('pModalChatId')?.value || '').trim();
   const assegnazione = (document.getElementById('pModalAssegnazione')?.value || '').trim();
@@ -1251,23 +1244,25 @@ async function salvaPersonaleModal() {
     alert('Inserisci il nome e cognome del collaboratore.');
     return;
   }
-  if (!ruolo) {
-    alert('Inserisci il ruolo o la mansione aziendale.');
-    return;
-  }
   if (!tgUserRaw) {
     alert('Inserisci lo username Telegram.');
     return;
   }
   if (!assegnazione) {
-    alert('Specifica la mansione o postazione assegnata.');
+    alert('Specifica la posizione o campo assegnato.');
     return;
   }
 
-  const telegramUsername = tgUserRaw.replace('@', '');
   const list = getPersonaleList();
-
   let targetP = pId ? list.find(x => x.id === pId) : null;
+
+  // Ruolo / Mansione automatica basata sulla posizione/assegnazione
+  const ruolo = reparto === 'campo'
+    ? `Caposquadra ${assegnazione}`
+    : (targetP?.ruolo || assegnazione);
+
+  const telegramUsername = tgUserRaw.replace('@', '');
+
   if (!targetP) {
     targetP = {
       id: `pers_${Date.now()}`,
