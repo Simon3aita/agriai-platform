@@ -220,13 +220,6 @@ function renderHarvestFieldsOverview() {
           Clicca su una scheda per entrare nello storico chat Telegram del caposquadra e nel registro carichi dedicato del campo.
         </div>
       </div>
-
-      <div style="display:flex; align-items:center; gap:8px;">
-        <span style="font-size:11.5px; color:#94A3B8; font-weight:600;">Totale raccolto registrato:</span>
-        <span style="font-size:13px; font-weight:850; color:#34D399; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.3); padding:4px 12px; border-radius:8px;">
-          ${totalUnitsAll.toLocaleString('it-IT')} colli (~${totalQliAll} Q.li)
-        </span>
-      </div>
     </div>
 
     <!-- Griglia Schede Campi -->
