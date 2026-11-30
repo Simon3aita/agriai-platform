@@ -864,6 +864,7 @@ function openSetupHub() {
   });
   if (typeof updatePersonaleBadge === 'function') updatePersonaleBadge();
   if (typeof updateTelegramBadge === 'function') updateTelegramBadge();
+  if (typeof window.resetPersonaleRepartoView === 'function') window.resetPersonaleRepartoView();
 }
 window.openSetupHub = openSetupHub;
 
@@ -916,11 +917,15 @@ function openSetupDedicated(tabId) {
   if (tabId === 'azienda_fatturazione' && typeof renderAziendaFatturazioneSection === 'function') {
     renderAziendaFatturazioneSection();
   }
-  if (tabId === 'personale' && typeof renderPersonaleSetupSection === 'function') {
-    if (typeof chiudiDettaglioReparto === 'function') {
-      window.activeRepartoView = null;
+  if (tabId === 'personale') {
+    if (typeof window.resetPersonaleRepartoView === 'function') {
+      window.resetPersonaleRepartoView();
+    } else if (typeof chiudiDettaglioReparto === 'function') {
+      chiudiDettaglioReparto();
     }
-    renderPersonaleSetupSection();
+    if (typeof renderPersonaleSetupSection === 'function') {
+      renderPersonaleSetupSection(true);
+    }
   }
   if (tabId === 'telegram' && typeof renderTelegramSetupSection === 'function') {
     renderTelegramSetupSection();

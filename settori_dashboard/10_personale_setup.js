@@ -293,7 +293,10 @@ function formatMansioneEstesa(p) {
 // RENDERING PRINCIPALE
 // ========================================================
 
-function renderPersonaleSetupSection() {
+function renderPersonaleSetupSection(forceOverview = false) {
+  if (forceOverview === true) {
+    activeRepartoView = null;
+  }
   const container = document.getElementById('personaleSetupContainer');
   if (!container) return;
 
@@ -636,6 +639,10 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
 function apriDettaglioReparto(repartoKey) {
   activeRepartoView = repartoKey;
   renderPersonaleSetupSection();
+}
+
+function resetPersonaleRepartoView() {
+  activeRepartoView = null;
 }
 
 function chiudiDettaglioReparto() {
@@ -1335,6 +1342,7 @@ window.getPersonaleList = getPersonaleList;
 window.renderPersonaleSetupSection = renderPersonaleSetupSection;
 window.apriDettaglioReparto = apriDettaglioReparto;
 window.chiudiDettaglioReparto = chiudiDettaglioReparto;
+window.resetPersonaleRepartoView = resetPersonaleRepartoView;
 window.onCambiaAssegnazioneRapida = onCambiaAssegnazioneRapida;
 window.openPersonaleModal = openPersonaleModal;
 window.closePersonaleModal = closePersonaleModal;
