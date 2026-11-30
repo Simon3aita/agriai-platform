@@ -375,44 +375,44 @@ function renderHarvestFieldsOverview() {
 
               <!-- 4. Tabella Metriche Raccolta (2 Righe x 3 Colonne: Oggi, Ultimi 7 giorni, Totale) -->
               <div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:12px; overflow:hidden; margin-bottom:14px;">
-                <table style="width:100%; border-collapse:collapse; text-align:center;">
+                <table style="width:100% !important; min-width:0 !important; table-layout:fixed; border-collapse:collapse; text-align:center; margin:0;">
                   <thead>
                     <tr style="background:rgba(255,255,255,0.04); border-bottom:1px solid rgba(255,255,255,0.08);">
-                      <th style="padding:8px 10px; text-align:left; font-size:10px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.4px;"></th>
-                      <th style="padding:8px 8px; font-size:10px; font-weight:800; color:#34D399; text-transform:uppercase; letter-spacing:0.4px;">Oggi</th>
-                      <th style="padding:8px 8px; font-size:10px; font-weight:800; color:#38BDF8; text-transform:uppercase; letter-spacing:0.4px;">Ultimi 7 gg</th>
-                      <th style="padding:8px 8px; font-size:10px; font-weight:800; color:#FBBF24; text-transform:uppercase; letter-spacing:0.4px;">Totale</th>
+                      <th style="width:31%; padding:7px 6px !important; text-align:left; font-size:10px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.3px; border:none;"></th>
+                      <th style="width:23%; padding:7px 3px !important; font-size:10px; font-weight:800; color:#34D399; text-transform:uppercase; letter-spacing:0.3px; text-align:center; border:none;">Oggi</th>
+                      <th style="width:23%; padding:7px 3px !important; font-size:10px; font-weight:800; color:#38BDF8; text-transform:uppercase; letter-spacing:0.3px; text-align:center; border:none;">7 giorni</th>
+                      <th style="width:23%; padding:7px 3px !important; font-size:10px; font-weight:800; color:#FBBF24; text-transform:uppercase; letter-spacing:0.3px; text-align:center; border:none;">Totale</th>
                     </tr>
                   </thead>
                   <tbody>
                     <!-- Riga 1: Raccolto -->
                     <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
-                      <td style="padding:8px 10px; text-align:left; white-space:nowrap;">
-                        <span style="font-size:11.5px; font-weight:800; color:#F1F5F9;">Raccolto</span>
-                        <span style="font-size:9.5px; color:#94A3B8; font-weight:600; display:block;">(${containerName})</span>
+                      <td style="padding:8px 6px !important; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                        <span style="font-size:11.5px; font-weight:800; color:#F1F5F9; display:block; line-height:1.2;">Raccolto</span>
+                        <span style="font-size:9.5px; color:#94A3B8; font-weight:600; display:block; line-height:1.2;">(${containerName})</span>
                       </td>
-                      <td style="padding:8px 8px; font-size:14px; font-weight:900; color:white;">
+                      <td style="padding:8px 3px !important; font-size:13.5px; font-weight:900; color:white; text-align:center;">
                         ${todayUnits.toLocaleString('it-IT')}
                       </td>
-                      <td style="padding:8px 8px; font-size:14px; font-weight:900; color:white;">
+                      <td style="padding:8px 3px !important; font-size:13.5px; font-weight:900; color:white; text-align:center;">
                         ${weekUnits.toLocaleString('it-IT')}
                       </td>
-                      <td style="padding:8px 8px; font-size:14px; font-weight:900; color:white;">
+                      <td style="padding:8px 3px !important; font-size:13.5px; font-weight:900; color:white; text-align:center;">
                         ${totalUnits.toLocaleString('it-IT')}
                       </td>
                     </tr>
                     <!-- Riga 2: Peso -->
                     <tr>
-                      <td style="padding:8px 10px; text-align:left; white-space:nowrap;">
+                      <td style="padding:8px 6px !important; text-align:left; white-space:nowrap;">
                         <span style="font-size:11.5px; font-weight:800; color:#F1F5F9;">Peso</span>
                       </td>
-                      <td style="padding:8px 8px; font-size:12px; font-weight:800; color:#A7F3D0;">
+                      <td style="padding:8px 3px !important; font-size:11.5px; font-weight:800; color:#A7F3D0; text-align:center;">
                         ${formatKgDisplay(todayKg)}
                       </td>
-                      <td style="padding:8px 8px; font-size:12px; font-weight:800; color:#BAE6FD;">
+                      <td style="padding:8px 3px !important; font-size:11.5px; font-weight:800; color:#BAE6FD; text-align:center;">
                         ${formatKgDisplay(weekKg)}
                       </td>
-                      <td style="padding:8px 8px; font-size:12.5px; font-weight:900; color:#FCD34D;">
+                      <td style="padding:8px 3px !important; font-size:11.5px; font-weight:900; color:#FCD34D; text-align:center; white-space:nowrap;">
                         ${totalLotsKg > 0 ? (totalLotsKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' Q.li' : estYieldQli + ' Q.li'}
                       </td>
                     </tr>
