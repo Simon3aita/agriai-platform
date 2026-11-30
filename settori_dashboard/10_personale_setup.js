@@ -393,23 +393,73 @@ function renderTreCardReparti(container, list) {
                   <span style="color:${cfg.color}; font-weight:700;">${addettiRep.length} Collaboratori</span>
                 </div>
 
-                <div style="display:flex; flex-direction:column; gap:6px;">
-                  ${addettiRep.length > 0 ? addettiRep.map(p => `
-                    <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:rgba(255,255,255,0.03); border-radius:8px; border:1px solid rgba(255,255,255,0.05); gap:10px;">
-                      <div style="display:flex; align-items:center; gap:8px; min-width:80px;">
-                        <span style="font-size:13px;">👤</span>
-                        <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${p.nome}</span>
+                ${repKey === 'campo' ? `
+                  <!-- INTESTAZIONE 3 COLONNE: NOME - CAMPO - RACCOLTO -->
+                  <div style="display:grid; grid-template-columns: 1.05fr 0.9fr 1.35fr; gap:6px; padding:0 8px 6px 8px; font-size:10px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; border-bottom:1px solid rgba(255,255,255,0.08); margin-bottom:6px;">
+                    <div>Nome</div>
+                    <div style="text-align:center;">Campo</div>
+                    <div style="text-align:left;">Raccolto</div>
+                  </div>
+
+                  <div style="display:flex; flex-direction:column; gap:6px;">
+                    ${addettiRep.length > 0 ? addettiRep.map(p => {
+                      const campo = p.campoAssegnato || p.assegnazione || 'Campo 1';
+                      const coltura = getColturaInfoPerCampo(campo);
+                      return `
+                        <div style="display:grid; grid-template-columns: 1.05fr 0.9fr 1.35fr; gap:6px; align-items:center; padding:7px 8px; background:rgba(255,255,255,0.03); border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
+                          <!-- Colonna 1: Nome -->
+                          <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                            <span style="font-size:13px; flex-shrink:0;">👤</span>
+                            <span style="font-size:12.5px; font-weight:800; color:#FFFFFF; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${p.nome}</span>
+                          </div>
+
+                          <!-- Colonna 2: Campo -->
+                          <div style="text-align:center; min-width:0;">
+                            <span style="font-size:11px; font-weight:750; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.25); padding:3px 7px; border-radius:6px; display:inline-block; white-space:nowrap;">
+                              ${campo}
+                            </span>
+                          </div>
+
+                          <!-- Colonna 3: Raccolto -->
+                          <div style="min-width:0;">
+                            <span style="font-size:11px; font-weight:750; color:#34D399; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.25); padding:3px 7px; border-radius:6px; display:inline-flex; align-items:center; gap:4px; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${coltura.nome}">
+                              <span style="font-size:12px; flex-shrink:0;">${coltura.icon}</span>
+                              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${coltura.nome}</span>
+                            </span>
+                          </div>
+                        </div>
+                      `;
+                    }).join('') : `
+                      <div style="font-size:12px; color:#64748B; font-style:italic; padding:6px 0;">
+                        Nessun collaboratore inserito per questo reparto.
                       </div>
-                      <span style="font-size:11px; font-weight:700; color:${cfg.color}; background:${cfg.badgeBg}; border:1px solid ${cfg.border}; padding:3px 9px; border-radius:6px; text-align:right;">
-                        ${formatMansioneEstesa(p)}
-                      </span>
-                    </div>
-                  `).join('') : `
-                    <div style="font-size:12px; color:#64748B; font-style:italic; padding:6px 0;">
-                      Nessun collaboratore inserito per questo reparto.
-                    </div>
-                  `}
-                </div>
+                    `}
+                  </div>
+                ` : `
+                  <!-- ALTRI REPARTI (MAGAZZINO, ORDINI) -->
+                  <div style="display:flex; justify-content:space-between; align-items:center; padding:0 8px 6px 8px; font-size:10px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; border-bottom:1px solid rgba(255,255,255,0.08); margin-bottom:6px;">
+                    <div>Nome</div>
+                    <div style="text-align:right;">Mansione Assegnata</div>
+                  </div>
+
+                  <div style="display:flex; flex-direction:column; gap:6px;">
+                    ${addettiRep.length > 0 ? addettiRep.map(p => `
+                      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:rgba(255,255,255,0.03); border-radius:8px; border:1px solid rgba(255,255,255,0.05); gap:10px;">
+                        <div style="display:flex; align-items:center; gap:8px; min-width:80px;">
+                          <span style="font-size:13px;">👤</span>
+                          <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${p.nome}</span>
+                        </div>
+                        <span style="font-size:11px; font-weight:700; color:${cfg.color}; background:${cfg.badgeBg}; border:1px solid ${cfg.border}; padding:3px 9px; border-radius:6px; text-align:right; max-width:65%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${formatMansioneEstesa(p)}">
+                          ${formatMansioneEstesa(p)}
+                        </span>
+                      </div>
+                    `).join('') : `
+                      <div style="font-size:12px; color:#64748B; font-style:italic; padding:6px 0;">
+                        Nessun collaboratore inserito per questo reparto.
+                      </div>
+                    `}
+                  </div>
+                `}
               </div>
             </div>
 
