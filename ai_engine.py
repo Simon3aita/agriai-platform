@@ -77,6 +77,7 @@ Devi restituire un JSON con questa struttura esatta:
 {
   "intent": "raccolto" oppure "problema_campo" oppure "chiacchiera",
   "detected_language": "Italiano" / "Punjabi" / "Arabo" / "Rumeno" / ...,
+  "transcription": "Trascrizione testuale fedele e completa delle parole pronunciate nell'audio (o del testo inviato)",
   "reply_to_user": "Risposta cortese di conferma NELLA LINGUA MADRE DELL'UTENTE",
   "italian_summary": "Sintesi chiara in italiano per il magazziniere e il titolare",
   "raccolto": {

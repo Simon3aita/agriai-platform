@@ -647,7 +647,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 "operaio": sender_name,
                 "username": username,
                 "tipoCanale": "voice" if voice_obj else "text",
-                "testoTrascritto": text_content if not voice_obj else (ai_result.get("transcription") or "Nota vocale Telegram"),
+                "testoTrascritto": text_content if not voice_obj else (ai_result.get("transcription") or ai_result.get("italian_summary") or "Nota vocale Telegram"),
                 "note": ai_result.get("italian_summary", "")
             }
             if "lottiRaccolto" not in company_state or not isinstance(company_state["lottiRaccolto"], list):
@@ -713,7 +713,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         "sender": sender_name,
         "username": username,
         "type": "voice" if voice_obj else "text",
-        "text": text_content if not voice_obj else (ai_result.get("transcription") or "🎙️ Nota Vocale Telegram"),
+        "text": text_content if not voice_obj else (ai_result.get("transcription") or ai_result.get("italian_summary") or "🎙️ Nota Vocale Telegram"),
         "aiSummary": ai_result.get("italian_summary", ""),
         "intent": ai_result.get("intent", "info"),
         "reply": reply_text,
