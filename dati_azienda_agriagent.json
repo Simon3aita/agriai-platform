@@ -717,6 +717,91 @@
   "lottiRaccolto": [],
   "telegramFeed": [
     {
+      "id": "notif_1796068731",
+      "tipo": "notifica_inizio_turno",
+      "reparto": "campo",
+      "messaggio": "Notifiche mirate per singolo caposquadra",
+      "inviati": [
+        "Simone"
+      ],
+      "falliti": [
+        {
+          "nome": "Aldo",
+          "motivo": "Chat ID non collegato. L'utente @Aldo_gag deve prima avviare (/start) il Bot su Telegram"
+        }
+      ],
+      "timestamp": "2026-11-30T20:58:51.075884",
+      "canale": "Telegram Broadcast"
+    },
+    {
+      "id": "notif_1796068254",
+      "tipo": "notifica_inizio_turno",
+      "reparto": "campo",
+      "messaggio": "Notifiche mirate per singolo caposquadra",
+      "inviati": [
+        "Simone"
+      ],
+      "falliti": [
+        {
+          "nome": "Aldo",
+          "motivo": "Chat ID non collegato. L'utente @Aldo_gag deve prima avviare (/start) il Bot su Telegram"
+        }
+      ],
+      "timestamp": "2026-11-30T20:50:54.616932",
+      "canale": "Telegram Broadcast"
+    },
+    {
+      "id": "notif_1796067946",
+      "tipo": "notifica_inizio_turno",
+      "reparto": "campo",
+      "messaggio": "☀️ AGRIAI — BRIEFING INIZIO TURNO\n📅 Lunedì 30 novembre 2026\n\n🌾 PERSONALE DI CAMPO:\n• Simone: Campo 1\n• Aldo: Campo 2\n👉 Canale Telegram per invio attività: @RossiCampo_bot\n\n💬 Si ricorda di inviare note vocali o messaggi al rispettivo Bot appena completata ogni operazione. Buon lavoro!",
+      "inviati": [
+        "Simone"
+      ],
+      "falliti": [
+        {
+          "nome": "Aldo",
+          "motivo": "Chat ID non collegato. L'utente @Aldo_gag deve prima avviare (/start) il Bot su Telegram"
+        }
+      ],
+      "timestamp": "2026-11-30T20:45:46.659657",
+      "canale": "Telegram Broadcast"
+    },
+    {
+      "id": "notif_1796067856",
+      "tipo": "notifica_inizio_turno",
+      "reparto": "campo",
+      "messaggio": "☀️ AGRIAI — BRIEFING INIZIO TURNO\n📅 Lunedì 30 novembre 2026\n\n🌾 PERSONALE DI CAMPO:\n• Simone: Campo 1\n• Aldo: Campo 2\n👉 Canale Telegram per invio attività: @RossiCampo_bot\n\n💬 Si ricorda di inviare note vocali o messaggi al rispettivo Bot appena completata ogni operazione. Buon lavoro!",
+      "inviati": [
+        "Simone"
+      ],
+      "falliti": [
+        {
+          "nome": "Aldo",
+          "motivo": "Chat ID non collegato. L'utente @Aldo_gag deve prima avviare (/start) il Bot su Telegram"
+        }
+      ],
+      "timestamp": "2026-11-30T20:44:16.596021",
+      "canale": "Telegram Broadcast"
+    },
+    {
+      "id": "notif_1796067807",
+      "tipo": "notifica_inizio_turno",
+      "reparto": "campo",
+      "messaggio": "☀️ AGRIAI — BRIEFING INIZIO TURNO\n📅 Lunedì 30 novembre 2026\n\n🌾 PERSONALE DI CAMPO:\n• Simone: Campo 1\n• Giuseppe Verdi: Campo 2\n👉 Canale Telegram per invio attività: @RossiCampo_bot\n\n💬 Si ricorda di inviare note vocali o messaggi al rispettivo Bot appena completata ogni operazione. Buon lavoro!",
+      "inviati": [
+        "Simone"
+      ],
+      "falliti": [
+        {
+          "nome": "Giuseppe Verdi",
+          "motivo": "Chat ID non collegato. L'utente @Aldo_gag deve prima avviare (/start) il Bot su Telegram"
+        }
+      ],
+      "timestamp": "2026-11-30T20:43:27.794580",
+      "canale": "Telegram Broadcast"
+    },
+    {
       "id": "notif_1796067566",
       "tipo": "notifica_inizio_turno",
       "reparto": "campo",
@@ -785,7 +870,7 @@
       "id": "pers_1",
       "reparto": "campo",
       "nome": "Simone",
-      "ruolo": "Caposquadra Serre",
+      "ruolo": "Caposquadra Campo 1 - Raccolta Fragole",
       "telegramUsername": "Simone_ti",
       "telegramChatId": "197438584",
       "assegnazione": "Campo 1",
@@ -797,14 +882,15 @@
     {
       "id": "pers_2",
       "reparto": "campo",
-      "nome": "Giuseppe Verdi",
-      "ruolo": "Caposquadra Pieno Campo",
-      "telegramUsername": "giuseppeverdi_agri",
+      "nome": "Aldo",
+      "ruolo": "Caposquadra Campo 2 - Raccolta Pomodoro Datterino / Ciliegino",
+      "telegramUsername": "Aldo_gag",
       "telegramChatId": "",
       "assegnazione": "Campo 2",
-      "telefono": "+39 347 7654321",
+      "telefono": "+39335416958",
       "attivo": true,
-      "note": "Responsabile Pomodoro Datterino"
+      "note": "Responsabile Pomodoro Datterino",
+      "campoAssegnato": "Campo 2"
     },
     {
       "id": "pers_3",
@@ -853,6 +939,34 @@
       "telefono": "+39 320 5566778",
       "attivo": true,
       "note": "Preparazione bancali, reggiatura ed etichettatura per trasporto su bilico"
+    }
+  ],
+  "capisquadra": [
+    {
+      "id": "pers_2",
+      "reparto": "campo",
+      "nome": "Aldo",
+      "ruolo": "Caposquadra Pieno Campo",
+      "telegramUsername": "Aldo_gag",
+      "telegramChatId": "",
+      "assegnazione": "Campo 2",
+      "telefono": "+39335416958",
+      "attivo": true,
+      "note": "Responsabile Pomodoro Datterino",
+      "campoAssegnato": "Campo 2"
+    },
+    {
+      "id": "pers_1",
+      "reparto": "campo",
+      "nome": "Simone",
+      "ruolo": "Caposquadra Serre",
+      "telegramUsername": "Simone_ti",
+      "telegramChatId": "197438584",
+      "assegnazione": "Campo 1",
+      "telefono": "+39 340 1234567",
+      "attivo": true,
+      "note": "Responsabile raccolta giornaliera Fragole",
+      "campoAssegnato": "Campo 1"
     }
   ]
 }

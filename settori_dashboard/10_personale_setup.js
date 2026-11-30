@@ -15,11 +15,12 @@ const DEFAULT_PERSONALE = [
   {
     id: "pers_1",
     reparto: "campo",
-    nome: "Mario Rossi",
-    ruolo: "Caposquadra Serre",
-    telegramUsername: "mariorossi_agri",
-    telegramChatId: "",
+    nome: "Simone",
+    ruolo: "Caposquadra Campo 1 - Raccolta Fragole",
+    telegramUsername: "Simone_ti",
+    telegramChatId: "197438584",
     assegnazione: "Campo 1",
+    campoAssegnato: "Campo 1",
     telefono: "+39 340 1234567",
     attivo: true,
     note: "Responsabile raccolta giornaliera Fragole"
@@ -27,11 +28,12 @@ const DEFAULT_PERSONALE = [
   {
     id: "pers_2",
     reparto: "campo",
-    nome: "Giuseppe Verdi",
-    ruolo: "Caposquadra Pieno Campo",
-    telegramUsername: "giuseppeverdi_agri",
+    nome: "Aldo",
+    ruolo: "Caposquadra Campo 2 - Raccolta Pomodoro Datterino / Ciliegino",
+    telegramUsername: "Aldo_gag",
     telegramChatId: "",
     assegnazione: "Campo 2",
+    campoAssegnato: "Campo 2",
     telefono: "+39 347 7654321",
     attivo: true,
     note: "Responsabile Pomodoro Datterino"
@@ -235,6 +237,58 @@ function getRepartoConfig(rep) {
   }
 }
 
+// Helper per identificare la coltura/raccolto associata a un campo
+function getColturaInfoPerCampo(campoNome) {
+  if (!campoNome) return { nome: 'Ortaggi di stagione', icon: '🌱' };
+  
+  // 1. Cerca nei farmFields e harvestCycles in memoria
+  const fList = (window.farmFields && Array.isArray(window.farmFields)) ? window.farmFields : [];
+  const hList = (window.harvests && Array.isArray(window.harvests)) ? window.harvests : [];
+
+  const f = fList.find(x => 
+    (x.name && x.name.toLowerCase() === campoNome.toLowerCase()) ||
+    (x.id && x.id.toLowerCase() === campoNome.toLowerCase())
+  );
+
+  if (f && Array.isArray(f.harvestCycles) && f.harvestCycles.length > 0) {
+    const cropId = f.harvestCycles[0].cropId;
+    const h = hList.find(x => x.id === cropId);
+    if (h) {
+      return { nome: h.name, icon: h.icon || '🌱' };
+    }
+  }
+
+  // 2. Mappatura predefinita rapida per i campi aziendali
+  const norm = campoNome.toLowerCase();
+  if (norm.includes('campo 1') || norm.includes('fragol')) {
+    return { nome: 'Fragole', icon: '🍓' };
+  } else if (norm.includes('campo 2') || norm.includes('datterin') || norm.includes('ciliegin')) {
+    return { nome: 'Pomodoro Datterino / Ciliegino', icon: '🍅' };
+  } else if (norm.includes('campo 3') || norm.includes('tavola')) {
+    return { nome: 'Pomodoro Normale / da Tavola', icon: '🍅' };
+  } else if (norm.includes('campo 4') || norm.includes('fagiolin')) {
+    return { nome: 'Fagiolini', icon: '🌱' };
+  } else if (norm.includes('campo 5') || norm.includes('zucchin')) {
+    return { nome: 'Zucchine', icon: '🥒' };
+  }
+
+  return { nome: 'Ortaggi di stagione', icon: '🌱' };
+}
+
+// Helper per formattare la mansione estesa ed esplicita (es. "Caposquadra Campo 1 - Raccolta Fragole")
+function formatMansioneEstesa(p) {
+  if (p.reparto === 'campo') {
+    const campo = p.campoAssegnato || p.assegnazione || 'Campo 1';
+    const coltura = getColturaInfoPerCampo(campo);
+    const colturaTxt = coltura && coltura.nome ? ` - Raccolta ${coltura.nome}` : '';
+    return `Caposquadra ${campo}${colturaTxt}`;
+  } else if (p.reparto === 'magazzino') {
+    return p.ruolo || p.assegnazione || 'Magazzino & Pesa';
+  } else {
+    return p.ruolo || p.assegnazione || 'Ordini & Spedizioni';
+  }
+}
+
 // ========================================================
 // RENDERING PRINCIPALE
 // ========================================================
@@ -338,13 +392,13 @@ function renderTreCardReparti(container, list) {
 
                 <div style="display:flex; flex-direction:column; gap:6px;">
                   ${addettiRep.length > 0 ? addettiRep.map(p => `
-                    <div style="display:flex; justify-content:space-between; align-items:center; padding:5px 8px; background:rgba(255,255,255,0.03); border-radius:6px;">
-                      <div style="display:flex; align-items:center; gap:8px;">
-                        <span style="font-size:12px;">👤</span>
-                        <span style="font-size:13px; font-weight:750; color:#FFFFFF;">${p.nome}</span>
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:rgba(255,255,255,0.03); border-radius:8px; border:1px solid rgba(255,255,255,0.05); gap:10px;">
+                      <div style="display:flex; align-items:center; gap:8px; min-width:80px;">
+                        <span style="font-size:13px;">👤</span>
+                        <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${p.nome}</span>
                       </div>
-                      <span style="font-size:11px; font-weight:600; color:#A7F3D0; background:rgba(52,211,153,0.1); padding:2px 7px; border-radius:4px;">
-                        ${p.ruolo}
+                      <span style="font-size:11px; font-weight:700; color:${cfg.color}; background:${cfg.badgeBg}; border:1px solid ${cfg.border}; padding:3px 9px; border-radius:6px; text-align:right;">
+                        ${formatMansioneEstesa(p)}
                       </span>
                     </div>
                   `).join('') : `
@@ -450,8 +504,8 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                     <div style="font-size:15.5px; font-weight:800; color:white;">
                       ${p.nome}
                     </div>
-                    <div style="font-size:12px; font-weight:600; color:${cfg.color};">
-                      ${p.ruolo}
+                    <div style="font-size:12px; font-weight:700; color:${cfg.color}; margin-top:2px;">
+                      ${formatMansioneEstesa(p)}
                     </div>
                   </div>
                 </div>
@@ -599,44 +653,6 @@ function chiudiDettaglioReparto() {
 
 let turnoModalActiveReparto = 'campo';
 let turnoModalSelectedPersonId = null;
-
-// Helper per identificare la coltura/raccolto associata a un campo
-function getColturaInfoPerCampo(campoNome) {
-  if (!campoNome) return { nome: 'Ortaggi di stagione', icon: '🌱' };
-  
-  // 1. Cerca nei farmFields e harvestCycles in memoria
-  const fList = (window.farmFields && Array.isArray(window.farmFields)) ? window.farmFields : [];
-  const hList = (window.harvests && Array.isArray(window.harvests)) ? window.harvests : [];
-
-  const f = fList.find(x => 
-    (x.name && x.name.toLowerCase() === campoNome.toLowerCase()) ||
-    (x.id && x.id.toLowerCase() === campoNome.toLowerCase())
-  );
-
-  if (f && Array.isArray(f.harvestCycles) && f.harvestCycles.length > 0) {
-    const cropId = f.harvestCycles[0].cropId;
-    const h = hList.find(x => x.id === cropId);
-    if (h) {
-      return { nome: h.name, icon: h.icon || '🌱' };
-    }
-  }
-
-  // 2. Mappatura predefinita rapida per i campi aziendali
-  const norm = campoNome.toLowerCase();
-  if (norm.includes('campo 1') || norm.includes('fragol')) {
-    return { nome: 'Fragole', icon: '🍓' };
-  } else if (norm.includes('campo 2') || norm.includes('datterin') || norm.includes('ciliegin')) {
-    return { nome: 'Pomodoro Datterino / Ciliegino', icon: '🍅' };
-  } else if (norm.includes('campo 3') || norm.includes('tavola')) {
-    return { nome: 'Pomodoro Normale / da Tavola', icon: '🍅' };
-  } else if (norm.includes('campo 4') || norm.includes('fagiolin')) {
-    return { nome: 'Fagiolini', icon: '🌱' };
-  } else if (norm.includes('campo 5') || norm.includes('zucchin')) {
-    return { nome: 'Zucchine', icon: '🥒' };
-  }
-
-  return { nome: 'Ortaggi di stagione', icon: '🌱' };
-}
 
 function generaMessaggioPersonalizzatoSingolo(p, notaExtra = '') {
   const d = new Date();
@@ -1334,6 +1350,8 @@ window.syncPersonaleWithServer = syncPersonaleWithServer;
 window.onSelezionaPersonaAnteprima = onSelezionaPersonaAnteprima;
 window.onAggiornaNotaGenerale = onAggiornaNotaGenerale;
 window.generaMessaggioPersonalizzatoSingolo = generaMessaggioPersonalizzatoSingolo;
+window.formatMansioneEstesa = formatMansioneEstesa;
+window.getColturaInfoPerCampo = getColturaInfoPerCampo;
 
 // Sincronizzazione automatica iniziale
 syncPersonaleWithServer();
