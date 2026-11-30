@@ -459,7 +459,7 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
 
                     try:
                         url = f"https://api.telegram.org/bot{tok}/sendMessage"
-                        payload = json.dumps({"chat_id": p_chat_id, "text": testo_personale, "parse_mode": "HTML"}).encode("utf-8")
+                        payload = json.dumps({"chat_id": p_chat_id, "text": testo_personale, "parse_mode": "HTML", "reply_markup": {"remove_keyboard": True}}).encode("utf-8")
                         req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
                         with urllib.request.urlopen(req, context=ctx, timeout=8) as tg_res:
                             tg_json = json.loads(tg_res.read().decode("utf-8"))

@@ -379,52 +379,14 @@ def resolve_field_crop_info(c_nome: str, company_state: dict) -> tuple:
     return ("Ortaggi di stagione", "🌱")
 
 def build_fields_keyboard(company_state: dict) -> dict:
-    crops_map = {h.get("id"): h for h in company_state.get("harvests", [])}
-    fields = company_state.get("farmFields") or company_state.get("campi") or []
-    keyboard = []
-    
-    row = []
-    for idx, f in enumerate(fields, 1):
-        f_name = f.get("name", f"Campo {idx}")
-        # Estrai il numero per generare il tag @campo1, @campo2, ecc.
-        digits = "".join(filter(str.isdigit, f_name))
-        c_num = digits if digits else str(idx)
-        tag = f"@campo{c_num}"
-        
-        cycles = f.get("harvestCycles", [])
-        crop_name = ""
-        crop_icon = "🌱"
-        if cycles and len(cycles) > 0:
-            c_info = crops_map.get(cycles[0].get("cropId"), {})
-            crop_name = c_info.get("name", "")
-            crop_icon = c_info.get("icon", "🌱")
-        
-        btn_text = f"{crop_icon} {tag}"
-        if crop_name:
-            btn_text += f" ({crop_name})"
-            
-        row.append({"text": btn_text})
-        if len(row) == 2:
-            keyboard.append(row)
-            row = []
-            
-    if row:
-        keyboard.append(row)
-        
-    # Tastiera Fissa Permanente (ReplyKeyboardMarkup): rimane sempre aperta in basso!
-    return {
-        "keyboard": keyboard if keyboard else [[{"text": "🌱 @campo1"}, {"text": "🍅 @campo2"}]],
-        "resize_keyboard": True,
-        "is_persistent": True,
-        "input_field_placeholder": "Tocca un @campo o invia un vocale 🎙️..."
-    }
+    """Rimuove qualsiasi tastiera predefinita per lasciare l'interfaccia pulita."""
+    return {"remove_keyboard": True}
 
 async def setup_telegram_bot_commands(token: str):
     """Configura il menu di navigazione predefinito del bot su Telegram"""
     url = f"https://api.telegram.org/bot{token}/setMyCommands"
     commands = [
-        {"command": "start", "description": "Mostra la tastiera fissa dei campi"},
-        {"command": "campi", "description": "Aggiorna i campi di raccolta in corso"}
+        {"command": "start", "description": "Avvia il bot e collega la tua postazione"}
     ]
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
@@ -597,37 +559,39 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
 
     if is_start_or_greeting:
         if role == ROLE_CAMPO:
-            kb = build_fields_keyboard(company_state)
+            remove_kb = {"remove_keyboard": True}
             if matched_cs:
+                p_campo = matched_cs.get("assegnazione") or matched_cs.get("campoAssegnato", "Campo")
+                c_name, c_icon = resolve_field_crop_info(p_campo, company_state)
                 welcome_msg = (
                     f"👋 <b>Ciao {matched_cs.get('nome')}!</b>\n\n"
                     f"✅ <b>Sei collegato con successo come {matched_cs.get('ruolo')} ad AgriAi!</b>\n"
-                    f"📍 Destinazione Oggi: <b>{matched_cs.get('assegnazione') or matched_cs.get('campoAssegnato', 'Campo')}</b>\n\n"
+                    f"📍 Destinazione Oggi: <b>{p_campo}</b>\n"
+                    f"{c_icon} Tipo di Raccolto: <b>{c_name}</b>\n\n"
                     f"🌱 Da questo momento riceverai qui le <b>notifiche di inizio turno</b> per il tuo campo e potrai inviare note vocali o carichi.\n"
-                    f"<i>Tocca un campo qui sotto per precompilare il carico, oppure invia direttamente un vocale!</i>"
+                    f"<i>Puoi parlare liberamente con un vocale 🎙️ o scrivere il numero di casse caricate!</i>"
                 )
             else:
                 welcome_msg = (
                     f"👋 <b>Benvenuto nel Bot Raccolta & Campo!</b>\n\n"
-                    f"Il tuo Telegram ID è: <code>{chat_id}</code> (@{username})\n"
-                    f"🌱 <b>Tocca qui sotto un campo per precompilare il messaggio:</b>\n"
-                    f"<i>Toccando il pulsante apparirà ad es. <code>@campo1</code> nella barra del messaggio, poi aggiungi le casse caricate e invia!</i>"
+                    f"Il tuo Telegram ID è: <code>{chat_id}</code> (@{username})\n\n"
+                    f"🌱 <i>Invia note vocali 🎙️ o scrivi i carichi effettuati per registrarli automaticamente!</i>"
                 )
-            await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup=kb)
+            await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup=remove_kb)
         elif role == ROLE_MAGAZZINO:
             welcome_msg = (
                 f"👋 <b>Ciao {matched_cs.get('nome') if matched_cs else 'Collaboratore'}!</b>\n\n"
                 f"✅ <b>Sei collegato al Bot Magazzino & Bilancia Ricevimento!</b>\n"
                 f"📦 Qui riceverai gli alert dei carichi in arrivo dal campo e potrai confermare le pesate e lo stoccaggio in cella frigo."
             )
-            await send_telegram_message(bot_token, chat_id, welcome_msg)
+            await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup={"remove_keyboard": True})
         else:
             welcome_msg = (
                 f"👋 <b>Ciao {matched_cs.get('nome') if matched_cs else 'Collaboratore'}!</b>\n\n"
                 f"✅ <b>Sei collegato al Bot Gestione Ordini & Spedizioni!</b>\n"
                 f"💼 Qui riceverai le notifiche di inizio turno e potrai registrare confezionamento e pedane per il bilico."
             )
-            await send_telegram_message(bot_token, chat_id, welcome_msg)
+            await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup={"remove_keyboard": True})
         return {"ok": True}
     
     audio_bytes = None
@@ -660,14 +624,13 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             cleaned = re.sub(r'[^\w\s]', '', cleaned).strip()
 
             if not cleaned and not voice_obj:
-                kb = build_fields_keyboard(company_state)
                 ack_msg = (
                     f"✅ <b>{detected_field} selezionato!</b>\n\n"
                     f"🚚 <b>Carico Camion:</b>\n"
                     f"Ora invia una <b>nota vocale 🎙️</b> o scrivi il numero di casse caricate sul camion.\n"
                     f"<i>(Es: \"Caricate 120 casse sul camion\")</i>"
                 )
-                await send_telegram_message(bot_token, chat_id, ack_msg, reply_markup=kb)
+                await send_telegram_message(bot_token, chat_id, ack_msg, reply_markup={"remove_keyboard": True})
                 return {"ok": True}
 
     # Se il caposquadra ha un campo assegnato per oggi e non è stato digitato un altro campo nel messaggio
@@ -702,13 +665,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
 
     # 1. Rispondi all'utente su Telegram NELLA SUA LINGUA MADRE
     reply_text = ai_result.get("reply_to_user", "✅ Messaggio registrato.")
-    kb = build_fields_keyboard(company_state) if role == ROLE_CAMPO else None
-    
-    full_reply = reply_text
-    if role == ROLE_CAMPO and ai_result.get("intent") == "raccolto":
-        full_reply += "\n\n👇 <i>Tocca un campo qui sotto per il prossimo carico sul camion:</i>"
-
-    await send_telegram_message(bot_token, chat_id, full_reply, reply_markup=kb)
+    await send_telegram_message(bot_token, chat_id, reply_text, reply_markup={"remove_keyboard": True})
 
     # 2. Esegui l'azione sul database dell'azienda
     tb_config = company_state.get("telegramBots", {})
@@ -1089,7 +1046,7 @@ async def notifica_inizio_turno(request: Request):
 
         try:
             url = f"https://api.telegram.org/bot{tok}/sendMessage"
-            payload = {"chat_id": str(p_chat_id), "text": testo_personale, "parse_mode": "HTML"}
+            payload = {"chat_id": str(p_chat_id), "text": testo_personale, "parse_mode": "HTML", "reply_markup": {"remove_keyboard": True}}
             async with httpx.AsyncClient(verify=False, timeout=8.0) as client:
                 res = await client.post(url, json=payload)
                 if res.status_code == 200 and res.json().get("ok"):
