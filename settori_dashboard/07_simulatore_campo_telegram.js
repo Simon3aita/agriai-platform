@@ -165,6 +165,18 @@ function renderHarvestFieldsOverview() {
   const container = document.getElementById('fieldSimulatorContainer');
   if (!container) return;
 
+  // Aggiorna header: nasconde freccia indietro e resetta stato campo attivo
+  const btnBack = document.getElementById('btnTornaPanoramicaCampiHeader');
+  if (btnBack) btnBack.style.display = 'none';
+  const pageTitle = document.getElementById('harvestPageTitle');
+  if (pageTitle) {
+    pageTitle.style.cursor = 'default';
+    pageTitle.onclick = null;
+    pageTitle.title = '';
+  }
+  const headerRight = document.getElementById('harvestHeaderRight');
+  if (headerRight) headerRight.innerHTML = '';
+
   const todayStr = getRealTodayStr();
   const allLots = getRealHarvestLots();
   const nowTs = Date.now();
@@ -548,27 +560,29 @@ function renderHarvestFieldDetail() {
     return false;
   });
 
-  // Costruzione HTML Dettaglio Campo
-  let html = `
-    <!-- Barra Superiore Dettaglio con Pulsante Torna alle Schede Campi -->
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:10px;">
-      <button type="button" onclick="tornaAPanoramicaCampi()" 
-        style="background:rgba(255,255,255,0.08); border:1.5px solid rgba(255,255,255,0.18); color:white; font-size:12.5px; font-weight:800; padding:8px 16px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; transition:all 0.2s ease;"
-        onmouseenter="this.style.background='rgba(52,211,153,0.2)'; this.style.borderColor='#34D399'; this.style.color='#34D399';"
-        onmouseleave="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgba(255,255,255,0.18)'; this.style.color='white';"
-      >
-        <span>◀</span>
-        <span>Torna alle Schede Campi</span>
-      </button>
-
+  // Aggiorna header: mostra freccia indietro prima di Raccolta nei Campi e badge campo attivo
+  const btnBack = document.getElementById('btnTornaPanoramicaCampiHeader');
+  if (btnBack) btnBack.style.display = 'inline-flex';
+  const pageTitle = document.getElementById('harvestPageTitle');
+  if (pageTitle) {
+    pageTitle.style.cursor = 'pointer';
+    pageTitle.onclick = tornaAPanoramicaCampi;
+    pageTitle.title = 'Torna alle Schede Campi';
+  }
+  const headerRight = document.getElementById('harvestHeaderRight');
+  if (headerRight) {
+    headerRight.innerHTML = `
       <div style="display:flex; align-items:center; gap:8px;">
         <span style="font-size:12px; color:#94A3B8;">Campo Attivo:</span>
         <span style="font-size:13px; font-weight:850; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.3); padding:4px 12px; border-radius:8px;">
           ${currField.name} (${currCrop.nome || currCrop.name})
         </span>
       </div>
-    </div>
+    `;
+  }
 
+  // Costruzione HTML Dettaglio Campo (la navigazione indietro è ora direttamente nell'header prima del titolo)
+  let html = `
     <!-- KPI SPECIFICI PER IL CAMPO SELEZIONATO -->
     <div class="kpi-grid" style="margin-bottom:20px;">
       <div class="kpi teal">
