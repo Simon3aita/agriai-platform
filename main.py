@@ -556,7 +556,8 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     matched_cs = None
     user_handle = username.strip().lstrip("@").lower() if username else ""
     user_id_str = str(chat_id)
-    capisquadra = company_state.get("capisquadra", [])
+    personale_campo = [p for p in company_state.get("personale", []) if p.get("reparto") == "campo"]
+    capisquadra = personale_campo if personale_campo else company_state.get("capisquadra", [])
 
     for cs in capisquadra:
         if not cs.get("attivo", True):
@@ -613,8 +614,9 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 return {"ok": True}
 
     # Se il caposquadra ha un campo assegnato per oggi e non è stato digitato un altro campo nel messaggio
-    if not detected_field and matched_cs and matched_cs.get("campoAssegnato"):
-        detected_field = matched_cs.get("campoAssegnato")
+    assigned_dest = matched_cs.get("assegnazione") or matched_cs.get("campoAssegnato") if matched_cs else None
+    if not detected_field and matched_cs and assigned_dest:
+        detected_field = assigned_dest
         assigned_crop = get_crop_for_field(detected_field, company_state)
         active_field_ctx = {
             "campo": detected_field,
@@ -816,13 +818,15 @@ async def get_live_raccolte(request: Request):
         },
         "lottiRaccolto": lots_to_return,
         "telegramFeed": feed_to_return,
-        "capisquadra": state.get("capisquadra", [])
+        "personale": state.get("personale", []),
+        "capisquadra": [p for p in state.get("personale", []) if p.get("reparto") == "campo"] or state.get("capisquadra", [])
     })
 
-# --- ENDPOINT GESTIONE CAPISQUADRA TELEGRAM & ASSEGNAZIONE CAMPI ---
+# --- ENDPOINT GESTIONE PERSONALE OPERATIVO & CAPISQUADRA TELEGRAM ---
 
+@app.get("/api/personale")
 @app.get("/api/capisquadra")
-async def get_capisquadra(request: Request):
+async def get_personale(request: Request):
     user = get_current_company(request)
     azienda_id = user["id"] if user else "rossi"
     state_file, _ = get_company_paths(azienda_id)
@@ -833,10 +837,13 @@ async def get_capisquadra(request: Request):
     elif os.path.exists(TEMPLATE_STATE_PATH):
         with open(TEMPLATE_STATE_PATH, "r", encoding="utf-8") as f:
             state = json.load(f)
-    return JSONResponse(content={"ok": True, "capisquadra": state.get("capisquadra", [])})
+    personale = state.get("personale", [])
+    capisquadra = [p for p in personale if p.get("reparto") == "campo"] or state.get("capisquadra", [])
+    return JSONResponse(content={"ok": True, "personale": personale, "capisquadra": capisquadra})
 
+@app.post("/api/personale")
 @app.post("/api/capisquadra")
-async def save_caposquadra(request: Request):
+async def save_personale(request: Request):
     user = get_current_company(request)
     azienda_id = user["id"] if user else "rossi"
     state_file, _ = get_company_paths(azienda_id)
@@ -849,29 +856,43 @@ async def save_caposquadra(request: Request):
             state = json.load(f)
             
     body = await request.json()
-    if "capisquadra" not in state or not isinstance(state["capisquadra"], list):
-        state["capisquadra"] = []
+    if "personale" not in state or not isinstance(state["personale"], list):
+        state["personale"] = []
         
-    cs_id = body.get("id")
-    if not cs_id:
-        cs_id = f"cs_{int(datetime.now().timestamp())}"
-        body["id"] = cs_id
-        state["capisquadra"].append(body)
+    p_id = body.get("id")
+    if not p_id:
+        p_id = f"pers_{int(datetime.now().timestamp())}"
+        body["id"] = p_id
+        state["personale"].append(body)
     else:
         found = False
-        for idx, cs in enumerate(state["capisquadra"]):
-            if cs.get("id") == cs_id:
-                state["capisquadra"][idx] = {**cs, **body}
+        for idx, p in enumerate(state["personale"]):
+            if p.get("id") == p_id:
+                state["personale"][idx] = {**p, **body}
                 found = True
                 break
         if not found:
-            state["capisquadra"].append(body)
+            state["personale"].append(body)
             
-    save_company_state_file(azienda_id, state)
-    return JSONResponse(content={"ok": True, "capisquadra": state["capisquadra"], "saved": body})
+    # Sincronizza anche capisquadra se reparto è campo
+    if body.get("reparto") == "campo" or "campoAssegnato" in body:
+        if "capisquadra" not in state or not isinstance(state["capisquadra"], list):
+            state["capisquadra"] = []
+        cs_found = False
+        for idx, cs in enumerate(state["capisquadra"]):
+            if cs.get("id") == p_id:
+                state["capisquadra"][idx] = {**cs, **body}
+                cs_found = True
+                break
+        if not cs_found:
+            state["capisquadra"].append(body)
 
+    save_company_state_file(azienda_id, state)
+    return JSONResponse(content={"ok": True, "personale": state["personale"], "capisquadra": state.get("capisquadra", []), "saved": body})
+
+@app.post("/api/personale/assegna")
 @app.post("/api/capisquadra/assegna")
-async def assegna_campo_caposquadra(request: Request):
+async def assegna_personale(request: Request):
     user = get_current_company(request)
     azienda_id = user["id"] if user else "rossi"
     state_file, _ = get_company_paths(azienda_id)
@@ -884,22 +905,32 @@ async def assegna_campo_caposquadra(request: Request):
             state = json.load(f)
             
     body = await request.json()
-    cs_id = body.get("caposquadraId")
-    nuovo_campo = body.get("campo", "Campo 1")
+    target_id = body.get("id") or body.get("caposquadraId")
+    nuova_assegnazione = body.get("assegnazione") or body.get("campo", "Campo 1")
     
-    capisquadra = state.get("capisquadra", [])
+    personale = state.get("personale", [])
     updated = None
+    for p in personale:
+        if p.get("id") == target_id:
+            p["assegnazione"] = nuova_assegnazione
+            if p.get("reparto") == "campo":
+                p["campoAssegnato"] = nuova_assegnazione
+            updated = p
+            break
+
+    capisquadra = state.get("capisquadra", [])
     for cs in capisquadra:
-        if cs.get("id") == cs_id:
-            cs["campoAssegnato"] = nuovo_campo
-            updated = cs
+        if cs.get("id") == target_id:
+            cs["campoAssegnato"] = nuova_assegnazione
+            cs["assegnazione"] = nuova_assegnazione
             break
             
     save_company_state_file(azienda_id, state)
-    return JSONResponse(content={"ok": True, "caposquadra": updated, "capisquadraList": capisquadra})
+    return JSONResponse(content={"ok": True, "personale": updated, "personaleList": personale, "capisquadraList": capisquadra})
 
+@app.post("/api/personale/elimina")
 @app.post("/api/capisquadra/elimina")
-async def elimina_caposquadra(request: Request):
+async def elimina_personale(request: Request):
     user = get_current_company(request)
     azienda_id = user["id"] if user else "rossi"
     state_file, _ = get_company_paths(azienda_id)
@@ -912,10 +943,11 @@ async def elimina_caposquadra(request: Request):
             state = json.load(f)
             
     body = await request.json()
-    cs_id = body.get("caposquadraId")
-    state["capisquadra"] = [cs for cs in state.get("capisquadra", []) if cs.get("id") != cs_id]
+    target_id = body.get("id") or body.get("caposquadraId")
+    state["personale"] = [p for p in state.get("personale", []) if p.get("id") != target_id]
+    state["capisquadra"] = [cs for cs in state.get("capisquadra", []) if cs.get("id") != target_id]
     save_company_state_file(azienda_id, state)
-    return JSONResponse(content={"ok": True, "capisquadra": state["capisquadra"]})
+    return JSONResponse(content={"ok": True, "personale": state["personale"], "capisquadra": state["capisquadra"]})
 
 @app.post("/api/raccolte/registra-manuale")
 async def registra_carico_manuale(request: Request):

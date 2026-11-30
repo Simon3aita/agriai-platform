@@ -1125,25 +1125,33 @@
             </div>
           </button>
 
-          <!-- Scheda 5 in Basso: Configurazione Bot Telegram (4 Ruoli) -->
-          <button type="button" class="setup-hub-card-btn setup-hub-card-telegram" onclick="openSetupDedicated('telegram')" style="grid-column: 1 / -1; min-height: auto; padding: 12px 18px; background: linear-gradient(135deg, rgba(14,38,27,0.95) 0%, rgba(10,36,56,0.92) 100%); border: 1.5px solid rgba(56, 189, 248, 0.4); box-shadow: 0 6px 20px rgba(0,0,0,0.35);">
-            <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; flex-wrap: wrap; gap: 12px;">
-              <div style="display: flex; align-items: center; gap: 13px;">
-                <div class="setup-hub-icon-wrap" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); font-size: 22px; width: 42px; height: 42px; min-width: 42px; border-radius: 11px;">🤖</div>
-                <div class="setup-hub-content">
-                  <div class="setup-hub-title" style="color: #38BDF8; font-size: 15.5px; font-weight: 750; display: flex; align-items: center; gap: 8px;">
-                    Configurazione Bot Telegram
-                    <span style="font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(56,189,248,0.2); color: #38BDF8; border: 1px solid rgba(56,189,248,0.3);">4 Bot per Ruolo</span>
-                  </div>
-                  <div class="setup-hub-desc" style="font-size: 11.5px; color: #94A3B8; margin-top: 2px; line-height: 1.3;">
-                    Collega i 4 Bot dedicati dell'azienda: 🌾 Caposquadra nei Campi, 📦 Magazzino &amp; Celle Frigorifere, 💼 Reparto Commerciale e 👑 Titolare Direzione.
-                  </div>
-                </div>
+          <!-- Scheda 5: Personale & Ruoli Operativi -->
+          <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('personale')">
+            <div class="setup-hub-card-header">
+              <div class="setup-hub-icon-wrap" style="background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.35);">👥</div>
+              <div class="setup-hub-content">
+                <div class="setup-hub-title">Personale &amp; Ruoli Operativi</div>
+                <div class="setup-hub-desc">Capisquadra di campo, pesa magazzino, confezionamento e spedizioni.</div>
               </div>
-              <div class="setup-hub-footer" style="margin-top: 0; padding-top: 0; border-top: none; display: flex; align-items: center; gap: 12px; width: auto;">
-                <span class="setup-hub-badge" id="setupBadge_telegram" style="background: rgba(56, 189, 248, 0.18); color: #38BDF8; font-weight: 800; font-size: 11px;">4 Bot Multi-Ruolo</span>
-                <span class="setup-hub-action" style="color: #38BDF8; font-weight: 700; font-size: 11.5px;">Configura Bot ➔</span>
+            </div>
+            <div class="setup-hub-footer">
+              <span class="setup-hub-badge" id="setupBadge_personale" style="background:rgba(16,185,129,0.18); color:#34D399; font-weight:800;">6 Addetti</span>
+              <span class="setup-hub-action">Entra nella scheda ➔</span>
+            </div>
+          </button>
+
+          <!-- Scheda 6: Configurazione Bot Telegram -->
+          <button type="button" class="setup-hub-card-btn setup-hub-card-telegram" onclick="openSetupDedicated('telegram')" style="background: linear-gradient(135deg, rgba(14,38,27,0.95) 0%, rgba(10,36,56,0.92) 100%); border: 1.5px solid rgba(56, 189, 248, 0.4); box-shadow: 0 6px 20px rgba(0,0,0,0.35);">
+            <div class="setup-hub-card-header">
+              <div class="setup-hub-icon-wrap" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4);">🤖</div>
+              <div class="setup-hub-content">
+                <div class="setup-hub-title" style="color: #38BDF8;">Configurazione Bot Telegram</div>
+                <div class="setup-hub-desc">Collega i 4 Bot dedicati dell'azienda per Campo, Magazzino, Vendite e Direzione.</div>
               </div>
+            </div>
+            <div class="setup-hub-footer">
+              <span class="setup-hub-badge" id="setupBadge_telegram" style="background: rgba(56, 189, 248, 0.18); color: #38BDF8; font-weight: 800;">4 Bot Multi-Ruolo</span>
+              <span class="setup-hub-action" style="color: #38BDF8; font-weight: 700;">Configura Bot ➔</span>
             </div>
           </button>
         </div>
@@ -1225,7 +1233,12 @@
           <div id="aziendaFatturazioneContainer"></div>
         </div>
 
-        <!-- Sotto-Pannello 5: Configurazione 4 Bot Telegram -->
+        <!-- Sotto-Pannello 5: Personale & Ruoli Operativi -->
+        <div id="setupSub_personale" class="setup-sub-panel" style="display:none;">
+          <div id="personaleSetupContainer"></div>
+        </div>
+
+        <!-- Sotto-Pannello 6: Configurazione 4 Bot Telegram -->
         <div id="setupSub_telegram" class="setup-sub-panel" style="display:none;">
           <div id="telegramSetupContainer"></div>
         </div>
@@ -1711,6 +1724,7 @@
   <script src="settori_dashboard/07_simulatore_campo_telegram.js?v=3.1"></script>
   <script src="settori_dashboard/08_azienda_fatturazione.js?v=3.1"></script>
   <script src="settori_dashboard/09_telegram_setup.js?v=3.1"></script>
+  <script src="settori_dashboard/10_personale_setup.js?v=3.1"></script>
 
   <!-- Inizializzazione Principale -->
   <script>

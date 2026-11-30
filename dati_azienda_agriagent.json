@@ -716,26 +716,78 @@
   },
   "lottiRaccolto": [],
   "telegramFeed": [],
-  "capisquadra": [
+  "personale": [
     {
-      "id": "cs_1",
+      "id": "pers_1",
+      "reparto": "campo",
       "nome": "Mario Rossi",
       "ruolo": "Caposquadra Serre",
       "telegramUsername": "mariorossi_agri",
       "telegramChatId": "",
-      "campoAssegnato": "Campo 2",
+      "assegnazione": "Campo 1",
+      "telefono": "+39 340 1234567",
       "attivo": true,
-      "note": "Responsabile raccolta Fragole"
+      "note": "Responsabile raccolta giornaliera Fragole"
     },
     {
-      "id": "cs_2",
+      "id": "pers_2",
+      "reparto": "campo",
       "nome": "Giuseppe Verdi",
       "ruolo": "Caposquadra Pieno Campo",
       "telegramUsername": "giuseppeverdi_agri",
       "telegramChatId": "",
-      "campoAssegnato": "Campo 2",
+      "assegnazione": "Campo 2",
+      "telefono": "+39 347 7654321",
       "attivo": true,
       "note": "Responsabile Pomodoro Datterino"
+    },
+    {
+      "id": "pers_3",
+      "reparto": "magazzino",
+      "nome": "Antonio Esposito",
+      "ruolo": "Addetto Controllo & Pesa Raccolto",
+      "telegramUsername": "esposito_magazzino",
+      "telegramChatId": "",
+      "assegnazione": "Bilancia Pesa Ricevimento",
+      "telefono": "+39 338 9988776",
+      "attivo": true,
+      "note": "Controllo qualità e verifica pesata colli in arrivo dal campo"
+    },
+    {
+      "id": "pers_4",
+      "reparto": "magazzino",
+      "nome": "Luca Bianchi",
+      "ruolo": "Gestione Celle Frigorifere",
+      "telegramUsername": "luca_celle",
+      "telegramChatId": "",
+      "assegnazione": "Celle Frigo 1 & 2",
+      "telefono": "+39 333 4455667",
+      "attivo": true,
+      "note": "Stoccaggio refrigerato e controllo temperatura catena del freddo"
+    },
+    {
+      "id": "pers_5",
+      "reparto": "ordini",
+      "nome": "Marco Romano",
+      "ruolo": "Responsabile Confezionamento",
+      "telegramUsername": "romano_pack",
+      "telegramChatId": "",
+      "assegnazione": "Linea Confezionamento Vaschette",
+      "telefono": "+39 349 1122334",
+      "attivo": true,
+      "note": "Calibratura e confezionamento per ordini clienti GDO"
+    },
+    {
+      "id": "pers_6",
+      "reparto": "ordini",
+      "nome": "Davide Moretti",
+      "ruolo": "Preparazione Spedizioni & Pedane",
+      "telegramUsername": "davide_spedizioni",
+      "telegramChatId": "",
+      "assegnazione": "Banco Pallettizzazione B2B",
+      "telefono": "+39 320 5566778",
+      "attivo": true,
+      "note": "Preparazione bancali, reggiatura ed etichettatura per trasporto su bilico"
     }
   ]
 }

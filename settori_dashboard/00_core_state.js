@@ -402,7 +402,8 @@ function buildFullJsonPayload() {
     trucks: trucksState,
     telegramBots: window.telegramBots || null,
     lottiRaccolto: window.lottiRaccolto || [],
-    telegramFeed: window.telegramFeed || []
+    telegramFeed: window.telegramFeed || [],
+    personale: (typeof getPersonaleList === 'function') ? getPersonaleList() : (window.personale || [])
   };
 }
 
@@ -608,6 +609,13 @@ function applyLoadedState(data) {
   }
   if (Array.isArray(data.telegramFeed)) {
     window.telegramFeed = data.telegramFeed;
+  }
+  if (Array.isArray(data.personale)) {
+    window.personale = data.personale;
+    try {
+      localStorage.setItem('agri_personale', JSON.stringify(data.personale));
+    } catch (e) {}
+    if (typeof updatePersonaleBadge === 'function') updatePersonaleBadge();
   }
   if (data.refDate) {
     const rIn = document.getElementById('refDateInput');
@@ -850,15 +858,17 @@ function openSetupHub() {
   const sub = document.getElementById('setupHeaderSubtitle');
   if (sub) sub.textContent = '';
 
-  ['campi', 'piantumazione', 'raccolti'].forEach(id => {
+  ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram'].forEach(id => {
     const el = document.getElementById('setupSub_' + id);
     if (el) el.style.display = 'none';
   });
+  if (typeof updatePersonaleBadge === 'function') updatePersonaleBadge();
+  if (typeof updateTelegramBadge === 'function') updateTelegramBadge();
 }
 window.openSetupHub = openSetupHub;
 
 function openSetupDedicated(tabId) {
-  if (!['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'telegram'].includes(tabId)) {
+  if (!['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram'].includes(tabId)) {
     tabId = 'campi';
   }
   activeSetupTab = tabId;
@@ -886,11 +896,13 @@ function openSetupDedicated(tabId) {
     if (title) title.textContent = '📅 Pianificazione Rotazioni & Raccolti per Singolo Campo';
   } else if (tabId === 'azienda_fatturazione') {
     if (title) title.textContent = '🏢 Ragione Sociale';
+  } else if (tabId === 'personale') {
+    if (title) title.textContent = '👥 Personale & Ruoli Operativi';
   } else if (tabId === 'telegram') {
     if (title) title.textContent = '🤖 Configurazione Bot Telegram Aziendali (4 Ruoli)';
   }
 
-  ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'telegram'].forEach(id => {
+  ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram'].forEach(id => {
     const el = document.getElementById('setupSub_' + id);
     if (el) el.style.display = (id === tabId) ? 'block' : 'none';
   });
@@ -903,6 +915,9 @@ function openSetupDedicated(tabId) {
   }
   if (tabId === 'azienda_fatturazione' && typeof renderAziendaFatturazioneSection === 'function') {
     renderAziendaFatturazioneSection();
+  }
+  if (tabId === 'personale' && typeof renderPersonaleSetupSection === 'function') {
+    renderPersonaleSetupSection();
   }
   if (tabId === 'telegram' && typeof renderTelegramSetupSection === 'function') {
     renderTelegramSetupSection();

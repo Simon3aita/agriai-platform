@@ -99,7 +99,8 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                     },
                     "lottiRaccolto": state.get("lottiRaccolto", []),
                     "telegramFeed": state.get("telegramFeed", []),
-                    "capisquadra": state.get("capisquadra", [])
+                    "personale": state.get("personale", []),
+                    "capisquadra": [p for p in state.get("personale", []) if p.get("reparto") == "campo"] or state.get("capisquadra", [])
                 }
                 data = json.dumps(res, ensure_ascii=False).encode("utf-8")
                 self.send_response(200)
@@ -115,12 +116,15 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                 self.wfile.write(err)
             return
 
-        if route == "/api/capisquadra":
+        if route in ("/api/personale", "/api/capisquadra"):
             try:
                 state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
+                personale = state.get("personale", [])
+                capisquadra = [p for p in personale if p.get("reparto") == "campo"] or state.get("capisquadra", [])
                 res = {
                     "ok": True,
-                    "capisquadra": state.get("capisquadra", [])
+                    "personale": personale,
+                    "capisquadra": capisquadra
                 }
                 data = json.dumps(res, ensure_ascii=False).encode("utf-8")
                 self.send_response(200)
@@ -241,29 +245,43 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                 self.wfile.write(err)
             return
 
-        if route == "/api/capisquadra":
+        if route in ("/api/personale", "/api/capisquadra"):
             try:
                 length = int(self.headers.get("Content-Length", 0))
                 body = json.loads(self.rfile.read(length).decode("utf-8"))
                 state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
-                if "capisquadra" not in state or not isinstance(state["capisquadra"], list):
-                    state["capisquadra"] = []
-                cs_id = body.get("id")
-                if not cs_id:
-                    cs_id = f"cs_{int(datetime.now().timestamp())}"
-                    body["id"] = cs_id
-                    state["capisquadra"].append(body)
+                if "personale" not in state or not isinstance(state["personale"], list):
+                    state["personale"] = []
+                p_id = body.get("id")
+                if not p_id:
+                    p_id = f"pers_{int(datetime.now().timestamp())}"
+                    body["id"] = p_id
+                    state["personale"].append(body)
                 else:
                     found = False
-                    for idx, cs in enumerate(state["capisquadra"]):
-                        if cs.get("id") == cs_id:
-                            state["capisquadra"][idx] = {**cs, **body}
+                    for idx, p in enumerate(state["personale"]):
+                        if p.get("id") == p_id:
+                            state["personale"][idx] = {**p, **body}
                             found = True
                             break
                     if not found:
+                        state["personale"].append(body)
+                
+                # Sincronizza anche capisquadra legacy se reparto è campo
+                if body.get("reparto") == "campo" or "campoAssegnato" in body:
+                    if "capisquadra" not in state or not isinstance(state["capisquadra"], list):
+                        state["capisquadra"] = []
+                    cs_found = False
+                    for idx, cs in enumerate(state["capisquadra"]):
+                        if cs.get("id") == p_id:
+                            state["capisquadra"][idx] = {**cs, **body}
+                            cs_found = True
+                            break
+                    if not cs_found:
                         state["capisquadra"].append(body)
+
                 atomic_write_json(JSON_PATH, state)
-                resp = json.dumps({"ok": True, "capisquadra": state["capisquadra"], "saved": body}).encode("utf-8")
+                resp = json.dumps({"ok": True, "personale": state["personale"], "capisquadra": state.get("capisquadra", []), "saved": body}).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(resp)))
@@ -277,22 +295,33 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                 self.wfile.write(err)
             return
 
-        if route == "/api/capisquadra/assegna":
+        if route in ("/api/personale/assegna", "/api/capisquadra/assegna"):
             try:
                 length = int(self.headers.get("Content-Length", 0))
                 body = json.loads(self.rfile.read(length).decode("utf-8"))
                 state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
-                cs_id = body.get("caposquadraId")
-                nuovo_campo = body.get("campo", "Campo 1")
-                capisquadra = state.get("capisquadra", [])
+                target_id = body.get("id") or body.get("caposquadraId")
+                nuova_assegnazione = body.get("assegnazione") or body.get("campo", "Campo 1")
+                
+                personale = state.get("personale", [])
                 updated = None
-                for cs in capisquadra:
-                    if cs.get("id") == cs_id:
-                        cs["campoAssegnato"] = nuovo_campo
-                        updated = cs
+                for p in personale:
+                    if p.get("id") == target_id:
+                        p["assegnazione"] = nuova_assegnazione
+                        if p.get("reparto") == "campo":
+                            p["campoAssegnato"] = nuova_assegnazione
+                        updated = p
                         break
+                
+                capisquadra = state.get("capisquadra", [])
+                for cs in capisquadra:
+                    if cs.get("id") == target_id:
+                        cs["campoAssegnato"] = nuova_assegnazione
+                        cs["assegnazione"] = nuova_assegnazione
+                        break
+
                 atomic_write_json(JSON_PATH, state)
-                resp = json.dumps({"ok": True, "capisquadra": updated, "capisquadraList": capisquadra}).encode("utf-8")
+                resp = json.dumps({"ok": True, "personale": updated, "personaleList": personale, "capisquadraList": capisquadra}).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(resp)))
@@ -306,15 +335,16 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                 self.wfile.write(err)
             return
 
-        if route == "/api/capisquadra/elimina":
+        if route in ("/api/personale/elimina", "/api/capisquadra/elimina"):
             try:
                 length = int(self.headers.get("Content-Length", 0))
                 body = json.loads(self.rfile.read(length).decode("utf-8"))
                 state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
-                cs_id = body.get("caposquadraId")
-                state["capisquadra"] = [cs for cs in state.get("capisquadra", []) if cs.get("id") != cs_id]
+                target_id = body.get("id") or body.get("caposquadraId")
+                state["personale"] = [p for p in state.get("personale", []) if p.get("id") != target_id]
+                state["capisquadra"] = [cs for cs in state.get("capisquadra", []) if cs.get("id") != target_id]
                 atomic_write_json(JSON_PATH, state)
-                resp = json.dumps({"ok": True, "capisquadra": state["capisquadra"]}).encode("utf-8")
+                resp = json.dumps({"ok": True, "personale": state["personale"], "capisquadra": state["capisquadra"]}).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(resp)))
