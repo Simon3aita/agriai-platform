@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 from datetime import datetime, timedelta
 from typing import Optional
@@ -341,20 +342,37 @@ def build_fields_keyboard(company_state: dict) -> Optional[dict]:
     fields = company_state.get("farmFields") or company_state.get("campi") or []
     keyboard = []
     
-    for f in fields:
-        f_name = f.get("name", "Campo")
+    row = []
+    for idx, f in enumerate(fields, 1):
+        f_name = f.get("name", f"Campo {idx}")
+        # Estrai il numero per generare il tag @campo1, @campo2, ecc.
+        digits = "".join(filter(str.isdigit, f_name))
+        c_num = digits if digits else str(idx)
+        tag = f"@campo{c_num}"
+        
         cycles = f.get("harvestCycles", [])
-        crop_name = "In corso"
+        crop_name = ""
         crop_icon = "🌱"
         if cycles and len(cycles) > 0:
             c_info = crops_map.get(cycles[0].get("cropId"), {})
-            crop_name = c_info.get("name", cycles[0].get("cropId"))
-            crop_icon = c_info.get("icon", "🌾")
+            crop_name = c_info.get("name", "")
+            crop_icon = c_info.get("icon", "🌱")
         
-        btn_label = f"{crop_icon} {f_name} — {crop_name}"
-        # Telegram callback_data limit: 64 bytes
-        cb_data = f"sel_field:{f_name}:{crop_name}"[:60]
-        keyboard.append([{"text": btn_label, "callback_data": cb_data}])
+        btn_text = f"{crop_icon} {f_name}"
+        if crop_name:
+            btn_text += f" ({crop_name})"
+            
+        # switch_inline_query_current_chat precompila direttamente la barra di scrittura dell'utente con @campoX !
+        row.append({
+            "text": btn_text,
+            "switch_inline_query_current_chat": f"{tag} "
+        })
+        if len(row) == 2:
+            keyboard.append(row)
+            row = []
+            
+    if row:
+        keyboard.append(row)
         
     return {"inline_keyboard": keyboard} if keyboard else None
 
@@ -477,8 +495,8 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         kb = build_fields_keyboard(company_state)
         welcome_msg = (
             f"👋 <b>Benvenuto nel Bot Raccolta & Campo!</b>\n\n"
-            f"🌱 <b>Tocca qui sotto il campo</b> in cui state effettuando la raccolta:\n"
-            f"<i>Dopo aver selezionato il campo, invia un vocale con il numero di contenitori caricati sul camion.</i>"
+            f"🌱 <b>Tocca qui sotto un campo per precompilare il messaggio:</b>\n"
+            f"<i>Toccando il pulsante apparirà ad es. <code>@campo1</code> nella barra del messaggio, poi aggiungi le casse caricate e invia!</i>"
         )
         await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup=kb)
         return {"ok": True}
@@ -500,8 +518,40 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     if not sender_name.strip():
         sender_name = f"@{username}" if username else "Caposquadra Campo"
 
+    # Riconoscimento rapido tag @campo1, @campo2, ecc.
+    detected_field = None
+    if text_content:
+        campo_match = re.search(r"@campo\s*(\d+)", text_content, re.IGNORECASE)
+        if campo_match:
+            c_num = campo_match.group(1)
+            detected_field = f"Campo {c_num}"
+            # Rimuovi il tag e l'eventuale tag del bot per analizzare le quantità pulite
+            text_without_tag = re.sub(r"@campo\s*\d+", "", text_content, flags=re.IGNORECASE)
+            text_without_tag = re.sub(r"@\w+bot", "", text_without_tag, flags=re.IGNORECASE).strip()
+
+            OPERATOR_FIELD_SELECTIONS[str(chat_id)] = {
+                "campo": detected_field,
+                "timestamp": datetime.now().isoformat()
+            }
+
+            # Se l'utente ha inviato SOLO "@campoX" senza testo aggiuntivo:
+            if not text_without_tag and not voice_obj:
+                kb = build_fields_keyboard(company_state)
+                ack_msg = (
+                    f"✅ <b>{detected_field} selezionato!</b>\n\n"
+                    f"🚚 <b>Carico Camion:</b>\n"
+                    f"Ora invia una <b>nota vocale 🎙️</b> o scrivi il numero di casse caricate sul camion.\n"
+                    f"<i>(Es: \"Caricate 120 casse sul camion\")</i>"
+                )
+                await send_telegram_message(bot_token, chat_id, ack_msg, reply_markup=kb)
+                return {"ok": True}
+
+            text_content = text_without_tag
+
     # Recupera l'ultimo campo selezionato dall'operatore
     active_field_ctx = OPERATOR_FIELD_SELECTIONS.get(str(chat_id))
+    if detected_field:
+        active_field_ctx = {"campo": detected_field}
 
     # Invia a Gemini 3 Flash multilingua
     ai_result = await process_user_input(
