@@ -544,12 +544,9 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
 
               <!-- 2. Mansione Operativa & Destinazione Assegnata -->
               <div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:10px 12px; margin:10px 0;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+                <div style="margin-bottom:6px;">
                   <span style="font-size:10.5px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px;">
                     📍 Mansione / Destinazione Oggi:
-                  </span>
-                  <span style="font-size:10px; font-weight:700; color:${cfg.color};">
-                    ASSEGNAZIONE ATTIVA
                   </span>
                 </div>
 
