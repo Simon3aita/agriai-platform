@@ -715,7 +715,16 @@
     }
   },
   "lottiRaccolto": [],
-  "telegramFeed": [],
+  "telegramFeed": [
+    {
+      "id": "notif_1796066181",
+      "tipo": "notifica_inizio_turno",
+      "reparto": "campo",
+      "messaggio": "Test briefing turno",
+      "timestamp": "2026-11-30T20:16:21.760705",
+      "canale": "Telegram Broadcast"
+    }
+  ],
   "personale": [
     {
       "id": "pers_1",

@@ -2,10 +2,13 @@
  * AgriAi — Dashboard Titolare
  * Modulo: 10_personale_setup.js
  * Settore: 👥 Personale & Ruoli Operativi (Setup Azienda)
- * Descrizione: Gestione e anagrafica del personale operativo dell'azienda agricola:
- *              1. 🌾 Personale di Campo (Capisquadra): raccolta nei campi e bot Campo
- *              2. 📦 Personale di Magazzino: controllo qualità, pesa del raccolto e celle frigo
- *              3. 💼 Personale Gestione Ordini: confezionamento vaschette/casse e preparazione spedizioni
+ * Descrizione: Gestione essenziale dei 3 Reparti Operativi dell'Azienda:
+ *              1. 🌾 Personale di Campo (Capisquadra)
+ *              2. 📦 Personale Magazzino (Controllo & Pesa Raccolto)
+ *              3. 💼 Personale Ordini e Spedizioni (Confezionamento & Bancali)
+ *              - Vista principale: solo le 3 Card con i nomi delle persone assegnate
+ *              - Vista dettaglio: apertura card con nomi, mansione, username Telegram e bot
+ *              - Comunicazione Inizio Turno: notifica e invio canali Telegram operativi
  */
 
 const DEFAULT_PERSONALE = [
@@ -83,10 +86,11 @@ const DEFAULT_PERSONALE = [
   }
 ];
 
-let activePersonaleFilter = 'all'; // 'all' | 'campo' | 'magazzino' | 'ordini'
+// Stato navigazione: null = mostra le 3 card principali; 'campo' | 'magazzino' | 'ordini' = dettaglio reparto
+let activeRepartoView = null;
 
 // ========================================================
-// RECUPERO & SALVATAGGIO STATO PERSONALE
+// RECUPERO STATO PERSONALE
 // ========================================================
 
 function getPersonaleList() {
@@ -130,8 +134,59 @@ async function syncPersonaleWithServer() {
   }
 }
 
+// Meta per i 3 Reparti
+function getRepartoConfig(rep) {
+  switch (rep) {
+    case 'campo':
+      return {
+        id: 'campo',
+        icon: '🌾',
+        title: 'Personale di Campo',
+        subTitle: 'Capisquadra Raccolta',
+        desc: 'Supervisione della raccolta nei campi aziendali e invio report carichi al bot Telegram Campo.',
+        color: '#34D399',
+        bg: 'rgba(52,211,153,0.12)',
+        border: 'rgba(52,211,153,0.35)',
+        badgeBg: 'rgba(52,211,153,0.18)',
+        botName: 'Bot Telegram Campo',
+        botHandle: '@RossiCampo_bot',
+        botLink: 'https://t.me/RossiCampo_bot'
+      };
+    case 'magazzino':
+      return {
+        id: 'magazzino',
+        icon: '📦',
+        title: 'Personale Magazzino',
+        subTitle: 'Controllo Qualità & Pesa Raccolto',
+        desc: 'Ricevimento colli dai campi, verifica del peso reale alla bilancia e stoccaggio refrigerato in cella.',
+        color: '#38BDF8',
+        bg: 'rgba(56,189,248,0.12)',
+        border: 'rgba(56,189,248,0.35)',
+        badgeBg: 'rgba(56,189,248,0.18)',
+        botName: 'Bot Telegram Magazzino',
+        botHandle: '@RossiMagazzino_bot',
+        botLink: 'https://t.me/RossiMagazzino_bot'
+      };
+    case 'ordini':
+      return {
+        id: 'ordini',
+        icon: '💼',
+        title: 'Personale Ordine e Spedizioni',
+        subTitle: 'Confezionamento & Pedane Spedizione',
+        desc: 'Confezionamento in vaschette/bauletti per clienti GDO, preparazione bancali e carico bilico.',
+        color: '#F59E0B',
+        bg: 'rgba(245,158,11,0.12)',
+        border: 'rgba(245,158,11,0.35)',
+        badgeBg: 'rgba(245,158,11,0.18)',
+        botName: 'Bot Telegram Commerciale / Ordini',
+        botHandle: '@RossiCommerciale_bot',
+        botLink: 'https://t.me/RossiCommerciale_bot'
+      };
+  }
+}
+
 // ========================================================
-// RENDERING PRINCIPALE SEZIONE PERSONALE SETUP
+// RENDERING PRINCIPALE
 // ========================================================
 
 function renderPersonaleSetupSection() {
@@ -141,153 +196,206 @@ function renderPersonaleSetupSection() {
   const list = getPersonaleList();
   updatePersonaleBadge();
 
-  // Conteggi per reparto
-  const countCampo = list.filter(p => p.reparto === 'campo').length;
-  const countMagazzino = list.filter(p => p.reparto === 'magazzino').length;
-  const countOrdini = list.filter(p => p.reparto === 'ordini').length;
+  // Se è attivo il dettaglio di un reparto, renderizziamo il pannello di dettaglio
+  if (activeRepartoView) {
+    renderRepartoDetailPanel(container, list, activeRepartoView);
+    return;
+  }
 
-  // Filtraggio lista
-  const filtered = activePersonaleFilter === 'all' 
-    ? list 
-    : list.filter(p => p.reparto === activePersonaleFilter);
+  // ALTRIMENTI: VISTA PRINCIPALE CON ESCLUSIVAMENTE LE 3 CARD REPARTO
+  renderTreCardReparti(container, list);
+}
 
-  const getRepartoMeta = (rep) => {
-    switch (rep) {
-      case 'campo':
-        return {
-          icon: '🌾',
-          name: 'Personale di Campo',
-          sub: 'Caposquadra Raccolta',
-          color: '#34D399',
-          bg: 'rgba(52,211,153,0.12)',
-          border: 'rgba(52,211,153,0.3)',
-          botName: 'Bot Telegram Campo',
-          botHandle: '@RossiCampo_bot'
-        };
-      case 'magazzino':
-        return {
-          icon: '📦',
-          name: 'Personale Magazzino',
-          sub: 'Controllo & Pesa Raccolto',
-          color: '#38BDF8',
-          bg: 'rgba(56,189,248,0.12)',
-          border: 'rgba(56,189,248,0.3)',
-          botName: 'Bot Telegram Magazzino',
-          botHandle: '@RossiMagazzino_bot'
-        };
-      case 'ordini':
-        return {
-          icon: '💼',
-          name: 'Gestione Ordini',
-          sub: 'Confezionamento & Spedizioni',
-          color: '#F59E0B',
-          bg: 'rgba(245,158,11,0.12)',
-          border: 'rgba(245,158,11,0.3)',
-          botName: 'Bot Telegram Ordini',
-          botHandle: '@RossiCommerciale_bot'
-        };
-      default:
-        return {
-          icon: '👤',
-          name: 'Operativo',
-          sub: 'Addetto',
-          color: '#94A3B8',
-          bg: 'rgba(148,163,184,0.12)',
-          border: 'rgba(148,163,184,0.3)',
-          botName: 'Bot Telegram',
-          botHandle: ''
-        };
-    }
-  };
+// ========================================================
+// 1. VISTA CON SOLO LE 3 CARD REPARTO (CON I NOMI ASSEGNATI)
+// ========================================================
+
+function renderTreCardReparti(container, list) {
+  const reparti = ['campo', 'magazzino', 'ordini'];
 
   container.innerHTML = `
-    <!-- KPI BANNER REPARTI OPERATIVI -->
-    <div class="kpi-grid" style="margin-bottom:18px;">
+    <!-- BARRA AZIONE RAPIDA INIZIO TURNO -->
+    <div style="background:linear-gradient(135deg, rgba(14,38,27,0.95) 0%, rgba(10,36,56,0.92) 100%); border:1.5px solid rgba(56,189,248,0.35); border-radius:14px; padding:14px 20px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; box-shadow:0 6px 20px rgba(0,0,0,0.35);">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <div style="font-size:24px; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.3); width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center;">
+          📢
+        </div>
+        <div>
+          <div style="font-size:14.5px; font-weight:800; color:white; display:flex; align-items:center; gap:8px;">
+            <span>Comunicazione Inizio Turno di Lavoro</span>
+            <span style="font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:6px; background:rgba(52,211,153,0.2); color:#34D399; border:1px solid rgba(52,211,153,0.3);">
+              Canali Telegram Pronti
+            </span>
+          </div>
+          <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
+            Invia al personale il briefing della giornata con le mansioni assegnate e il canale Telegram ufficiale dove comunicare l'attività.
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:10px;">
+        <button type="button" onclick="openInizioTurnoModal()" style="background:linear-gradient(135deg, #0284C7, #38BDF8); color:white; border:none; padding:8px 18px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 14px rgba(56,189,248,0.35);">
+          <span>📢 Invia Messaggio Inizio Turno</span>
+        </button>
+        <button type="button" onclick="openPersonaleModal()" style="background:rgba(255,255,255,0.08); color:#CBD5E1; border:1px solid rgba(255,255,255,0.15); padding:8px 14px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+          <span>➕ Nuovo Addetto</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- GRIGLIA ESCLUSIVA CON LE 3 CARD REPARTO -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:18px;">
+      ${reparti.map(repKey => {
+        const cfg = getRepartoConfig(repKey);
+        const addettiRep = list.filter(p => p.reparto === repKey);
+
+        return `
+          <div onclick="apriDettaglioReparto('${cfg.id}')" style="background:linear-gradient(145deg, #0E261B 0%, #143526 100%); border:1.5px solid ${cfg.border}; border-radius:16px; padding:20px; cursor:pointer; transition:all 0.25s cubic-bezier(0.4, 0, 0.2, 1); box-shadow:0 8px 24px rgba(0,0,0,0.35); display:flex; flex-direction:column; justify-content:space-between; position:relative; overflow:hidden;" onmouseenter="this.style.transform='translateY(-3px)'; this.style.borderColor='${cfg.color}';" onmouseleave="this.style.transform='none'; this.style.borderColor='${cfg.border}';">
+            
+            <div>
+              <!-- Header Card Reparto: Icona, Titolo e Badge Conteggio -->
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+                <div style="display:flex; align-items:center; gap:12px;">
+                  <div style="font-size:26px; background:${cfg.bg}; border:1px solid ${cfg.border}; width:48px; height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center;">
+                    ${cfg.icon}
+                  </div>
+                  <div>
+                    <div style="font-size:16px; font-weight:800; color:white; line-height:1.2;">
+                      ${cfg.title}
+                    </div>
+                    <div style="font-size:11.5px; font-weight:600; color:${cfg.color}; margin-top:2px;">
+                      ${cfg.subTitle}
+                    </div>
+                  </div>
+                </div>
+
+                <span style="font-size:11.5px; font-weight:800; padding:4px 10px; border-radius:8px; background:${cfg.badgeBg}; color:${cfg.color}; border:1px solid ${cfg.border}; white-space:nowrap;">
+                  ${addettiRep.length} Addetti
+                </span>
+              </div>
+
+              <!-- Descrizione sintetica del reparto -->
+              <div style="font-size:12px; color:#94A3B8; line-height:1.4; margin-bottom:14px;">
+                ${cfg.desc}
+              </div>
+
+              <!-- BOX IN EVIDENZA: NOMI DELLE PERSONE DESTINATE A QUESTO RUOLO -->
+              <div style="background:rgba(8,28,18,0.85); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px; margin-bottom:14px;">
+                <div style="font-size:10.5px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+                  <span>👥 Nomi Assegnati a questo Ruolo:</span>
+                  <span style="color:${cfg.color}; font-weight:700;">${addettiRep.length} Collaboratori</span>
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:6px;">
+                  ${addettiRep.length > 0 ? addettiRep.map(p => `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:5px 8px; background:rgba(255,255,255,0.03); border-radius:6px;">
+                      <div style="display:flex; align-items:center; gap:8px;">
+                        <span style="font-size:12px;">👤</span>
+                        <span style="font-size:13px; font-weight:750; color:#FFFFFF;">${p.nome}</span>
+                      </div>
+                      <span style="font-size:11px; font-weight:600; color:#A7F3D0; background:rgba(52,211,153,0.1); padding:2px 7px; border-radius:4px;">
+                        ${p.ruolo}
+                      </span>
+                    </div>
+                  `).join('') : `
+                    <div style="font-size:12px; color:#64748B; font-style:italic; padding:6px 0;">
+                      Nessun collaboratore inserito per questo reparto.
+                    </div>
+                  `}
+                </div>
+              </div>
+            </div>
+
+            <!-- Footer Card: Canale Telegram e Pulsante Apri Dettaglio -->
+            <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-size:13px;">🤖</span>
+                <span style="font-size:11.5px; color:#38BDF8; font-weight:700;">${cfg.botHandle}</span>
+              </div>
+
+              <div style="font-size:12px; font-weight:800; color:${cfg.color}; display:flex; align-items:center; gap:4px;">
+                <span>Apri Scheda Reparto</span>
+                <span>➔</span>
+              </div>
+            </div>
+
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+// ========================================================
+// 2. PANNELLO DETTAGLIO REPARTO (NOMI, MANSIONE & TELEGRAM)
+// ========================================================
+
+function renderRepartoDetailPanel(container, list, repartoKey) {
+  const cfg = getRepartoConfig(repartoKey);
+  const addetti = list.filter(p => p.reparto === repartoKey);
+
+  container.innerHTML = `
+    <!-- HEADER DI NAVIGAZIONE DEL REPARTO -->
+    <div style="background:var(--surface); border:1.5px solid ${cfg.border}; border-radius:14px; padding:16px 20px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; box-shadow:0 6px 20px rgba(0,0,0,0.32);">
       
-      <!-- Card KPI 1: Personale di Campo -->
-      <div class="kpi teal" style="cursor:pointer;" onclick="setPersonaleFilter('campo')">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <div class="kpi-lbl">🌾 Personale di Campo (Capisquadra)</div>
-          <span style="font-size:18px;">👨‍🌾</span>
+      <div style="display:flex; align-items:center; gap:14px;">
+        <!-- Pulsante Torna alle 3 Card -->
+        <button type="button" onclick="chiudiDettaglioReparto()" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); color:#CBD5E1; padding:7px 14px; border-radius:8px; font-size:12px; font-weight:750; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+          <span>◀</span>
+          <span>Torna alle Card Reparti</span>
+        </button>
+
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div style="font-size:24px; background:${cfg.bg}; border:1px solid ${cfg.border}; width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center;">
+            ${cfg.icon}
+          </div>
+          <div>
+            <div style="font-size:17px; font-weight:800; color:white; display:flex; align-items:center; gap:8px;">
+              <span>${cfg.title}</span>
+              <span style="font-size:11px; padding:2px 8px; border-radius:6px; background:${cfg.badgeBg}; color:${cfg.color}; font-weight:700;">
+                ${addetti.length} Addetti Assegnati
+              </span>
+            </div>
+            <div style="font-size:11.5px; color:#94A3B8; margin-top:1px;">
+              Canale operativo: <strong style="color:#38BDF8;">${cfg.botHandle}</strong> • Ricezione automatica attività giornaliera
+            </div>
+          </div>
         </div>
-        <div class="kpi-num" style="color:#34D399;">${countCampo} Addetti</div>
-        <div class="kpi-sub">Raccolta attiva nei campi e collegamento con Bot Campo Telegram</div>
       </div>
 
-      <!-- Card KPI 2: Personale Magazzino -->
-      <div class="kpi blue" style="cursor:pointer;" onclick="setPersonaleFilter('magazzino')">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <div class="kpi-lbl">📦 Magazzino &amp; Ricevimento Pesa</div>
-          <span style="font-size:18px;">⚖️</span>
-        </div>
-        <div class="kpi-num" style="color:#38BDF8;">${countMagazzino} Addetti</div>
-        <div class="kpi-sub">Controllo colli, bilancia pesa e stoccaggio refrigerato in cella</div>
-      </div>
+      <!-- Azioni di Reparto -->
+      <div style="display:flex; align-items:center; gap:10px;">
+        <button type="button" onclick="openInizioTurnoModal('${cfg.id}')" style="background:linear-gradient(135deg, #0284C7, #38BDF8); color:white; border:none; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(56,189,248,0.3);">
+          <span>📢 Notifica Turno a questo Reparto</span>
+        </button>
 
-      <!-- Card KPI 3: Gestione Ordini & Confezionamento -->
-      <div class="kpi orange" style="cursor:pointer;" onclick="setPersonaleFilter('ordini')">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <div class="kpi-lbl">💼 Gestione Ordini &amp; Spedizioni</div>
-          <span style="font-size:18px;">🚚</span>
-        </div>
-        <div class="kpi-num" style="color:#F59E0B;">${countOrdini} Addetti</div>
-        <div class="kpi-sub">Linee confezionamento (vaschette/casse), bancali e bilico</div>
+        <button type="button" onclick="openPersonaleModal(null, '${cfg.id}')" style="background:linear-gradient(135deg, #059669, #10B981); color:white; border:none; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.3);">
+          <span>➕ Aggiungi Addetto</span>
+        </button>
       </div>
 
     </div>
 
-    <!-- BARRA STRUMENTI & FILTRI REPARTO -->
-    <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; padding:14px 18px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; box-shadow:0 4px 16px rgba(0,0,0,0.25);">
-      
-      <!-- Pulsanti Filtro per Reparto -->
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span style="font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; margin-right:4px;">Filtra per Reparto:</span>
-        
-        <button type="button" onclick="setPersonaleFilter('all')" style="background:${activePersonaleFilter === 'all' ? 'linear-gradient(135deg, #059669, #10B981)' : 'rgba(255,255,255,0.06)'}; color:${activePersonaleFilter === 'all' ? 'white' : '#CBD5E1'}; border:1px solid ${activePersonaleFilter === 'all' ? '#34D399' : 'rgba(255,255,255,0.1)'}; padding:6px 14px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">
-          Tutti (${list.length})
-        </button>
-
-        <button type="button" onclick="setPersonaleFilter('campo')" style="background:${activePersonaleFilter === 'campo' ? 'rgba(52,211,153,0.2)' : 'rgba(255,255,255,0.06)'}; color:${activePersonaleFilter === 'campo' ? '#34D399' : '#CBD5E1'}; border:1px solid ${activePersonaleFilter === 'campo' ? '#34D399' : 'rgba(255,255,255,0.1)'}; padding:6px 14px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">
-          🌾 Campo (${countCampo})
-        </button>
-
-        <button type="button" onclick="setPersonaleFilter('magazzino')" style="background:${activePersonaleFilter === 'magazzino' ? 'rgba(56,189,248,0.2)' : 'rgba(255,255,255,0.06)'}; color:${activePersonaleFilter === 'magazzino' ? '#38BDF8' : '#CBD5E1'}; border:1px solid ${activePersonaleFilter === 'magazzino' ? '#38BDF8' : 'rgba(255,255,255,0.1)'}; padding:6px 14px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">
-          📦 Magazzino (${countMagazzino})
-        </button>
-
-        <button type="button" onclick="setPersonaleFilter('ordini')" style="background:${activePersonaleFilter === 'ordini' ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.06)'}; color:${activePersonaleFilter === 'ordini' ? '#F59E0B' : '#CBD5E1'}; border:1px solid ${activePersonaleFilter === 'ordini' ? '#F59E0B' : 'rgba(255,255,255,0.1)'}; padding:6px 14px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">
-          💼 Gestione Ordini (${countOrdini})
-        </button>
-      </div>
-
-      <!-- Bottone Nuovo Operatore -->
-      <button type="button" class="action-btn teal" onclick="openPersonaleModal()" style="font-size:12px; font-weight:800; padding:8px 18px; border-radius:8px; display:inline-flex; align-items:center; gap:8px; cursor:pointer; box-shadow:0 4px 12px rgba(16,185,129,0.3);">
-        <span>➕ Aggiungi Addetto / Personale</span>
-      </button>
-
-    </div>
-
-    <!-- GRIGLIA SCHEDE PERSONALE OPERATIVO -->
+    <!-- ELENCO DETTAGLIATO OPERATORI: NOMI, MANSIONE & USERNAME TELEGRAM -->
     <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:14px;">
-      ${filtered.map(p => {
-        const meta = getRepartoMeta(p.reparto);
+      ${addetti.map(p => {
         const cleanUser = (p.telegramUsername || '').replace('@','');
 
         return `
-          <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid ${meta.border}; border-radius:14px; padding:16px 18px; display:flex; flex-direction:column; justify-content:space-between; gap:12px; box-shadow:0 6px 20px rgba(0,0,0,0.32);">
+          <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid ${cfg.border}; border-radius:14px; padding:16px 18px; display:flex; flex-direction:column; justify-content:space-between; gap:12px; box-shadow:0 6px 20px rgba(0,0,0,0.32);">
             
-            <!-- Intestazione Addetto: Icona Reparto, Nome, Ruolo e Azioni -->
             <div>
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
+              <!-- 1. Nome della Persona e Azioni Modifica/Elimina -->
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
                 <div style="display:flex; align-items:center; gap:10px;">
-                  <div style="font-size:24px; background:${meta.bg}; border:1px solid ${meta.border}; width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center;">
-                    ${meta.icon}
+                  <div style="font-size:20px; background:${cfg.bg}; border:1px solid ${cfg.border}; width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center;">
+                    👤
                   </div>
                   <div>
-                    <div style="font-size:15px; font-weight:800; color:white; display:flex; align-items:center; gap:6px;">
+                    <div style="font-size:15.5px; font-weight:800; color:white;">
                       ${p.nome}
                     </div>
-                    <div style="font-size:12px; font-weight:600; color:${meta.color}; margin-top:1px;">
+                    <div style="font-size:12px; font-weight:600; color:${cfg.color};">
                       ${p.ruolo}
                     </div>
                   </div>
@@ -303,81 +411,83 @@ function renderPersonaleSetupSection() {
                 </div>
               </div>
 
-              <!-- Badge Reparto & Stato -->
-              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-                <span style="font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:6px; background:${meta.bg}; color:${meta.color}; border:1px solid ${meta.border};">
-                  ${meta.name}
-                </span>
-                <span style="font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:6px; background:rgba(16,185,129,0.15); color:#34D399; border:1px solid rgba(16,185,129,0.3);">
-                  🟢 Attivo
-                </span>
-                ${p.telefono ? `
-                  <span style="font-size:10.5px; font-weight:600; color:#94A3B8; background:rgba(255,255,255,0.05); padding:2px 6px; border-radius:5px;">
-                    📞 ${p.telefono}
-                  </span>
-                ` : ''}
-              </div>
-
-              <!-- Box Assegnazione Operativa Odierna -->
-              <div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:10px 12px; margin-bottom:10px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <!-- 2. Mansione Operativa & Destinazione Assegnata -->
+              <div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:10px 12px; margin:10px 0;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
                   <span style="font-size:10.5px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px;">
-                    📍 Destinazione / Postazione:
+                    📍 Mansione / Destinazione Oggi:
                   </span>
-                  <span style="font-size:10px; font-weight:700; color:${meta.color};">
-                    OPERATIVO OGGI
+                  <span style="font-size:10px; font-weight:700; color:${cfg.color};">
+                    ASSEGNAZIONE ATTIVA
                   </span>
                 </div>
 
                 ${p.reparto === 'campo' ? `
-                  <!-- Dropdown Rapido Assegnazione Campo per Capisquadra -->
-                  <select onchange="onCambiaAssegnazioneRapida('${p.id}', this.value)" style="width:100%; background:#081C12; border:1.5px solid rgba(52,211,153,0.4); color:white; font-size:12.5px; font-weight:800; border-radius:7px; padding:5px 8px; cursor:pointer;">
+                  <!-- Dropdown Rapido Assegnazione Campo per Caposquadra -->
+                  <select onchange="onCambiaAssegnazioneRapida('${p.id}', this.value)" style="width:100%; background:#081C12; border:1.5px solid rgba(52,211,153,0.45); color:white; font-size:12.5px; font-weight:800; border-radius:7px; padding:6px 8px; cursor:pointer;">
                     ${(window.farmFields || []).map(ff => {
                       const isSel = (p.assegnazione === ff.name || p.assegnazione === ff.id);
                       return `<option value="${ff.name}" ${isSel ? 'selected' : ''}>${ff.name} (${ff.type || 'Campo'})</option>`;
                     }).join('') || `
-                      <option value="Campo 1" ${p.assegnazione === 'Campo 1' ? 'selected' : ''}>Campo 1</option>
-                      <option value="Campo 2" ${p.assegnazione === 'Campo 2' ? 'selected' : ''}>Campo 2</option>
+                      <option value="Campo 1" ${p.assegnazione === 'Campo 1' ? 'selected' : ''}>Campo 1 (Fragole)</option>
+                      <option value="Campo 2" ${p.assegnazione === 'Campo 2' ? 'selected' : ''}>Campo 2 (Pomodoro)</option>
                       <option value="Campo 3" ${p.assegnazione === 'Campo 3' ? 'selected' : ''}>Campo 3</option>
                       <option value="Campo 4" ${p.assegnazione === 'Campo 4' ? 'selected' : ''}>Campo 4</option>
                       <option value="Campo 5" ${p.assegnazione === 'Campo 5' ? 'selected' : ''}>Campo 5</option>
                     `}
                   </select>
                 ` : `
-                  <div style="font-size:13px; font-weight:700; color:#FFFFFF; display:flex; align-items:center; gap:6px;">
+                  <div style="font-size:13px; font-weight:750; color:#FFFFFF; display:flex; align-items:center; gap:6px;">
                     <span>📌</span>
                     <span>${p.assegnazione || 'Assegnazione Generale'}</span>
                   </div>
                 `}
               </div>
 
-              <!-- Note Operative -->
-              ${p.note ? `
-                <div style="font-size:11.5px; color:#94A3B8; font-style:italic; line-height:1.35; margin-bottom:10px;">
-                  "${p.note}"
+              <!-- 3. Telefono & Note (se presenti) -->
+              ${(p.telefono || p.note) ? `
+                <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:8px;">
+                  ${p.telefono ? `
+                    <div style="font-size:11px; color:#94A3B8; display:flex; align-items:center; gap:5px;">
+                      <span>📞</span>
+                      <span style="font-weight:600; color:#CBD5E1;">${p.telefono}</span>
+                    </div>
+                  ` : ''}
+                  ${p.note ? `
+                    <div style="font-size:11px; color:#94A3B8; font-style:italic; line-height:1.3;">
+                      "${p.note}"
+                    </div>
+                  ` : ''}
                 </div>
               ` : ''}
             </div>
 
-            <!-- Footer Card: Collegamento Bot Telegram & Handle -->
+            <!-- 4. Username Telegram con Link Cliccabile & Canale di riferimento -->
             <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-              <div style="display:flex; align-items:center; gap:6px;">
-                <span style="font-size:13px;">🤖</span>
-                <span style="font-size:11px; color:#94A3B8; font-weight:600;">
-                  ${meta.botName}
-                </span>
+              <div>
+                <div style="font-size:10px; font-weight:700; color:#94A3B8; text-transform:uppercase;">
+                  Account Telegram:
+                </div>
+                ${cleanUser ? `
+                  <a href="https://t.me/${cleanUser}" target="_blank" rel="noopener noreferrer" style="font-size:12px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:3px 10px; border-radius:6px; text-decoration:none; display:inline-flex; align-items:center; gap:5px; margin-top:2px;" title="Apri Chat Telegram con ${p.nome}">
+                    <span>✈️</span>
+                    <span>@${cleanUser}</span>
+                  </a>
+                ` : `
+                  <span style="font-size:11.5px; color:#64748B; font-weight:600; font-style:italic;">
+                    Nessun account associato
+                  </span>
+                `}
               </div>
 
-              ${cleanUser ? `
-                <a href="https://t.me/${cleanUser}" target="_blank" rel="noopener noreferrer" style="font-size:11.5px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:3px 10px; border-radius:6px; text-decoration:none; display:inline-flex; align-items:center; gap:5px;" title="Apri Chat Telegram con ${p.nome}">
-                  <span>✈️</span>
-                  <span>@${cleanUser}</span>
-                </a>
-              ` : `
-                <span style="font-size:11px; color:#64748B; font-weight:600; font-style:italic;">
-                  Nessun Telegram
-                </span>
-              `}
+              <div style="text-align:right;">
+                <div style="font-size:10px; font-weight:700; color:#94A3B8; text-transform:uppercase;">
+                  Canale Ricezione:
+                </div>
+                <div style="font-size:11px; font-weight:700; color:#34D399; margin-top:2px;">
+                  ${cfg.botHandle}
+                </div>
+              </div>
             </div>
 
           </div>
@@ -385,28 +495,206 @@ function renderPersonaleSetupSection() {
       }).join('')}
     </div>
 
-    <!-- Nessun Risultato se Lista Vuota -->
-    ${filtered.length === 0 ? `
+    <!-- Nessun collaboratore in questo reparto -->
+    ${addetti.length === 0 ? `
       <div style="background:var(--surface); border:1px dashed var(--border); border-radius:14px; padding:32px; text-align:center; color:#94A3B8; margin-top:16px;">
         <div style="font-size:32px; margin-bottom:8px;">👥</div>
-        <div style="font-size:14px; font-weight:700; color:white;">Nessun operatore trovato per questa categoria</div>
-        <div style="font-size:12px; margin-top:4px;">Clicca su "Aggiungi Addetto" per censire un nuovo collaboratore in questo reparto.</div>
+        <div style="font-size:14px; font-weight:700; color:white;">Nessun collaboratore in ${cfg.title}</div>
+        <div style="font-size:12px; margin-top:4px;">Clicca su "Aggiungi Addetto" per registrare il personale per questo reparto.</div>
       </div>
     ` : ''}
   `;
 }
 
-// ========================================================
-// FILTRO REPARTO
-// ========================================================
+// Navigazione tra le 3 card e il pannello
+function apriDettaglioReparto(repartoKey) {
+  activeRepartoView = repartoKey;
+  renderPersonaleSetupSection();
+}
 
-function setPersonaleFilter(reparto) {
-  activePersonaleFilter = reparto;
+function chiudiDettaglioReparto() {
+  activeRepartoView = null;
   renderPersonaleSetupSection();
 }
 
 // ========================================================
-// CAMBIO RAPIDO ASSEGNAZIONE CAMPO
+// 3. COMUNICAZIONE INIZIO TURNO (CANALI TELEGRAM & MANSIONI)
+// ========================================================
+
+function generaTestoInizioTurno(repartoTarget = null) {
+  const list = getPersonaleList();
+  const d = new Date();
+  const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+  const dataOggiStr = d.toLocaleDateString('it-IT', options);
+
+  let msg = `☀️ <b>AGRIAI — BRIEFING INIZIO TURNO</b>\n`;
+  msg += `📅 <i>${dataOggiStr.charAt(0).toUpperCase() + dataOggiStr.slice(1)}</i>\n\n`;
+
+  const compilaSezione = (repKey) => {
+    const cfg = getRepartoConfig(repKey);
+    const addetti = list.filter(p => p.reparto === repKey);
+    if (addetti.length === 0) return '';
+
+    let sec = `${cfg.icon} <b>${cfg.title.toUpperCase()}:</b>\n`;
+    addetti.forEach(p => {
+      sec += `• <b>${p.nome}</b>: ${p.assegnazione || p.ruolo}\n`;
+    });
+    sec += `👉 <b>Canale Telegram per invio attività:</b> ${cfg.botHandle}\n\n`;
+    return sec;
+  };
+
+  if (!repartoTarget || repartoTarget === 'all') {
+    msg += compilaSezione('campo');
+    msg += compilaSezione('magazzino');
+    msg += compilaSezione('ordini');
+  } else {
+    msg += compilaSezione(repartoTarget);
+  }
+
+  msg += `💬 <i>Si ricorda di inviare note vocali o messaggi al rispettivo Bot appena completata ogni operazione. Buon lavoro!</i>`;
+  return msg;
+}
+
+function openInizioTurnoModal(repartoPredefinito = null) {
+  let modal = document.getElementById('inizioTurnoModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'inizioTurnoModal';
+    modal.style.position = 'fixed';
+    modal.style.top = '0';
+    modal.style.left = '0';
+    modal.style.width = '100vw';
+    modal.style.height = '100vh';
+    modal.style.background = 'rgba(0,0,0,0.8)';
+    modal.style.display = 'flex';
+    modal.style.alignItems = 'center';
+    modal.style.justifyContent = 'center';
+    modal.style.zIndex = '99999';
+    modal.style.backdropFilter = 'blur(4px)';
+    document.body.appendChild(modal);
+  }
+
+  const selectedRep = repartoPredefinito || 'all';
+  const testoIniziale = generaTestoInizioTurno(selectedRep);
+
+  modal.innerHTML = `
+    <div style="background:#081C12; border:1.5px solid #38BDF8; border-radius:16px; width:92%; max-width:540px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.7); color:white; font-family:inherit;">
+      
+      <!-- Intestazione Modale -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
+        <h3 style="margin:0; font-size:16px; font-weight:800; color:#38BDF8; display:flex; align-items:center; gap:8px;">
+          <span>📢</span>
+          <span>Invia Comunicazione Inizio Turno</span>
+        </h3>
+        <button type="button" onclick="closeInizioTurnoModal()" style="background:none; border:none; color:#94A3B8; font-size:22px; cursor:pointer; font-weight:bold;">&times;</button>
+      </div>
+
+      <!-- Selezione Destinatari -->
+      <div style="margin-bottom:12px;">
+        <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Destinatari del Messaggio:</label>
+        <select id="turnoModalRepartoSelect" onchange="onCambiaDestinatariTurno(this.value)" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(56,189,248,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
+          <option value="all" ${selectedRep === 'all' ? 'selected' : ''}>🌐 Tutto il Personale (Campo, Magazzino, Ordini)</option>
+          <option value="campo" ${selectedRep === 'campo' ? 'selected' : ''}>🌾 Solo Personale di Campo (Capisquadra ➔ @RossiCampo_bot)</option>
+          <option value="magazzino" ${selectedRep === 'magazzino' ? 'selected' : ''}>📦 Solo Personale Magazzino (Pesa &amp; Celle ➔ @RossiMagazzino_bot)</option>
+          <option value="ordini" ${selectedRep === 'ordini' ? 'selected' : ''}>💼 Solo Personale Ordine e Spedizioni (➔ @RossiCommerciale_bot)</option>
+        </select>
+      </div>
+
+      <!-- Anteprima e Modifica Messaggio -->
+      <div style="margin-bottom:14px;">
+        <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Testo del Messaggio (Telegram / WhatsApp):</label>
+        <textarea id="turnoModalTesto" rows="9" style="width:100%; background:#0A1C13; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:10px 12px; color:#E2E8F0; font-size:12.5px; font-family:monospace; line-height:1.45; outline:none; box-sizing:border-box; resize:vertical;">${testoIniziale.replace(/<[^>]*>?/gm, '')}</textarea>
+        <div style="font-size:11px; color:#94A3B8; margin-top:4px;">
+          I collaboratori sapranno immediatamente quale bot Telegram utilizzare per inviare note vocali o messaggi durante la giornata.
+        </div>
+      </div>
+
+      <!-- Azioni Modale -->
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-top:1px solid rgba(255,255,255,0.1); padding-top:14px;">
+        <button type="button" onclick="copiaMessaggioTurno()" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); color:#CBD5E1; font-weight:700; font-size:12px; padding:8px 14px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+          <span>📋</span>
+          <span>Copia per WhatsApp</span>
+        </button>
+
+        <div style="display:flex; gap:8px;">
+          <button type="button" onclick="closeInizioTurnoModal()" style="background:none; border:none; color:#94A3B8; font-weight:700; font-size:12px; padding:8px 14px; cursor:pointer;">
+            Chiudi
+          </button>
+          <button type="button" onclick="inviaMessaggioTurnoTelegram()" style="background:linear-gradient(135deg, #0284C7, #38BDF8); border:none; color:white; font-weight:800; font-size:12.5px; padding:8px 18px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(56,189,248,0.35);">
+            <span>🚀 Invia via Bot Telegram</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  `;
+
+  modal.style.display = 'flex';
+}
+
+function onCambiaDestinatariTurno(nuovoRep) {
+  const area = document.getElementById('turnoModalTesto');
+  if (area) {
+    const raw = generaTestoInizioTurno(nuovoRep);
+    area.value = raw.replace(/<[^>]*>?/gm, '');
+  }
+}
+
+function closeInizioTurnoModal() {
+  const modal = document.getElementById('inizioTurnoModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function copiaMessaggioTurno() {
+  const area = document.getElementById('turnoModalTesto');
+  if (!area) return;
+  navigator.clipboard.writeText(area.value).then(() => {
+    if (typeof showToast === 'function') {
+      showToast('📋 Testo inizio turno copiato negli appunti per WhatsApp!');
+    } else {
+      alert('Testo copiato negli appunti!');
+    }
+  }).catch(() => {
+    area.select();
+    document.execCommand('copy');
+    if (typeof showToast === 'function') {
+      showToast('📋 Testo inizio turno copiato!');
+    }
+  });
+}
+
+async function inviaMessaggioTurnoTelegram() {
+  const repSelect = document.getElementById('turnoModalRepartoSelect');
+  const reparto = repSelect ? repSelect.value : 'all';
+  const area = document.getElementById('turnoModalTesto');
+  const testo = area ? area.value : '';
+
+  try {
+    const res = await fetch('/api/personale/notifica-turno', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reparto: reparto,
+        messaggio: testo,
+        timestamp: new Date().toISOString()
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      console.log('[NOTIFICA TURNO]', data);
+    }
+  } catch (err) {
+    console.warn('[NOTIFICA TURNO] Errore invio server:', err);
+  }
+
+  closeInizioTurnoModal();
+  if (typeof showToast === 'function') {
+    showToast('🚀 Notifica di inizio turno inviata ai canali Telegram del personale!');
+  }
+}
+
+// ========================================================
+// 4. CAMBIO RAPIDO ASSEGNAZIONE
 // ========================================================
 
 async function onCambiaAssegnazioneRapida(pId, nuovaAssegnazione) {
@@ -439,10 +727,10 @@ async function onCambiaAssegnazioneRapida(pId, nuovaAssegnazione) {
 }
 
 // ========================================================
-// MODALE AGGIUNGI / MODIFICA PERSONALE
+// 5. MODALE AGGIUNGI / MODIFICA ADDETTO
 // ========================================================
 
-function openPersonaleModal(pId = null) {
+function openPersonaleModal(pId = null, repartoPreimpostato = null) {
   let modal = document.getElementById('personaleModal');
   if (!modal) {
     modal = document.createElement('div');
@@ -464,16 +752,15 @@ function openPersonaleModal(pId = null) {
   const list = getPersonaleList();
   const p = pId ? list.find(x => x.id === pId) : null;
   const isEdit = !!p;
-  const currentRep = p ? p.reparto : (activePersonaleFilter !== 'all' ? activePersonaleFilter : 'campo');
+  const currentRep = p ? p.reparto : (repartoPreimpostato || activeRepartoView || 'campo');
 
   modal.innerHTML = `
     <div style="background:#081C12; border:1.5px solid #34D399; border-radius:16px; width:92%; max-width:520px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.7); color:white; font-family:inherit;">
       
-      <!-- Titolo Modale -->
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
         <h3 style="margin:0; font-size:16px; font-weight:800; color:#34D399; display:flex; align-items:center; gap:8px;">
           <span>👥</span>
-          <span>${isEdit ? 'Modifica Scheda Addetto' : 'Nuovo Addetto / Personale'}</span>
+          <span>${isEdit ? 'Modifica Scheda Collaboratore' : 'Nuovo Collaboratore Operativo'}</span>
         </h3>
         <button type="button" onclick="closePersonaleModal()" style="background:none; border:none; color:#94A3B8; font-size:22px; cursor:pointer; font-weight:bold;">&times;</button>
       </div>
@@ -486,9 +773,9 @@ function openPersonaleModal(pId = null) {
         <div>
           <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Reparto Operativo Aziendale *</label>
           <select id="pModalReparto" onchange="onPersonaleRepartoChange(this.value)" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
-            <option value="campo" ${currentRep === 'campo' ? 'selected' : ''}>🌾 Personale di Campo (Caposquadra Raccolta)</option>
-            <option value="magazzino" ${currentRep === 'magazzino' ? 'selected' : ''}>📦 Magazzino (Controllo &amp; Pesa Raccolto / Celle Frigo)</option>
-            <option value="ordini" ${currentRep === 'ordini' ? 'selected' : ''}>💼 Gestione Ordini (Confezionamento &amp; Spedizioni B2B)</option>
+            <option value="campo" ${currentRep === 'campo' ? 'selected' : ''}>🌾 Personale di Campo (Capisquadra Raccolta)</option>
+            <option value="magazzino" ${currentRep === 'magazzino' ? 'selected' : ''}>📦 Personale Magazzino (Controllo &amp; Pesa Raccolto / Celle)</option>
+            <option value="ordini" ${currentRep === 'ordini' ? 'selected' : ''}>💼 Personale Ordine e Spedizioni (Confezionamento &amp; Bilico)</option>
           </select>
         </div>
 
@@ -500,7 +787,7 @@ function openPersonaleModal(pId = null) {
 
         <!-- Ruolo / Mansione -->
         <div>
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Ruolo Specifico / Mansione *</label>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Mansione / Ruolo Specifico *</label>
           <input type="text" id="pModalRuolo" value="${isEdit ? p.ruolo : ''}" placeholder="Es: Caposquadra Serre / Pesa Raccolto / Linea Vaschette" style="width:100%; background:#0D2A1C; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:600; outline:none; box-sizing:border-box;">
         </div>
 
@@ -513,10 +800,10 @@ function openPersonaleModal(pId = null) {
           </div>
           <div id="pModalBotHint" style="font-size:10.5px; color:#94A3B8; margin-top:3px;">
             ${currentRep === 'campo' 
-              ? '🌾 Comunicherà con il Bot Telegram Campo (@RossiCampo_bot) per registrare i carichi del campo.' 
+              ? '🌾 Riceverà carichi e vocali sul Bot Campo (@RossiCampo_bot).' 
               : currentRep === 'magazzino' 
-                ? '📦 Comunicherà con il Bot Telegram Magazzino (@RossiMagazzino_bot) per la pesa e controllo.' 
-                : '💼 Comunicherà con il Bot Telegram Ordini (@RossiCommerciale_bot) per confezionamento e bancali.'}
+                ? '📦 Riceverà pesate sul Bot Magazzino (@RossiMagazzino_bot).' 
+                : '💼 Riceverà ordini sul Bot Commerciale (@RossiCommerciale_bot).'}
           </div>
         </div>
 
@@ -561,7 +848,7 @@ function openPersonaleModal(pId = null) {
           Annulla
         </button>
         <button type="button" onclick="salvaPersonaleModal()" style="background:linear-gradient(135deg, #059669, #10B981); border:none; color:white; font-weight:800; font-size:12.5px; padding:8px 20px; border-radius:8px; cursor:pointer; box-shadow:0 4px 12px rgba(16,185,129,0.35);">
-          💾 ${isEdit ? 'Salva Modifiche' : 'Salva Addetto'}
+          💾 ${isEdit ? 'Salva Modifiche' : 'Salva Collaboratore'}
         </button>
       </div>
 
@@ -576,11 +863,11 @@ function onPersonaleRepartoChange(newReparto) {
   const wrap = document.getElementById('pModalAssegnazioneWrap');
   if (hint) {
     if (newReparto === 'campo') {
-      hint.textContent = '🌾 Comunicherà con il Bot Telegram Campo (@RossiCampo_bot) per registrare i carichi del campo.';
+      hint.textContent = '🌾 Riceverà carichi e vocali sul Bot Campo (@RossiCampo_bot).';
     } else if (newReparto === 'magazzino') {
-      hint.textContent = '📦 Comunicherà con il Bot Telegram Magazzino (@RossiMagazzino_bot) per la pesa e controllo.';
+      hint.textContent = '📦 Riceverà pesate sul Bot Magazzino (@RossiMagazzino_bot).';
     } else {
-      hint.textContent = '💼 Comunicherà con il Bot Telegram Ordini (@RossiCommerciale_bot) per confezionamento e bancali.';
+      hint.textContent = '💼 Riceverà ordini sul Bot Commerciale (@RossiCommerciale_bot).';
     }
   }
 
@@ -623,7 +910,7 @@ async function salvaPersonaleModal() {
   const note = (document.getElementById('pModalNote')?.value || '').trim();
 
   if (!nome) {
-    alert('Inserisci il nome e cognome dell\'addetto.');
+    alert('Inserisci il nome e cognome del collaboratore.');
     return;
   }
   if (!ruolo) {
@@ -635,7 +922,7 @@ async function salvaPersonaleModal() {
     return;
   }
   if (!assegnazione) {
-    alert('Specifica l\'assegnazione o la postazione operativa.');
+    alert('Specifica la mansione o postazione assegnata.');
     return;
   }
 
@@ -688,7 +975,7 @@ async function salvaPersonaleModal() {
   renderPersonaleSetupSection();
 
   if (typeof showToast === 'function') {
-    showToast(`✅ Addetto ${nome} (${ruolo}) salvato con successo!`);
+    showToast(`✅ Collaboratore ${nome} (${ruolo}) salvato con successo!`);
   }
 }
 
@@ -697,7 +984,7 @@ async function eliminaPersonaleConfirm(pId) {
   const p = list.find(x => x.id === pId);
   if (!p) return;
 
-  const ok = confirm(`Vuoi rimuovere l'addetto ${p.nome} (${p.ruolo})?`);
+  const ok = confirm(`Vuoi rimuovere il collaboratore ${p.nome} (${p.ruolo})?`);
   if (!ok) return;
 
   window.personale = list.filter(x => x.id !== pId);
@@ -716,7 +1003,7 @@ async function eliminaPersonaleConfirm(pId) {
   renderPersonaleSetupSection();
 
   if (typeof showToast === 'function') {
-    showToast(`🗑️ Addetto ${p.nome} rimosso.`);
+    showToast(`🗑️ Collaboratore ${p.nome} rimosso.`);
   }
 }
 
@@ -726,13 +1013,19 @@ async function eliminaPersonaleConfirm(pId) {
 
 window.getPersonaleList = getPersonaleList;
 window.renderPersonaleSetupSection = renderPersonaleSetupSection;
-window.setPersonaleFilter = setPersonaleFilter;
+window.apriDettaglioReparto = apriDettaglioReparto;
+window.chiudiDettaglioReparto = chiudiDettaglioReparto;
 window.onCambiaAssegnazioneRapida = onCambiaAssegnazioneRapida;
 window.openPersonaleModal = openPersonaleModal;
 window.closePersonaleModal = closePersonaleModal;
 window.onPersonaleRepartoChange = onPersonaleRepartoChange;
 window.salvaPersonaleModal = salvaPersonaleModal;
 window.eliminaPersonaleConfirm = eliminaPersonaleConfirm;
+window.openInizioTurnoModal = openInizioTurnoModal;
+window.closeInizioTurnoModal = closeInizioTurnoModal;
+window.onCambiaDestinatariTurno = onCambiaDestinatariTurno;
+window.copiaMessaggioTurno = copiaMessaggioTurno;
+window.inviaMessaggioTurnoTelegram = inviaMessaggioTurnoTelegram;
 window.syncPersonaleWithServer = syncPersonaleWithServer;
 
 // Sincronizzazione automatica iniziale

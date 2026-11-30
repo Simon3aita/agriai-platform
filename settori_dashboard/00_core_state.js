@@ -917,6 +917,9 @@ function openSetupDedicated(tabId) {
     renderAziendaFatturazioneSection();
   }
   if (tabId === 'personale' && typeof renderPersonaleSetupSection === 'function') {
+    if (typeof chiudiDettaglioReparto === 'function') {
+      window.activeRepartoView = null;
+    }
     renderPersonaleSetupSection();
   }
   if (tabId === 'telegram' && typeof renderTelegramSetupSection === 'function') {

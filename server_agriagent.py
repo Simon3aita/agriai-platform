@@ -358,6 +358,41 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                 self.wfile.write(err)
             return
 
+        if route == "/api/personale/notifica-turno":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
+                
+                # Registra notifica nel feed Telegram dell'azienda
+                feed_item = {
+                    "id": f"notif_{int(datetime.now().timestamp())}",
+                    "tipo": "notifica_inizio_turno",
+                    "reparto": body.get("reparto", "all"),
+                    "messaggio": body.get("messaggio", ""),
+                    "timestamp": datetime.now().isoformat(),
+                    "canale": "Telegram Broadcast"
+                }
+                if "telegramFeed" not in state or not isinstance(state["telegramFeed"], list):
+                    state["telegramFeed"] = []
+                state["telegramFeed"].insert(0, feed_item)
+                state["telegramFeed"] = state["telegramFeed"][:50]
+                
+                atomic_write_json(JSON_PATH, state)
+                resp = json.dumps({"ok": True, "notifica": feed_item, "messaggio": "Notifica turno registrata con successo"}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+            except Exception as e:
+                err = json.dumps({"ok": False, "error": str(e)}).encode("utf-8")
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(err)
+            return
+
         if route == "/api/state":
             try:
                 length = int(self.headers.get("Content-Length", 0))

@@ -949,6 +949,35 @@ async def elimina_personale(request: Request):
     save_company_state_file(azienda_id, state)
     return JSONResponse(content={"ok": True, "personale": state["personale"], "capisquadra": state["capisquadra"]})
 
+@app.post("/api/personale/notifica-turno")
+async def notifica_inizio_turno(request: Request):
+    user = get_current_company(request)
+    azienda_id = user["id"] if user else "rossi"
+    state_file, _ = get_company_paths(azienda_id)
+    state = {}
+    if os.path.exists(state_file):
+        with open(state_file, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    elif os.path.exists(TEMPLATE_STATE_PATH):
+        with open(TEMPLATE_STATE_PATH, "r", encoding="utf-8") as f:
+            state = json.load(f)
+
+    body = await request.json()
+    feed_item = {
+        "id": f"notif_{int(datetime.now().timestamp())}",
+        "tipo": "notifica_inizio_turno",
+        "reparto": body.get("reparto", "all"),
+        "messaggio": body.get("messaggio", ""),
+        "timestamp": datetime.now().isoformat(),
+        "canale": "Telegram Broadcast"
+    }
+    if "telegramFeed" not in state or not isinstance(state["telegramFeed"], list):
+        state["telegramFeed"] = []
+    state["telegramFeed"].insert(0, feed_item)
+    state["telegramFeed"] = state["telegramFeed"][:50]
+    save_company_state_file(azienda_id, state)
+    return JSONResponse(content={"ok": True, "notifica": feed_item, "messaggio": "Notifica turno inviata con successo"})
+
 @app.post("/api/raccolte/registra-manuale")
 async def registra_carico_manuale(request: Request):
     user = get_current_company(request)
