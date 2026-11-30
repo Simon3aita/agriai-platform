@@ -679,14 +679,44 @@ async function fetchLiveTelegramUpdates() {
         
         if (Array.isArray(data.lottiRaccolto)) {
           const prevCount = (window.lottiRaccolto || []).length;
-          window.lottiRaccolto = data.lottiRaccolto;
-          if (data.lottiRaccolto.length !== prevCount) hasChanges = true;
+          if (data.lottiRaccolto.length > 0) {
+            window.lottiRaccolto = data.lottiRaccolto;
+            localStorage.setItem('agri_lotti_raccolto', JSON.stringify(data.lottiRaccolto));
+            if (data.lottiRaccolto.length !== prevCount) hasChanges = true;
+          } else {
+            // Protezione anti-azzeramento: se il server si è riavviato vuoto (es. redeploy Render),
+            // preserva i carichi già salvati nel browser
+            const localSaved = localStorage.getItem('agri_lotti_raccolto');
+            if (localSaved) {
+              try {
+                const parsed = JSON.parse(localSaved);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                  window.lottiRaccolto = parsed;
+                  if (parsed.length !== prevCount) hasChanges = true;
+                }
+              } catch(e) {}
+            }
+          }
         }
         
         if (Array.isArray(data.telegramFeed)) {
           const prevFeedCount = (window.telegramFeed || []).length;
-          window.telegramFeed = data.telegramFeed;
-          if (data.telegramFeed.length !== prevFeedCount) hasChanges = true;
+          if (data.telegramFeed.length > 0) {
+            window.telegramFeed = data.telegramFeed;
+            localStorage.setItem('agri_telegram_feed', JSON.stringify(data.telegramFeed));
+            if (data.telegramFeed.length !== prevFeedCount) hasChanges = true;
+          } else {
+            const localFeed = localStorage.getItem('agri_telegram_feed');
+            if (localFeed) {
+              try {
+                const parsedF = JSON.parse(localFeed);
+                if (Array.isArray(parsedF) && parsedF.length > 0) {
+                  window.telegramFeed = parsedF;
+                  if (parsedF.length !== prevFeedCount) hasChanges = true;
+                }
+              } catch(e) {}
+            }
+          }
         }
 
         harvestMonitorState.lastSyncTime = new Date();
