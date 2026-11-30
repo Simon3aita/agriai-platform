@@ -593,14 +593,14 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
               ` : ''}
             </div>
 
-            <!-- 4. Username Telegram con Link Cliccabile & Canale di riferimento -->
-            <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:10px; display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:8px;">
+            <!-- 4. Username Telegram con Link Cliccabile & Badge Stato Bot -->
+            <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
               <div>
-                <div style="font-size:10px; font-weight:700; color:#94A3B8; text-transform:uppercase;">
+                <div style="font-size:10px; font-weight:700; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">
                   Account Telegram:
                 </div>
                 ${cleanUser ? `
-                  <a href="https://t.me/${cleanUser}" target="_blank" rel="noopener noreferrer" style="font-size:12px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:3px 10px; border-radius:6px; text-decoration:none; display:inline-flex; align-items:center; gap:5px; margin-top:2px;" title="Apri Chat Telegram con ${p.nome}">
+                  <a href="https://t.me/${cleanUser}" target="_blank" rel="noopener noreferrer" style="font-size:12px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:3px 10px; border-radius:6px; text-decoration:none; display:inline-flex; align-items:center; gap:5px;" title="Apri Chat Telegram con ${p.nome}">
                     <span>✈️</span>
                     <span>@${cleanUser}</span>
                   </a>
@@ -609,32 +609,21 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                     Nessun account associato
                   </span>
                 `}
-                <div style="margin-top:5px;">
-                  ${p.telegramChatId ? `
-                    <span style="font-size:10.5px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.3); padding:2px 7px; border-radius:5px;" title="Chat ID Telegram attivo">
-                      🟢 Bot Collegato (ID: ${p.telegramChatId})
-                    </span>
-                  ` : `
-                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                      <span style="font-size:10.5px; font-weight:800; color:#F59E0B; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3); padding:2px 7px; border-radius:5px;">
-                        🟡 In attesa
-                      </span>
-                      <a href="${cfg.botLink}" target="_blank" rel="noopener noreferrer" style="font-size:10.5px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.18); border:1px solid rgba(56,189,248,0.35); padding:2px 7px; border-radius:5px; text-decoration:none; display:inline-flex; align-items:center; gap:3px;" title="Apri il bot su Telegram e scrivi 'Ciao'">
-                        <span>💬</span>
-                        <span>Scrivi "Ciao" nel Bot</span>
-                      </a>
-                    </div>
-                  `}
-                </div>
               </div>
 
-              <div style="text-align:right;">
-                <div style="font-size:10px; font-weight:700; color:#94A3B8; text-transform:uppercase;">
-                  Canale Ricezione:
-                </div>
-                <div style="font-size:11px; font-weight:700; color:#34D399; margin-top:2px;">
-                  ${cfg.botHandle}
-                </div>
+              <!-- Badge Stato Bot Collegato -->
+              <div>
+                ${p.telegramChatId ? `
+                  <span style="font-size:11px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.35); padding:4px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;" title="Chat ID Telegram attivo: ${p.telegramChatId}">
+                    <span>🟢</span>
+                    <span>Bot Collegato</span>
+                  </span>
+                ` : `
+                  <span style="font-size:11px; font-weight:800; color:#F59E0B; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3); padding:4px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;" title="In attesa di primo messaggio nel bot">
+                    <span>🟡</span>
+                    <span>In attesa</span>
+                  </span>
+                `}
               </div>
             </div>
 
