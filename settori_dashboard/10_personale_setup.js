@@ -463,7 +463,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
             </div>
 
             <!-- 4. Username Telegram con Link Cliccabile & Canale di riferimento -->
-            <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:10px; display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:8px;">
               <div>
                 <div style="font-size:10px; font-weight:700; color:#94A3B8; text-transform:uppercase;">
                   Account Telegram:
@@ -478,6 +478,23 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                     Nessun account associato
                   </span>
                 `}
+                <div style="margin-top:5px;">
+                  ${p.telegramChatId ? `
+                    <span style="font-size:10.5px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.3); padding:2px 7px; border-radius:5px;" title="Chat ID Telegram attivo">
+                      🟢 Bot Collegato (ID: ${p.telegramChatId})
+                    </span>
+                  ` : `
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                      <span style="font-size:10.5px; font-weight:800; color:#F59E0B; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3); padding:2px 7px; border-radius:5px;">
+                        🟡 In attesa di avvio Bot
+                      </span>
+                      <a href="${cfg.botLink}?start=start" target="_blank" rel="noopener noreferrer" style="font-size:10.5px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.18); border:1px solid rgba(56,189,248,0.35); padding:2px 7px; border-radius:5px; text-decoration:none; display:inline-flex; align-items:center; gap:3px;" title="Apri il bot su Telegram e premi AVVIA">
+                        <span>⚡</span>
+                        <span>Premi AVVIA nel Bot</span>
+                      </a>
+                    </div>
+                  `}
+                </div>
               </div>
 
               <div style="text-align:right;">
@@ -681,7 +698,24 @@ async function inviaMessaggioTurnoTelegram() {
     });
     if (res.ok) {
       const data = await res.json();
-      console.log('[NOTIFICA TURNO]', data);
+      closeInizioTurnoModal();
+
+      if (data.totaleInviati > 0 && data.totaleFalliti === 0) {
+        if (typeof showToast === 'function') {
+          showToast(`🚀 Notifica inviata con successo via Telegram a: ${data.inviati.join(', ')}!`);
+        } else {
+          alert(`🚀 Notifica inviata con successo via Telegram a: ${data.inviati.join(', ')}!`);
+        }
+      } else if (data.totaleInviati > 0 && data.totaleFalliti > 0) {
+        const fallitiTxt = data.falliti.map(f => `• ${f.nome}: ${f.motivo}`).join('\n');
+        alert(`✅ Notifica consegnata su Telegram a:\n${data.inviati.join(', ')}\n\n⚠️ Non consegnata a:\n${fallitiTxt}\n\n👉 NOTA: Per ricevere i messaggi dal bot, l'utente deve prima aprire il Bot su Telegram e premere AVVIA (/start).`);
+      } else {
+        const fallitiTxt = data.falliti && data.falliti.length > 0 
+          ? data.falliti.map(f => `• ${f.nome}: ${f.motivo}`).join('\n')
+          : 'Nessun addetto ha il Chat ID Telegram collegato.';
+        alert(`⚠️ ATTENZIONE: Nessun messaggio recapitato su Telegram!\n\nMotivo:\n${fallitiTxt}\n\n👉 COME RISOLVERE SUBITO:\n1. Apri Telegram sul tuo smartphone o PC.\n2. Cerca il bot @RossiCampo_bot (oppure tocca il link "Premi AVVIA nel Bot").\n3. Premi "AVVIA" (o scrivi /start).\n\nNon appena premi AVVIA, il bot riconosce il tuo account e collega istantaneamente il Chat ID numerico!`);
+      }
+      return;
     }
   } catch (err) {
     console.warn('[NOTIFICA TURNO] Errore invio server:', err);
@@ -689,7 +723,7 @@ async function inviaMessaggioTurnoTelegram() {
 
   closeInizioTurnoModal();
   if (typeof showToast === 'function') {
-    showToast('🚀 Notifica di inizio turno inviata ai canali Telegram del personale!');
+    showToast('⚠️ Errore di connessione durante l\'invio Telegram.');
   }
 }
 
@@ -796,7 +830,7 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null) {
           <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Username Telegram (senza @) *</label>
           <div style="position:relative; display:flex; align-items:center;">
             <span style="position:absolute; left:10px; color:#38BDF8; font-weight:800;">@</span>
-            <input type="text" id="pModalTelegram" value="${isEdit ? (p.telegramUsername || '').replace('@','') : ''}" placeholder="mariorossi_agri" style="width:100%; background:#0D2A1C; border:1px solid rgba(56,189,248,0.4); border-radius:8px; padding:8px 12px 8px 28px; color:#38BDF8; font-size:13px; font-weight:700; outline:none; box-sizing:border-box;">
+            <input type="text" id="pModalTelegram" value="${isEdit ? (p.telegramUsername || '').replace('@','') : ''}" placeholder="Simone_ti" style="width:100%; background:#0D2A1C; border:1px solid rgba(56,189,248,0.4); border-radius:8px; padding:8px 12px 8px 28px; color:#38BDF8; font-size:13px; font-weight:700; outline:none; box-sizing:border-box;">
           </div>
           <div id="pModalBotHint" style="font-size:10.5px; color:#94A3B8; margin-top:3px;">
             ${currentRep === 'campo' 
@@ -804,6 +838,20 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null) {
               : currentRep === 'magazzino' 
                 ? '📦 Riceverà pesate sul Bot Magazzino (@RossiMagazzino_bot).' 
                 : '💼 Riceverà ordini sul Bot Commerciale (@RossiCommerciale_bot).'}
+          </div>
+        </div>
+
+        <!-- Chat ID Telegram Numerico -->
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+            <label style="font-size:11.5px; font-weight:700; color:#94A3B8;">Chat ID Telegram Numerico</label>
+            <span style="font-size:10px; color:${p && p.telegramChatId ? '#34D399' : '#F59E0B'}; font-weight:700;">
+              ${p && p.telegramChatId ? '🟢 BOT COLLEGATO' : '🟡 RILEVAMENTO AUTOMATICO AL /START'}
+            </span>
+          </div>
+          <input type="text" id="pModalChatId" value="${isEdit ? (p.telegramChatId || '') : ''}" placeholder="Es: 123456789 (o premi AVVIA sul Bot)" style="width:100%; background:#0D2A1C; border:1px solid ${p && p.telegramChatId ? 'rgba(52,211,153,0.4)' : 'rgba(255,255,255,0.15)'}; border-radius:8px; padding:8px 12px; color:#34D399; font-size:13px; font-weight:700; outline:none; box-sizing:border-box;">
+          <div style="font-size:10.5px; color:#94A3B8; margin-top:3px; line-height:1.35;">
+            💡 <i>Viene salvato in automatico quando apri <b>@RossiCampo_bot</b> su Telegram e premi <b>AVVIA (/start)</b>. Se conosci già il tuo ID Telegram da @userinfobot puoi anche scriverlo direttamente qui.</i>
           </div>
         </div>
 
@@ -905,6 +953,7 @@ async function salvaPersonaleModal() {
   const nome = (document.getElementById('pModalNome')?.value || '').trim();
   const ruolo = (document.getElementById('pModalRuolo')?.value || '').trim();
   const tgUserRaw = (document.getElementById('pModalTelegram')?.value || '').trim();
+  const tgChatIdRaw = (document.getElementById('pModalChatId')?.value || '').trim();
   const assegnazione = (document.getElementById('pModalAssegnazione')?.value || '').trim();
   const telefono = (document.getElementById('pModalTelefono')?.value || '').trim();
   const note = (document.getElementById('pModalNote')?.value || '').trim();
@@ -937,7 +986,7 @@ async function salvaPersonaleModal() {
       nome: nome,
       ruolo: ruolo,
       telegramUsername: telegramUsername,
-      telegramChatId: '',
+      telegramChatId: tgChatIdRaw,
       assegnazione: assegnazione,
       telefono: telefono,
       attivo: true,
@@ -949,6 +998,7 @@ async function salvaPersonaleModal() {
     targetP.nome = nome;
     targetP.ruolo = ruolo;
     targetP.telegramUsername = telegramUsername;
+    if (tgChatIdRaw) targetP.telegramChatId = tgChatIdRaw;
     targetP.assegnazione = assegnazione;
     targetP.telefono = telefono;
     targetP.note = note;

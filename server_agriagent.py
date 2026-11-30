@@ -364,12 +364,59 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                 body = json.loads(self.rfile.read(length).decode("utf-8"))
                 state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
                 
-                # Registra notifica nel feed Telegram dell'azienda
+                reparto = body.get("reparto", "all")
+                testo = body.get("messaggio", "").strip()
+
+                tb = state.get("telegramBots", {})
+                tokens = {
+                    "campo": tb.get("botCampo", {}).get("token", ""),
+                    "magazzino": tb.get("botMagazzino", {}).get("token", "") or tb.get("botCampo", {}).get("token", ""),
+                    "ordini": tb.get("botCommerciale", {}).get("token", "") or tb.get("botCampo", {}).get("token", "")
+                }
+                default_token = tb.get("botCampo", {}).get("token", "")
+
+                inviati = []
+                falliti = []
+
+                personale = state.get("personale", [])
+                target_personale = personale if reparto == "all" else [p for p in personale if p.get("reparto") == reparto]
+
+                import urllib.request, ssl
+                ctx = ssl._create_unverified_context()
+
+                for p in target_personale:
+                    p_chat_id = (p.get("telegramChatId") or "").strip()
+                    p_rep = p.get("reparto", "campo")
+                    tok = tokens.get(p_rep) or default_token
+
+                    if not tok:
+                        falliti.append({"nome": p.get("nome"), "motivo": f"Token Bot Telegram {p_rep} non configurato"})
+                        continue
+
+                    if not p_chat_id:
+                        falliti.append({"nome": p.get("nome"), "motivo": f"Chat ID non collegato. L'utente @{p.get('telegramUsername')} deve prima avviare (/start) il Bot su Telegram"})
+                        continue
+
+                    try:
+                        url = f"https://api.telegram.org/bot{tok}/sendMessage"
+                        payload = json.dumps({"chat_id": p_chat_id, "text": testo, "parse_mode": "HTML"}).encode("utf-8")
+                        req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+                        with urllib.request.urlopen(req, context=ctx, timeout=8) as tg_res:
+                            tg_json = json.loads(tg_res.read().decode("utf-8"))
+                            if tg_json.get("ok"):
+                                inviati.append(p.get("nome"))
+                            else:
+                                falliti.append({"nome": p.get("nome"), "motivo": tg_json.get("description")})
+                    except Exception as tg_err:
+                        falliti.append({"nome": p.get("nome"), "motivo": str(tg_err)})
+
                 feed_item = {
                     "id": f"notif_{int(datetime.now().timestamp())}",
                     "tipo": "notifica_inizio_turno",
-                    "reparto": body.get("reparto", "all"),
-                    "messaggio": body.get("messaggio", ""),
+                    "reparto": reparto,
+                    "messaggio": testo,
+                    "inviati": inviati,
+                    "falliti": falliti,
                     "timestamp": datetime.now().isoformat(),
                     "canale": "Telegram Broadcast"
                 }
@@ -379,7 +426,14 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                 state["telegramFeed"] = state["telegramFeed"][:50]
                 
                 atomic_write_json(JSON_PATH, state)
-                resp = json.dumps({"ok": True, "notifica": feed_item, "messaggio": "Notifica turno registrata con successo"}).encode("utf-8")
+                resp = json.dumps({
+                    "ok": True,
+                    "inviati": inviati,
+                    "falliti": falliti,
+                    "totaleInviati": len(inviati),
+                    "totaleFalliti": len(falliti),
+                    "feed": feed_item
+                }).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(resp)))

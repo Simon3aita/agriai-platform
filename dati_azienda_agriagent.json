@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-29T23:20:14+01:00",
+  "updatedAt": "2026-11-30T20:22:37+01:00",
   "refDate": "2026-11-25",
   "companyProfile": {
     "ragioneSociale": "Azienda Rossi",
@@ -729,14 +729,15 @@
     {
       "id": "pers_1",
       "reparto": "campo",
-      "nome": "Mario Rossi",
+      "nome": "Simone",
       "ruolo": "Caposquadra Serre",
-      "telegramUsername": "mariorossi_agri",
+      "telegramUsername": "Simone_ti",
       "telegramChatId": "",
       "assegnazione": "Campo 1",
       "telefono": "+39 340 1234567",
       "attivo": true,
-      "note": "Responsabile raccolta giornaliera Fragole"
+      "note": "Responsabile raccolta giornaliera Fragole",
+      "campoAssegnato": "Campo 1"
     },
     {
       "id": "pers_2",

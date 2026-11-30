@@ -321,7 +321,7 @@ async def send_telegram_message(token: str, chat_id: Any, text: str, reply_marku
     if reply_markup:
         payload["reply_markup"] = reply_markup
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(verify=False, timeout=10.0) as client:
             await client.post(url, json=payload)
     except Exception as e:
         print(f"[TELEGRAM] Errore invio messaggio su bot: {e}")
@@ -524,42 +524,20 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     azienda_id, role, company_state = resolve_bot_context(bot_token)
     text_content = (message.get("text") or "").strip()
 
-    # Se l'utente scrive /start, /campi o chiede la lista dei campi disponibili
-    if role == ROLE_CAMPO and text_content.lower() in ["/start", "/campi", "campi", "campo", "start", "ciao", "help", "inizio"]:
-        kb = build_fields_keyboard(company_state)
-        welcome_msg = (
-            f"👋 <b>Benvenuto nel Bot Raccolta & Campo!</b>\n\n"
-            f"🌱 <b>Tocca qui sotto un campo per precompilare il messaggio:</b>\n"
-            f"<i>Toccando il pulsante apparirà ad es. <code>@campo1</code> nella barra del messaggio, poi aggiungi le casse caricate e invia!</i>"
-        )
-        await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup=kb)
-        return {"ok": True}
-    
-    audio_bytes = None
-    audio_mime = "audio/ogg"
-
-    # Gestione vocale Telegram (voice note OGG/Opus o file audio)
-    voice_obj = message.get("voice") or message.get("audio")
-    if voice_obj:
-        file_id = voice_obj.get("file_id")
-        audio_mime = voice_obj.get("mime_type", "audio/ogg")
-        audio_bytes = await download_telegram_voice_file(bot_token, file_id)
-
     sender_name = message.get("from", {}).get("first_name", "")
     if message.get("from", {}).get("last_name"):
         sender_name += " " + message.get("from", {}).get("last_name")
     username = message.get("from", {}).get("username", "")
     if not sender_name.strip():
-        sender_name = f"@{username}" if username else "Caposquadra Campo"
+        sender_name = f"@{username}" if username else "Collaboratore"
 
-    # --- MATCHING CAPOSQUADRA ASSEGNATO AL CAMPO OGGI ---
+    # --- MATCHING PERSONALE / CAPOSQUADRA ASSEGNATO ---
     matched_cs = None
     user_handle = username.strip().lstrip("@").lower() if username else ""
     user_id_str = str(chat_id)
-    personale_campo = [p for p in company_state.get("personale", []) if p.get("reparto") == "campo"]
-    capisquadra = personale_campo if personale_campo else company_state.get("capisquadra", [])
+    tutto_personale = company_state.get("personale", []) + company_state.get("capisquadra", [])
 
-    for cs in capisquadra:
+    for cs in tutto_personale:
         if not cs.get("attivo", True):
             continue
         cs_user = (cs.get("telegramUsername") or "").strip().lstrip("@").lower()
@@ -580,8 +558,46 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         # Memorizza chat_id se non presente
         if not matched_cs.get("telegramChatId") or matched_cs.get("telegramChatId") != user_id_str:
             matched_cs["telegramChatId"] = user_id_str
+            for p in company_state.get("personale", []):
+                if p.get("id") == matched_cs.get("id") or (user_handle and (p.get("telegramUsername") or "").strip().lstrip("@").lower() == user_handle):
+                    p["telegramChatId"] = user_id_str
+            for c in company_state.get("capisquadra", []):
+                if c.get("id") == matched_cs.get("id") or (user_handle and (c.get("telegramUsername") or "").strip().lstrip("@").lower() == user_handle):
+                    c["telegramChatId"] = user_id_str
             save_company_state_file(azienda_id, company_state)
-        sender_name = f"{matched_cs.get('nome', sender_name)} (Caposquadra)"
+            print(f"[TELEGRAM] Collegato telegramChatId={user_id_str} per {matched_cs.get('nome')} (@{username})")
+        sender_name = f"{matched_cs.get('nome', sender_name)} ({matched_cs.get('ruolo', 'Collaboratore')})"
+
+    # Se l'utente scrive /start, /campi o chiede la lista dei campi disponibili
+    if role == ROLE_CAMPO and text_content.lower() in ["/start", "/campi", "campi", "campo", "start", "ciao", "help", "inizio"]:
+        kb = build_fields_keyboard(company_state)
+        if matched_cs:
+            welcome_msg = (
+                f"👋 <b>Ciao {matched_cs.get('nome')}!</b>\n\n"
+                f"✅ <b>Sei collegato con successo come {matched_cs.get('ruolo')} ad AgriAi!</b>\n"
+                f"📍 Destinazione Oggi: <b>{matched_cs.get('assegnazione') or matched_cs.get('campoAssegnato', 'Campo')}</b>\n\n"
+                f"🌱 Da questo momento riceverai qui le <b>notifiche di inizio turno</b> e potrai inviare note vocali o carichi.\n"
+                f"<i>Tocca un campo qui sotto per precompilare il carico, oppure invia un vocale!</i>"
+            )
+        else:
+            welcome_msg = (
+                f"👋 <b>Benvenuto nel Bot Raccolta & Campo!</b>\n\n"
+                f"Il tuo Telegram ID è: <code>{chat_id}</code> (@{username})\n"
+                f"🌱 <b>Tocca qui sotto un campo per precompilare il messaggio:</b>\n"
+                f"<i>Toccando il pulsante apparirà ad es. <code>@campo1</code> nella barra del messaggio, poi aggiungi le casse caricate e invia!</i>"
+            )
+        await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup=kb)
+        return {"ok": True}
+    
+    audio_bytes = None
+    audio_mime = "audio/ogg"
+
+    # Gestione vocale Telegram (voice note OGG/Opus o file audio)
+    voice_obj = message.get("voice") or message.get("audio")
+    if voice_obj:
+        file_id = voice_obj.get("file_id")
+        audio_mime = voice_obj.get("mime_type", "audio/ogg")
+        audio_bytes = await download_telegram_voice_file(bot_token, file_id)
 
     # Riconoscimento rapido campo da tag (@campo1) o testo esplicito (es: "campo 2", "nel campo 2")
     detected_field = None
@@ -963,11 +979,56 @@ async def notifica_inizio_turno(request: Request):
             state = json.load(f)
 
     body = await request.json()
+    reparto = body.get("reparto", "all")
+    testo = body.get("messaggio", "").strip()
+
+    tb = state.get("telegramBots", {})
+    tokens = {
+        "campo": tb.get("botCampo", {}).get("token", ""),
+        "magazzino": tb.get("botMagazzino", {}).get("token", "") or tb.get("botCampo", {}).get("token", ""),
+        "ordini": tb.get("botCommerciale", {}).get("token", "") or tb.get("botCampo", {}).get("token", "")
+    }
+    default_token = tb.get("botCampo", {}).get("token", "")
+
+    personale = state.get("personale", [])
+    target_personale = personale if reparto == "all" else [p for p in personale if p.get("reparto") == reparto]
+
+    inviati = []
+    falliti = []
+
+    for p in target_personale:
+        p_chat_id = (p.get("telegramChatId") or "").strip()
+        p_rep = p.get("reparto", "campo")
+        tok = tokens.get(p_rep) or default_token
+
+        if not tok:
+            falliti.append({"nome": p.get("nome"), "motivo": f"Token Bot Telegram non configurato per {p_rep}"})
+            continue
+
+        if not p_chat_id:
+            falliti.append({"nome": p.get("nome"), "motivo": f"Chat ID non collegato. L'utente @{p.get('telegramUsername')} deve prima premere AVVIA (/start) sul Bot Telegram"})
+            continue
+
+        try:
+            url = f"https://api.telegram.org/bot{tok}/sendMessage"
+            payload = {"chat_id": str(p_chat_id), "text": testo, "parse_mode": "HTML"}
+            async with httpx.AsyncClient(verify=False, timeout=8.0) as client:
+                res = await client.post(url, json=payload)
+                if res.status_code == 200 and res.json().get("ok"):
+                    inviati.append(p.get("nome"))
+                else:
+                    err_desc = res.json().get("description") if res.status_code == 200 else res.text
+                    falliti.append({"nome": p.get("nome"), "motivo": f"Telegram API error: {err_desc}"})
+        except Exception as e:
+            falliti.append({"nome": p.get("nome"), "motivo": str(e)})
+
     feed_item = {
         "id": f"notif_{int(datetime.now().timestamp())}",
         "tipo": "notifica_inizio_turno",
-        "reparto": body.get("reparto", "all"),
-        "messaggio": body.get("messaggio", ""),
+        "reparto": reparto,
+        "messaggio": testo,
+        "inviati": inviati,
+        "falliti": falliti,
         "timestamp": datetime.now().isoformat(),
         "canale": "Telegram Broadcast"
     }
@@ -976,7 +1037,15 @@ async def notifica_inizio_turno(request: Request):
     state["telegramFeed"].insert(0, feed_item)
     state["telegramFeed"] = state["telegramFeed"][:50]
     save_company_state_file(azienda_id, state)
-    return JSONResponse(content={"ok": True, "notifica": feed_item, "messaggio": "Notifica turno inviata con successo"})
+
+    return JSONResponse(content={
+        "ok": True,
+        "inviati": inviati,
+        "falliti": falliti,
+        "totaleInviati": len(inviati),
+        "totaleFalliti": len(falliti),
+        "feed": feed_item
+    })
 
 @app.post("/api/raccolte/registra-manuale")
 async def registra_carico_manuale(request: Request):
