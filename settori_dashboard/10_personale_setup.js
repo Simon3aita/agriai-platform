@@ -89,6 +89,34 @@ const DEFAULT_PERSONALE = [
 // Stato navigazione: null = mostra le 3 card principali; 'campo' | 'magazzino' | 'ordini' = dettaglio reparto
 let activeRepartoView = null;
 
+// Helper URL e chiamate API con fallback automatico (Local Server & Render Cloud)
+async function callPersonaleApi(endpoint, options = {}) {
+  const isFile = (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:');
+  const localBase = 'http://127.0.0.1:8090';
+  const renderBase = 'https://agriai-platform.onrender.com';
+
+  const targets = isFile 
+    ? [localBase + endpoint, renderBase + endpoint]
+    : [endpoint, renderBase + endpoint];
+
+  let lastErr = null;
+  for (let url of targets) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 7000);
+      const res = await fetch(url, { ...options, signal: controller.signal });
+      clearTimeout(timeoutId);
+      if (res.ok) {
+        return res;
+      }
+    } catch (e) {
+      lastErr = e;
+      console.warn(`[PERSONALE API] Fallito tentativo su ${url}:`, e);
+    }
+  }
+  throw lastErr || new Error(`Server non raggiungibile per ${endpoint}`);
+}
+
 // ========================================================
 // RECUPERO STATO PERSONALE
 // ========================================================
@@ -118,19 +146,41 @@ function updatePersonaleBadge() {
   badge.textContent = `${list.length} Addetti`;
 }
 
-async function syncPersonaleWithServer() {
+async function syncPersonaleWithServer(userFeedback = false) {
   try {
-    const res = await fetch('/api/personale');
-    if (res.ok) {
+    const res = await callPersonaleApi('/api/personale');
+    if (res && res.ok) {
       const data = await res.json();
       if (Array.isArray(data.personale) && data.personale.length > 0) {
-        window.personale = data.personale;
-        localStorage.setItem('agri_personale', JSON.stringify(data.personale));
+        const current = getPersonaleList();
+        // Unisci i dati preservando e integrando i telegramChatId
+        const merged = data.personale.map(serverP => {
+          const localP = current.find(x => x.id === serverP.id || (serverP.telegramUsername && x.telegramUsername === serverP.telegramUsername));
+          if (!serverP.telegramChatId && localP && localP.telegramChatId) {
+            serverP.telegramChatId = localP.telegramChatId;
+          }
+          return serverP;
+        });
+
+        window.personale = merged;
+        localStorage.setItem('agri_personale', JSON.stringify(merged));
         updatePersonaleBadge();
+
+        // Ridisegna la vista se siamo nel pannello
+        if (typeof renderPersonaleSetupSection === 'function') {
+          renderPersonaleSetupSection();
+        }
+
+        if (userFeedback && typeof showToast === 'function') {
+          showToast('🔄 Stato collegamenti Bot Telegram sincronizzato!');
+        }
       }
     }
   } catch (err) {
     console.warn('[PERSONALE] Fallita sincronizzazione server:', err);
+    if (userFeedback && typeof showToast === 'function') {
+      showToast('⚠️ Impossibile sincronizzare lo stato Bot dal server.');
+    }
   }
 }
 
@@ -364,7 +414,12 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
       </div>
 
       <!-- Azioni di Reparto -->
-      <div style="display:flex; align-items:center; gap:10px;">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <button type="button" onclick="syncPersonaleWithServer(true)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.18); color:#CBD5E1; padding:8px 14px; border-radius:8px; font-size:12px; font-weight:750; cursor:pointer; display:inline-flex; align-items:center; gap:6px;" title="Aggiorna i collegamenti bot Telegram">
+          <span>🔄</span>
+          <span>Aggiorna Bot</span>
+        </button>
+
         <button type="button" onclick="openInizioTurnoModal('${cfg.id}')" style="background:linear-gradient(135deg, #0284C7, #38BDF8); color:white; border:none; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(56,189,248,0.3);">
           <span>📢 Notifica Turno a questo Reparto</span>
         </button>
@@ -687,7 +742,7 @@ async function inviaMessaggioTurnoTelegram() {
   const testo = area ? area.value : '';
 
   try {
-    const res = await fetch('/api/personale/notifica-turno', {
+    const res = await callPersonaleApi('/api/personale/notifica-turno', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -696,7 +751,7 @@ async function inviaMessaggioTurnoTelegram() {
         timestamp: new Date().toISOString()
       })
     });
-    if (res.ok) {
+    if (res && res.ok) {
       const data = await res.json();
       closeInizioTurnoModal();
 
@@ -744,7 +799,7 @@ async function onCambiaAssegnazioneRapida(pId, nuovaAssegnazione) {
   localStorage.setItem('agri_personale', JSON.stringify(list));
 
   try {
-    await fetch('/api/personale/assegna', {
+    await callPersonaleApi('/api/personale/assegna', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: pId, assegnazione: nuovaAssegnazione })
@@ -1012,7 +1067,7 @@ async function salvaPersonaleModal() {
   localStorage.setItem('agri_personale', JSON.stringify(list));
 
   try {
-    await fetch('/api/personale', {
+    await callPersonaleApi('/api/personale', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(targetP)
@@ -1041,7 +1096,7 @@ async function eliminaPersonaleConfirm(pId) {
   localStorage.setItem('agri_personale', JSON.stringify(window.personale));
 
   try {
-    await fetch('/api/personale/elimina', {
+    await callPersonaleApi('/api/personale/elimina', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: pId })

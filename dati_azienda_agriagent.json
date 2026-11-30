@@ -717,6 +717,61 @@
   "lottiRaccolto": [],
   "telegramFeed": [
     {
+      "id": "notif_1796067566",
+      "tipo": "notifica_inizio_turno",
+      "reparto": "campo",
+      "messaggio": "☀️ Test local server per Simone",
+      "inviati": [
+        "Simone"
+      ],
+      "falliti": [
+        {
+          "nome": "Giuseppe Verdi",
+          "motivo": "Chat ID non collegato. L'utente @giuseppeverdi_agri deve prima avviare (/start) il Bot su Telegram"
+        }
+      ],
+      "timestamp": "2026-11-30T20:39:26.340417",
+      "canale": "Telegram Broadcast"
+    },
+    {
+      "id": "notif_1796067452",
+      "tipo": "notifica_inizio_turno",
+      "reparto": "campo",
+      "messaggio": "Test",
+      "inviati": [],
+      "falliti": [
+        {
+          "nome": "Simone",
+          "motivo": "Chat ID non collegato. L'utente @Simone_ti deve prima avviare (/start) il Bot su Telegram"
+        },
+        {
+          "nome": "Giuseppe Verdi",
+          "motivo": "Chat ID non collegato. L'utente @giuseppeverdi_agri deve prima avviare (/start) il Bot su Telegram"
+        }
+      ],
+      "timestamp": "2026-11-30T20:37:32.136238",
+      "canale": "Telegram Broadcast"
+    },
+    {
+      "id": "notif_1796067193",
+      "tipo": "notifica_inizio_turno",
+      "reparto": "campo",
+      "messaggio": "test",
+      "inviati": [],
+      "falliti": [
+        {
+          "nome": "Simone",
+          "motivo": "Chat ID non collegato. L'utente @Simone_ti deve prima avviare (/start) il Bot su Telegram"
+        },
+        {
+          "nome": "Giuseppe Verdi",
+          "motivo": "Chat ID non collegato. L'utente @giuseppeverdi_agri deve prima avviare (/start) il Bot su Telegram"
+        }
+      ],
+      "timestamp": "2026-11-30T20:33:13.806374",
+      "canale": "Telegram Broadcast"
+    },
+    {
       "id": "notif_1796066181",
       "tipo": "notifica_inizio_turno",
       "reparto": "campo",
@@ -732,7 +787,7 @@
       "nome": "Simone",
       "ruolo": "Caposquadra Serre",
       "telegramUsername": "Simone_ti",
-      "telegramChatId": "",
+      "telegramChatId": "197438584",
       "assegnazione": "Campo 1",
       "telefono": "+39 340 1234567",
       "attivo": true,
