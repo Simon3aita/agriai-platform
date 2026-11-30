@@ -234,12 +234,20 @@ function renderHarvestFieldsOverview() {
         const totalUnits = fieldLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
 
         // Coltura e Contenitore
-        const colturaInfo = window.getColturaInfoPerCampo ? window.getColturaInfoPerCampo(ff.name) : null;
         const cyc = (ff.harvestCycles && ff.harvestCycles.length > 0) ? ff.harvestCycles[0] : null;
-        const crp = colturaInfo || (cyc ? (harvests.find(h => h.id === cyc.cropId) || { icon: '🌾', name: cyc.cropId }) : null) || { icon: '🌱', name: 'Ortaggi' };
+        let crp = cyc ? harvests.find(h => h.id === cyc.cropId) : null;
+        const colturaInfo = window.getColturaInfoPerCampo ? window.getColturaInfoPerCampo(ff.name) : null;
+        if (!crp && colturaInfo && colturaInfo.nome) {
+          crp = harvests.find(h => h.name.toLowerCase().includes(colturaInfo.nome.toLowerCase()) || colturaInfo.nome.toLowerCase().includes(h.name.toLowerCase()));
+        }
+        if (!crp) {
+          crp = harvests[0] || { icon: '🌱', name: 'Ortaggi' };
+        }
+        const cropIcon = (colturaInfo && colturaInfo.icon) ? colturaInfo.icon : (crp.icon || '🌱');
+        const cropName = (colturaInfo && colturaInfo.nome) ? colturaInfo.nome : (crp.name || 'Coltura');
         const containerName = crp.harvestContainer || 'casse';
 
-        // Calcolo Peso Presunto del Raccolto
+        // Calcolo Peso Presunto del Raccolto (stima resa agronomica allineata)
         let plantStats = { estKg: 1000 };
         if (typeof computePlantingStats === 'function' && crp) {
           plantStats = computePlantingStats(crp, ff.sqm);
@@ -301,8 +309,8 @@ function renderHarvestFieldsOverview() {
                   Destinato a:
                 </div>
                 <div style="font-size:13.5px; font-weight:800; color:#34D399; display:flex; align-items:center; gap:6px;">
-                  <span style="font-size:16px;">${crp.icon || '🌱'}</span>
-                  <span>${crp.nome || crp.name}</span>
+                  <span style="font-size:16px;">${cropIcon}</span>
+                  <span>${cropName}</span>
                 </div>
               </div>
 
