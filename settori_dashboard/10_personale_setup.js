@@ -526,9 +526,27 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                     <div style="font-size:15.5px; font-weight:800; color:white;">
                       ${p.nome}
                     </div>
-                    <div style="font-size:12px; font-weight:700; color:${cfg.color}; margin-top:2px;">
-                      ${formatMansioneEstesa(p)}
-                    </div>
+                    ${p.reparto === 'campo' ? (() => {
+                      const campo = p.campoAssegnato || p.assegnazione || 'Campo 1';
+                      const coltura = getColturaInfoPerCampo(campo);
+                      const colturaNome = coltura && coltura.nome ? coltura.nome : 'Ortaggi';
+                      const icon = coltura && coltura.icon ? coltura.icon : '🌾';
+                      return `
+                        <!-- Riga 1: Mansione -->
+                        <div style="font-size:12px; font-weight:750; color:${cfg.color}; margin-top:2px;">
+                          Caposquadra ${campo}
+                        </div>
+                        <!-- Riga 2: Raccolto -->
+                        <div style="font-size:11.5px; font-weight:650; color:#34D399; margin-top:1px; display:flex; align-items:center; gap:4px;">
+                          <span>${icon}</span>
+                          <span>Raccolta ${colturaNome}</span>
+                        </div>
+                      `;
+                    })() : `
+                      <div style="font-size:12px; font-weight:700; color:${cfg.color}; margin-top:2px;">
+                        ${formatMansioneEstesa(p)}
+                      </div>
+                    `}
                   </div>
                 </div>
 
