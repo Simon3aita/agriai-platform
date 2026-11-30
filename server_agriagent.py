@@ -65,6 +65,29 @@ def atomic_write_json(path: str, obj: dict):
     os.replace(tmp, path)
 
 
+def resolve_field_crop_info(c_nome: str, state: dict) -> tuple:
+    cn = str(c_nome).lower()
+    crops_map = {h.get("id"): h for h in state.get("harvests", [])}
+    for f in state.get("farmFields", []) + state.get("campi", []):
+        if str(f.get("name", "")).lower() == cn or str(f.get("id", "")).lower() == cn:
+            cycles = f.get("harvestCycles", [])
+            if cycles and cycles[0].get("cropId"):
+                cid = cycles[0].get("cropId")
+                h = crops_map.get(cid, {})
+                return (h.get("name", cid.title()), h.get("icon", "🌱"))
+    if "campo 1" in cn or "fragol" in cn:
+        return ("Fragole", "🍓")
+    elif "campo 2" in cn or "datterin" in cn or "ciliegin" in cn:
+        return ("Pomodoro Datterino / Ciliegino", "🍅")
+    elif "campo 3" in cn or "tavola" in cn:
+        return ("Pomodoro Normale / da Tavola", "🍅")
+    elif "campo 4" in cn or "fagiolin" in cn:
+        return ("Fagiolini", "🌱")
+    elif "campo 5" in cn or "zucchin" in cn:
+        return ("Zucchine", "🥒")
+    return ("Ortaggi di stagione", "🌱")
+
+
 class AgriAgentHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=BASE_DIR, **kwargs)
@@ -420,12 +443,14 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                     else:
                         p_campo = p.get("campoAssegnato") or p.get("assegnazione") or p.get("ruolo", "Reparto")
                         handle_bot = "@RossiCampo_bot" if p_rep == "campo" else ("@RossiMagazzino_bot" if p_rep == "magazzino" else "@RossiCommerciale_bot")
+                        c_name, c_icon = resolve_field_crop_info(p_campo, state)
                         testo_personale = (
                             f"☀️ <b>AGRIAI — BRIEFING INIZIO TURNO</b>\n"
                             f"📅 <i>{d_str}</i>\n\n"
                             f"🌾 Ciao <b>{p_nome}</b>!\n"
                             f"📍 <b>Oggi ti occuperai esclusivamente di:</b>\n"
-                            f"👉 <b>{p_campo}</b>\n\n"
+                            f"👉 <b>{p_campo}</b>\n"
+                            f"{c_icon} <b>Tipo di Raccolto:</b> <b>{c_name}</b>\n\n"
                             f"🤖 <b>Canale Telegram per report & invio carichi:</b> {handle_bot}\n"
                         )
                         if nota_extra:

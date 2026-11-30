@@ -600,6 +600,44 @@ function chiudiDettaglioReparto() {
 let turnoModalActiveReparto = 'campo';
 let turnoModalSelectedPersonId = null;
 
+// Helper per identificare la coltura/raccolto associata a un campo
+function getColturaInfoPerCampo(campoNome) {
+  if (!campoNome) return { nome: 'Ortaggi di stagione', icon: '🌱' };
+  
+  // 1. Cerca nei farmFields e harvestCycles in memoria
+  const fList = (window.farmFields && Array.isArray(window.farmFields)) ? window.farmFields : [];
+  const hList = (window.harvests && Array.isArray(window.harvests)) ? window.harvests : [];
+
+  const f = fList.find(x => 
+    (x.name && x.name.toLowerCase() === campoNome.toLowerCase()) ||
+    (x.id && x.id.toLowerCase() === campoNome.toLowerCase())
+  );
+
+  if (f && Array.isArray(f.harvestCycles) && f.harvestCycles.length > 0) {
+    const cropId = f.harvestCycles[0].cropId;
+    const h = hList.find(x => x.id === cropId);
+    if (h) {
+      return { nome: h.name, icon: h.icon || '🌱' };
+    }
+  }
+
+  // 2. Mappatura predefinita rapida per i campi aziendali
+  const norm = campoNome.toLowerCase();
+  if (norm.includes('campo 1') || norm.includes('fragol')) {
+    return { nome: 'Fragole', icon: '🍓' };
+  } else if (norm.includes('campo 2') || norm.includes('datterin') || norm.includes('ciliegin')) {
+    return { nome: 'Pomodoro Datterino / Ciliegino', icon: '🍅' };
+  } else if (norm.includes('campo 3') || norm.includes('tavola')) {
+    return { nome: 'Pomodoro Normale / da Tavola', icon: '🍅' };
+  } else if (norm.includes('campo 4') || norm.includes('fagiolin')) {
+    return { nome: 'Fagiolini', icon: '🌱' };
+  } else if (norm.includes('campo 5') || norm.includes('zucchin')) {
+    return { nome: 'Zucchine', icon: '🥒' };
+  }
+
+  return { nome: 'Ortaggi di stagione', icon: '🌱' };
+}
+
 function generaMessaggioPersonalizzatoSingolo(p, notaExtra = '') {
   const d = new Date();
   const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
@@ -611,19 +649,23 @@ function generaMessaggioPersonalizzatoSingolo(p, notaExtra = '') {
   msg += `📅 <i>${dataOggiStr.charAt(0).toUpperCase() + dataOggiStr.slice(1)}</i>\n\n`;
 
   if (p.reparto === 'campo') {
+    const coltura = getColturaInfoPerCampo(assegnazione);
     msg += `🌾 Ciao <b>${p.nome}</b>!\n`;
     msg += `📍 <b>Oggi ti occuperai esclusivamente di:</b>\n`;
-    msg += `👉 <b>${assegnazione}</b>\n\n`;
+    msg += `👉 <b>${assegnazione}</b>\n`;
+    msg += `${coltura.icon} <b>Tipo di Raccolto:</b> <b>${coltura.nome}</b>\n\n`;
     msg += `🤖 <b>Canale Telegram per report & invio carichi:</b>\n${cfg.botHandle}\n`;
   } else if (p.reparto === 'magazzino') {
     msg += `📦 Ciao <b>${p.nome}</b>!\n`;
     msg += `📍 <b>Oggi ti occuperai di:</b>\n`;
-    msg += `👉 <b>${assegnazione}</b>\n\n`;
+    msg += `👉 <b>${assegnazione}</b>\n`;
+    msg += `⚖️ <b>Attività:</b> Controllo tara, peso reale colli e stoccaggio refrigerato\n\n`;
     msg += `🤖 <b>Canale Telegram per bilancia e celle:</b>\n${cfg.botHandle}\n`;
   } else {
     msg += `💼 Ciao <b>${p.nome}</b>!\n`;
     msg += `📍 <b>Oggi ti occuperai di:</b>\n`;
-    msg += `👉 <b>${assegnazione}</b>\n\n`;
+    msg += `👉 <b>${assegnazione}</b>\n`;
+    msg += `📦 <b>Attività:</b> Calibratura, confezionamento ordini clienti e bilico\n\n`;
     msg += `🤖 <b>Canale Telegram per ordini e spedizioni:</b>\n${cfg.botHandle}\n`;
   }
 
@@ -651,7 +693,9 @@ function generaTestoInizioTurno(repartoTarget = null) {
 
     let sec = `${cfg.icon} <b>${cfg.title.toUpperCase()}:</b>\n`;
     addetti.forEach(p => {
-      sec += `• <b>${p.nome}</b>: ${p.assegnazione || p.ruolo}\n`;
+      const crp = (p.reparto === 'campo') ? getColturaInfoPerCampo(p.campoAssegnato || p.assegnazione) : null;
+      const colturaTxt = crp ? ` (${crp.icon} ${crp.nome})` : '';
+      sec += `• <b>${p.nome}</b>: ${p.assegnazione || p.ruolo}${colturaTxt}\n`;
     });
     sec += `👉 <b>Canale Telegram per invio attività:</b> ${cfg.botHandle}\n\n`;
     return sec;
@@ -767,11 +811,15 @@ function renderInizioTurnoModalContent(modalEl = null) {
             ${targetAddetti.map(p => {
               const isSel = (p.id === turnoModalSelectedPersonId);
               const campoTxt = p.campoAssegnato || p.assegnazione || p.ruolo;
+              const crp = (p.reparto === 'campo') ? getColturaInfoPerCampo(campoTxt) : null;
+              const colturaBadge = crp ? `${crp.icon} ${crp.nome}` : campoTxt;
               return `
                 <button type="button" onclick="onSelezionaPersonaAnteprima('${p.id}')" style="background:${isSel ? 'rgba(56,189,248,0.25)' : 'rgba(255,255,255,0.06)'}; border:1.5px solid ${isSel ? '#38BDF8' : 'rgba(255,255,255,0.12)'}; color:${isSel ? '#38BDF8' : '#CBD5E1'}; font-weight:${isSel ? '800' : '600'}; font-size:11.5px; padding:5px 10px; border-radius:7px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
                   <span>👤</span>
                   <span>${p.nome}</span>
-                  <span style="font-size:10px; background:rgba(0,0,0,0.3); padding:1px 5px; border-radius:4px; color:${isSel ? '#7DD3FC' : '#94A3B8'};">${campoTxt}</span>
+                  <span style="font-size:10px; background:rgba(0,0,0,0.3); padding:1px 5px; border-radius:4px; color:${isSel ? '#7DD3FC' : '#94A3B8'};">
+                    ${campoTxt} (${colturaBadge})
+                  </span>
                 </button>
               `;
             }).join('')}
