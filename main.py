@@ -302,16 +302,53 @@ from ai_engine import (
 
 # --- UTILITY TELEGRAM & CROSS-BOT MESSAGING ---
 
-async def send_telegram_message(token: str, chat_id: Any, text: str):
+OPERATOR_FIELD_SELECTIONS: Dict[str, dict] = {}
+
+async def send_telegram_message(token: str, chat_id: Any, text: str, reply_markup: Optional[dict] = None):
     if not token or not chat_id:
         return
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     payload = {"chat_id": str(chat_id), "text": text, "parse_mode": "HTML"}
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             await client.post(url, json=payload)
     except Exception as e:
         print(f"[TELEGRAM] Errore invio messaggio su bot: {e}")
+
+async def answer_telegram_callback_query(token: str, callback_query_id: str, text: Optional[str] = None):
+    url = f"https://api.telegram.org/bot{token}/answerCallbackQuery"
+    body = {"callback_query_id": callback_query_id}
+    if text:
+        body["text"] = text
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            await client.post(url, json=body)
+    except Exception as e:
+        print(f"[TELEGRAM] Errore answerCallbackQuery: {e}")
+
+def build_fields_keyboard(company_state: dict) -> Optional[dict]:
+    crops_map = {h.get("id"): h for h in company_state.get("harvests", [])}
+    fields = company_state.get("farmFields") or company_state.get("campi") or []
+    keyboard = []
+    
+    for f in fields:
+        f_name = f.get("name", "Campo")
+        cycles = f.get("harvestCycles", [])
+        crop_name = "In corso"
+        crop_icon = "🌱"
+        if cycles and len(cycles) > 0:
+            c_info = crops_map.get(cycles[0].get("cropId"), {})
+            crop_name = c_info.get("name", cycles[0].get("cropId"))
+            crop_icon = c_info.get("icon", "🌾")
+        
+        btn_label = f"{crop_icon} {f_name} — {crop_name}"
+        # Telegram callback_data limit: 64 bytes
+        cb_data = f"sel_field:{f_name}:{crop_name}"[:60]
+        keyboard.append([{"text": btn_label, "callback_data": cb_data}])
+        
+    return {"inline_keyboard": keyboard} if keyboard else None
 
 async def download_telegram_voice_file(token: str, file_id: str) -> Optional[bytes]:
     try:
@@ -379,6 +416,43 @@ def save_company_state_file(azienda_id: str, state_data: dict):
 @app.post("/api/webhook/telegram/{bot_token}")
 async def telegram_webhook_handler(bot_token: str, request: Request):
     payload = await request.json()
+    
+    # 1. Gestione Callback Query (Click su pulsanti selezione campi)
+    callback_query = payload.get("callback_query")
+    if callback_query:
+        cq_id = callback_query.get("id")
+        cq_data = callback_query.get("data", "")
+        cq_chat_id = callback_query.get("message", {}).get("chat", {}).get("id")
+        if not cq_chat_id and callback_query.get("from"):
+            cq_chat_id = callback_query["from"].get("id")
+        
+        azienda_id, role, company_state = resolve_bot_context(bot_token)
+        
+        if cq_data.startswith("sel_field:"):
+            parts = cq_data.split(":", 2)
+            f_name = parts[1] if len(parts) > 1 else "Campo"
+            crop_name = parts[2] if len(parts) > 2 else "In corso"
+            
+            await answer_telegram_callback_query(bot_token, cq_id, f"Selezionato: {f_name}")
+            OPERATOR_FIELD_SELECTIONS[str(cq_chat_id)] = {
+                "campo": f_name,
+                "coltura": crop_name,
+                "timestamp": datetime.now().isoformat()
+            }
+            
+            prompt_msg = (
+                f"✅ <b>Hai selezionato: {f_name} ({crop_name})</b>\n\n"
+                f"🚚 <b>Carico Camion:</b>\n"
+                f"Invia ora una <b>nota vocale 🎙️</b> (oppure scrivi) indicando il <b>numero di contenitori/casse</b> riempiti e caricati sul camion.\n\n"
+                f"<i>Es: \"Caricate 120 casse sul camion\" (puoi parlare anche in qualsiasi lingua!)</i>"
+            )
+            await send_telegram_message(bot_token, cq_chat_id, prompt_msg)
+            return {"ok": True}
+        
+        await answer_telegram_callback_query(bot_token, cq_id)
+        return {"ok": True}
+
+    # 2. Gestione Messaggio standard (Testo o Audio)
     message = payload.get("message") or payload.get("edited_message")
     if not message:
         return {"ok": True}
@@ -388,10 +462,21 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         return {"ok": True}
     
     azienda_id, role, company_state = resolve_bot_context(bot_token)
+    text_content = (message.get("text") or "").strip()
+
+    # Se l'utente scrive /start, /campi o chiede la lista dei campi disponibili
+    if role == ROLE_CAMPO and text_content.lower() in ["/start", "/campi", "campi", "campo", "start", "ciao", "help", "inizio"]:
+        kb = build_fields_keyboard(company_state)
+        welcome_msg = (
+            f"👋 <b>Benvenuto nel Bot Raccolta & Campo!</b>\n\n"
+            f"🌱 <b>Tocca qui sotto il campo</b> in cui state effettuando la raccolta:\n"
+            f"<i>Dopo aver selezionato il campo, invia un vocale con il numero di contenitori caricati sul camion.</i>"
+        )
+        await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup=kb)
+        return {"ok": True}
     
     audio_bytes = None
     audio_mime = "audio/ogg"
-    text_content = message.get("text", "")
 
     # Gestione vocale Telegram (voice note OGG/Opus o file audio)
     voice_obj = message.get("voice") or message.get("audio")
@@ -407,18 +492,28 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     if not sender_name.strip():
         sender_name = f"@{username}" if username else "Caposquadra Campo"
 
+    # Recupera l'ultimo campo selezionato dall'operatore
+    active_field_ctx = OPERATOR_FIELD_SELECTIONS.get(str(chat_id))
+
     # Invia a Gemini 3 Flash multilingua
     ai_result = await process_user_input(
         audio_bytes=audio_bytes,
         audio_mime=audio_mime,
         text_content=text_content if not audio_bytes else None,
         role=role,
-        company_context=company_state
+        company_context=company_state,
+        active_field_context=active_field_ctx
     )
 
     # 1. Rispondi all'utente su Telegram NELLA SUA LINGUA MADRE
     reply_text = ai_result.get("reply_to_user", "✅ Messaggio registrato.")
-    await send_telegram_message(bot_token, chat_id, reply_text)
+    kb = build_fields_keyboard(company_state) if role == ROLE_CAMPO else None
+    
+    full_reply = reply_text
+    if role == ROLE_CAMPO and ai_result.get("intent") == "raccolto":
+        full_reply += "\n\n👇 <i>Tocca un campo qui sotto per il prossimo carico sul camion:</i>"
+
+    await send_telegram_message(bot_token, chat_id, full_reply, reply_markup=kb)
 
     # 2. Esegui l'azione sul database dell'azienda
     tb_config = company_state.get("telegramBots", {})
@@ -429,11 +524,20 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         if ai_result.get("intent") == "raccolto" and ai_result.get("raccolto"):
             r_info = ai_result["raccolto"]
             lot_code = f"LOT-{datetime.now().strftime('%y%m%d%H%M')}"
+            
+            c_nome = r_info.get("campo_nome")
+            if (not c_nome or c_nome == "Campo 1") and active_field_ctx:
+                c_nome = active_field_ctx.get("campo", c_nome)
+            
+            colt_nome = r_info.get("coltura_nome")
+            if (not colt_nome or colt_nome == "Fragole") and active_field_ctx:
+                colt_nome = active_field_ctx.get("coltura", colt_nome)
+
             nuovo_lotto = {
                 "id": lot_code,
                 "timestamp": now_iso,
-                "campo": r_info.get("campo_nome", "Campo 1"),
-                "coltura": r_info.get("coltura_nome", "Fragole"),
+                "campo": c_nome or "Campo 1",
+                "coltura": colt_nome or "Coltura",
                 "unita": r_info.get("unita_raccolte", 0),
                 "contenitore": r_info.get("tipo_contenitore", "cassetta"),
                 "kgStimati": r_info.get("kg_stimati", 0),

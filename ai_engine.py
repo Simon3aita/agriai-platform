@@ -21,7 +21,7 @@ def get_genai_client():
         print(f"[AI_ENGINE] Errore inizializzazione client Gemini: {e}")
         return None
 
-def build_system_prompt(role: str, company_context: Dict[str, Any]) -> str:
+def build_system_prompt(role: str, company_context: Dict[str, Any], active_field_context: Optional[Dict[str, Any]] = None) -> str:
     crops_map = {h.get("id"): h.get("name", h.get("id")) for h in company_context.get("harvests", [])}
     campi_info = []
     for f in company_context.get("farmFields", []):
@@ -40,6 +40,18 @@ def build_system_prompt(role: str, company_context: Dict[str, Any]) -> str:
     colture_str = "\n".join(colture_info) if colture_info else "Nessuna coltura censita"
     company_name = company_context.get("companyProfile", {}).get("ragioneSociale", "Azienda Agricola")
 
+    sel_hint = ""
+    if active_field_context and active_field_context.get("campo"):
+        f_pre = active_field_context.get("campo")
+        c_pre = active_field_context.get("coltura", "")
+        sel_hint = f"""
+CONTESTO OPERATIVO ATTIVO (PULSANTE PREMUTO SUL BOT DALL'OPERATORE):
+L'operatore ha appena cliccato sul bot il campo '{f_pre}' con coltura '{c_pre}'.
+REGOLA DI PRIORITÀ: A meno che l'operatore non dica chiaramente un nome di campo differente nel suo messaggio vocale/testuale, assegna automaticamente questo raccolto a:
+- campo_nome: "{f_pre}"
+- coltura_nome: "{c_pre}"
+"""
+
     base = f"""Sei l'assistente vocale intelligente e interprete multilingua della piattaforma AgriAi per l'azienda '{company_name}'.
 DATI AZIENDALI NOTI:
 Campi dell'azienda:
@@ -47,11 +59,11 @@ Campi dell'azienda:
 
 Colture attive e specifiche di raccolta:
 {colture_str}
-
+{sel_hint}
 REGOLE LINGUISTICHE FONDAMENTALI:
 1. Gli utenti possono inviare note vocali o messaggi in QUALSIASI LINGUA (Italiano, Punjabi, Hindi, Arabo, Rumeno, Albanese, Francese, Spagnolo, Inglese, dialetti locali o italiano stentato/colloquiale).
 2. Devi COMPRENDERE SEMPRE il significato indipendentemente dalla lingua o dagli errori grammaticali.
-3. Nel campo 'reply_to_user' DEVI RISPONDERE NELLA STESSA LINGUA USATA DALL'UTENTE, con tono caloroso, chiaro e rassicurante.
+3. Nel campo 'reply_to_user' DEVI RISPONDERE NELLA STESSA LINGUA USATA DALL'UTENTE, con tono caloroso, chiaro e rassicurante, confermando le quantità e il carico effettuato.
 4. Nei campi 'italian_summary' e nei dati strutturati JSON DEVI SCRIVERE SEMPRE IN PERFETTO ITALIANO TECNICO per la dashboard e il database aziendale.
 """
 
@@ -145,7 +157,8 @@ async def process_user_input(
     audio_mime: str = "audio/ogg",
     text_content: Optional[str] = None,
     role: str = ROLE_CAMPO,
-    company_context: Optional[Dict[str, Any]] = None
+    company_context: Optional[Dict[str, Any]] = None,
+    active_field_context: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
     Invia audio o testo a Gemini 3 Flash ed estrae il risultato semantico strutturato.
@@ -162,18 +175,18 @@ async def process_user_input(
             "reply_to_user": f"✅ Ricevuto! Ho registrato la tua comunicazione (Modalità simulazione attiva: configura GEMINI_API_KEY su Render per l'ascolto multilingua AI reale).",
             "italian_summary": f"Comunicazione operatore ({role}): {testo}",
             "raccolto": {
-              "campo_nome": "Campo 1",
-              "coltura_id": "fragole",
-              "coltura_nome": "Fragole",
+              "campo_nome": active_field_context.get("campo") if active_field_context else "Campo 1",
+              "coltura_id": "coltura",
+              "coltura_nome": active_field_context.get("coltura") if active_field_context else "Coltura",
               "unita_raccolte": 25,
-              "tipo_contenitore": "platoncino",
-              "kg_stimati": 37.5
+              "tipo_contenitore": "casse",
+              "kg_stimati": 50.0
             }
         }
 
     from google.genai import types
 
-    sys_instruction = build_system_prompt(role, company_context)
+    sys_instruction = build_system_prompt(role, company_context, active_field_context=active_field_context)
     
     contents = []
     if audio_bytes:
