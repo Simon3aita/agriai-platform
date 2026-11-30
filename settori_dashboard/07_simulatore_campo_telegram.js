@@ -278,6 +278,23 @@ function renderHarvestFieldsOverview() {
         const estYieldKg = Math.max(1, plantStats.estKg || 1000);
         const estYieldQli = (estYieldKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
+        // Calcolo Pesi Effettivi Registrati (Oggi, Ultimi 7 giorni, Totale)
+        const unitW = Number(crp.harvestContainerWeight || crp.unitWeight || 2);
+        const calcLotKg = (l) => {
+          if (l.kgStimati && Number(l.kgStimati) > 0) return Number(l.kgStimati);
+          if (l.totalKg && Number(l.totalKg) > 0) return Number(l.totalKg);
+          return (Number(l.unita || l.count || 0) * unitW);
+        };
+        const todayKg = todayLots.reduce((sum, l) => sum + calcLotKg(l), 0);
+        const weekKg = weekLots.reduce((sum, l) => sum + calcLotKg(l), 0);
+        const totalLotsKg = fieldLots.reduce((sum, l) => sum + calcLotKg(l), 0);
+
+        const formatKgDisplay = (kg) => {
+          if (!kg || kg === 0) return '0 kg';
+          if (kg >= 100) return (kg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' Q.li';
+          return kg.toLocaleString('it-IT') + ' kg';
+        };
+
         // Caposquadra assegnato
         const capis = getCapisquadraForField(ff);
         const capoDisplay = capis.length > 0 ? capis.map(c => c.nome).join(', ') : 'Da assegnare';
@@ -356,47 +373,51 @@ function renderHarvestFieldsOverview() {
                 </div>
               </div>
 
-              <!-- 4. Griglia Metriche Raccolta (4 Riquadri: Oggi, Settimana, Complessivamente, Peso Presunto) -->
-              <div style="display:grid; grid-template-columns: 1fr 1fr; gap:9px;">
-                <!-- Raccolti Oggi -->
-                <div style="background:#06140D; border:1px solid rgba(52,211,153,0.25); border-radius:10px; padding:10px 12px;">
-                  <div style="font-size:10px; font-weight:800; color:#34D399; text-transform:uppercase; letter-spacing:0.4px;">
-                    Raccolti Oggi
-                  </div>
-                  <div style="font-size:16px; font-weight:900; color:white; margin-top:2px;">
-                    ${todayUnits.toLocaleString('it-IT')} <span style="font-size:11px; font-weight:600; color:#94A3B8;">${containerName}</span>
-                  </div>
-                </div>
-
-                <!-- Raccolti Ultima Settimana -->
-                <div style="background:#06140D; border:1px solid rgba(56,189,248,0.25); border-radius:10px; padding:10px 12px;">
-                  <div style="font-size:10px; font-weight:800; color:#38BDF8; text-transform:uppercase; letter-spacing:0.4px;">
-                    Ultima Settimana
-                  </div>
-                  <div style="font-size:16px; font-weight:900; color:white; margin-top:2px;">
-                    ${weekUnits.toLocaleString('it-IT')} <span style="font-size:11px; font-weight:600; color:#94A3B8;">${containerName}</span>
-                  </div>
-                </div>
-
-                <!-- Raccolti Complessivamente -->
-                <div style="background:#06140D; border:1px solid rgba(45,212,191,0.25); border-radius:10px; padding:10px 12px;">
-                  <div style="font-size:10px; font-weight:800; color:#2DD4BF; text-transform:uppercase; letter-spacing:0.4px;">
-                    Complessivamente
-                  </div>
-                  <div style="font-size:16px; font-weight:900; color:white; margin-top:2px;">
-                    ${totalUnits.toLocaleString('it-IT')} <span style="font-size:11px; font-weight:600; color:#94A3B8;">${containerName}</span>
-                  </div>
-                </div>
-
-                <!-- Peso Presunto del Raccolto -->
-                <div style="background:#06140D; border:1px solid rgba(251,191,36,0.25); border-radius:10px; padding:10px 12px;">
-                  <div style="font-size:10px; font-weight:800; color:#FBBF24; text-transform:uppercase; letter-spacing:0.4px;">
-                    Peso Presunto
-                  </div>
-                  <div style="font-size:16px; font-weight:900; color:#FCD34D; margin-top:2px;">
-                    ${estYieldQli} <span style="font-size:11px; font-weight:700; color:#FBBF24;">Q.li</span>
-                  </div>
-                </div>
+              <!-- 4. Tabella Metriche Raccolta (2 Righe x 3 Colonne: Oggi, Ultimi 7 giorni, Totale) -->
+              <div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:12px; overflow:hidden; margin-bottom:14px;">
+                <table style="width:100%; border-collapse:collapse; text-align:center;">
+                  <thead>
+                    <tr style="background:rgba(255,255,255,0.04); border-bottom:1px solid rgba(255,255,255,0.08);">
+                      <th style="padding:8px 10px; text-align:left; font-size:10px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.4px;"></th>
+                      <th style="padding:8px 8px; font-size:10px; font-weight:800; color:#34D399; text-transform:uppercase; letter-spacing:0.4px;">Oggi</th>
+                      <th style="padding:8px 8px; font-size:10px; font-weight:800; color:#38BDF8; text-transform:uppercase; letter-spacing:0.4px;">Ultimi 7 gg</th>
+                      <th style="padding:8px 8px; font-size:10px; font-weight:800; color:#FBBF24; text-transform:uppercase; letter-spacing:0.4px;">Totale</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <!-- Riga 1: Raccolto -->
+                    <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+                      <td style="padding:8px 10px; text-align:left; white-space:nowrap;">
+                        <span style="font-size:11.5px; font-weight:800; color:#F1F5F9;">Raccolto</span>
+                        <span style="font-size:9.5px; color:#94A3B8; font-weight:600; display:block;">(${containerName})</span>
+                      </td>
+                      <td style="padding:8px 8px; font-size:14px; font-weight:900; color:white;">
+                        ${todayUnits.toLocaleString('it-IT')}
+                      </td>
+                      <td style="padding:8px 8px; font-size:14px; font-weight:900; color:white;">
+                        ${weekUnits.toLocaleString('it-IT')}
+                      </td>
+                      <td style="padding:8px 8px; font-size:14px; font-weight:900; color:white;">
+                        ${totalUnits.toLocaleString('it-IT')}
+                      </td>
+                    </tr>
+                    <!-- Riga 2: Peso -->
+                    <tr>
+                      <td style="padding:8px 10px; text-align:left; white-space:nowrap;">
+                        <span style="font-size:11.5px; font-weight:800; color:#F1F5F9;">Peso</span>
+                      </td>
+                      <td style="padding:8px 8px; font-size:12px; font-weight:800; color:#A7F3D0;">
+                        ${formatKgDisplay(todayKg)}
+                      </td>
+                      <td style="padding:8px 8px; font-size:12px; font-weight:800; color:#BAE6FD;">
+                        ${formatKgDisplay(weekKg)}
+                      </td>
+                      <td style="padding:8px 8px; font-size:12.5px; font-weight:900; color:#FCD34D;">
+                        ${totalLotsKg > 0 ? (totalLotsKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' Q.li' : estYieldQli + ' Q.li'}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
 
