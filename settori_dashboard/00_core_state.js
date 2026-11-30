@@ -963,14 +963,17 @@ function openSector(sectorId, btn) {
       openSetupHub();
     }
   } else if (sectorId === 'simulatore-campo') {
+    if (typeof resetHarvestFieldsOverview === 'function') {
+      resetHarvestFieldsOverview();
+    } else if (typeof renderFieldSimulatorSection === 'function') {
+      renderFieldSimulatorSection(true);
+    }
     if (typeof fetchLiveTelegramUpdates === 'function') {
       fetchLiveTelegramUpdates().then(() => {
         if (typeof renderFieldSimulatorSection === 'function') {
           renderFieldSimulatorSection();
         }
       });
-    } else if (typeof renderFieldSimulatorSection === 'function') {
-      renderFieldSimulatorSection();
     }
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });

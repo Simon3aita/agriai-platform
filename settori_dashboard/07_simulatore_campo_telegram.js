@@ -14,10 +14,11 @@
 let harvestMonitorState = {
   selectedFieldId: '',
   selectedCropId: '',
-  logFilter: 'all', // 'all' (mostra tutti i carichi di default) | 'current_field'
+  logFilter: 'current_field',
+  activeView: 'overview', // 'overview' (schede per ogni campo) | 'detail' (dettaglio campo selezionato)
   isSyncing: false,
   lastSyncTime: null,
-  activeDateFilter: 'today', // 'today' | 'all'
+  activeDateFilter: 'today',
   pollingInterval: null
 };
 
@@ -142,7 +143,272 @@ function getCapisquadraForField(field) {
 // ========================================================
 // RENDERING PRINCIPALE MONITOR RACCOLTA REALE
 // ========================================================
-function renderFieldSimulatorSection() {
+function renderFieldSimulatorSection(forceOverview = false) {
+  if (forceOverview === true) {
+    harvestMonitorState.activeView = 'overview';
+  }
+
+  const container = document.getElementById('fieldSimulatorContainer');
+  if (!container) return;
+
+  if (harvestMonitorState.activeView === 'overview') {
+    renderHarvestFieldsOverview();
+  } else {
+    renderHarvestFieldDetail();
+  }
+}
+
+// --------------------------------------------------------
+// VISTA 1: PANORAMICA SCHEDE CAMPI AZIENDALI
+// --------------------------------------------------------
+function renderHarvestFieldsOverview() {
+  const container = document.getElementById('fieldSimulatorContainer');
+  if (!container) return;
+
+  const todayStr = getRealTodayStr();
+  const allLots = getRealHarvestLots();
+  const nowTs = Date.now();
+  const sevenDaysAgo = nowTs - (7 * 24 * 60 * 60 * 1000);
+
+  const fieldMatches = (lCampo, f) => {
+    if (!lCampo || !f) return false;
+    const c1 = String(lCampo).toLowerCase().replace(/\s+/g, '').replace('@', '');
+    const c2 = String(f.name || '').toLowerCase().replace(/\s+/g, '');
+    const c3 = String(f.id || '').toLowerCase().replace(/\s+/g, '');
+    return c1 === c2 || c1 === c3;
+  };
+
+  const totalUnitsAll = allLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+  const totalKgAll = allLots.reduce((sum, l) => sum + (Number(l.kgStimati || l.totalKg) || 0), 0);
+  const totalQliAll = (totalKgAll / 100).toFixed(2).replace('.', ',');
+
+  let html = `
+    <!-- Header Panoramica Campi -->
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
+      <div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:22px;">🌾</span>
+          <span style="font-size:17px; font-weight:850; color:white;">Panoramica Campi Aziendali & Monitoraggio Raccolta</span>
+          <span style="font-size:11px; background:rgba(52,211,153,0.18); color:#34D399; padding:3px 10px; border-radius:12px; font-weight:800;">
+            ${farmFields.length} Campi Attivi
+          </span>
+        </div>
+        <div style="font-size:12px; color:var(--muted); margin-top:3px;">
+          Clicca su una scheda per entrare nello storico chat Telegram del caposquadra e nel registro carichi dedicato del campo.
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="font-size:11.5px; color:#94A3B8; font-weight:600;">Totale raccolto registrato:</span>
+        <span style="font-size:13px; font-weight:850; color:#34D399; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.3); padding:4px 12px; border-radius:8px;">
+          ${totalUnitsAll.toLocaleString('it-IT')} colli (~${totalQliAll} Q.li)
+        </span>
+      </div>
+    </div>
+
+    <!-- Griglia Schede Campi -->
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px; align-items:stretch;">
+      ${farmFields.map(ff => {
+        // Lotti del campo
+        const fieldLots = allLots.filter(l => (fieldMatches(l.campo, ff) || l.fieldId === ff.id));
+        
+        // Raccolti Oggi
+        const todayLots = fieldLots.filter(l => {
+          if (!l.timestamp) return false;
+          const d = new Date(l.timestamp);
+          if (isNaN(d.getTime())) return false;
+          const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+          return ds === todayStr;
+        });
+        const todayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+
+        // Raccolti Ultima Settimana
+        const weekLots = fieldLots.filter(l => {
+          if (!l.timestamp) return true;
+          const t = new Date(l.timestamp).getTime();
+          return !isNaN(t) && t >= sevenDaysAgo;
+        });
+        const weekUnits = weekLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+
+        // Raccolti Complessivamente
+        const totalUnits = fieldLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+
+        // Coltura e Contenitore
+        const colturaInfo = window.getColturaInfoPerCampo ? window.getColturaInfoPerCampo(ff.name) : null;
+        const cyc = (ff.harvestCycles && ff.harvestCycles.length > 0) ? ff.harvestCycles[0] : null;
+        const crp = colturaInfo || (cyc ? (harvests.find(h => h.id === cyc.cropId) || { icon: '🌾', name: cyc.cropId }) : null) || { icon: '🌱', name: 'Ortaggi' };
+        const containerName = crp.harvestContainer || 'casse';
+
+        // Calcolo Peso Presunto del Raccolto
+        let plantStats = { estKg: 1000 };
+        if (typeof computePlantingStats === 'function' && crp) {
+          plantStats = computePlantingStats(crp, ff.sqm);
+        }
+        const estYieldKg = Math.max(1, plantStats.estKg || 1000);
+        const estYieldQli = (estYieldKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+        // Caposquadra assegnato
+        const capis = getCapisquadraForField(ff);
+        const capoDisplay = capis.length > 0 ? capis.map(c => c.nome).join(', ') : 'Da assegnare';
+        const capoTelegram = capis.length > 0 && capis[0].username ? `@${capis[0].username.replace('@','')}` : '';
+        const isBotConnected = capis.some(c => !!c.chatId);
+
+        return `
+          <div 
+            onclick="apriDettaglioCampo('${ff.id}')"
+            style="
+              background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%);
+              border: 1.5px solid rgba(52, 211, 153, 0.25);
+              border-radius: 16px;
+              padding: 20px;
+              display: flex;
+              flex-direction: column;
+              justify-content: space-between;
+              gap: 16px;
+              cursor: pointer;
+              transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+              box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+              position: relative;
+            "
+            onmouseenter="this.style.borderColor='#34D399'; this.style.transform='translateY(-3px)'; this.style.boxShadow='0 12px 30px rgba(52,211,153,0.2)';"
+            onmouseleave="this.style.borderColor='rgba(52, 211, 153, 0.25)'; this.style.transform='translateY(0)'; this.style.boxShadow='0 8px 24px rgba(0,0,0,0.35)';"
+          >
+            <div>
+              <!-- 1. Header Scheda: Nome Campo + Tipologia -->
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:42px; height:42px; border-radius:12px; background:rgba(52,211,153,0.12); border:1.5px solid rgba(52,211,153,0.3); display:flex; align-items:center; justify-content:center; font-size:20px;">
+                    🌱
+                  </div>
+                  <div>
+                    <h3 style="font-size:17.5px; font-weight:850; color:white; margin:0;">
+                      ${ff.name}
+                    </h3>
+                    <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
+                      ${ff.type || 'Serra'} • ${ff.sqm ? ff.sqm.toLocaleString('it-IT') + ' mq' : 'Appezzamento'}
+                    </div>
+                  </div>
+                </div>
+
+                <span style="font-size:11px; font-weight:800; padding:3px 9px; border-radius:8px; ${fieldLots.length > 0 ? 'background:rgba(52,211,153,0.18); color:#34D399; border:1px solid rgba(52,211,153,0.3);' : 'background:rgba(255,255,255,0.06); color:#94A3B8;'}">
+                  ${fieldLots.length > 0 ? `${fieldLots.length} carichi` : '0 carichi'}
+                </span>
+              </div>
+
+              <!-- 2. A cosa è destinato (Coltura) -->
+              <div style="background:rgba(0,0,0,0.32); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 12px; margin-bottom:10px;">
+                <div style="font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#94A3B8; margin-bottom:4px;">
+                  Destinato a:
+                </div>
+                <div style="font-size:13.5px; font-weight:800; color:#34D399; display:flex; align-items:center; gap:6px;">
+                  <span style="font-size:16px;">${crp.icon || '🌱'}</span>
+                  <span>${crp.nome || crp.name}</span>
+                </div>
+              </div>
+
+              <!-- 3. Caposquadra Responsabile -->
+              <div style="background:rgba(0,0,0,0.32); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 12px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                  <div style="font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#94A3B8; margin-bottom:3px;">
+                    Caposquadra:
+                  </div>
+                  <div style="font-size:13px; font-weight:800; color:white; display:flex; align-items:center; gap:5px;">
+                    <span>👤</span>
+                    <span>${capoDisplay}</span>
+                    ${capoTelegram ? `<span style="font-size:11px; color:#38BDF8; font-weight:600;">${capoTelegram}</span>` : ''}
+                  </div>
+                </div>
+                <div>
+                  <span style="font-size:10px; font-weight:800; padding:3px 8px; border-radius:6px; ${isBotConnected ? 'background:rgba(52,211,153,0.15); color:#34D399; border:1px solid rgba(52,211,153,0.3);' : 'background:rgba(234,179,8,0.15); color:#FDE047; border:1px solid rgba(234,179,8,0.3);'}">
+                    ${isBotConnected ? '🟢 Canale Attivo' : '🟡 In attesa'}
+                  </span>
+                </div>
+              </div>
+
+              <!-- 4. Griglia Metriche Raccolta (4 Riquadri: Oggi, Settimana, Complessivamente, Peso Presunto) -->
+              <div style="display:grid; grid-template-columns: 1fr 1fr; gap:9px;">
+                <!-- Raccolti Oggi -->
+                <div style="background:#06140D; border:1px solid rgba(52,211,153,0.25); border-radius:10px; padding:10px 12px;">
+                  <div style="font-size:10px; font-weight:800; color:#34D399; text-transform:uppercase; letter-spacing:0.4px;">
+                    Raccolti Oggi
+                  </div>
+                  <div style="font-size:16px; font-weight:900; color:white; margin-top:2px;">
+                    ${todayUnits.toLocaleString('it-IT')} <span style="font-size:11px; font-weight:600; color:#94A3B8;">${containerName}</span>
+                  </div>
+                </div>
+
+                <!-- Raccolti Ultima Settimana -->
+                <div style="background:#06140D; border:1px solid rgba(56,189,248,0.25); border-radius:10px; padding:10px 12px;">
+                  <div style="font-size:10px; font-weight:800; color:#38BDF8; text-transform:uppercase; letter-spacing:0.4px;">
+                    Ultima Settimana
+                  </div>
+                  <div style="font-size:16px; font-weight:900; color:white; margin-top:2px;">
+                    ${weekUnits.toLocaleString('it-IT')} <span style="font-size:11px; font-weight:600; color:#94A3B8;">${containerName}</span>
+                  </div>
+                </div>
+
+                <!-- Raccolti Complessivamente -->
+                <div style="background:#06140D; border:1px solid rgba(45,212,191,0.25); border-radius:10px; padding:10px 12px;">
+                  <div style="font-size:10px; font-weight:800; color:#2DD4BF; text-transform:uppercase; letter-spacing:0.4px;">
+                    Complessivamente
+                  </div>
+                  <div style="font-size:16px; font-weight:900; color:white; margin-top:2px;">
+                    ${totalUnits.toLocaleString('it-IT')} <span style="font-size:11px; font-weight:600; color:#94A3B8;">${containerName}</span>
+                  </div>
+                </div>
+
+                <!-- Peso Presunto del Raccolto -->
+                <div style="background:#06140D; border:1px solid rgba(251,191,36,0.25); border-radius:10px; padding:10px 12px;">
+                  <div style="font-size:10px; font-weight:800; color:#FBBF24; text-transform:uppercase; letter-spacing:0.4px;">
+                    Peso Presunto
+                  </div>
+                  <div style="font-size:16px; font-weight:900; color:#FCD34D; margin-top:2px;">
+                    ${estYieldQli} <span style="font-size:11px; font-weight:700; color:#FBBF24;">Q.li</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. Pulsante di Azione -->
+            <button type="button" 
+              onclick="event.stopPropagation(); apriDettaglioCampo('${ff.id}')"
+              style="
+                width: 100%;
+                background: linear-gradient(135deg, rgba(16,185,129,0.22) 0%, rgba(5,150,105,0.38) 100%);
+                border: 1.5px solid #10B981;
+                color: #ECFDF5;
+                font-weight: 800;
+                font-size: 13px;
+                padding: 10px 16px;
+                border-radius: 10px;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                transition: all 0.2s ease;
+                margin-top: 4px;
+              "
+              onmouseenter="this.style.background='#10B981'; this.style.color='#042F2E';"
+              onmouseleave="this.style.background='linear-gradient(135deg, rgba(16,185,129,0.22) 0%, rgba(5,150,105,0.38) 100%)'; this.style.color='#ECFDF5';"
+            >
+              <span>Entra nella Scheda Campo</span>
+              <span>➔</span>
+            </button>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+
+  container.innerHTML = html;
+  ensureRealtimeTelegramPolling();
+}
+
+// --------------------------------------------------------
+// VISTA 2: DETTAGLIO RACCOLTA CAMPO SELEZIONATO
+// --------------------------------------------------------
+function renderHarvestFieldDetail() {
   const container = document.getElementById('fieldSimulatorContainer');
   if (!container) return;
 
@@ -150,19 +416,10 @@ function renderFieldSimulatorSection() {
   const botCfg = getBotCampoConfig();
   const allLots = getRealHarvestLots();
   const allFeed = getRealTelegramFeed();
-  const capisquadraList = getCapisquadraList();
 
-  // Assicura campo selezionato valido: se presente un carico recente, seleziona direttamente quel campo
+  // Assicura campo selezionato valido
   if (!harvestMonitorState.selectedFieldId || !farmFields.some(f => f.id === harvestMonitorState.selectedFieldId)) {
-    if (allLots && allLots.length > 0 && allLots[0].campo) {
-      const matchF = farmFields.find(f => f.name === allLots[0].campo || f.id === allLots[0].campo);
-      if (matchF) {
-        harvestMonitorState.selectedFieldId = matchF.id;
-      }
-    }
-    if (!harvestMonitorState.selectedFieldId) {
-      harvestMonitorState.selectedFieldId = farmFields.length > 0 ? farmFields[0].id : '';
-    }
+    harvestMonitorState.selectedFieldId = farmFields.length > 0 ? farmFields[0].id : '';
   }
   const currField = farmFields.find(f => f.id === harvestMonitorState.selectedFieldId) || farmFields[0];
   if (!currField) {
@@ -186,8 +443,6 @@ function renderFieldSimulatorSection() {
   }
 
   const currCrop = harvests.find(c => c.id === harvestMonitorState.selectedCropId) || harvests[0];
-  const containerName = currCrop ? (currCrop.harvestContainer || 'Cassa') : 'Cassa';
-  const containerKg = currCrop ? (currCrop.harvestContainerWeight || 5) : 5;
 
   // Helper per matching flessibile del nome campo (es: "Campo 2", "campo 2", "2")
   const fieldMatches = (lCampo, f) => {
@@ -235,8 +490,6 @@ function renderFieldSimulatorSection() {
   }
   const estYieldKg = Math.max(1, plantStats.estKg || 1000);
   const estYieldQli = (estYieldKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const estTotalUnits = plantStats.estHarvestUnits || plantStats.estUnits || Math.ceil(estYieldKg / containerKg);
-  const pctYield = Math.min(100, (targetTotalKg / estYieldKg) * 100);
 
   // Capisquadra assegnati a questo campo specifico
   const capisquadraDelCampo = getCapisquadraForField(currField);
@@ -287,9 +540,28 @@ function renderFieldSimulatorSection() {
     return false;
   });
 
-  // Costruzione HTML moderna con Bottoni Campi Orizzontali in alto e 2 Colonne sotto (Sinistra: Chat, Destra: Carichi)
+  // Costruzione HTML Dettaglio Campo
   let html = `
-    <!-- 1. BOTTONI ORIZZONTALI DEI CAMPI SOTTO IL TITOLO (Spostati dalla colonna destra) -->
+    <!-- Barra Superiore Dettaglio con Pulsante Torna alle Schede Campi -->
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+      <button type="button" onclick="tornaAPanoramicaCampi()" 
+        style="background:rgba(255,255,255,0.08); border:1.5px solid rgba(255,255,255,0.18); color:white; font-size:12.5px; font-weight:800; padding:8px 16px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; transition:all 0.2s ease;"
+        onmouseenter="this.style.background='rgba(52,211,153,0.2)'; this.style.borderColor='#34D399'; this.style.color='#34D399';"
+        onmouseleave="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgba(255,255,255,0.18)'; this.style.color='white';"
+      >
+        <span>◀</span>
+        <span>Torna alle Schede Campi</span>
+      </button>
+
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="font-size:12px; color:#94A3B8;">Campo Attivo:</span>
+        <span style="font-size:13px; font-weight:850; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.3); padding:4px 12px; border-radius:8px;">
+          ${currField.name} (${currCrop.nome || currCrop.name})
+        </span>
+      </div>
+    </div>
+
+    <!-- 1. BOTTONI ORIZZONTALI DEI CAMPI (Per cambiare campo rapidamente) -->
     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:18px;">
       ${farmFields.map(ff => {
         const isAct = (ff.id === currField.id);
@@ -513,69 +785,88 @@ function renderFieldSimulatorSection() {
 
     </div> <!-- Fine Grid 2 Colonne (Sinistra Chat, Destra Carichi) -->
 
-  <!-- MODALE MODIFICA CARICO REGISTRATO DALL'AI -->
-  <div id="modalModificaCarico" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.8); z-index:9999; align-items:center; justify-content:center; backdrop-filter:blur(5px);">
-    <div style="background:#0F2319; border:1.5px solid var(--border); border-radius:14px; width:92%; max-width:440px; padding:22px; box-shadow:0 12px 36px rgba(0,0,0,0.7); display:flex; flex-direction:column; gap:16px;">
-      
-      <!-- Intestazione Modale -->
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:12px;">
-        <h3 style="font-size:16px; font-weight:800; color:white; margin:0; display:flex; align-items:center; gap:8px;">
-          <span>✏️</span>
-          <span>Modifica Carico Registrato</span>
-        </h3>
-        <button type="button" onclick="chiudiModaleModificaCarico()" style="background:transparent; border:none; color:#94A3B8; font-size:18px; cursor:pointer; padding:4px;">✕</button>
+    <!-- MODALE MODIFICA CARICO REGISTRATO DALL'AI -->
+    <div id="modalModificaCarico" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.8); z-index:9999; align-items:center; justify-content:center; backdrop-filter:blur(5px);">
+      <div style="background:#0F2319; border:1.5px solid var(--border); border-radius:14px; width:92%; max-width:440px; padding:22px; box-shadow:0 12px 36px rgba(0,0,0,0.7); display:flex; flex-direction:column; gap:16px;">
+        
+        <!-- Intestazione Modale -->
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:12px;">
+          <h3 style="font-size:16px; font-weight:800; color:white; margin:0; display:flex; align-items:center; gap:8px;">
+            <span>✏️</span>
+            <span>Modifica Carico Registrato</span>
+          </h3>
+          <button type="button" onclick="chiudiModaleModificaCarico()" style="background:transparent; border:none; color:#94A3B8; font-size:18px; cursor:pointer; padding:4px;">✕</button>
+        </div>
+
+        <input type="hidden" id="editLotId" />
+
+        <!-- Unità / Colli -->
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <label style="font-size:12px; font-weight:700; color:#CBD5E1;">Numero Colli / Unità:</label>
+          <input type="number" id="editLotUnita" min="1" oninput="aggiornaKgModificaAutomatica()" style="background:#06140D; border:1px solid rgba(255,255,255,0.15); color:white; padding:9px 12px; border-radius:8px; font-size:14px; font-weight:700; outline:none;" />
+        </div>
+
+        <!-- Tipo Contenitore -->
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <label style="font-size:12px; font-weight:700; color:#CBD5E1;">Tipo Contenitore:</label>
+          <select id="editLotContenitore" onchange="aggiornaKgModificaAutomatica()" style="background:#06140D; border:1px solid rgba(255,255,255,0.15); color:white; padding:9px 12px; border-radius:8px; font-size:13.5px; outline:none;">
+            <option value="casse">casse</option>
+            <option value="platoncini">platoncini</option>
+            <option value="padelline">padelline</option>
+            <option value="bins">bins / cassoni</option>
+            <option value="colli">colli generici</option>
+          </select>
+        </div>
+
+        <!-- Peso Stimato Totale (kg) -->
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <label style="font-size:12px; font-weight:700; color:#CBD5E1;">Peso Stimato Totale (kg):</label>
+          <input type="number" step="0.5" id="editLotKg" style="background:#06140D; border:1px solid rgba(255,255,255,0.15); color:#FCD34D; padding:9px 12px; border-radius:8px; font-size:14px; font-weight:800; outline:none;" />
+        </div>
+
+        <!-- Note Operatore -->
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <label style="font-size:12px; font-weight:700; color:#CBD5E1;">Note Operatore / Correzioni:</label>
+          <input type="text" id="editLotNote" placeholder="Es: conteggio verificato a mano dal titolare" style="background:#06140D; border:1px solid rgba(255,255,255,0.15); color:white; padding:9px 12px; border-radius:8px; font-size:13px; outline:none;" />
+        </div>
+
+        <!-- Azioni Modale -->
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
+          <button type="button" onclick="chiudiModaleModificaCarico()" style="background:rgba(255,255,255,0.08); border:none; color:white; padding:8px 15px; border-radius:8px; font-size:12.5px; font-weight:700; cursor:pointer;">
+            Annulla
+          </button>
+          <button type="button" id="btnSalvaModifica" onclick="confermaSalvaModificaCarico()" style="background:linear-gradient(135deg, #0EA5E9, #0284C7); border:none; color:white; padding:8px 18px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer;">
+            💾 Salva Modifiche
+          </button>
+        </div>
+
       </div>
-
-      <input type="hidden" id="editLotId" />
-
-      <!-- Unità / Colli -->
-      <div style="display:flex; flex-direction:column; gap:6px;">
-        <label style="font-size:12px; font-weight:700; color:#CBD5E1;">Numero Colli / Unità:</label>
-        <input type="number" id="editLotUnita" min="1" oninput="aggiornaKgModificaAutomatica()" style="background:#06140D; border:1px solid rgba(255,255,255,0.15); color:white; padding:9px 12px; border-radius:8px; font-size:14px; font-weight:700; outline:none;" />
-      </div>
-
-      <!-- Tipo Contenitore -->
-      <div style="display:flex; flex-direction:column; gap:6px;">
-        <label style="font-size:12px; font-weight:700; color:#CBD5E1;">Tipo Contenitore:</label>
-        <select id="editLotContenitore" onchange="aggiornaKgModificaAutomatica()" style="background:#06140D; border:1px solid rgba(255,255,255,0.15); color:white; padding:9px 12px; border-radius:8px; font-size:13.5px; outline:none;">
-          <option value="casse">casse</option>
-          <option value="platoncini">platoncini</option>
-          <option value="padelline">padelline</option>
-          <option value="bins">bins / cassoni</option>
-          <option value="colli">colli generici</option>
-        </select>
-      </div>
-
-      <!-- Peso Stimato Totale (kg) -->
-      <div style="display:flex; flex-direction:column; gap:6px;">
-        <label style="font-size:12px; font-weight:700; color:#CBD5E1;">Peso Stimato Totale (kg):</label>
-        <input type="number" step="0.5" id="editLotKg" style="background:#06140D; border:1px solid rgba(255,255,255,0.15); color:#FCD34D; padding:9px 12px; border-radius:8px; font-size:14px; font-weight:800; outline:none;" />
-      </div>
-
-      <!-- Note Operatore -->
-      <div style="display:flex; flex-direction:column; gap:6px;">
-        <label style="font-size:12px; font-weight:700; color:#CBD5E1;">Note Operatore / Correzioni:</label>
-        <input type="text" id="editLotNote" placeholder="Es: conteggio verificato a mano dal titolare" style="background:#06140D; border:1px solid rgba(255,255,255,0.15); color:white; padding:9px 12px; border-radius:8px; font-size:13px; outline:none;" />
-      </div>
-
-      <!-- Azioni Modale -->
-      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
-        <button type="button" onclick="chiudiModaleModificaCarico()" style="background:rgba(255,255,255,0.08); border:none; color:white; padding:8px 15px; border-radius:8px; font-size:12.5px; font-weight:700; cursor:pointer;">
-          Annulla
-        </button>
-        <button type="button" id="btnSalvaModifica" onclick="confermaSalvaModificaCarico()" style="background:linear-gradient(135deg, #0EA5E9, #0284C7); border:none; color:white; padding:8px 18px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer;">
-          💾 Salva Modifiche
-        </button>
-      </div>
-
     </div>
-  </div>
-`;
+  `;
 
   container.innerHTML = html;
-
-  // Avvia polling in tempo reale se non ancora attivo
   ensureRealtimeTelegramPolling();
+}
+
+// Navigazione tra Schede Panoramica e Dettaglio
+function apriDettaglioCampo(fieldId) {
+  harvestMonitorState.selectedFieldId = fieldId;
+  const f = farmFields.find(x => x.id === fieldId);
+  if (f && Array.isArray(f.harvestCycles) && f.harvestCycles.length > 0) {
+    harvestMonitorState.selectedCropId = f.harvestCycles[0].cropId;
+  }
+  harvestMonitorState.activeView = 'detail';
+  renderFieldSimulatorSection();
+}
+
+function tornaAPanoramicaCampi() {
+  harvestMonitorState.activeView = 'overview';
+  renderFieldSimulatorSection();
+}
+
+function resetHarvestFieldsOverview() {
+  harvestMonitorState.activeView = 'overview';
+  renderFieldSimulatorSection();
 }
 
 // Rendering bolla feed Telegram
@@ -1189,6 +1480,11 @@ async function eliminaSingoloCarico(lotId) {
 
 // Inizializza al caricamento
 window.renderFieldSimulatorSection = renderFieldSimulatorSection;
+window.renderHarvestFieldsOverview = renderHarvestFieldsOverview;
+window.renderHarvestFieldDetail = renderHarvestFieldDetail;
+window.apriDettaglioCampo = apriDettaglioCampo;
+window.tornaAPanoramicaCampi = tornaAPanoramicaCampi;
+window.resetHarvestFieldsOverview = resetHarvestFieldsOverview;
 window.onHarvestFieldTabClick = onHarvestFieldTabClick;
 window.setHarvestLogFilter = setHarvestLogFilter;
 window.manualSyncRealtimeTelegram = manualSyncRealtimeTelegram;
