@@ -337,7 +337,7 @@ async def answer_telegram_callback_query(token: str, callback_query_id: str, tex
     except Exception as e:
         print(f"[TELEGRAM] Errore answerCallbackQuery: {e}")
 
-def build_fields_keyboard(company_state: dict) -> Optional[dict]:
+def build_fields_keyboard(company_state: dict) -> dict:
     crops_map = {h.get("id"): h for h in company_state.get("harvests", [])}
     fields = company_state.get("farmFields") or company_state.get("campi") or []
     keyboard = []
@@ -358,15 +358,11 @@ def build_fields_keyboard(company_state: dict) -> Optional[dict]:
             crop_name = c_info.get("name", "")
             crop_icon = c_info.get("icon", "🌱")
         
-        btn_text = f"{crop_icon} {f_name}"
+        btn_text = f"{crop_icon} {tag}"
         if crop_name:
             btn_text += f" ({crop_name})"
             
-        # switch_inline_query_current_chat precompila direttamente la barra di scrittura dell'utente con @campoX !
-        row.append({
-            "text": btn_text,
-            "switch_inline_query_current_chat": f"{tag} "
-        })
+        row.append({"text": btn_text})
         if len(row) == 2:
             keyboard.append(row)
             row = []
@@ -374,7 +370,26 @@ def build_fields_keyboard(company_state: dict) -> Optional[dict]:
     if row:
         keyboard.append(row)
         
-    return {"inline_keyboard": keyboard} if keyboard else None
+    # Tastiera Fissa Permanente (ReplyKeyboardMarkup): rimane sempre aperta in basso!
+    return {
+        "keyboard": keyboard if keyboard else [[{"text": "🌱 @campo1"}, {"text": "🍅 @campo2"}]],
+        "resize_keyboard": True,
+        "is_persistent": True,
+        "input_field_placeholder": "Tocca un @campo o invia un vocale 🎙️..."
+    }
+
+async def setup_telegram_bot_commands(token: str):
+    """Configura il menu di navigazione predefinito del bot su Telegram"""
+    url = f"https://api.telegram.org/bot{token}/setMyCommands"
+    commands = [
+        {"command": "start", "description": "Mostra la tastiera fissa dei campi"},
+        {"command": "campi", "description": "Aggiorna i campi di raccolta in corso"}
+    ]
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            await client.post(url, json={"commands": commands})
+    except Exception as e:
+        print(f"[TELEGRAM] Errore setMyCommands: {e}")
 
 async def download_telegram_voice_file(token: str, file_id: str) -> Optional[bytes]:
     try:
