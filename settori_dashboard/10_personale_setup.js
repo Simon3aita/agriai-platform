@@ -263,7 +263,7 @@ function getColturaInfoPerCampo(campoNome) {
   if (norm.includes('campo 1') || norm.includes('fragol')) {
     return { nome: 'Fragole', icon: '🍓' };
   } else if (norm.includes('campo 2') || norm.includes('datterin') || norm.includes('ciliegin')) {
-    return { nome: 'Pomodoro Datterino / Ciliegino', icon: '🍅' };
+    return { nome: 'Pomodoro Datterino / Ciliegino', nomeBreve: 'Pomodoro Datterino', icon: '🍅' };
   } else if (norm.includes('campo 3') || norm.includes('tavola')) {
     return { nome: 'Pomodoro Normale / da Tavola', icon: '🍅' };
   } else if (norm.includes('campo 4') || norm.includes('fagiolin')) {
@@ -395,7 +395,7 @@ function renderTreCardReparti(container, list) {
 
                 ${repKey === 'campo' ? `
                   <!-- INTESTAZIONE 3 COLONNE: NOME - CAMPO - RACCOLTO -->
-                  <div style="display:grid; grid-template-columns: 1.05fr 0.9fr 1.35fr; gap:6px; padding:0 8px 6px 8px; font-size:10px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; border-bottom:1px solid rgba(255,255,255,0.08); margin-bottom:6px;">
+                  <div style="display:grid; grid-template-columns: 1fr 0.75fr 1.55fr; gap:6px; padding:0 8px 6px 8px; font-size:10px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; border-bottom:1px solid rgba(255,255,255,0.08); margin-bottom:6px;">
                     <div>Nome</div>
                     <div style="text-align:center;">Campo</div>
                     <div style="text-align:left;">Raccolto</div>
@@ -405,8 +405,9 @@ function renderTreCardReparti(container, list) {
                     ${addettiRep.length > 0 ? addettiRep.map(p => {
                       const campo = p.campoAssegnato || p.assegnazione || 'Campo 1';
                       const coltura = getColturaInfoPerCampo(campo);
+                      const labelRaccolto = coltura.nomeBreve || coltura.nome;
                       return `
-                        <div style="display:grid; grid-template-columns: 1.05fr 0.9fr 1.35fr; gap:6px; align-items:center; padding:7px 8px; background:rgba(255,255,255,0.03); border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
+                        <div style="display:grid; grid-template-columns: 1fr 0.75fr 1.55fr; gap:6px; align-items:center; padding:7px 8px; background:rgba(255,255,255,0.03); border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
                           <!-- Colonna 1: Nome -->
                           <div style="display:flex; align-items:center; gap:6px; min-width:0;">
                             <span style="font-size:13px; flex-shrink:0;">👤</span>
@@ -424,7 +425,7 @@ function renderTreCardReparti(container, list) {
                           <div style="min-width:0;">
                             <span style="font-size:11px; font-weight:750; color:#34D399; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.25); padding:3px 7px; border-radius:6px; display:inline-flex; align-items:center; gap:4px; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${coltura.nome}">
                               <span style="font-size:12px; flex-shrink:0;">${coltura.icon}</span>
-                              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${coltura.nome}</span>
+                              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${labelRaccolto}</span>
                             </span>
                           </div>
                         </div>
