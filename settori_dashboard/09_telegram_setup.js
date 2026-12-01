@@ -21,32 +21,32 @@ if (!window.telegramBots) {
 
 const BOT_ROLE_META = {
   botCampo: {
-    label: '1. Bot Campo & Raccolta',
-    shortLabel: 'Bot Campo & Raccolta',
+    label: '1. Canale Campo & Raccolta',
+    shortLabel: 'Canale Campo & Raccolta',
     icon: '🌾',
     reparto: 'campo',
     defaultInvite: (azienda, botHandle) =>
       `Ciao! Ti invito ad attivare il canale Telegram "${botHandle}" di ${azienda} per inviare i carichi e le note vocali dalla raccolta nei campi. Apri il link qui sotto e premi AVVIA:`
   },
   botMagazzino: {
-    label: '2. Bot Magazzino & Celle Frigo',
-    shortLabel: 'Bot Magazzino & Celle Frigo',
+    label: '2. Canale Magazzino & Celle Frigo',
+    shortLabel: 'Canale Magazzino & Celle Frigo',
     icon: '📦',
     reparto: 'magazzino',
     defaultInvite: (azienda, botHandle) =>
       `Ciao! Ti invito ad attivare il canale Telegram "${botHandle}" di ${azienda} per la gestione di bilancia, pesate e celle frigorifere. Apri il link qui sotto e premi AVVIA:`
   },
   botCommerciale: {
-    label: '3. Bot Reparto Commerciale & Ordini',
-    shortLabel: 'Bot Commerciale & Ordini',
+    label: '3. Canale Reparto Commerciale & Ordini',
+    shortLabel: 'Canale Commerciale & Ordini',
     icon: '💼',
     reparto: 'commerciale',
     defaultInvite: (azienda, botHandle) =>
       `Ciao! Ti invito ad attivare il canale Telegram "${botHandle}" di ${azienda} per ordini B2B e spedizioni. Apri il link qui sotto e premi AVVIA:`
   },
   botTitolare: {
-    label: '4. Bot Titolare & Direzione',
-    shortLabel: 'Bot Titolare & Direzione',
+    label: '4. Canale Titolare & Direzione',
+    shortLabel: 'Canale Titolare & Direzione',
     icon: '👑',
     reparto: 'direzione',
     defaultInvite: (azienda, botHandle) =>
@@ -125,15 +125,15 @@ function updateTelegramBadge() {
     if (tb[k] && tb[k].token && tb[k].token.trim().length > 10) count++;
   });
   if (count === 4) {
-    badge.textContent = '4/4 Bot Attivi';
+    badge.textContent = '4/4 Canali Attivi';
     badge.style.background = 'rgba(16, 185, 129, 0.2)';
     badge.style.color = '#34D399';
   } else if (count > 0) {
-    badge.textContent = `${count}/4 Bot Configurati`;
+    badge.textContent = `${count}/4 Canali Configurati`;
     badge.style.background = 'rgba(245, 158, 11, 0.2)';
     badge.style.color = '#FBBF24';
   } else {
-    badge.textContent = '0/4 Bot Configurati';
+    badge.textContent = '0/4 Canali Configurati';
     badge.style.background = 'rgba(56, 189, 248, 0.18)';
     badge.style.color = '#38BDF8';
   }
@@ -221,15 +221,15 @@ function renderTelegramSetupSection() {
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
         <div>
           <h3 style="color:#38BDF8; display:flex; align-items:center; gap:10px; margin-bottom:6px; font-size:18px;">
-            🤖 Configurazione 4 Bot Telegram per Ruolo
+            🤖 Configurazione 4 Canali Telegram per Ruolo
           </h3>
           <p style="font-size:13px; color:#94A3B8; line-height:1.5; max-width:750px;">
-            Ogni reparto dell'azienda dispone di un bot dedicato per garantire sicurezza, riservatezza dei dati e facilità d'uso. Inserisci i token generati con <strong>@BotFather</strong> su Telegram per attivarli.
+            Ogni reparto dell'azienda dispone di un canale dedicato per garantire sicurezza, riservatezza dei dati e facilità d'uso. Inserisci i token generati con <strong>@BotFather</strong> su Telegram per attivarli.
           </p>
         </div>
         <div style="display:flex; gap:10px;">
           <button class="btn-save-main" onclick="saveTelegramBotsConfig()" style="padding:10px 20px; font-size:14px; background:#10B981;">
-            💾 Salva Configurazione Bot
+            💾 Salva Configurazione Canali
           </button>
         </div>
       </div>
@@ -250,7 +250,7 @@ function renderTelegramSetupSection() {
               </span>
             </h3>
             <p style="font-size:12.5px; color:#94A3B8; margin:0; line-height:1.45;">
-              Collega il tuo account Telegram e apri direttamente la <strong>lista dei tuoi contatti Telegram</strong> per inviare l'invito ad attivare il canale Bot con un solo clic.
+              Collega il tuo account Telegram e apri direttamente la <strong>lista dei tuoi contatti Telegram</strong> per inviare l'invito ad attivare il canale Telegram con un solo clic.
             </p>
           </div>
         </div>
@@ -287,7 +287,7 @@ function renderTelegramSetupSection() {
             <button type="button" onclick="apriBotSuTelegramSelezionato()"
               style="flex:1; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#E2E8F0; font-weight:700; font-size:12px; padding:8px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
               <span>🤖</span>
-              <span>Testa Bot su Telegram</span>
+              <span>Testa Canale su Telegram</span>
             </button>
           </div>
 
@@ -340,7 +340,7 @@ function renderTelegramSetupSection() {
 
           <div style="margin-bottom:10px;">
             <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
-              Seleziona il Canale / Bot da far attivare
+              Seleziona il Canale da far attivare
             </label>
             <select id="tg_invite_role_select" onchange="aggiornaAnteprimaInvitoTelegram()"
               style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:9px 12px; color:#F8FAFC; font-size:13px; font-weight:700;">
@@ -354,10 +354,10 @@ function renderTelegramSetupSection() {
 
           <div style="margin-bottom:10px;">
             <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
-              Link Diretto di Attivazione Bot
+              Link Diretto di Attivazione Canale
             </label>
             <div style="display:flex; gap:6px; align-items:center;">
-              <input type="text" id="tg_invite_link_preview" readonly value="${_escapeAttrTg(defaultLink)}" placeholder="Inserisci prima lo username del bot qui sotto"
+              <input type="text" id="tg_invite_link_preview" readonly value="${_escapeAttrTg(defaultLink)}" placeholder="Inserisci prima lo username del canale qui sotto"
                 style="flex:1; background:#06140D; border:1px solid rgba(52,211,153,0.3); border-radius:8px; padding:8px 10px; color:#34D399; font-size:12px; font-family:monospace; font-weight:700;">
               <button type="button" onclick="copiaLinkInvitoSelezionato()"
                 style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#F8FAFC; font-weight:700; font-size:12px; padding:8px 11px; border-radius:8px; cursor:pointer; white-space:nowrap;">
@@ -396,16 +396,16 @@ function renderTelegramSetupSection() {
       </div>
     </div>
 
-    <!-- Griglia dei 4 Bot -->
+    <!-- Griglia dei 4 Canali -->
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:20px; margin-bottom:25px;">
       
-      <!-- BOT 1: CAMPO & RACCOLTA -->
+      <!-- CANALE 1: CAMPO & RACCOLTA -->
       <div class="card" style="border:1.5px solid rgba(16,185,129,0.3); background:#0E261B; border-radius:14px; padding:22px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:12px;">
           <div style="display:flex; align-items:center; gap:12px;">
             <div style="font-size:26px; width:44px; height:44px; background:rgba(16,185,129,0.15); border-radius:10px; display:flex; align-items:center; justify-content:center;">🌾</div>
             <div>
-              <h4 style="font-size:16px; color:#F8FAFC; margin-bottom:2px;">1. Bot Campo &amp; Raccolta</h4>
+              <h4 style="font-size:16px; color:#F8FAFC; margin-bottom:2px;">1. Canale Campo &amp; Raccolta</h4>
               <span style="font-size:11.5px; color:#94A3B8;">Capisquadra e braccianti nei filari</span>
             </div>
           </div>
@@ -413,7 +413,7 @@ function renderTelegramSetupSection() {
         </div>
 
         <div class="form-group" style="margin-bottom:12px;">
-          <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Nome o Username Bot (es. @Rossi_Campo_Bot)</label>
+          <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Nome o Username Canale (es. @Rossi_Campo_Bot)</label>
           <input type="text" id="tg_name_botCampo" oninput="aggiornaAnteprimaInvitoTelegram()" value="${_escapeAttrTg(tb.botCampo?.name || '')}" placeholder="@NomeAzienda_Campo_Bot" style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
         </div>
 
@@ -433,13 +433,13 @@ function renderTelegramSetupSection() {
         ${_renderBotInviteBar('botCampo')}
       </div>
 
-      <!-- BOT 2: MAGAZZINO, BILANCIA & CELLE FRIGO -->
+      <!-- CANALE 2: MAGAZZINO, BILANCIA & CELLE FRIGO -->
       <div class="card" style="border:1.5px solid rgba(245,158,11,0.3); background:#0E261B; border-radius:14px; padding:22px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:12px;">
           <div style="display:flex; align-items:center; gap:12px;">
             <div style="font-size:26px; width:44px; height:44px; background:rgba(245,158,11,0.15); border-radius:10px; display:flex; align-items:center; justify-content:center;">📦</div>
             <div>
-              <h4 style="font-size:16px; color:#F8FAFC; margin-bottom:2px;">2. Bot Magazzino &amp; Celle Frigo</h4>
+              <h4 style="font-size:16px; color:#F8FAFC; margin-bottom:2px;">2. Canale Magazzino &amp; Celle Frigo</h4>
               <span style="font-size:11.5px; color:#94A3B8;">Magazziniere, bilancia pesatura e carrellisti</span>
             </div>
           </div>
@@ -447,7 +447,7 @@ function renderTelegramSetupSection() {
         </div>
 
         <div class="form-group" style="margin-bottom:12px;">
-          <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Nome o Username Bot (es. @Rossi_Magazzino_Bot)</label>
+          <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Nome o Username Canale (es. @Rossi_Magazzino_Bot)</label>
           <input type="text" id="tg_name_botMagazzino" oninput="aggiornaAnteprimaInvitoTelegram()" value="${_escapeAttrTg(tb.botMagazzino?.name || '')}" placeholder="@NomeAzienda_Magazzino_Bot" style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
         </div>
 
@@ -467,13 +467,13 @@ function renderTelegramSetupSection() {
         ${_renderBotInviteBar('botMagazzino')}
       </div>
 
-      <!-- BOT 3: REPARTO COMMERCIALE & ORDINI -->
+      <!-- CANALE 3: REPARTO COMMERCIALE & ORDINI -->
       <div class="card" style="border:1.5px solid rgba(56,189,248,0.3); background:#0E261B; border-radius:14px; padding:22px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:12px;">
           <div style="display:flex; align-items:center; gap:12px;">
             <div style="font-size:26px; width:44px; height:44px; background:rgba(56,189,248,0.15); border-radius:10px; display:flex; align-items:center; justify-content:center;">💼</div>
             <div>
-              <h4 style="font-size:16px; color:#F8FAFC; margin-bottom:2px;">3. Bot Reparto Commerciale &amp; Ordini</h4>
+              <h4 style="font-size:16px; color:#F8FAFC; margin-bottom:2px;">3. Canale Reparto Commerciale &amp; Ordini</h4>
               <span style="font-size:11.5px; color:#94A3B8;">Ufficio vendite, commerciali e ordini clienti B2B</span>
             </div>
           </div>
@@ -481,7 +481,7 @@ function renderTelegramSetupSection() {
         </div>
 
         <div class="form-group" style="margin-bottom:12px;">
-          <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Nome o Username Bot (es. @Rossi_Commerciale_Bot)</label>
+          <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Nome o Username Canale (es. @Rossi_Commerciale_Bot)</label>
           <input type="text" id="tg_name_botCommerciale" oninput="aggiornaAnteprimaInvitoTelegram()" value="${_escapeAttrTg(tb.botCommerciale?.name || '')}" placeholder="@NomeAzienda_Commerciale_Bot" style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
         </div>
 
@@ -501,13 +501,13 @@ function renderTelegramSetupSection() {
         ${_renderBotInviteBar('botCommerciale')}
       </div>
 
-      <!-- BOT 4: TITOLARE & DIREZIONE -->
+      <!-- CANALE 4: TITOLARE & DIREZIONE -->
       <div class="card" style="border:1.5px solid rgba(167,139,250,0.3); background:#0E261B; border-radius:14px; padding:22px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:12px;">
           <div style="display:flex; align-items:center; gap:12px;">
             <div style="font-size:26px; width:44px; height:44px; background:rgba(167,139,250,0.15); border-radius:10px; display:flex; align-items:center; justify-content:center;">👑</div>
             <div>
-              <h4 style="font-size:16px; color:#F8FAFC; margin-bottom:2px;">4. Bot Titolare &amp; Direzione</h4>
+              <h4 style="font-size:16px; color:#F8FAFC; margin-bottom:2px;">4. Canale Titolare &amp; Direzione</h4>
               <span style="font-size:11.5px; color:#94A3B8;">Supervisione, alert anomalie e report serale ore 20:00</span>
             </div>
           </div>
@@ -515,7 +515,7 @@ function renderTelegramSetupSection() {
         </div>
 
         <div class="form-group" style="margin-bottom:12px;">
-          <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Nome o Username Bot (es. @Rossi_Direzione_Bot)</label>
+          <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Nome o Username Canale (es. @Rossi_Direzione_Bot)</label>
           <input type="text" id="tg_name_botTitolare" oninput="aggiornaAnteprimaInvitoTelegram()" value="${_escapeAttrTg(tb.botTitolare?.name || '')}" placeholder="@NomeAzienda_Direzione_Bot" style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
         </div>
 
@@ -540,13 +540,13 @@ function renderTelegramSetupSection() {
     <!-- Mini-Guida per BotFather -->
     <div class="card" style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); padding:20px; border-radius:12px;">
       <h4 style="color:#F8FAFC; font-size:14px; margin-bottom:8px; display:flex; align-items:center; gap:8px;">
-        💡 Come creare i bot su Telegram in 1 minuto:
+        💡 Come creare i canali su Telegram in 1 minuto:
       </h4>
       <ol style="margin-left:20px; font-size:12.5px; color:#94A3B8; line-height:1.6;">
         <li>Apri Telegram e cerca l'utente ufficiale <code>@BotFather</code>.</li>
         <li>Invia il comando <code>/newbot</code> e segui le istruzioni scegliendo il nome (es. <em>Rossi Campo Bot</em>) e lo username che termina con <em>_bot</em>.</li>
         <li>Copia la stringa del <strong>Token HTTP API</strong> generata da BotFather e incollala nella casella corrispondente qui sopra.</li>
-        <li>Clicca sul pulsante <strong>💾 Salva Configurazione Bot</strong> in alto a destra e poi usa <strong>✈️ Invita Contatti Telegram</strong> per invitare subito i tuoi collaboratori!</li>
+        <li>Clicca sul pulsante <strong>💾 Salva Configurazione Canali</strong> in alto a destra e poi usa <strong>✈️ Invita Contatti Telegram</strong> per invitare subito i tuoi collaboratori!</li>
       </ol>
     </div>
   `;
@@ -768,7 +768,7 @@ function saveTelegramBotsConfig() {
   updateTelegramBadge();
   aggiornaAnteprimaInvitoTelegram();
   if (typeof showToast === 'function') {
-    showToast('Configurazione 4 Bot Telegram salvata con successo!');
+    showToast('Configurazione 4 Canali Telegram salvata con successo!');
   }
 }
 
