@@ -1,5 +1,5 @@
 /**
- * AgriAi — Dashboard Titolare
+ * AiGrario — Dashboard Titolare
  * Modulo: 06_spedizioni.js
  * Settore: 🚚 Spedizioni & Logistica (sector-spedizioni)
  * Descrizione: Gestione delle partenze dei mezzi, tracking consegne e stato dei camion.

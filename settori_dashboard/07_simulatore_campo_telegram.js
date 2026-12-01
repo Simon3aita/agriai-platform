@@ -1,5 +1,5 @@
 /**
- * AgriAi — Dashboard Titolare
+ * AiGrario — Dashboard Titolare
  * Modulo: 07_simulatore_campo_telegram.js
  * Settore: 🌾 Raccolta nei Campi Aziendali (sector-simulatore-campo)
  * Descrizione: Monitoraggio in tempo reale dei carichi raccolti nei campi tramite Telegram Bot:
@@ -521,17 +521,6 @@ function renderHarvestFieldDetail() {
   const targetTotalUnits = fieldLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
   const targetTotalKg = fieldLots.reduce((sum, l) => sum + calcLotKg(l), 0);
 
-  // Calcolo Raccolti Ultima Settimana (ultimi 7 giorni per questo campo)
-  const nowTs = Date.now();
-  const sevenDaysAgo = nowTs - (7 * 24 * 60 * 60 * 1000);
-  const weekLots = fieldLots.filter(l => {
-    if (!l.timestamp) return true;
-    const t = new Date(l.timestamp).getTime();
-    return !isNaN(t) && t >= sevenDaysAgo;
-  });
-  const targetWeekUnits = weekLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
-  const targetWeekKg = weekLots.reduce((sum, l) => sum + calcLotKg(l), 0);
-
   // Calcolo Raccolti Oggi per questo campo
   const todayLots = fieldLots.filter(l => {
     if (!l.timestamp) return false;
@@ -628,7 +617,7 @@ function renderHarvestFieldDetail() {
   // Costruzione HTML Dettaglio Campo (la navigazione indietro è ora direttamente nell'header prima del titolo)
   let html = `
     <!-- KPI SPECIFICI PER IL CAMPO SELEZIONATO -->
-    <div class="kpi-grid" style="margin-bottom:20px;">
+    <div class="kpi-grid" style="margin-bottom:16px;">
       <div class="kpi green">
         <div class="kpi-lbl">Raccolto di Oggi</div>
         <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-top:10px;">
@@ -639,20 +628,6 @@ function renderHarvestFieldDetail() {
           <div style="text-align:right;">
             <div style="font-size:11px; color:var(--muted); font-weight:600;">Peso previsto</div>
             <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; color:#A7F3D0; white-space:nowrap;">${formatKgDisplay(targetTodayKg)}</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="kpi blue">
-        <div class="kpi-lbl">Raccolto ultima settimana</div>
-        <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-top:10px;">
-          <div>
-            <div style="font-size:11px; color:var(--muted); font-weight:600;">${containerSubLabel}</div>
-            <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; white-space:nowrap;">${targetWeekUnits.toLocaleString('it-IT')}</div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:11px; color:var(--muted); font-weight:600;">Peso previsto</div>
-            <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; color:#BAE6FD; white-space:nowrap;">${formatKgDisplay(targetWeekKg)}</div>
           </div>
         </div>
       </div>
@@ -673,13 +648,13 @@ function renderHarvestFieldDetail() {
     </div>
 
     <!-- 3. DUE COLONNE: SINISTRA = STORICO CHAT, DESTRA = REGISTRO CARICHI -->
-    <div style="display:grid; grid-template-columns: 420px minmax(0, 1fr); gap:20px; align-items:start;">
+    <div style="display:grid; grid-template-columns: 420px minmax(0, 1fr); gap:20px; align-items:stretch; height:calc(100vh - 264px); min-height:260px;">
 
       <!-- COLONNA SINISTRA: STORICO CHAT & FEED TELEGRAM DEL CAPOSQUADRA -->
-      <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,0.3); display:flex; flex-direction:column;">
+      <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,0.3); display:flex; flex-direction:column; height:100%; min-height:0;">
         
         <!-- Header Chat Telegram -->
-        <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:10px;">
+        <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:10px; flex-shrink:0;">
           <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #0EA5E9, #2563EB); display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;">
             💬
           </div>
@@ -694,7 +669,7 @@ function renderHarvestFieldDetail() {
         </div>
 
         <!-- Area Scorrevole Feed Messaggi Reali -->
-        <div id="telegramFeedScrollArea" style="padding:16px; overflow-y:auto; max-height:480px; min-height:360px; display:flex; flex-direction:column; gap:12px; background:#0E1621;">
+        <div id="telegramFeedScrollArea" style="padding:14px 16px; overflow-y:auto; flex:1; min-height:0; display:flex; flex-direction:column; gap:12px; background:#0E1621;">
           ${filteredFeed.length === 0 ? `
             <div style="text-align:center; padding:40px 18px; color:#94A3B8;">
               <div style="font-size:32px; margin-bottom:10px;">📡</div>
@@ -707,17 +682,17 @@ function renderHarvestFieldDetail() {
         </div>
 
         <!-- Footer Istruzioni -->
-        <div style="background:#17212B; padding:10px 16px; border-top:1px solid rgba(255,255,255,0.08); font-size:11px; color:#94A3B8; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div style="background:#17212B; padding:10px 16px; border-top:1px solid rgba(255,255,255,0.08); font-size:11px; color:#94A3B8; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; flex-shrink:0;">
           <span>Trascrizione ed estrazione carichi in tempo reale</span>
           <span style="font-size:10px; background:rgba(52,211,153,0.15); color:#34D399; padding:2px 7px; border-radius:6px; font-weight:700;">Canale Attivo</span>
         </div>
       </div>
 
       <!-- COLONNA DESTRA: REGISTRO CARICHI UFFICIALI TELEGRAM (SOLO CAMPO SELEZIONATO) -->
-      <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; padding:16px 18px; box-shadow:0 4px 18px rgba(0,0,0,0.3); min-width:0;">
+      <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; padding:16px 18px; box-shadow:0 4px 18px rgba(0,0,0,0.3); min-width:0; display:flex; flex-direction:column; height:100%; min-height:0; overflow:hidden;">
         
         <!-- Intestazione Tabella -->
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px; flex-shrink:0;">
           <div>
             <h3 style="font-size:16px; font-weight:800; color:white; margin:0; display:flex; align-items:center; gap:8px;">
               <span>📋</span>
@@ -728,9 +703,9 @@ function renderHarvestFieldDetail() {
         </div>
 
         <!-- Tabella Carichi Reali -->
-        <div style="overflow-x:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+        <div style="flex:1; min-height:0; overflow:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
           <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
-            <thead>
+            <thead style="position:sticky; top:0; z-index:2;">
               <tr style="background:#0F172A; color:#94A3B8; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); font-size:11px; text-transform:uppercase; letter-spacing:0.4px;">
                 <th style="padding:10px 12px;">Ora / Data</th>
                 <th style="padding:10px 12px;">Caposquadra</th>
@@ -884,11 +859,11 @@ function renderTelegramFeedBubble(m) {
         </div>
       </div>
 
-      <!-- Risposta automatica di AgriAi Bot -->
+      <!-- Risposta automatica di AiGrario Bot -->
       ${m.reply ? `
         <div style="align-self:flex-start; max-width:90%; background:#182533; border:1px solid rgba(56,189,248,0.3); color:white; border-radius:12px 12px 12px 2px; padding:10px 14px; box-shadow:0 2px 6px rgba(0,0,0,0.25);">
           <div style="font-size:10.5px; font-weight:800; color:#38BDF8; margin-bottom:4px; display:flex; align-items:center; gap:4px;">
-            <span>🤖 AgriAi Bot</span>
+            <span>🤖 AiGrario Bot</span>
             ${m.campo ? `<span style="font-size:10px; color:#94A3B8; font-weight:600;">[${m.campo}]</span>` : ''}
             ${m.lottoId ? `<span style="font-size:9.5px; background:rgba(34,197,94,0.2); color:#4ADE80; padding:1px 5px; border-radius:4px; font-weight:700;">${m.lottoId}</span>` : ''}
           </div>

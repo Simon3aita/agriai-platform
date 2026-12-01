@@ -8,15 +8,40 @@ from fastapi import FastAPI, Request, Response, HTTPException, Depends, Header
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-import passlib.hash as pwd_context
+import bcrypt
 from jose import jwt, JWTError
-import database
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Carica eventuali variabili dal file .env locale se non già presenti nell'ambiente
+_env_path = os.path.join(BASE_DIR, ".env")
+if os.path.exists(_env_path):
+    with open(_env_path, "r", encoding="utf-8") as _ef:
+        for _line in _ef:
+            _line = _line.strip()
+            if not _line or _line.startswith("#") or "=" not in _line:
+                continue
+            _k, _v = _line.split("=", 1)
+            _k = _k.strip()
+            _v = _v.strip().strip('"').strip("'")
+            if _k and _k not in os.environ:
+                os.environ[_k] = _v
+
+import database
+
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+def verify_password(password: str, pwd_hash: str) -> bool:
+    try:
+        return bcrypt.checkpw(password.encode("utf-8"), pwd_hash.encode("utf-8"))
+    except Exception:
+        return False
+
 AZIENDE_DATA_DIR = os.path.join(BASE_DIR, "aziende_data")
 REGISTRY_PATH = os.path.join(BASE_DIR, "aziende_registry.json")
 
-# Variabili d'ambiente configurabili su Render
+# Variabili d'ambiente configurabili (file .env o systemd)
 SECRET_KEY = os.environ.get("SECRET_KEY", "agriai_super_secret_jwt_key_2026_enterprise")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_DAYS = 30
@@ -42,7 +67,7 @@ def load_registry() -> dict:
                 "id": "rossi",
                 "nome": "Azienda Agricola Rossi",
                 "username": "rossi@agricola.it",
-                "password_hash": pwd_context.bcrypt.hash("rossi2026"),
+                "password_hash": hash_password("rossi2026"),
                 "createdAt": datetime.now().strftime("%Y-%m-%d %H:%M"),
                 "botCampoToken": "",
                 "botMagazzinoToken": ""
@@ -99,7 +124,7 @@ def get_current_company(request: Request) -> Optional[dict]:
     except JWTError:
         return None
 
-app = FastAPI(title="AgriAi Enterprise Platform")
+app = FastAPI(title="AiGrario Enterprise Platform")
 
 # Versione asset dinamica (cambia automaticamente a ogni deploy su Render o riavvio)
 APP_ASSET_VERSION = (os.environ.get("RENDER_GIT_COMMIT") or str(int(datetime.utcnow().timestamp())))[:12]
@@ -189,7 +214,7 @@ async def api_login(data: LoginRequest, response: Response):
     
     # Verifica password
     pwd_hash = found_az.get("password_hash")
-    if not pwd_context.bcrypt.verify(data.password, pwd_hash):
+    if not verify_password(data.password, pwd_hash):
         raise HTTPException(status_code=401, detail="Nome utente o password errati")
     
     token = create_access_token({"sub": found_az["id"], "name": found_az["nome"]})
@@ -254,7 +279,7 @@ async def api_superadmin_create(data: CreateCompanyRequest, x_master_key: Option
         "id": cid,
         "nome": data.nome.strip(),
         "username": data.username.strip(),
-        "password_hash": pwd_context.bcrypt.hash(data.password),
+        "password_hash": hash_password(data.password),
         "botCampoToken": data.botCampoToken.strip() if data.botCampoToken else "",
         "botMagazzinoToken": data.botMagazzinoToken.strip() if data.botMagazzinoToken else "",
         "createdAt": datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -1238,6 +1263,27 @@ async def save_personale(request: Request):
         if not cs_found:
             state["capisquadra"].append(body)
 
+    # Se l'operatore viene salvato come attivo e non revocato, rimuove eventuali vecchi blocchi in revokedContacts
+    if body.get("attivo", True) is not False and body.get("canaleRevocato") is not True:
+        tb = state.get("telegramBots")
+        if isinstance(tb, dict) and isinstance(tb.get("revokedContacts"), list):
+            p_user = (body.get("telegramUsername") or body.get("username") or "").strip().lstrip("@").lower()
+            p_chat = str(body.get("telegramChatId") or body.get("chatId") or "").strip()
+            p_nome = (body.get("nome") or "").strip().lower()
+            def _matches_revoked(r):
+                if not isinstance(r, dict):
+                    return False
+                if p_id and str(r.get("contactId") or "").strip() == str(p_id):
+                    return True
+                if p_user and str(r.get("username") or "").strip().lstrip("@").lower() == p_user:
+                    return True
+                if p_chat and str(r.get("chatId") or "").strip() == p_chat:
+                    return True
+                if p_nome and str(r.get("nome") or "").strip().lower() == p_nome:
+                    return True
+                return False
+            tb["revokedContacts"] = [r for r in tb["revokedContacts"] if not _matches_revoked(r)]
+
     save_company_state_file(azienda_id, state)
     return JSONResponse(content={"ok": True, "personale": state["personale"], "capisquadra": state.get("capisquadra", []), "saved": body})
 
@@ -1378,7 +1424,7 @@ async def notifica_inizio_turno(request: Request):
             handle_bot = "@RossiCampo_bot" if p_rep == "campo" else ("@RossiMagazzino_bot" if p_rep == "magazzino" else "@RossiCommerciale_bot")
             c_name, c_icon = resolve_field_crop_info(p_campo, state)
             testo_personale = (
-                f"☀️ <b>AGRIAI — BRIEFING INIZIO TURNO</b>\n"
+                f"☀️ <b>AiGrario — BRIEFING INIZIO TURNO</b>\n"
                 f"📅 <i>{d_str}</i>\n\n"
                 f"🌾 Ciao <b>{p_nome}</b>!\n"
                 f"📍 <b>Oggi ti occuperai esclusivamente di:</b>\n"
@@ -1601,8 +1647,18 @@ async def attiva_telegram_webhook(request: Request):
     if not token or ":" not in token:
         raise HTTPException(status_code=400, detail="Token Telegram non valido")
     
-    # URL pubblico dell'app (es. da Render o configurato)
-    base_url = body.get("appUrl") or str(request.base_url).rstrip("/")
+    # URL pubblico dell'app (priorità: esplicito -> env PUBLIC_BASE_URL -> proxy X-Forwarded -> request.base_url)
+    fwd_host = request.headers.get("x-forwarded-host", "").split(",")[0].strip()
+    fwd_proto = request.headers.get("x-forwarded-proto", "https").split(",")[0].strip()
+    env_public = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    if body.get("appUrl"):
+        base_url = body.get("appUrl").strip().rstrip("/")
+    elif env_public:
+        base_url = env_public
+    elif fwd_host:
+        base_url = f"{fwd_proto}://{fwd_host}".rstrip("/")
+    else:
+        base_url = str(request.base_url).rstrip("/")
     if base_url.startswith("http://") and "localhost" not in base_url and "127.0.0.1" not in base_url:
         base_url = base_url.replace("http://", "https://")
     

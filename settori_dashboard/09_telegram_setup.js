@@ -1,5 +1,5 @@
 /**
- * AgriAi — Dashboard Titolare
+ * AiGrario — Dashboard Titolare
  * Modulo: 09_telegram_setup.js
  * Descrizione: Gestione e configurazione dei 4 Bot Telegram dedicati per l'Azienda +
  *              Collegamento account Telegram del Titolare e Invio Inviti ai Contatti:
@@ -73,7 +73,7 @@ function _getCompanyDisplayName() {
   if (subtitleEl && subtitleEl.textContent.trim()) {
     return subtitleEl.textContent.trim();
   }
-  return 'AgriAi';
+  return 'AiGrario';
 }
 
 function _getBotHandleForRole(roleKey) {

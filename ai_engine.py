@@ -66,7 +66,7 @@ REGOLA DI PRIORITÀ: A meno che l'operatore non dica chiaramente un nome di camp
 - coltura_nome: "{c_pre}"
 """
 
-    base = f"""Sei l'assistente vocale intelligente e interprete multilingua della piattaforma AgriAi per l'azienda '{company_name}'.
+    base = f"""Sei l'assistente vocale intelligente e interprete multilingua della piattaforma AiGrario per l'azienda '{company_name}'.
 DATI AZIENDALI NOTI:
 Campi dell'azienda:
 {campi_str}

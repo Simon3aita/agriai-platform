@@ -1,5 +1,5 @@
 /**
- * AgriAi — Dashboard Titolare
+ * AiGrario — Dashboard Titolare
  * Modulo: 05_commerciale.js
  * Settore: 🧾 Commerciale & Ordini (sector-commerciale)
  * Descrizione: Gestione contratti con la GDO, ordini confermati, listini prezzi,

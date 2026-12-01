@@ -1,5 +1,5 @@
 /**
- * AgriAi — Dashboard Titolare
+ * AiGrario — Dashboard Titolare
  * Modulo: 01_campi_azienda.js
  * Settore: 🗺️ Campi Azienda (sector-campi)
  * Descrizione: Gestione dell'anagrafica campi aziendali, superfici in m² ed ettari,

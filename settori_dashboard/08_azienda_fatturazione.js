@@ -1,5 +1,5 @@
 /**
- * AgriAi — Dashboard Titolare
+ * AiGrario — Dashboard Titolare
  * Modulo: 08_azienda_fatturazione.js
  * Settore: 🏢 Ragione Sociale & Parametri di Fatturazione (Setup Azienda)
  * Descrizione: Gestione dell'anagrafica societaria, dati fiscali SDI/PEC,
@@ -9,18 +9,18 @@
 
 const DEFAULT_COMPANY_PROFILE = {
   // 1. Dati Ragione Sociale e Fiscale
-  ragioneSociale: 'AgriAi Società Agricola S.r.l.',
+  ragioneSociale: 'AiGrario Società Agricola S.r.l.',
   formaGiuridica: 'Società Agricola a Responsabilità Limitata',
   partitaIva: 'IT01482930771',
   codiceFiscale: '01482930771',
   codiceSdi: 'M5UXCR1',
-  pec: 'amministrazione@pec.agriaisrl.it',
+  pec: 'amministrazione@pec.aigrario.it',
   indirizzo: 'Strada Provinciale 12, km 4.5',
   cap: '75025',
   comune: 'Policoro',
   provincia: 'MT',
   telefono: '+39 0835 982144',
-  email: 'amministrazione@agriai.farm',
+  email: 'info@aigrario.it',
   ateco: '01.13.10 - Coltivazione di ortaggi in piena aria e in colture protette',
   regimeFiscale: 'Regime Speciale Agricolo (Art. 34 DPR 633/72)',
   banca: 'Banca Popolare Agricola • Filiale Policoro',
@@ -79,7 +79,7 @@ function updateSidebarCompanyName() {
   const el = document.getElementById('sidebarCompanySubtitle');
   if (!el) return;
   const cp = (typeof getCompanyProfileObj === 'function') ? getCompanyProfileObj() : null;
-  const name = (cp && cp.ragioneSociale) ? cp.ragioneSociale : 'AgriAi Società Agricola S.r.l.';
+  const name = (cp && cp.ragioneSociale) ? cp.ragioneSociale : 'AiGrario Società Agricola S.r.l.';
   el.textContent = name;
   el.title = name;
 }

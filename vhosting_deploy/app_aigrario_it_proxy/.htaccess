@@ -1,0 +1,17 @@
+# AiGrario — Routing completo verso il Reverse Proxy PHP 8.4 (app.aigrario.it -> Raspberry Pi)
+Options -Indexes
+RewriteEngine On
+
+# Preserva l'header Authorization (JWT Bearer / SuperAdmin) anche su FastCGI/FPM
+CGIPassAuth On
+RewriteCond %{HTTP:Authorization} ^(.*)
+RewriteRule .* - [e=HTTP_AUTHORIZATION:%1]
+
+# Forza HTTPS
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Inoltra tutte le richieste (pagine, API, JS, Webhook Telegram) a proxy.php
+RewriteCond %{REQUEST_URI} !^/proxy\.php$
+RewriteRule ^(.*)$ proxy.php [QSA,L]

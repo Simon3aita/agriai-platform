@@ -1,5 +1,5 @@
 /**
- * AgriAi — Dashboard Titolare
+ * AiGrario — Dashboard Titolare
  * Modulo: 04_magazzino.js
  * Settore: 📦 Magazzino & Imballaggi (sector-magazzino)
  * Descrizione: Gestione scorte imballaggi, cassette, bins, vaschette, alert di riordino

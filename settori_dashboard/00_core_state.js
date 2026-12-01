@@ -1,5 +1,5 @@
 /**
- * AgriAi — Dashboard Titolare
+ * AiGrario — Dashboard Titolare
  * Modulo: 00_core_state.js
  * Descrizione: Gestione dello stato globale, sincronizzazione JSON con server locale,
  *              persistenza LocalStorage, notifiche toast e navigazione generale tra settori.
@@ -567,7 +567,7 @@ async function connectLocalJsonFile() {
   try {
     jsonFileHandle = await window.showSaveFilePicker({
       suggestedName: 'dati_azienda_agriagent.json',
-      types: [{ description: 'File JSON AgriAgent', accept: { 'application/json': ['.json'] } }]
+      types: [{ description: 'File JSON AiGrario', accept: { 'application/json': ['.json'] } }]
     });
     await persistToJsonTargets();
     showToast('File JSON collegato! Tutte le modifiche verranno scritte automaticamente nel file.');

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-01T06:43:41+01:00",
+  "updatedAt": "2026-12-01T09:08:48+01:00",
   "refDate": "2026-11-25",
   "companyProfile": {
     "ragioneSociale": "Azienda Rossi",
@@ -713,7 +713,9 @@
       "chatId": "",
       "active": false
     },
-    "ownerTelegram": "Simone_ti"
+    "ownerTelegram": "Simone_ti",
+    "extraContacts": [],
+    "revokedContacts": []
   },
   "lottiRaccolto": [],
   "telegramFeed": [
@@ -890,12 +892,15 @@
       "nome": "Simone",
       "ruolo": "h",
       "telegramUsername": "Simone_ti",
-      "telegramChatId": "197438584",
+      "telegramChatId": "",
       "assegnazione": "Campo 1",
       "telefono": "+39 340 1234567",
       "attivo": true,
       "note": "Responsabile raccolta giornaliera Fragole",
-      "campoAssegnato": "Campo 1"
+      "campoAssegnato": "Campo 1",
+      "previousTelegramChatId": "197438584",
+      "chatId": "",
+      "canaleRevocato": true
     },
     {
       "id": "pers_2",

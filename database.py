@@ -1,5 +1,5 @@
 """
-AgriAi — Modulo Database Persistente per Raccolta nei Campi & Telegram
+AiGrario — Modulo Database Persistente per Raccolta nei Campi & Telegram
 Supporta sia SQLite locale che PostgreSQL (Render / Supabase / Neon via DATABASE_URL).
 Garantisce la conservazione di tutti i carichi, messaggi e note vocali anche dopo il riavvio o il redeploy.
 """

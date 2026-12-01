@@ -1,5 +1,5 @@
 /**
- * AgriAi — Dashboard Titolare
+ * AiGrario — Dashboard Titolare
  * Modulo: 10_personale_setup.js
  * Settore: 👥 Personale & Ruoli Operativi (Setup Azienda)
  * Descrizione: Gestione essenziale dei 3 Reparti Operativi dell'Azienda:
@@ -91,15 +91,15 @@ const DEFAULT_PERSONALE = [
 // Stato navigazione: null = mostra le 3 card principali; 'campo' | 'magazzino' | 'ordini' = dettaglio reparto
 let activeRepartoView = null;
 
-// Helper URL e chiamate API con fallback automatico (Local Server & Render Cloud)
+// Helper URL e chiamate API con fallback automatico (Local Server & AiGrario Cloud)
 async function callPersonaleApi(endpoint, options = {}) {
   const isFile = (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:');
   const localBase = 'http://127.0.0.1:8090';
-  const renderBase = 'https://agriai-platform.onrender.com';
+  const cloudBase = 'https://app.aigrario.it';
 
   const targets = isFile 
-    ? [localBase + endpoint, renderBase + endpoint]
-    : [endpoint, renderBase + endpoint];
+    ? [localBase + endpoint, cloudBase + endpoint]
+    : [endpoint, cloudBase + endpoint];
 
   let lastErr = null;
   for (let url of targets) {
@@ -690,7 +690,7 @@ function generaMessaggioPersonalizzatoSingolo(p, notaExtra = '') {
   const cfg = getRepartoConfig(p.reparto || 'campo');
   const assegnazione = p.campoAssegnato || p.assegnazione || p.ruolo || 'Reparto Operativo';
 
-  let msg = `☀️ <b>AGRIAI — BRIEFING INIZIO TURNO</b>\n`;
+  let msg = `☀️ <b>AiGrario — BRIEFING INIZIO TURNO</b>\n`;
   msg += `📅 <i>${dataOggiStr.charAt(0).toUpperCase() + dataOggiStr.slice(1)}</i>\n\n`;
 
   if (p.reparto === 'campo') {
@@ -728,7 +728,7 @@ function generaTestoInizioTurno(repartoTarget = null) {
   const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
   const dataOggiStr = d.toLocaleDateString('it-IT', options);
 
-  let msg = `☀️ <b>AGRIAI — BRIEFING INIZIO TURNO</b>\n`;
+  let msg = `☀️ <b>AiGrario — BRIEFING INIZIO TURNO</b>\n`;
   msg += `📅 <i>${dataOggiStr.charAt(0).toUpperCase() + dataOggiStr.slice(1)}</i>\n\n`;
 
   const compilaSezione = (repKey) => {
