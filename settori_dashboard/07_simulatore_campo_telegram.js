@@ -181,6 +181,7 @@ function renderHarvestFieldsOverview() {
   if (btnBack) btnBack.style.display = 'none';
   const pageTitle = document.getElementById('harvestPageTitle');
   if (pageTitle) {
+    pageTitle.textContent = 'Raccolta nei Campi Aziendali';
     pageTitle.style.cursor = 'default';
     pageTitle.onclick = null;
     pageTitle.title = '';
@@ -504,9 +505,21 @@ function renderHarvestFieldDetail() {
   );
 
   // Calcolo KPI reali da Telegram (solo per il campo selezionato)
+  const containerName = currCrop?.harvestContainer || '';
+  const containerSubLabel = containerName ? `Contenitori (${containerName})` : 'Contenitori';
+  const unitW = Number(currCrop?.harvestContainerWeight || currCrop?.unitWeight || 2);
+  const calcLotKg = (l) => {
+    if (l.kgStimati && Number(l.kgStimati) > 0) return Number(l.kgStimati);
+    if (l.totalKg && Number(l.totalKg) > 0) return Number(l.totalKg);
+    return (Number(l.unita || l.count || 0) * unitW);
+  };
+  const formatKgDisplay = (kg) => {
+    if (!kg || kg === 0) return '0 Q.li';
+    return (kg / 100).toLocaleString('it-IT', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' Q.li';
+  };
+
   const targetTotalUnits = fieldLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
-  const targetTotalKg = fieldLots.reduce((sum, l) => sum + (Number(l.kgStimati || l.totalKg) || 0), 0);
-  const targetTotalQli = (targetTotalKg / 100).toFixed(2).replace('.', ',');
+  const targetTotalKg = fieldLots.reduce((sum, l) => sum + calcLotKg(l), 0);
 
   // Calcolo Raccolti Ultima Settimana (ultimi 7 giorni per questo campo)
   const nowTs = Date.now();
@@ -517,6 +530,7 @@ function renderHarvestFieldDetail() {
     return !isNaN(t) && t >= sevenDaysAgo;
   });
   const targetWeekUnits = weekLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+  const targetWeekKg = weekLots.reduce((sum, l) => sum + calcLotKg(l), 0);
 
   // Calcolo Raccolti Oggi per questo campo
   const todayLots = fieldLots.filter(l => {
@@ -527,14 +541,7 @@ function renderHarvestFieldDetail() {
     return ds === todayStr;
   });
   const targetTodayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
-
-  // Calcolo resa agronomica attesa / Peso previsto
-  let plantStats = { estKg: 1000, estHarvestUnits: 200, estUnits: 200 };
-  if (typeof computePlantingStats === 'function' && currCrop) {
-    plantStats = computePlantingStats(currCrop, currField.sqm);
-  }
-  const estYieldKg = Math.max(1, plantStats.estKg || 1000);
-  const estYieldQli = (estYieldKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const targetTodayKg = todayLots.reduce((sum, l) => sum + calcLotKg(l), 0);
 
   // Capisquadra assegnati a questo campo specifico
   const capisquadraDelCampo = getCapisquadraForField(currField);
@@ -543,6 +550,9 @@ function renderHarvestFieldDetail() {
   const capoChatIds = capisquadraDelCampo.map(c => String(c.chatId || '')).filter(Boolean);
   const capoDisplay = capisquadraDelCampo.length > 0 
     ? capisquadraDelCampo.map(c => c.nome + (c.username ? ` (@${c.username.replace('@','')})` : '')).join(', ')
+    : 'Caposquadra';
+  const capoNamesOnly = capisquadraDelCampo.length > 0
+    ? capisquadraDelCampo.map(c => c.nome).filter(Boolean).join(', ')
     : 'Caposquadra';
 
   // Filtra lo storico Telegram per mostrare SOLO i messaggi inviati dal caposquadra destinato/i a questo campo
@@ -585,53 +595,80 @@ function renderHarvestFieldDetail() {
     return false;
   });
 
-  // Aggiorna header: mostra freccia indietro prima di Raccolta nei Campi e badge campo attivo
+  // Aggiorna header: mostra freccia indietro prima del titolo dinamico del campo e rimuove il badge a destra
+  const fieldName = (currField.name || '').trim();
+  const fieldLabel = /^campo\b/i.test(fieldName) ? fieldName : `Campo ${fieldName}`.trim();
   const btnBack = document.getElementById('btnTornaPanoramicaCampiHeader');
   if (btnBack) btnBack.style.display = 'inline-flex';
   const pageTitle = document.getElementById('harvestPageTitle');
   if (pageTitle) {
+    const colturaInfo = window.getColturaInfoPerCampo ? window.getColturaInfoPerCampo(currField.name) : null;
+    const activeCropName = (currCrop && (currCrop.nome || currCrop.name)) || (colturaInfo && colturaInfo.nome) || '';
+    const activeCropIcon = (currCrop && currCrop.icon) || (colturaInfo && colturaInfo.icon) || '';
+    const cropBadgeHtml = activeCropName
+      ? `<span style="font-size:13px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.3); padding:4px 12px; border-radius:999px; display:inline-flex; align-items:center; gap:5px;">${activeCropIcon ? `<span>${activeCropIcon}</span>` : ''}<span>${activeCropName}</span></span>`
+      : '';
+    const capoBadgeHtml = capisquadraDelCampo.length > 0
+      ? `<span style="font-size:13px; font-weight:800; color:#7DD3FC; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.3); padding:4px 12px; border-radius:999px; display:inline-flex; align-items:center; gap:5px;"><span>👤</span><span>${capoNamesOnly}</span></span>`
+      : '';
+    pageTitle.style.display = 'inline-flex';
+    pageTitle.style.alignItems = 'center';
+    pageTitle.style.gap = '10px';
+    pageTitle.style.flexWrap = 'wrap';
+    pageTitle.innerHTML = `<span>Raccolto ${fieldLabel}</span>${cropBadgeHtml}${capoBadgeHtml}`;
     pageTitle.style.cursor = 'pointer';
     pageTitle.onclick = tornaAPanoramicaCampi;
     pageTitle.title = 'Torna alle Schede Campi';
   }
   const headerRight = document.getElementById('harvestHeaderRight');
   if (headerRight) {
-    headerRight.innerHTML = `
-      <div style="display:flex; align-items:center; gap:8px;">
-        <span style="font-size:12px; color:#94A3B8;">Campo Attivo:</span>
-        <span style="font-size:13px; font-weight:850; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.3); padding:4px 12px; border-radius:8px;">
-          ${currField.name} (${currCrop.nome || currCrop.name})
-        </span>
-      </div>
-    `;
+    headerRight.innerHTML = '';
   }
 
   // Costruzione HTML Dettaglio Campo (la navigazione indietro è ora direttamente nell'header prima del titolo)
   let html = `
     <!-- KPI SPECIFICI PER IL CAMPO SELEZIONATO -->
     <div class="kpi-grid" style="margin-bottom:20px;">
-      <div class="kpi teal">
-        <div class="kpi-lbl">Colli Raccolti (${currField.name})</div>
-        <div class="kpi-num">${targetTotalUnits.toLocaleString('it-IT')} colli</div>
-        <div class="kpi-sub">${fieldLots.length} carichi registrati (${currField.name})</div>
+      <div class="kpi green">
+        <div class="kpi-lbl">Raccolto di Oggi</div>
+        <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-top:10px;">
+          <div>
+            <div style="font-size:11px; color:var(--muted); font-weight:600;">${containerSubLabel}</div>
+            <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; white-space:nowrap;">${targetTodayUnits.toLocaleString('it-IT')}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:11px; color:var(--muted); font-weight:600;">Peso previsto</div>
+            <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; color:#A7F3D0; white-space:nowrap;">${formatKgDisplay(targetTodayKg)}</div>
+          </div>
+        </div>
       </div>
 
       <div class="kpi blue">
-        <div class="kpi-lbl">Raccolti Settimana (${currField.name})</div>
-        <div class="kpi-num">${targetWeekUnits.toLocaleString('it-IT')} colli</div>
-        <div class="kpi-sub">${weekLots.length} carichi negli ultimi 7 giorni</div>
+        <div class="kpi-lbl">Raccolto ultima settimana</div>
+        <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-top:10px;">
+          <div>
+            <div style="font-size:11px; color:var(--muted); font-weight:600;">${containerSubLabel}</div>
+            <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; white-space:nowrap;">${targetWeekUnits.toLocaleString('it-IT')}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:11px; color:var(--muted); font-weight:600;">Peso previsto</div>
+            <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; color:#BAE6FD; white-space:nowrap;">${formatKgDisplay(targetWeekKg)}</div>
+          </div>
+        </div>
       </div>
 
-      <div class="kpi green">
-        <div class="kpi-lbl">Raccolti Oggi (${currField.name})</div>
-        <div class="kpi-num">${targetTodayUnits.toLocaleString('it-IT')} colli</div>
-        <div class="kpi-sub">${todayLots.length} carichi registrati oggi</div>
-      </div>
-
-      <div class="kpi amber">
-        <div class="kpi-lbl">Peso Previsto (${currCrop.name || 'Coltura'})</div>
-        <div class="kpi-num">${estYieldQli} Q.li</div>
-        <div class="kpi-sub">${estYieldKg.toLocaleString('it-IT')} kg stima resa (${currField.sqm ? currField.sqm + ' mq' : 'Superficie'})</div>
+      <div class="kpi teal">
+        <div class="kpi-lbl">Raccolto Totale</div>
+        <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-top:10px;">
+          <div>
+            <div style="font-size:11px; color:var(--muted); font-weight:600;">${containerSubLabel}</div>
+            <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; white-space:nowrap;">${targetTotalUnits.toLocaleString('it-IT')}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:11px; color:var(--muted); font-weight:600;">Peso previsto</div>
+            <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; color:#99F6E4; white-space:nowrap;">${formatKgDisplay(targetTotalKg)}</div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -642,27 +679,18 @@ function renderHarvestFieldDetail() {
       <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,0.3); display:flex; flex-direction:column;">
         
         <!-- Header Chat Telegram -->
-        <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center;">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #0EA5E9, #2563EB); display:flex; align-items:center; justify-content:center; font-size:18px;">
-              💬
+        <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:10px;">
+          <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #0EA5E9, #2563EB); display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;">
+            💬
+          </div>
+          <div>
+            <div style="font-size:14px; font-weight:800; color:white;">
+              Chat ${fieldLabel}
             </div>
-            <div>
-              <div style="font-size:13.5px; font-weight:800; color:white; display:flex; align-items:center; gap:6px;">
-                <span>Storico Chat Telegram</span>
-                <span style="font-size:9.5px; background:#0284C7; color:white; padding:1px 5px; border-radius:4px; font-weight:700;">@${botCfg.name}</span>
-              </div>
-              <div style="font-size:11px; color:#34D399; font-weight:600; display:flex; align-items:center; gap:4px;">
-                <span>👤 Caposquadra:</span>
-                <span style="color:#FFFFFF; font-weight:750;">${capoDisplay}</span>
-                <span style="color:#94A3B8;">(${currField.name})</span>
-              </div>
+            <div style="font-size:12px; color:#34D399; font-weight:600; margin-top:2px;">
+              ${capoNamesOnly}
             </div>
           </div>
-
-          <span style="font-size:11px; background:rgba(52,211,153,0.18); color:#34D399; padding:2px 8px; border-radius:10px; font-weight:700;">
-            ${filteredFeed.length} messaggi
-          </span>
         </div>
 
         <!-- Area Scorrevole Feed Messaggi Reali -->
@@ -696,19 +724,6 @@ function renderHarvestFieldDetail() {
               <span>Registro Carichi Ufficiali • ${currField.name}</span>
               <span style="font-size:11px; background:rgba(16,185,129,0.18); color:#34D399; padding:2px 8px; border-radius:10px; font-weight:700;">${fieldLots.length} carichi</span>
             </h3>
-            <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">
-              Carichi di <b>${currCrop.name || 'Coltura'}</b> ricevuti via Telegram per ${currField.name} e notificati alla bilancia magazzino.
-            </div>
-          </div>
-
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button type="button" class="action-btn" onclick="exportHarvestLotsCsv()" style="font-size:11px; padding:5px 10px; font-weight:700;">
-              📥 Esporta CSV
-            </button>
-            <button type="button" class="action-btn" onclick="svuotaTuttiCarichi()" style="font-size:11px; padding:5px 11px; font-weight:700; background:rgba(239,68,68,0.18); border:1px solid rgba(239,68,68,0.45); color:#FCA5A5; display:inline-flex; align-items:center; gap:5px; border-radius:8px; cursor:pointer;" title="Cancella tutti i carichi registrati">
-              <span>🗑️</span>
-              <span>Cancella Carichi</span>
-            </button>
           </div>
         </div>
 
@@ -721,15 +736,13 @@ function renderHarvestFieldDetail() {
                 <th style="padding:10px 12px;">Caposquadra</th>
                 <th style="padding:10px 12px;">Quantità</th>
                 <th style="padding:10px 12px;">Peso Stimato</th>
-                <th style="padding:10px 12px;">Canale</th>
-                <th style="padding:10px 12px;">Stato Magazzino</th>
                 <th style="padding:10px 12px; text-align:center;">Azioni</th>
               </tr>
             </thead>
             <tbody>
               ${fieldLots.length === 0 ? `
                 <tr>
-                  <td colspan="7" style="text-align:center; padding:32px 16px; color:#94A3B8;">
+                  <td colspan="5" style="text-align:center; padding:32px 16px; color:#94A3B8;">
                     <div style="font-size:24px; margin-bottom:6px;">📦</div>
                     <div style="font-weight:700; color:white; font-size:13px;">Nessun carico registrato per ${currField.name}</div>
                     <div style="font-size:11.5px; margin-top:3px; color:#94A3B8;">Quando il caposquadra invia un messaggio o nota vocale a Telegram, il carico apparirà qui.</div>
@@ -896,7 +909,12 @@ function renderHarvestLotRow(lot, idx) {
   const d = lot.timestamp ? new Date(lot.timestamp) : new Date();
   const dateStr = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
   const timeStr = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-  const isStoccato = (lot.stato && lot.stato.toLowerCase().includes('stoccato'));
+  const rawOperaio = String(lot.operaio || 'Operaio').trim();
+  const cleanCapoName = rawOperaio.replace(/\s*\(.*?\)\s*/g, ' ').trim() || rawOperaio;
+  const kgVal = Number(lot.kgStimati || lot.totalKg) || 0;
+  const qliStr = kgVal === 0
+    ? '0 Q.li'
+    : (kgVal / 100).toLocaleString('it-IT', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' Q.li';
 
   return `
     <tr style="border-bottom:1px solid rgba(255,255,255,0.05); background:${idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)'};">
@@ -904,28 +922,14 @@ function renderHarvestLotRow(lot, idx) {
         <div>${timeStr}</div>
         <div style="font-size:10.5px; color:#94A3B8;">${dateStr}</div>
       </td>
-      <td style="padding:10px 12px; color:#CBD5E1;">
-        <div style="font-weight:700; color:white; display:flex; align-items:center; gap:6px;">
-          <span>${lot.operaio || 'Operaio'}</span>
-          ${lot.campo ? `<span style="font-size:10px; background:rgba(45,212,191,0.2); color:#2DD4BF; border:1px solid rgba(45,212,191,0.4); padding:1px 6px; border-radius:4px; font-weight:800;">${lot.campo}</span>` : ''}
-        </div>
-        ${lot.username ? `<div style="font-size:10px; color:#38BDF8;">@${lot.username}</div>` : ''}
+      <td style="padding:10px 12px; font-weight:700; color:white;">
+        ${cleanCapoName}
       </td>
       <td style="padding:10px 12px; font-weight:800; color:white;">
         ${lot.unita} ${lot.contenitore || 'colli'}
       </td>
-      <td style="padding:10px 12px; font-weight:800; color:#FCD34D;">
-        ${lot.kgStimati} kg <span style="font-size:10.5px; color:#94A3B8;">(~${(lot.kgStimati / 100).toFixed(2).replace('.', ',')} Q)</span>
-      </td>
-      <td style="padding:10px 12px;">
-        <span style="font-size:11px; padding:2px 7px; border-radius:6px; background:${lot.tipoCanale === 'voice' ? 'rgba(56,189,248,0.15)' : 'rgba(148,163,184,0.15)'}; color:${lot.tipoCanale === 'voice' ? '#38BDF8' : '#CBD5E1'}; font-weight:700;">
-          ${lot.tipoCanale === 'voice' ? '🎙️ Vocale' : '💬 Testo'}
-        </span>
-      </td>
-      <td style="padding:10px 12px;">
-        <span style="font-size:11px; padding:3px 8px; border-radius:12px; font-weight:700; background:${isStoccato ? 'rgba(34,197,94,0.15)' : 'rgba(234,179,8,0.15)'}; color:${isStoccato ? '#4ADE80' : '#FDE047'}; border:1px solid ${isStoccato ? 'rgba(34,197,94,0.3)' : 'rgba(234,179,8,0.3)'};">
-          ${isStoccato ? '📦 In Cella Frigo' : '🚚 In Viaggio'}
-        </span>
+      <td style="padding:10px 12px; font-weight:800; color:#FCD34D; white-space:nowrap;">
+        ${qliStr}
       </td>
       <td style="padding:8px 12px; text-align:center; white-space:nowrap;">
         <button type="button" 

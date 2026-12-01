@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30T20:22:37+01:00",
+  "updatedAt": "2026-12-01T06:43:41+01:00",
   "refDate": "2026-11-25",
   "companyProfile": {
     "ragioneSociale": "Azienda Rossi",
@@ -712,10 +712,28 @@
       "token": "",
       "chatId": "",
       "active": false
-    }
+    },
+    "ownerTelegram": "Simone_ti"
   },
   "lottiRaccolto": [],
   "telegramFeed": [
+    {
+      "id": "notif_1796070500",
+      "tipo": "notifica_inizio_turno",
+      "reparto": "campo",
+      "messaggio": "Notifiche mirate per singolo caposquadra",
+      "inviati": [
+        "Simone"
+      ],
+      "falliti": [
+        {
+          "nome": "Aldo",
+          "motivo": "Chat ID non collegato. L'utente @Aldo_gag deve prima avviare (/start) il Bot su Telegram"
+        }
+      ],
+      "timestamp": "2026-11-30T21:28:20.743882",
+      "canale": "Telegram Broadcast"
+    },
     {
       "id": "notif_1796068731",
       "tipo": "notifica_inizio_turno",
@@ -870,7 +888,7 @@
       "id": "pers_1",
       "reparto": "campo",
       "nome": "Simone",
-      "ruolo": "Caposquadra Campo 1 - Raccolta Fragole",
+      "ruolo": "h",
       "telegramUsername": "Simone_ti",
       "telegramChatId": "197438584",
       "assegnazione": "Campo 1",
@@ -939,34 +957,6 @@
       "telefono": "+39 320 5566778",
       "attivo": true,
       "note": "Preparazione bancali, reggiatura ed etichettatura per trasporto su bilico"
-    }
-  ],
-  "capisquadra": [
-    {
-      "id": "pers_2",
-      "reparto": "campo",
-      "nome": "Aldo",
-      "ruolo": "Caposquadra Pieno Campo",
-      "telegramUsername": "Aldo_gag",
-      "telegramChatId": "",
-      "assegnazione": "Campo 2",
-      "telefono": "+39335416958",
-      "attivo": true,
-      "note": "Responsabile Pomodoro Datterino",
-      "campoAssegnato": "Campo 2"
-    },
-    {
-      "id": "pers_1",
-      "reparto": "campo",
-      "nome": "Simone",
-      "ruolo": "Caposquadra Serre",
-      "telegramUsername": "Simone_ti",
-      "telegramChatId": "197438584",
-      "assegnazione": "Campo 1",
-      "telefono": "+39 340 1234567",
-      "attivo": true,
-      "note": "Responsabile raccolta giornaliera Fragole",
-      "campoAssegnato": "Campo 1"
     }
   ]
 }
