@@ -101,6 +101,16 @@ def get_current_company(request: Request) -> Optional[dict]:
 
 app = FastAPI(title="AgriAi Enterprise Platform")
 
+# Versione asset dinamica (cambia automaticamente a ogni deploy su Render o riavvio)
+APP_ASSET_VERSION = (os.environ.get("RENDER_GIT_COMMIT") or str(int(datetime.utcnow().timestamp())))[:12]
+
+@app.middleware("http")
+async def add_no_cache_for_assets(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/settori_dashboard/"):
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return response
+
 # Monta file statici per le cartelle della dashboard
 if os.path.exists(os.path.join(BASE_DIR, "settori_dashboard")):
     app.mount("/settori_dashboard", StaticFiles(directory=os.path.join(BASE_DIR, "settori_dashboard")), name="settori")
@@ -135,7 +145,16 @@ async def serve_dashboard(request: Request):
     dash_path = os.path.join(BASE_DIR, "dashboard_titolare.html")
     if os.path.exists(dash_path):
         with open(dash_path, "r", encoding="utf-8") as f:
-            return HTMLResponse(content=f.read())
+            html = f.read()
+        html = re.sub(
+            r'(settori_dashboard/[^"\'\s?]+\.js)(?:\?v=[^"\'\s]*)?',
+            rf'\1?v={APP_ASSET_VERSION}',
+            html,
+        )
+        return HTMLResponse(
+            content=html,
+            headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+        )
     return HTMLResponse("<h1>Dashboard non trovata</h1>", status_code=404)
 
 @app.get("/login", response_class=HTMLResponse)
