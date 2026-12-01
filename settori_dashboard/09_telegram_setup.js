@@ -194,19 +194,6 @@ function renderTelegramSetupSection() {
   };
 
   const ownerHandle = _cleanTgHandle(tb.ownerTelegram || '');
-  const companyName = _getCompanyDisplayName();
-
-  // Determina il bot preselezionato nel Centro Inviti (il primo che ha un username configurato)
-  const roleKeys = ['botCampo', 'botMagazzino', 'botCommerciale', 'botTitolare'];
-  const defaultRoleKey = roleKeys.find(k => _cleanTgHandle(tb[k]?.name)) || 'botCampo';
-  const defaultHandle = _cleanTgHandle(tb[defaultRoleKey]?.name);
-  const defaultLink = defaultHandle ? `https://t.me/${defaultHandle}?start=attiva` : '';
-  const defaultMsg = BOT_ROLE_META[defaultRoleKey].defaultInvite(companyName, defaultHandle ? '@' + defaultHandle : BOT_ROLE_META[defaultRoleKey].shortLabel);
-
-  // Personale aziendale per inviti rapidi
-  const personaleList = _getPersonaleForInvites();
-  const pendingStaff = personaleList.filter(p => !(p.telegramChatId || p.chatId));
-  const connectedStaffCount = personaleList.length - pendingStaff.length;
 
   const getStatusBadge = (token) => {
     const isSet = token && token.trim().length > 10;
@@ -216,7 +203,7 @@ function renderTelegramSetupSection() {
   };
 
   container.innerHTML = `
-    <!-- Header informativo e pulsante salvataggio -->
+    <!-- Header informativo e pulsanti principali -->
     <div class="card" style="margin-bottom:20px; background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1px solid var(--border);">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
         <div>
@@ -227,171 +214,19 @@ function renderTelegramSetupSection() {
             Ogni reparto dell'azienda dispone di un canale dedicato per garantire sicurezza, riservatezza dei dati e facilità d'uso. Inserisci i token generati con <strong>@BotFather</strong> su Telegram per attivarli.
           </p>
         </div>
-        <div style="display:flex; gap:10px;">
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <button type="button" id="btnOpenTelegramInvitesPopup" onclick="apriPopupInvitiTelegram()"
+            style="padding:10px 18px; font-size:13.5px; font-weight:800; color:white; background:linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%); border:1px solid #38BDF8; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; box-shadow:0 4px 14px rgba(14,165,233,0.32); transition:all 0.2s ease;"
+            onmouseenter="this.style.filter='brightness(1.1)'; this.style.transform='translateY(-1px)';"
+            onmouseleave="this.style.filter='none'; this.style.transform='translateY(0)';"
+          >
+            <span>✈️</span>
+            <span>Il tuo Telegram &amp; Inviti</span>
+            ${ownerHandle ? `<span id="headerOwnerTgPill" style="font-size:10.5px; background:rgba(6,20,13,0.45); color:#A7F3D0; border:1px solid rgba(52,211,153,0.45); padding:2px 7px; border-radius:6px; font-weight:800;">@${_escapeAttrTg(ownerHandle)}</span>` : `<span id="headerOwnerTgPill" style="display:none;"></span>`}
+          </button>
           <button class="btn-save-main" onclick="saveTelegramBotsConfig()" style="padding:10px 20px; font-size:14px; background:#10B981;">
             💾 Salva Configurazione Canali
           </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- NUOVA SEZIONE: COLLEGAMENTO AL TUO TELEGRAM & CENTRO INVITI CONTATTI -->
-    <div class="card" style="margin-bottom:22px; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid rgba(56,189,248,0.35); border-radius:14px; padding:22px; box-shadow:0 8px 28px rgba(0,0,0,0.35);">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:16px; border-bottom:1px solid rgba(56,189,248,0.18); padding-bottom:14px;">
-        <div style="display:flex; align-items:center; gap:12px;">
-          <div style="width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%); display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 4px 12px rgba(14,165,233,0.35);">
-            ✈️
-          </div>
-          <div>
-            <h3 style="color:#F8FAFC; font-size:16.5px; font-weight:850; margin:0 0 3px 0; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span>Il tuo Telegram &amp; Invio Inviti ai Contatti</span>
-              <span id="ownerTelegramStatusBadge" style="font-size:11px; padding:3px 9px; border-radius:6px; font-weight:800; ${ownerHandle ? 'background:rgba(52,211,153,0.18); color:#34D399; border:1px solid rgba(52,211,153,0.4);' : 'background:rgba(56,189,248,0.16); color:#38BDF8; border:1px solid rgba(56,189,248,0.35);'}">
-                ${ownerHandle ? `🟢 Collegato: @${_escapeAttrTg(ownerHandle)}` : '✈️ Pronto per inviare inviti'}
-              </span>
-            </h3>
-            <p style="font-size:12.5px; color:#94A3B8; margin:0; line-height:1.45;">
-              Collega il tuo account Telegram e apri direttamente la <strong>lista dei tuoi contatti Telegram</strong> per inviare l'invito ad attivare il canale Telegram con un solo clic.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:18px; align-items:start;">
-        <!-- Colonna Sinistra: Il tuo Account Telegram -->
-        <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:16px;">
-          <div style="font-size:11.5px; font-weight:800; color:#38BDF8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">
-            1. Il tuo Account Telegram Personale
-          </div>
-
-          <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:6px; font-weight:600;">
-            Il tuo Username Telegram (opzionale, per accesso rapido)
-          </label>
-          <div style="display:flex; gap:8px; margin-bottom:12px;">
-            <div style="position:relative; flex:1;">
-              <span style="position:absolute; left:11px; top:50%; transform:translateY(-50%); color:#38BDF8; font-weight:800; font-size:13px;">@</span>
-              <input type="text" id="tg_owner_username" value="${_escapeAttrTg(ownerHandle)}" placeholder="es. Simone_ti"
-                style="width:100%; background:#0E261B; border:1px solid rgba(56,189,248,0.35); border-radius:8px; padding:9px 12px 9px 26px; color:#F8FAFC; font-size:13px; font-weight:700; box-sizing:border-box;">
-            </div>
-            <button type="button" onclick="salvaAccountTelegramTitolare()"
-              style="background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.45); color:#34D399; font-weight:800; font-size:12.5px; padding:9px 14px; border-radius:8px; cursor:pointer; white-space:nowrap;">
-              💾 Collega
-            </button>
-          </div>
-
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" onclick="apriMioTelegram()"
-              style="flex:1; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.38); color:#7DD3FC; font-weight:800; font-size:12px; padding:8px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
-              <span>💬</span>
-              <span>Apri il mio Telegram</span>
-            </button>
-            <button type="button" onclick="apriBotSuTelegramSelezionato()"
-              style="flex:1; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#E2E8F0; font-weight:700; font-size:12px; padding:8px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
-              <span>🤖</span>
-              <span>Testa Canale su Telegram</span>
-            </button>
-          </div>
-
-          ${personaleList.length > 0 ? `
-            <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.08);">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span style="font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.4px;">
-                  Personale Aziendale (${connectedStaffCount}/${personaleList.length} attivi)
-                </span>
-              </div>
-              <div style="display:flex; flex-direction:column; gap:6px; max-height:165px; overflow-y:auto; padding-right:2px;">
-                ${personaleList.map(p => {
-                  const pUser = _cleanTgHandle(p.telegramUsername || p.username || '');
-                  const isConnected = !!(p.telegramChatId || p.chatId);
-                  const roleKeyForP = _getRoleKeyByReparto(p.reparto);
-                  return `
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:7px 10px;">
-                      <div style="min-width:0;">
-                        <div style="font-size:12px; font-weight:800; color:#F8FAFC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                          ${_escapeAttrTg(p.nome)} ${pUser ? `<span style="color:#38BDF8; font-weight:600;">@${_escapeAttrTg(pUser)}</span>` : ''}
-                        </div>
-                        <div style="font-size:10.5px; color:#94A3B8;">
-                          ${_escapeAttrTg(p.assegnazione || p.campoAssegnato || p.reparto || '')}
-                        </div>
-                      </div>
-                      ${isConnected ? `
-                        <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.3); padding:3px 8px; border-radius:6px; white-space:nowrap;">
-                          🟢 Attivo
-                        </span>
-                      ` : `
-                        <button type="button" onclick="invitaCollaboratoreTelegram('${_escapeAttrTg(p.nome)}', '${_escapeAttrTg(pUser)}', '${roleKeyForP}')"
-                          title="${pUser ? `Copia invito e apri chat Telegram con @${_escapeAttrTg(pUser)}` : `Apri Telegram per inviare l'invito a ${_escapeAttrTg(p.nome)}`}"
-                          style="background:rgba(14,165,233,0.2); border:1px solid rgba(56,189,248,0.45); color:#7DD3FC; font-size:10.5px; font-weight:800; padding:4px 9px; border-radius:6px; cursor:pointer; white-space:nowrap;">
-                          ✈️ Invita
-                        </button>
-                      `}
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-            </div>
-          ` : ''}
-        </div>
-
-        <!-- Colonna Destra: Invio Invito Diretto ai Contatti Telegram -->
-        <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(56,189,248,0.22); border-radius:12px; padding:16px;">
-          <div style="font-size:11.5px; font-weight:800; color:#34D399; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">
-            2. Invia Invito ai tuoi Contatti Telegram
-          </div>
-
-          <div style="margin-bottom:10px;">
-            <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
-              Seleziona il Canale da far attivare
-            </label>
-            <select id="tg_invite_role_select" onchange="aggiornaAnteprimaInvitoTelegram()"
-              style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:9px 12px; color:#F8FAFC; font-size:13px; font-weight:700;">
-              ${roleKeys.map(k => {
-                const h = _cleanTgHandle(tb[k]?.name);
-                const meta = BOT_ROLE_META[k];
-                return `<option value="${k}" ${k === defaultRoleKey ? 'selected' : ''}>${meta.icon} ${meta.label}${h ? ` (@${_escapeAttrTg(h)})` : ' (da configurare)'}</option>`;
-              }).join('')}
-            </select>
-          </div>
-
-          <div style="margin-bottom:10px;">
-            <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
-              Link Diretto di Attivazione Canale
-            </label>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <input type="text" id="tg_invite_link_preview" readonly value="${_escapeAttrTg(defaultLink)}" placeholder="Inserisci prima lo username del canale qui sotto"
-                style="flex:1; background:#06140D; border:1px solid rgba(52,211,153,0.3); border-radius:8px; padding:8px 10px; color:#34D399; font-size:12px; font-family:monospace; font-weight:700;">
-              <button type="button" onclick="copiaLinkInvitoSelezionato()"
-                style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#F8FAFC; font-weight:700; font-size:12px; padding:8px 11px; border-radius:8px; cursor:pointer; white-space:nowrap;">
-                📋 Copia
-              </button>
-            </div>
-          </div>
-
-          <div style="margin-bottom:12px;">
-            <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
-              Messaggio di Invito (personalizzabile)
-            </label>
-            <textarea id="tg_invite_message_text" rows="3"
-              style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:9px 11px; color:#F8FAFC; font-size:12.5px; line-height:1.45; resize:vertical; box-sizing:border-box;">${_escapeAttrTg(defaultMsg)}</textarea>
-          </div>
-
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" onclick="apriSelettoreContattiTelegram()"
-              style="flex:2; min-width:210px; background:linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%); border:1px solid #38BDF8; color:white; font-weight:850; font-size:13px; padding:11px 16px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(14,165,233,0.35); transition:all 0.2s ease;"
-              onmouseenter="this.style.filter='brightness(1.1)'; this.style.transform='translateY(-1px)';"
-              onmouseleave="this.style.filter='none'; this.style.transform='translateY(0)';"
-            >
-              <span>✈️</span>
-              <span>Scegli Contatti su Telegram e Invia Invito</span>
-            </button>
-            <button type="button" onclick="copiaMessaggioCompletoInvito()"
-              style="flex:1; min-width:130px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; font-weight:750; font-size:12px; padding:10px 12px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
-              <span>📄</span>
-              <span>Copia Testo</span>
-            </button>
-          </div>
-          <div style="font-size:11px; color:#94A3B8; margin-top:8px; line-height:1.4;">
-            💡 Cliccando il pulsante blu si aprirà <strong>direttamente il tuo Telegram</strong> con la rubrica dei tuoi contatti: seleziona chi invitare e invia! Quando il contatto aprirà il link e premerà <strong>AVVIA</strong>, il canale si attiverà in automatico.
-          </div>
         </div>
       </div>
     </div>
@@ -554,6 +389,226 @@ function renderTelegramSetupSection() {
   updateTelegramBadge();
 }
 
+function apriPopupInvitiTelegram(preselectRoleKey) {
+  // Rimuove eventuale modale precedente
+  const existing = document.getElementById('telegramInvitesPopupModal');
+  if (existing) existing.remove();
+
+  const tb = window.telegramBots || {
+    ownerTelegram: '',
+    botCampo: {}, botMagazzino: {}, botCommerciale: {}, botTitolare: {}
+  };
+
+  const ownerHandle = _cleanTgHandle(tb.ownerTelegram || '');
+  const companyName = _getCompanyDisplayName();
+  const roleKeys = ['botCampo', 'botMagazzino', 'botCommerciale', 'botTitolare'];
+  const defaultRoleKey = (preselectRoleKey && BOT_ROLE_META[preselectRoleKey])
+    ? preselectRoleKey
+    : (roleKeys.find(k => _getBotHandleForRole(k)) || 'botCampo');
+  const defaultHandle = _getBotHandleForRole(defaultRoleKey);
+  const defaultLink = defaultHandle ? `https://t.me/${defaultHandle}?start=attiva` : '';
+  const defaultMsg = BOT_ROLE_META[defaultRoleKey].defaultInvite(
+    companyName,
+    defaultHandle ? '@' + defaultHandle : BOT_ROLE_META[defaultRoleKey].shortLabel
+  );
+
+  const personaleList = _getPersonaleForInvites();
+  const pendingStaff = personaleList.filter(p => !(p.telegramChatId || p.chatId));
+  const connectedStaffCount = personaleList.length - pendingStaff.length;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'telegramInvitesPopupModal';
+  overlay.style.cssText = 'position:fixed; inset:0; z-index:9999; background:rgba(2, 12, 8, 0.78); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:20px; overflow-y:auto; animation:fadeIn 0.18s ease;';
+  overlay.onclick = (e) => {
+    if (e.target === overlay) chiudiPopupInvitiTelegram();
+  };
+
+  overlay.innerHTML = `
+    <div style="width:100%; max-width:980px; max-height:92vh; overflow-y:auto; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid rgba(56,189,248,0.45); border-radius:16px; padding:24px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
+      <!-- Header Pop-up -->
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:18px; border-bottom:1px solid rgba(56,189,248,0.2); padding-bottom:14px;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="width:44px; height:44px; flex-shrink:0; border-radius:12px; background:linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%); display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 4px 12px rgba(14,165,233,0.35);">
+            ✈️
+          </div>
+          <div>
+            <h3 style="color:#F8FAFC; font-size:17px; font-weight:850; margin:0 0 3px 0; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span>Il tuo Telegram &amp; Invio Inviti ai Contatti</span>
+              <span id="ownerTelegramStatusBadge" style="font-size:11px; padding:3px 9px; border-radius:6px; font-weight:800; ${ownerHandle ? 'background:rgba(52,211,153,0.18); color:#34D399; border:1px solid rgba(52,211,153,0.4);' : 'background:rgba(56,189,248,0.16); color:#38BDF8; border:1px solid rgba(56,189,248,0.35);'}">
+                ${ownerHandle ? `🟢 Collegato: @${_escapeAttrTg(ownerHandle)}` : '✈️ Pronto per inviare inviti'}
+              </span>
+            </h3>
+            <p style="font-size:12.5px; color:#94A3B8; margin:0; line-height:1.45;">
+              Collega il tuo account Telegram e apri direttamente la <strong>lista dei tuoi contatti Telegram</strong> per inviare l'invito ad attivare il canale Telegram con un solo clic.
+            </p>
+          </div>
+        </div>
+        <button type="button" onclick="chiudiPopupInvitiTelegram()" title="Chiudi finestra"
+          style="flex-shrink:0; width:34px; height:34px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; font-size:16px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; transition:all 0.2s ease;"
+          onmouseenter="this.style.background='rgba(239,68,68,0.22)'; this.style.borderColor='rgba(239,68,68,0.5)'; this.style.color='#FCA5A5';"
+          onmouseleave="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgba(255,255,255,0.18)'; this.style.color='#E2E8F0';"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:18px; align-items:start;">
+        <!-- Colonna Sinistra: Il tuo Account Telegram -->
+        <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:16px;">
+          <div style="font-size:11.5px; font-weight:800; color:#38BDF8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">
+            1. Il tuo Account Telegram Personale
+          </div>
+
+          <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:6px; font-weight:600;">
+            Il tuo Username Telegram (opzionale, per accesso rapido)
+          </label>
+          <div style="display:flex; gap:8px; margin-bottom:12px;">
+            <div style="position:relative; flex:1;">
+              <span style="position:absolute; left:11px; top:50%; transform:translateY(-50%); color:#38BDF8; font-weight:800; font-size:13px;">@</span>
+              <input type="text" id="tg_owner_username" value="${_escapeAttrTg(ownerHandle)}" placeholder="es. Simone_ti"
+                style="width:100%; background:#0E261B; border:1px solid rgba(56,189,248,0.35); border-radius:8px; padding:9px 12px 9px 26px; color:#F8FAFC; font-size:13px; font-weight:700; box-sizing:border-box;">
+            </div>
+            <button type="button" onclick="salvaAccountTelegramTitolare()"
+              style="background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.45); color:#34D399; font-weight:800; font-size:12.5px; padding:9px 14px; border-radius:8px; cursor:pointer; white-space:nowrap;">
+              💾 Collega
+            </button>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" onclick="apriMioTelegram()"
+              style="flex:1; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.38); color:#7DD3FC; font-weight:800; font-size:12px; padding:8px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+              <span>💬</span>
+              <span>Apri il mio Telegram</span>
+            </button>
+            <button type="button" onclick="apriBotSuTelegramSelezionato()"
+              style="flex:1; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#E2E8F0; font-weight:700; font-size:12px; padding:8px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+              <span>🤖</span>
+              <span>Testa Canale su Telegram</span>
+            </button>
+          </div>
+
+          ${personaleList.length > 0 ? `
+            <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.08);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span style="font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.4px;">
+                  Personale Aziendale (${connectedStaffCount}/${personaleList.length} attivi)
+                </span>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:6px; max-height:190px; overflow-y:auto; padding-right:2px;">
+                ${personaleList.map(p => {
+                  const pUser = _cleanTgHandle(p.telegramUsername || p.username || '');
+                  const isConnected = !!(p.telegramChatId || p.chatId);
+                  const roleKeyForP = _getRoleKeyByReparto(p.reparto);
+                  return `
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:7px 10px;">
+                      <div style="min-width:0;">
+                        <div style="font-size:12px; font-weight:800; color:#F8FAFC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                          ${_escapeAttrTg(p.nome)} ${pUser ? `<span style="color:#38BDF8; font-weight:600;">@${_escapeAttrTg(pUser)}</span>` : ''}
+                        </div>
+                        <div style="font-size:10.5px; color:#94A3B8;">
+                          ${_escapeAttrTg(p.assegnazione || p.campoAssegnato || p.reparto || '')}
+                        </div>
+                      </div>
+                      ${isConnected ? `
+                        <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.3); padding:3px 8px; border-radius:6px; white-space:nowrap;">
+                          🟢 Attivo
+                        </span>
+                      ` : `
+                        <button type="button" onclick="invitaCollaboratoreTelegram('${_escapeAttrTg(p.nome)}', '${_escapeAttrTg(pUser)}', '${roleKeyForP}')"
+                          title="${pUser ? `Copia invito e apri chat Telegram con @${_escapeAttrTg(pUser)}` : `Apri Telegram per inviare l'invito a ${_escapeAttrTg(p.nome)}`}"
+                          style="background:rgba(14,165,233,0.2); border:1px solid rgba(56,189,248,0.45); color:#7DD3FC; font-size:10.5px; font-weight:800; padding:4px 9px; border-radius:6px; cursor:pointer; white-space:nowrap;">
+                          ✈️ Invita
+                        </button>
+                      `}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- Colonna Destra: Invio Invito Diretto ai Contatti Telegram -->
+        <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(56,189,248,0.22); border-radius:12px; padding:16px;">
+          <div style="font-size:11.5px; font-weight:800; color:#34D399; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">
+            2. Invia Invito ai tuoi Contatti Telegram
+          </div>
+
+          <div style="margin-bottom:10px;">
+            <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
+              Seleziona il Canale da far attivare
+            </label>
+            <select id="tg_invite_role_select" onchange="aggiornaAnteprimaInvitoTelegram()"
+              style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:9px 12px; color:#F8FAFC; font-size:13px; font-weight:700;">
+              ${roleKeys.map(k => {
+                const h = _getBotHandleForRole(k);
+                const meta = BOT_ROLE_META[k];
+                return `<option value="${k}" ${k === defaultRoleKey ? 'selected' : ''}>${meta.icon} ${meta.label}${h ? ` (@${_escapeAttrTg(h)})` : ' (da configurare)'}</option>`;
+              }).join('')}
+            </select>
+          </div>
+
+          <div style="margin-bottom:10px;">
+            <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
+              Link Diretto di Attivazione Canale
+            </label>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <input type="text" id="tg_invite_link_preview" readonly value="${_escapeAttrTg(defaultLink)}" placeholder="Inserisci prima lo username del canale"
+                style="flex:1; background:#06140D; border:1px solid rgba(52,211,153,0.3); border-radius:8px; padding:8px 10px; color:#34D399; font-size:12px; font-family:monospace; font-weight:700;">
+              <button type="button" onclick="copiaLinkInvitoSelezionato()"
+                style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#F8FAFC; font-weight:700; font-size:12px; padding:8px 11px; border-radius:8px; cursor:pointer; white-space:nowrap;">
+                📋 Copia
+              </button>
+            </div>
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
+              Messaggio di Invito (personalizzabile)
+            </label>
+            <textarea id="tg_invite_message_text" rows="3"
+              style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:9px 11px; color:#F8FAFC; font-size:12.5px; line-height:1.45; resize:vertical; box-sizing:border-box;">${_escapeAttrTg(defaultMsg)}</textarea>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" onclick="apriSelettoreContattiTelegram()"
+              style="flex:2; min-width:210px; background:linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%); border:1px solid #38BDF8; color:white; font-weight:850; font-size:13px; padding:11px 16px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(14,165,233,0.35); transition:all 0.2s ease;"
+              onmouseenter="this.style.filter='brightness(1.1)'; this.style.transform='translateY(-1px)';"
+              onmouseleave="this.style.filter='none'; this.style.transform='translateY(0)';"
+            >
+              <span>✈️</span>
+              <span>Scegli Contatti su Telegram e Invia Invito</span>
+            </button>
+            <button type="button" onclick="copiaMessaggioCompletoInvito()"
+              style="flex:1; min-width:130px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; font-weight:750; font-size:12px; padding:10px 12px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+              <span>📄</span>
+              <span>Copia Testo</span>
+            </button>
+          </div>
+          <div style="font-size:11px; color:#94A3B8; margin-top:8px; line-height:1.4;">
+            💡 Cliccando il pulsante blu si aprirà <strong>direttamente il tuo Telegram</strong> con la rubrica dei tuoi contatti: seleziona chi invitare e invia! Quando il contatto aprirà il link e premerà <strong>AVVIA</strong>, il canale si attiverà in automatico.
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+  window._tgPopupEscHandler = (e) => {
+    if (e.key === 'Escape') chiudiPopupInvitiTelegram();
+  };
+  document.addEventListener('keydown', window._tgPopupEscHandler);
+}
+
+function chiudiPopupInvitiTelegram() {
+  const modal = document.getElementById('telegramInvitesPopupModal');
+  if (modal) modal.remove();
+  if (window._tgPopupEscHandler) {
+    document.removeEventListener('keydown', window._tgPopupEscHandler);
+    window._tgPopupEscHandler = null;
+  }
+}
+
 function salvaAccountTelegramTitolare() {
   const input = document.getElementById('tg_owner_username');
   const cleanHandle = _cleanTgHandle(input ? input.value : '');
@@ -578,6 +633,18 @@ function salvaAccountTelegramTitolare() {
       badge.style.background = 'rgba(56,189,248,0.16)';
       badge.style.color = '#38BDF8';
       badge.style.border = '1px solid rgba(56,189,248,0.35)';
+    }
+  }
+
+  const headerPill = document.getElementById('headerOwnerTgPill');
+  if (headerPill) {
+    if (cleanHandle) {
+      headerPill.textContent = `@${cleanHandle}`;
+      headerPill.style.display = 'inline-block';
+      headerPill.style.cssText = 'font-size:10.5px; background:rgba(6,20,13,0.45); color:#A7F3D0; border:1px solid rgba(52,211,153,0.45); padding:2px 7px; border-radius:6px; font-weight:800;';
+    } else {
+      headerPill.style.display = 'none';
+      headerPill.textContent = '';
     }
   }
 
@@ -775,6 +842,8 @@ function saveTelegramBotsConfig() {
 window.renderTelegramSetupSection = renderTelegramSetupSection;
 window.saveTelegramBotsConfig = saveTelegramBotsConfig;
 window.updateTelegramBadge = updateTelegramBadge;
+window.apriPopupInvitiTelegram = apriPopupInvitiTelegram;
+window.chiudiPopupInvitiTelegram = chiudiPopupInvitiTelegram;
 window.salvaAccountTelegramTitolare = salvaAccountTelegramTitolare;
 window.apriMioTelegram = apriMioTelegram;
 window.apriBotSuTelegramSelezionato = apriBotSuTelegramSelezionato;
