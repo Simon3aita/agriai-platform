@@ -418,12 +418,21 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                 ctx = ssl._create_unverified_context()
                 d_str = datetime.now().strftime("%d/%m/%Y")
 
+                revoked_list = tb.get("revokedContacts", []) if isinstance(tb.get("revokedContacts"), list) else []
+                revoked_ids = {str(r.get("contactId", "")) for r in revoked_list if r.get("contactId")}
+                revoked_users = {str(r.get("username", "")).lower().lstrip("@") for r in revoked_list if r.get("username")}
+
                 for p in target_personale:
                     p_chat_id = (p.get("telegramChatId") or "").strip()
                     p_rep = p.get("reparto", "campo")
                     tok = tokens.get(p_rep) or default_token
                     p_nome = p.get("nome", "Collaboratore")
                     p_id = p.get("id")
+                    p_user_clean = str(p.get("telegramUsername") or "").lower().lstrip("@")
+
+                    if p.get("canaleRevocato") or (p_id and str(p_id) in revoked_ids) or (p_user_clean and p_user_clean in revoked_users):
+                        falliti.append({"nome": p_nome, "motivo": "Accesso al canale Telegram revocato dalla direzione"})
+                        continue
 
                     if not tok:
                         falliti.append({"nome": p_nome, "motivo": f"Token Bot Telegram {p_rep} non configurato"})

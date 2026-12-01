@@ -12,6 +12,8 @@
 if (!window.telegramBots) {
   window.telegramBots = {
     ownerTelegram: '',
+    extraContacts: [],
+    revokedContacts: [],
     botCampo: { name: '', token: '', chatId: '', active: false },
     botMagazzino: { name: '', token: '', chatId: '', active: false },
     botCommerciale: { name: '', token: '', chatId: '', active: false },
@@ -389,16 +391,192 @@ function renderTelegramSetupSection() {
   updateTelegramBadge();
 }
 
+function _ensureTelegramContactsStore() {
+  if (!window.telegramBots || typeof window.telegramBots !== 'object') {
+    window.telegramBots = {};
+  }
+  if (!Array.isArray(window.telegramBots.extraContacts)) {
+    window.telegramBots.extraContacts = [];
+  }
+  if (!Array.isArray(window.telegramBots.revokedContacts)) {
+    window.telegramBots.revokedContacts = [];
+  }
+  return window.telegramBots;
+}
+
+function _isContactRevoked(contact, roleKey) {
+  if (contact.canaleRevocato === true) return true;
+  const tb = _ensureTelegramContactsStore();
+  const cId = String(contact.id || '');
+  const cUser = _cleanTgHandle(contact.telegramUsername || contact.username || '').toLowerCase();
+  return tb.revokedContacts.some(r => {
+    const sameRole = !r.roleKey || !roleKey || r.roleKey === roleKey;
+    if (!sameRole) return false;
+    if (cId && r.contactId && String(r.contactId) === cId) return true;
+    if (cUser && r.username && _cleanTgHandle(r.username).toLowerCase() === cUser) return true;
+    return false;
+  });
+}
+
+function _getAllUnifiedTelegramContacts() {
+  const tb = _ensureTelegramContactsStore();
+  const personaleList = _getPersonaleForInvites();
+  const unified = [];
+
+  personaleList.forEach(p => {
+    const roleKey = _getRoleKeyByReparto(p.reparto);
+    const username = _cleanTgHandle(p.telegramUsername || p.username || '');
+    const chatId = String(p.telegramChatId || p.chatId || '').trim();
+    const isRevoked = _isContactRevoked(p, roleKey);
+    unified.push({
+      source: 'personale',
+      id: p.id || ('pers_' + (username || p.nome)),
+      nome: p.nome || 'Collaboratore',
+      username,
+      telefono: p.telefono || '',
+      subtitle: p.assegnazione || p.campoAssegnato || p.reparto || 'Personale Aziendale',
+      roleKey,
+      chatId,
+      isConnected: !!chatId && !isRevoked,
+      isRevoked
+    });
+  });
+
+  tb.extraContacts.forEach(c => {
+    const roleKey = (c.roleKey && BOT_ROLE_META[c.roleKey]) ? c.roleKey : 'botCampo';
+    const username = _cleanTgHandle(c.username || c.telegramUsername || '');
+    const chatId = String(c.chatId || c.telegramChatId || '').trim();
+    const isRevoked = _isContactRevoked(c, roleKey);
+    unified.push({
+      source: 'extra',
+      id: c.id,
+      nome: c.nome || 'Contatto Telegram',
+      username,
+      telefono: c.telefono || '',
+      subtitle: c.note || 'Contatto Telegram',
+      roleKey,
+      chatId,
+      isConnected: !!chatId && !isRevoked,
+      isRevoked
+    });
+  });
+
+  return unified;
+}
+
+function _renderPopupContactsRows(searchQuery = '') {
+  const allContacts = _getAllUnifiedTelegramContacts();
+  const q = String(searchQuery || '').trim().toLowerCase();
+  const filtered = q
+    ? allContacts.filter(c =>
+        (c.nome || '').toLowerCase().includes(q) ||
+        (c.username || '').toLowerCase().includes(q) ||
+        (c.telefono || '').toLowerCase().includes(q) ||
+        (c.subtitle || '').toLowerCase().includes(q)
+      )
+    : allContacts;
+
+  if (filtered.length === 0) {
+    return `
+      <div style="text-align:center; padding:20px 12px; color:#94A3B8; font-size:12px;">
+        ${q ? 'Nessun contatto trovato per questa ricerca.' : 'Nessun contatto presente. Usa <strong>➕ Aggiungi</strong> o <strong>📥 Importa</strong> per caricare i tuoi contatti Telegram.'}
+      </div>
+    `;
+  }
+
+  return filtered.map(c => {
+    const roleMeta = BOT_ROLE_META[c.roleKey] || BOT_ROLE_META.botCampo;
+    const safeId = _escapeAttrTg(c.id);
+    const safeName = _escapeAttrTg(c.nome);
+    const safeUser = _escapeAttrTg(c.username);
+    const safeRole = _escapeAttrTg(c.roleKey);
+    const safeSource = _escapeAttrTg(c.source);
+    const subInfo = [c.subtitle, roleMeta.shortLabel].filter(Boolean).join(' • ');
+
+    let actionsHtml = '';
+    if (c.isRevoked) {
+      actionsHtml = `
+        <span style="font-size:10px; font-weight:800; color:#FCA5A5; background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.38); padding:3px 7px; border-radius:6px; white-space:nowrap;">
+          🚫 Rimosso
+        </span>
+        <button type="button" onclick="riabilitaContattoNelCanale('${safeSource}', '${safeId}', '${safeRole}')"
+          title="Riabilita l'accesso al canale per ${safeName}"
+          style="background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.45); color:#34D399; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
+          ✅ Riabilita
+        </button>
+      `;
+    } else if (c.isConnected) {
+      actionsHtml = `
+        <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.3); padding:3px 7px; border-radius:6px; white-space:nowrap;">
+          🟢 Attivo
+        </span>
+        <button type="button" onclick="rimuoviContattoDalCanale('${safeSource}', '${safeId}', '${safeRole}')"
+          title="Rimuovi ${safeName} dal ${roleMeta.shortLabel}: non potrà più usare questo canale"
+          style="background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.45); color:#FDA4AF; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
+          🚫 Rimuovi dal Canale
+        </button>
+      `;
+    } else {
+      actionsHtml = `
+        <button type="button" onclick="invitaCollaboratoreTelegram('${safeName}', '${safeUser}', '${safeRole}')"
+          title="${safeUser ? `Copia invito e apri chat Telegram con @${safeUser}` : `Apri Telegram per inviare l'invito a ${safeName}`}"
+          style="background:rgba(14,165,233,0.2); border:1px solid rgba(56,189,248,0.45); color:#7DD3FC; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
+          ✈️ Invita
+        </button>
+        <button type="button" onclick="rimuoviContattoDalCanale('${safeSource}', '${safeId}', '${safeRole}')"
+          title="Rimuovi / Blocca ${safeName} dal ${roleMeta.shortLabel}"
+          style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#FDA4AF; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
+          🚫 Rimuovi
+        </button>
+      `;
+    }
+
+    const deleteExtraBtn = c.source === 'extra'
+      ? `<button type="button" onclick="eliminaContattoExtraRubrica('${safeId}')" title="Elimina contatto dalla rubrica" style="background:transparent; border:none; color:#64748B; font-size:12px; font-weight:800; cursor:pointer; padding:2px 4px;">✕</button>`
+      : '';
+
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:${c.isRevoked ? 'rgba(239,68,68,0.06)' : 'rgba(255,255,255,0.03)'}; border:1px solid ${c.isRevoked ? 'rgba(239,68,68,0.22)' : 'rgba(255,255,255,0.07)'}; border-radius:8px; padding:7px 9px;">
+        <div style="min-width:0; flex:1;">
+          <div style="font-size:12px; font-weight:800; color:${c.isRevoked ? '#94A3B8' : '#F8FAFC'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; ${c.isRevoked ? 'text-decoration:line-through;' : ''}">
+            ${safeName}
+            ${safeUser ? `<span style="color:#38BDF8; font-weight:600; text-decoration:none;">@${safeUser}</span>` : (c.telefono ? `<span style="color:#94A3B8; font-weight:600; font-size:11px;">${_escapeAttrTg(c.telefono)}</span>` : '')}
+          </div>
+          <div style="font-size:10.5px; color:#94A3B8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            ${_escapeAttrTg(subInfo)}
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+          ${actionsHtml}
+          ${deleteExtraBtn}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function _refreshPopupContactsList() {
+  const listEl = document.getElementById('tgPopupContactsListContainer');
+  const countEl = document.getElementById('tgPopupContactsCounter');
+  const searchEl = document.getElementById('tgPopupContactSearch');
+  const allContacts = _getAllUnifiedTelegramContacts();
+  const activeCount = allContacts.filter(c => c.isConnected).length;
+  const revokedCount = allContacts.filter(c => c.isRevoked).length;
+
+  if (countEl) {
+    countEl.textContent = `I tuoi Contatti & Accesso Canali (${activeCount}/${allContacts.length} attivi${revokedCount > 0 ? ` • ${revokedCount} rimossi` : ''})`;
+  }
+  if (listEl) {
+    listEl.innerHTML = _renderPopupContactsRows(searchEl ? searchEl.value : '');
+  }
+}
+
 function apriPopupInvitiTelegram(preselectRoleKey) {
   // Rimuove eventuale modale precedente
   const existing = document.getElementById('telegramInvitesPopupModal');
   if (existing) existing.remove();
 
-  const tb = window.telegramBots || {
-    ownerTelegram: '',
-    botCampo: {}, botMagazzino: {}, botCommerciale: {}, botTitolare: {}
-  };
-
+  const tb = _ensureTelegramContactsStore();
   const ownerHandle = _cleanTgHandle(tb.ownerTelegram || '');
   const companyName = _getCompanyDisplayName();
   const roleKeys = ['botCampo', 'botMagazzino', 'botCommerciale', 'botTitolare'];
@@ -412,21 +590,21 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
     defaultHandle ? '@' + defaultHandle : BOT_ROLE_META[defaultRoleKey].shortLabel
   );
 
-  const personaleList = _getPersonaleForInvites();
-  const pendingStaff = personaleList.filter(p => !(p.telegramChatId || p.chatId));
-  const connectedStaffCount = personaleList.length - pendingStaff.length;
+  const allContacts = _getAllUnifiedTelegramContacts();
+  const activeCount = allContacts.filter(c => c.isConnected).length;
+  const revokedCount = allContacts.filter(c => c.isRevoked).length;
 
   const overlay = document.createElement('div');
   overlay.id = 'telegramInvitesPopupModal';
-  overlay.style.cssText = 'position:fixed; inset:0; z-index:9999; background:rgba(2, 12, 8, 0.78); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:20px; overflow-y:auto; animation:fadeIn 0.18s ease;';
+  overlay.style.cssText = 'position:fixed; inset:0; z-index:9999; background:rgba(2, 12, 8, 0.78); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:18px; overflow-y:auto; animation:fadeIn 0.18s ease;';
   overlay.onclick = (e) => {
     if (e.target === overlay) chiudiPopupInvitiTelegram();
   };
 
   overlay.innerHTML = `
-    <div style="width:100%; max-width:980px; max-height:92vh; overflow-y:auto; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid rgba(56,189,248,0.45); border-radius:16px; padding:24px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
+    <div style="width:100%; max-width:1060px; max-height:92vh; overflow-y:auto; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid rgba(56,189,248,0.45); border-radius:16px; padding:22px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
       <!-- Header Pop-up -->
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:18px; border-bottom:1px solid rgba(56,189,248,0.2); padding-bottom:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:16px; border-bottom:1px solid rgba(56,189,248,0.2); padding-bottom:14px;">
         <div style="display:flex; align-items:center; gap:12px;">
           <div style="width:44px; height:44px; flex-shrink:0; border-radius:12px; background:linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%); display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 4px 12px rgba(14,165,233,0.35);">
             ✈️
@@ -439,7 +617,7 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
               </span>
             </h3>
             <p style="font-size:12.5px; color:#94A3B8; margin:0; line-height:1.45;">
-              Collega il tuo account Telegram e apri direttamente la <strong>lista dei tuoi contatti Telegram</strong> per inviare l'invito ad attivare il canale Telegram con un solo clic.
+              Gestisci i tuoi contatti Telegram, invita chi vuoi ad attivare i canali oppure rimuovi l'accesso a un contatto con un clic.
             </p>
           </div>
         </div>
@@ -452,8 +630,8 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
         </button>
       </div>
 
-      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:18px; align-items:start;">
-        <!-- Colonna Sinistra: Il tuo Account Telegram -->
+      <div style="display:grid; grid-template-columns: minmax(360px, 1.25fr) minmax(320px, 1fr); gap:18px; align-items:start;">
+        <!-- Colonna Sinistra: Account Telegram + Tutti i Contatti & Revoca Canale -->
         <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:16px;">
           <div style="font-size:11.5px; font-weight:800; color:#38BDF8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">
             1. Il tuo Account Telegram Personale
@@ -462,7 +640,7 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
           <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:6px; font-weight:600;">
             Il tuo Username Telegram (opzionale, per accesso rapido)
           </label>
-          <div style="display:flex; gap:8px; margin-bottom:12px;">
+          <div style="display:flex; gap:8px; margin-bottom:10px;">
             <div style="position:relative; flex:1;">
               <span style="position:absolute; left:11px; top:50%; transform:translateY(-50%); color:#38BDF8; font-weight:800; font-size:13px;">@</span>
               <input type="text" id="tg_owner_username" value="${_escapeAttrTg(ownerHandle)}" placeholder="es. Simone_ti"
@@ -487,45 +665,59 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
             </button>
           </div>
 
-          ${personaleList.length > 0 ? `
-            <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.08);">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span style="font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.4px;">
-                  Personale Aziendale (${connectedStaffCount}/${personaleList.length} attivi)
-                </span>
-              </div>
-              <div style="display:flex; flex-direction:column; gap:6px; max-height:190px; overflow-y:auto; padding-right:2px;">
-                ${personaleList.map(p => {
-                  const pUser = _cleanTgHandle(p.telegramUsername || p.username || '');
-                  const isConnected = !!(p.telegramChatId || p.chatId);
-                  const roleKeyForP = _getRoleKeyByReparto(p.reparto);
-                  return `
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:7px 10px;">
-                      <div style="min-width:0;">
-                        <div style="font-size:12px; font-weight:800; color:#F8FAFC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                          ${_escapeAttrTg(p.nome)} ${pUser ? `<span style="color:#38BDF8; font-weight:600;">@${_escapeAttrTg(pUser)}</span>` : ''}
-                        </div>
-                        <div style="font-size:10.5px; color:#94A3B8;">
-                          ${_escapeAttrTg(p.assegnazione || p.campoAssegnato || p.reparto || '')}
-                        </div>
-                      </div>
-                      ${isConnected ? `
-                        <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.3); padding:3px 8px; border-radius:6px; white-space:nowrap;">
-                          🟢 Attivo
-                        </span>
-                      ` : `
-                        <button type="button" onclick="invitaCollaboratoreTelegram('${_escapeAttrTg(p.nome)}', '${_escapeAttrTg(pUser)}', '${roleKeyForP}')"
-                          title="${pUser ? `Copia invito e apri chat Telegram con @${_escapeAttrTg(pUser)}` : `Apri Telegram per inviare l'invito a ${_escapeAttrTg(p.nome)}`}"
-                          style="background:rgba(14,165,233,0.2); border:1px solid rgba(56,189,248,0.45); color:#7DD3FC; font-size:10.5px; font-weight:800; padding:4px 9px; border-radius:6px; cursor:pointer; white-space:nowrap;">
-                          ✈️ Invita
-                        </button>
-                      `}
-                    </div>
-                  `;
-                }).join('')}
+          <!-- Rubrica Contatti & Gestione Accessi -->
+          <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.08);">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+              <span id="tgPopupContactsCounter" style="font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.4px;">
+                I tuoi Contatti &amp; Accesso Canali (${activeCount}/${allContacts.length} attivi${revokedCount > 0 ? ` • ${revokedCount} rimossi` : ''})
+              </span>
+              <div style="display:flex; gap:6px;">
+                <button type="button" onclick="toggleAddTelegramContactForm()"
+                  style="background:rgba(52,211,153,0.16); border:1px solid rgba(52,211,153,0.4); color:#34D399; font-size:11px; font-weight:800; padding:4px 9px; border-radius:6px; cursor:pointer;">
+                  ➕ Aggiungi
+                </button>
+                <button type="button" onclick="document.getElementById('tgContactsImportFileInput').click()"
+                  title="Importa tutti i tuoi contatti da Telegram Desktop (Impostazioni → Avanzate → Esporta dati Telegram → Lista contatti in JSON) oppure file .vcf / .csv"
+                  style="background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.4); color:#7DD3FC; font-size:11px; font-weight:800; padding:4px 9px; border-radius:6px; cursor:pointer;">
+                  📥 Importa da Telegram
+                </button>
+                <input type="file" id="tgContactsImportFileInput" accept=".json,.vcf,.csv" style="display:none;" onchange="importaContattiDaFileTelegram(event)">
               </div>
             </div>
-          ` : ''}
+
+            <!-- Mini-Form Aggiunta Rapida Contatto (nascosto di default) -->
+            <div id="tgAddContactInlineForm" style="display:none; background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.3); border-radius:10px; padding:10px; margin-bottom:8px;">
+              <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px; margin-bottom:6px;">
+                <input type="text" id="tgNewContactName" placeholder="Nome contatto (es. Mario Rossi)"
+                  style="background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:7px 9px; color:#F8FAFC; font-size:12px;">
+                <input type="text" id="tgNewContactUser" placeholder="@username Telegram"
+                  style="background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:7px 9px; color:#38BDF8; font-size:12px;">
+              </div>
+              <div style="display:flex; gap:6px;">
+                <select id="tgNewContactRole" style="flex:1; background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:6px 8px; color:#F8FAFC; font-size:11.5px;">
+                  ${roleKeys.map(k => `<option value="${k}">${BOT_ROLE_META[k].icon} ${BOT_ROLE_META[k].shortLabel}</option>`).join('')}
+                </select>
+                <button type="button" onclick="salvaNuovoContattoTelegram()"
+                  style="background:#10B981; border:none; color:#042014; font-weight:850; font-size:11.5px; padding:6px 12px; border-radius:6px; cursor:pointer;">
+                  Salva
+                </button>
+                <button type="button" onclick="toggleAddTelegramContactForm(false)"
+                  style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); color:#CBD5E1; font-weight:700; font-size:11.5px; padding:6px 9px; border-radius:6px; cursor:pointer;">
+                  Annulla
+                </button>
+              </div>
+            </div>
+
+            <!-- Barra di ricerca contatti -->
+            <div style="margin-bottom:8px;">
+              <input type="text" id="tgPopupContactSearch" oninput="_refreshPopupContactsList()" placeholder="🔍 Cerca contatto per nome, @username o campo..."
+                style="width:100%; background:#06140D; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:7px 10px; color:#F8FAFC; font-size:12px; box-sizing:border-box;">
+            </div>
+
+            <div id="tgPopupContactsListContainer" style="display:flex; flex-direction:column; gap:6px; max-height:245px; overflow-y:auto; padding-right:2px;">
+              ${_renderPopupContactsRows('')}
+            </div>
+          </div>
         </div>
 
         <!-- Colonna Destra: Invio Invito Diretto ai Contatti Telegram -->
@@ -585,8 +777,8 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
               <span>Copia Testo</span>
             </button>
           </div>
-          <div style="font-size:11px; color:#94A3B8; margin-top:8px; line-height:1.4;">
-            💡 Cliccando il pulsante blu si aprirà <strong>direttamente il tuo Telegram</strong> con la rubrica dei tuoi contatti: seleziona chi invitare e invia! Quando il contatto aprirà il link e premerà <strong>AVVIA</strong>, il canale si attiverà in automatico.
+          <div style="font-size:11px; color:#94A3B8; margin-top:8px; line-height:1.45;">
+            💡 <strong>Per importare tutta la tua rubrica Telegram</strong>: su Telegram Desktop vai in <em>Impostazioni → Avanzate → Esporta dati di Telegram</em>, spunta solo <em>Lista contatti</em> (formato JSON) e clicca <strong>📥 Importa da Telegram</strong> qui a sinistra.
           </div>
         </div>
       </div>
@@ -598,6 +790,273 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
     if (e.key === 'Escape') chiudiPopupInvitiTelegram();
   };
   document.addEventListener('keydown', window._tgPopupEscHandler);
+}
+
+function toggleAddTelegramContactForm(forceState) {
+  const form = document.getElementById('tgAddContactInlineForm');
+  if (!form) return;
+  const shouldShow = (typeof forceState === 'boolean') ? forceState : (form.style.display === 'none');
+  form.style.display = shouldShow ? 'block' : 'none';
+  if (shouldShow) {
+    const nameInput = document.getElementById('tgNewContactName');
+    if (nameInput) nameInput.focus();
+  }
+}
+
+function salvaNuovoContattoTelegram() {
+  const nome = (document.getElementById('tgNewContactName')?.value || '').trim();
+  const username = _cleanTgHandle(document.getElementById('tgNewContactUser')?.value || '');
+  const roleKey = document.getElementById('tgNewContactRole')?.value || 'botCampo';
+
+  if (!nome) {
+    alert('Inserisci il nome del contatto.');
+    return;
+  }
+
+  const tb = _ensureTelegramContactsStore();
+  tb.extraContacts.unshift({
+    id: 'tg_c_' + Date.now(),
+    nome,
+    username,
+    telefono: '',
+    roleKey,
+    chatId: '',
+    canaleRevocato: false,
+    note: 'Contatto Telegram'
+  });
+
+  if (typeof saveHarvests === 'function') saveHarvests();
+  toggleAddTelegramContactForm(false);
+  const nEl = document.getElementById('tgNewContactName');
+  const uEl = document.getElementById('tgNewContactUser');
+  if (nEl) nEl.value = '';
+  if (uEl) uEl.value = '';
+
+  _refreshPopupContactsList();
+  if (typeof showToast === 'function') {
+    showToast(`Contatto "${nome}" aggiunto alla rubrica!`);
+  }
+}
+
+function importaContattiDaFileTelegram(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const content = String(e.target.result || '');
+      const imported = [];
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+
+      if (ext === 'json') {
+        const parsed = JSON.parse(content);
+        const list = Array.isArray(parsed)
+          ? parsed
+          : (Array.isArray(parsed?.contacts?.list) ? parsed.contacts.list : (Array.isArray(parsed?.contacts) ? parsed.contacts : []));
+        list.forEach(item => {
+          const nome = [item.first_name || item.firstName || item.nome || '', item.last_name || item.lastName || item.cognome || ''].join(' ').trim();
+          const username = _cleanTgHandle(item.username || item.telegramUsername || '');
+          const telefono = String(item.phone_number || item.phone || item.telefono || '').trim();
+          if (nome || username || telefono) {
+            imported.push({ nome: nome || ('@' + username) || telefono, username, telefono });
+          }
+        });
+      } else if (ext === 'vcf') {
+        const cards = content.split(/BEGIN:VCARD/i);
+        cards.forEach(card => {
+          if (!card.trim()) return;
+          const fnMatch = card.match(/FN[^:]*:([^\r\n]+)/i);
+          const telMatch = card.match(/TEL[^:]*:([^\r\n]+)/i);
+          const nome = fnMatch ? fnMatch[1].trim() : '';
+          const telefono = telMatch ? telMatch[1].trim() : '';
+          if (nome || telefono) {
+            imported.push({ nome: nome || telefono, username: '', telefono });
+          }
+        });
+      } else {
+        // CSV: Nome,Username,Telefono
+        const lines = content.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        lines.forEach((line, idx) => {
+          const parts = line.split(/[;,]/).map(s => s.replace(/^"|"$/g, '').trim());
+          if (idx === 0 && /nome|name/i.test(parts[0] || '')) return;
+          const nome = parts[0] || '';
+          const username = _cleanTgHandle(parts[1] || '');
+          const telefono = parts[2] || '';
+          if (nome || username) {
+            imported.push({ nome: nome || ('@' + username), username, telefono });
+          }
+        });
+      }
+
+      if (imported.length === 0) {
+        alert('Nessun contatto riconosciuto nel file selezionato. Verifica che sia un export contatti di Telegram (.json) oppure un file .vcf / .csv.');
+        return;
+      }
+
+      const tb = _ensureTelegramContactsStore();
+      const existingAll = _getAllUnifiedTelegramContacts();
+      const existingKeys = new Set(existingAll.map(c => (c.username ? 'u:' + c.username.toLowerCase() : 'n:' + c.nome.toLowerCase())));
+      let addedCount = 0;
+
+      imported.forEach((c, i) => {
+        const key = c.username ? 'u:' + c.username.toLowerCase() : 'n:' + c.nome.toLowerCase();
+        if (existingKeys.has(key)) return;
+        existingKeys.add(key);
+        tb.extraContacts.push({
+          id: 'tg_imp_' + Date.now() + '_' + i,
+          nome: c.nome,
+          username: c.username,
+          telefono: c.telefono,
+          roleKey: 'botCampo',
+          chatId: '',
+          canaleRevocato: false,
+          note: 'Importato da Telegram'
+        });
+        addedCount++;
+      });
+
+      if (typeof saveHarvests === 'function') saveHarvests();
+      _refreshPopupContactsList();
+      if (typeof showToast === 'function') {
+        showToast(`Importati ${addedCount} nuovi contatti nella rubrica Telegram!`);
+      }
+    } catch (err) {
+      alert('Errore nella lettura del file contatti: ' + err.message);
+    } finally {
+      if (event.target) event.target.value = '';
+    }
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+function _persistPersonaleAfterChannelChange() {
+  if (Array.isArray(window.personale)) {
+    try {
+      localStorage.setItem('agri_personale', JSON.stringify(window.personale));
+    } catch (e) {}
+  }
+  if (typeof saveHarvests === 'function') {
+    saveHarvests();
+  }
+  if (typeof renderFieldSimulatorSection === 'function') {
+    const page = document.getElementById('sector-simulatore-campo');
+    if (page && page.classList.contains('active')) renderFieldSimulatorSection();
+  }
+  if (typeof renderPersonaleSetupSection === 'function') {
+    const sub = document.getElementById('setupSub_personale');
+    if (sub && sub.style.display !== 'none') renderPersonaleSetupSection();
+  }
+}
+
+function rimuoviContattoDalCanale(source, contactId, roleKey) {
+  const roleMeta = BOT_ROLE_META[roleKey] || BOT_ROLE_META.botCampo;
+  const tb = _ensureTelegramContactsStore();
+  let targetName = 'questo contatto';
+  let targetUser = '';
+  let targetChatId = '';
+
+  if (source === 'personale') {
+    const list = (typeof getPersonaleList === 'function') ? getPersonaleList() : _getPersonaleForInvites();
+    const p = list.find(x => String(x.id) === String(contactId));
+    if (!p) return;
+    targetName = p.nome || targetName;
+    targetUser = _cleanTgHandle(p.telegramUsername || p.username || '');
+    targetChatId = String(p.telegramChatId || p.chatId || '').trim();
+
+    if (!confirm(`Vuoi rimuovere ${targetName}${targetUser ? ' (@' + targetUser + ')' : ''} dal ${roleMeta.shortLabel}?\n\nNon potrà più utilizzare questo canale né ricevere notifiche finché non verrà riabilitato.`)) {
+      return;
+    }
+
+    if (targetChatId) p.previousTelegramChatId = targetChatId;
+    p.telegramChatId = '';
+    p.chatId = '';
+    p.canaleRevocato = true;
+    window.personale = list;
+  } else {
+    const c = tb.extraContacts.find(x => String(x.id) === String(contactId));
+    if (!c) return;
+    targetName = c.nome || targetName;
+    targetUser = _cleanTgHandle(c.username || '');
+    targetChatId = String(c.chatId || '').trim();
+
+    if (!confirm(`Vuoi rimuovere ${targetName}${targetUser ? ' (@' + targetUser + ')' : ''} dal ${roleMeta.shortLabel}?\n\nNon potrà più utilizzare questo canale finché non verrà riabilitato.`)) {
+      return;
+    }
+
+    if (targetChatId) c.previousChatId = targetChatId;
+    c.chatId = '';
+    c.canaleRevocato = true;
+  }
+
+  // Registra revoca anche lato backend/stato Telegram
+  const alreadyRevoked = tb.revokedContacts.some(r => String(r.contactId) === String(contactId) && r.roleKey === roleKey);
+  if (!alreadyRevoked) {
+    tb.revokedContacts.push({
+      contactId: String(contactId),
+      nome: targetName,
+      username: targetUser,
+      chatId: targetChatId,
+      roleKey,
+      revokedAt: new Date().toISOString()
+    });
+  }
+
+  _persistPersonaleAfterChannelChange();
+  _refreshPopupContactsList();
+
+  if (typeof showToast === 'function') {
+    showToast(`🚫 ${targetName} rimosso dal ${roleMeta.shortLabel}.`);
+  }
+}
+
+function riabilitaContattoNelCanale(source, contactId, roleKey) {
+  const roleMeta = BOT_ROLE_META[roleKey] || BOT_ROLE_META.botCampo;
+  const tb = _ensureTelegramContactsStore();
+  let targetName = 'Contatto';
+
+  if (source === 'personale') {
+    const list = (typeof getPersonaleList === 'function') ? getPersonaleList() : _getPersonaleForInvites();
+    const p = list.find(x => String(x.id) === String(contactId));
+    if (!p) return;
+    targetName = p.nome || targetName;
+    p.canaleRevocato = false;
+    if (!p.telegramChatId && p.previousTelegramChatId) {
+      p.telegramChatId = p.previousTelegramChatId;
+    }
+    window.personale = list;
+  } else {
+    const c = tb.extraContacts.find(x => String(x.id) === String(contactId));
+    if (!c) return;
+    targetName = c.nome || targetName;
+    c.canaleRevocato = false;
+    if (!c.chatId && c.previousChatId) {
+      c.chatId = c.previousChatId;
+    }
+  }
+
+  tb.revokedContacts = tb.revokedContacts.filter(r => !(String(r.contactId) === String(contactId) && (!r.roleKey || r.roleKey === roleKey)));
+
+  _persistPersonaleAfterChannelChange();
+  _refreshPopupContactsList();
+
+  if (typeof showToast === 'function') {
+    showToast(`✅ ${targetName} riabilitato nel ${roleMeta.shortLabel}!`);
+  }
+}
+
+function eliminaContattoExtraRubrica(contactId) {
+  const tb = _ensureTelegramContactsStore();
+  const c = tb.extraContacts.find(x => String(x.id) === String(contactId));
+  if (!c) return;
+  if (!confirm(`Eliminare "${c.nome}" dalla tua rubrica contatti Telegram?`)) return;
+  tb.extraContacts = tb.extraContacts.filter(x => String(x.id) !== String(contactId));
+  tb.revokedContacts = tb.revokedContacts.filter(r => String(r.contactId) !== String(contactId));
+  if (typeof saveHarvests === 'function') saveHarvests();
+  _refreshPopupContactsList();
+  if (typeof showToast === 'function') {
+    showToast(`Contatto "${c.nome}" eliminato dalla rubrica.`);
+  }
 }
 
 function chiudiPopupInvitiTelegram() {
@@ -794,14 +1253,17 @@ function copiaMessaggioCompletoInvito() {
 }
 
 function saveTelegramBotsConfig() {
+  const existingStore = _ensureTelegramContactsStore();
   const existingOwner = _cleanTgHandle(
     document.getElementById('tg_owner_username')?.value ||
-    window.telegramBots?.ownerTelegram ||
+    existingStore.ownerTelegram ||
     ''
   );
 
   const tb = {
     ownerTelegram: existingOwner,
+    extraContacts: existingStore.extraContacts || [],
+    revokedContacts: existingStore.revokedContacts || [],
     botCampo: {
       name: (document.getElementById('tg_name_botCampo')?.value || '').trim(),
       token: (document.getElementById('tg_token_botCampo')?.value || '').trim(),
@@ -844,6 +1306,13 @@ window.saveTelegramBotsConfig = saveTelegramBotsConfig;
 window.updateTelegramBadge = updateTelegramBadge;
 window.apriPopupInvitiTelegram = apriPopupInvitiTelegram;
 window.chiudiPopupInvitiTelegram = chiudiPopupInvitiTelegram;
+window._refreshPopupContactsList = _refreshPopupContactsList;
+window.toggleAddTelegramContactForm = toggleAddTelegramContactForm;
+window.salvaNuovoContattoTelegram = salvaNuovoContattoTelegram;
+window.importaContattiDaFileTelegram = importaContattiDaFileTelegram;
+window.rimuoviContattoDalCanale = rimuoviContattoDalCanale;
+window.riabilitaContattoNelCanale = riabilitaContattoNelCanale;
+window.eliminaContattoExtraRubrica = eliminaContattoExtraRubrica;
 window.salvaAccountTelegramTitolare = salvaAccountTelegramTitolare;
 window.apriMioTelegram = apriMioTelegram;
 window.apriBotSuTelegramSelezionato = apriBotSuTelegramSelezionato;
