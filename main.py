@@ -3,7 +3,7 @@ import os
 import re
 import shutil
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Optional, Dict, Any
 from fastapi import FastAPI, Request, Response, HTTPException, Depends, Header
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -474,6 +474,247 @@ def save_company_state_file(azienda_id: str, state_data: dict):
         json.dump(state_data, f, indent=2, ensure_ascii=False)
     os.replace(tmp_path, state_file)
 
+# --- CONTROLLO ABILITAZIONE, MANSIONE E SALUTO PERSONALIZZATO TELEGRAM ---
+
+ROLE_TO_BOT_KEY = {
+    ROLE_CAMPO: "botCampo",
+    ROLE_MAGAZZINO: "botMagazzino",
+    ROLE_COMMERCIALE: "botCommerciale",
+    ROLE_TITOLARE: "botTitolare",
+}
+
+ROLE_CHANNEL_NAMES = {
+    ROLE_CAMPO: "Canale Campo & Raccolta",
+    ROLE_MAGAZZINO: "Canale Magazzino & Bilancia",
+    ROLE_COMMERCIALE: "Canale Commerciale & Ordini",
+    ROLE_TITOLARE: "Canale Titolare & Direzione",
+}
+
+
+def get_channel_display_name(role: str) -> str:
+    return ROLE_CHANNEL_NAMES.get(role, "Canale Telegram Aziendale")
+
+
+def get_mansione_label(person: Optional[dict], role: str) -> str:
+    """Restituisce una qualifica pulita per il saluto (es. Caposquadra, Magazziniere, Addetto Spedizioni)."""
+    if person:
+        if person.get("isOwner"):
+            return "Titolare"
+        reparto = str(person.get("reparto") or "").strip().lower()
+        role_key = str(person.get("roleKey") or "").strip()
+        ruolo_raw = str(person.get("ruolo") or "").strip()
+        ruolo_low = ruolo_raw.lower()
+
+        if reparto == "campo" or role_key == "botCampo":
+            if "caposquadra" in ruolo_low:
+                return "Caposquadra"
+            if "responsabile" in ruolo_low:
+                return "Responsabile Campo"
+            if "bracciante" in ruolo_low:
+                return "Bracciante"
+            if "operaio" in ruolo_low:
+                return "Operaio"
+            return "Caposquadra"
+
+        if reparto == "magazzino" or role_key == "botMagazzino":
+            if "carrellista" in ruolo_low:
+                return "Carrellista"
+            return "Magazziniere"
+
+        if reparto in ("commerciale", "ordini", "spedizioni") or role_key == "botCommerciale":
+            if "spedizion" in ruolo_low:
+                return "Addetto Spedizioni"
+            if "confezion" in ruolo_low:
+                return "Addetto Confezionamento"
+            return "Addetto Commerciale"
+
+        if reparto in ("titolare", "direzione") or role_key == "botTitolare":
+            return "Titolare"
+
+    if role == ROLE_CAMPO:
+        return "Caposquadra"
+    if role == ROLE_MAGAZZINO:
+        return "Magazziniere"
+    if role == ROLE_COMMERCIALE:
+        return "Addetto Commerciale"
+    if role == ROLE_TITOLARE:
+        return "Titolare"
+    return "Collaboratore"
+
+
+def is_person_allowed_for_role(person: dict, role: str) -> bool:
+    if person.get("isOwner"):
+        return True
+    p_rep = str(person.get("reparto") or "").strip().lower()
+    p_role_key = str(person.get("roleKey") or "").strip()
+    target_key = ROLE_TO_BOT_KEY.get(role, "botCampo")
+
+    if p_role_key and p_role_key == target_key:
+        return True
+    if role == ROLE_CAMPO:
+        return p_rep == "campo"
+    if role == ROLE_MAGAZZINO:
+        return p_rep == "magazzino"
+    if role == ROLE_COMMERCIALE:
+        return p_rep in ("commerciale", "ordini", "spedizioni")
+    if role == ROLE_TITOLARE:
+        return p_rep in ("titolare", "direzione")
+    return False
+
+
+def resolve_authorized_sender(company_state: dict, role: str, user_id_str: str, username: str, sender_name: str):
+    """
+    Riconosce il mittente Telegram, verifica se è abilitato al canale corrente e determina la mansione.
+    Ritorna: (status, matched_person, mansione_label)
+      status in {"authorized", "revoked", "wrong_channel", "unregistered"}
+    """
+    tb = company_state.get("telegramBots", {}) if isinstance(company_state.get("telegramBots"), dict) else {}
+    target_role_key = ROLE_TO_BOT_KEY.get(role, "botCampo")
+    user_handle = (username or "").strip().lstrip("@").lower()
+    sender_low = (sender_name or "").strip().lower()
+
+    revoked_list = tb.get("revokedContacts", []) if isinstance(tb.get("revokedContacts"), list) else []
+
+    def is_in_revoked(person_obj: Optional[dict] = None) -> bool:
+        p_id = str(person_obj.get("id", "")) if person_obj else ""
+        p_user = (person_obj.get("telegramUsername") or person_obj.get("username") or "").strip().lstrip("@").lower() if person_obj else ""
+        p_chat = str(person_obj.get("telegramChatId") or person_obj.get("chatId") or "").strip() if person_obj else ""
+        for r in revoked_list:
+            r_role = str(r.get("roleKey") or "").strip()
+            if r_role and r_role != target_role_key:
+                continue
+            r_id = str(r.get("contactId") or "").strip()
+            r_user = str(r.get("username") or "").strip().lstrip("@").lower()
+            r_chat = str(r.get("chatId") or "").strip()
+            if p_id and r_id and p_id == r_id:
+                return True
+            if user_handle and r_user and user_handle == r_user:
+                return True
+            if p_user and r_user and p_user == r_user:
+                return True
+            if user_id_str and r_chat and user_id_str == r_chat:
+                return True
+            if p_chat and r_chat and p_chat == r_chat:
+                return True
+        return False
+
+    # Costruisci lista unificata candidati (personale + capisquadra + extraContacts)
+    candidates = []
+    seen_keys = set()
+    for src_name, src_list in [
+        ("personale", company_state.get("personale", [])),
+        ("capisquadra", company_state.get("capisquadra", [])),
+        ("extra", tb.get("extraContacts", [])),
+    ]:
+        if not isinstance(src_list, list):
+            continue
+        for item in src_list:
+            if not isinstance(item, dict):
+                continue
+            item_key = str(item.get("id") or "") or (item.get("telegramUsername") or item.get("username") or item.get("nome") or "")
+            if item_key and item_key in seen_keys:
+                continue
+            if item_key:
+                seen_keys.add(item_key)
+            candidates.append((src_name, item))
+
+    matched = None
+    # Priorità 1: Match esatto per username Telegram
+    if user_handle:
+        for _, cs in candidates:
+            cs_user = (cs.get("telegramUsername") or cs.get("username") or "").strip().lstrip("@").lower()
+            if cs_user and user_handle == cs_user:
+                matched = cs
+                break
+
+    # Priorità 2: Match esatto per Chat ID (incluso previousTelegramChatId solo per rilevare eventuali revocati)
+    if not matched and user_id_str:
+        for _, cs in candidates:
+            cs_chat = str(cs.get("telegramChatId") or cs.get("chatId") or "").strip()
+            cs_prev = str(cs.get("previousTelegramChatId") or cs.get("previousChatId") or "").strip()
+            if (cs_chat and user_id_str == cs_chat) or (cs_prev and user_id_str == cs_prev):
+                matched = cs
+                break
+
+    # Priorità 3: Match stretto per nome (solo se il candidato non ha un altro username diverso)
+    if not matched and sender_low and len(sender_low) >= 3:
+        for _, cs in candidates:
+            cs_user = (cs.get("telegramUsername") or cs.get("username") or "").strip().lstrip("@").lower()
+            if user_handle and cs_user and cs_user != user_handle:
+                continue
+            cs_nome = (cs.get("nome") or "").strip().lower()
+            if cs_nome and len(cs_nome) >= 3 and (cs_nome == sender_low or sender_low.split()[0] == cs_nome):
+                matched = cs
+                break
+
+    # Se trovato in rubrica/personale, verifica revoca e abilitazione canale
+    if matched:
+        mansione = get_mansione_label(matched, role)
+        if matched.get("canaleRevocato") is True or matched.get("attivo") is False or is_in_revoked(matched):
+            return "revoked", matched, mansione
+        if not is_person_allowed_for_role(matched, role):
+            return "wrong_channel", matched, mansione
+        return "authorized", matched, mansione
+
+    # Verifica se presente in revokedContacts anche se eliminato dalla rubrica
+    if is_in_revoked(None):
+        return "revoked", {"nome": sender_name}, get_mansione_label(None, role)
+
+    # Verifica se coincide con ownerTelegram (Titolare)
+    owner_handle = str(tb.get("ownerTelegram") or "").strip().lstrip("@").lower()
+    titolare_chat = str(tb.get("botTitolare", {}).get("chatId") or "").strip()
+    if (owner_handle and user_handle and owner_handle == user_handle) or (titolare_chat and user_id_str == titolare_chat):
+        owner_person = {
+            "id": "owner_titolare",
+            "nome": sender_name or f"@{owner_handle}",
+            "telegramUsername": owner_handle or username,
+            "telegramChatId": user_id_str,
+            "reparto": "direzione",
+            "ruolo": "Titolare",
+            "isOwner": True,
+        }
+        return "authorized", owner_person, "Titolare"
+
+    return "unregistered", None, ""
+
+
+def build_unauthorized_message(status: str, role: str, sender_display: str, matched: Optional[dict], mansione_label: str) -> str:
+    channel_name = get_channel_display_name(role)
+    nome = (matched.get("nome") if matched else None) or sender_display or "Collaboratore"
+    if status == "revoked":
+        return (
+            f"⛔ <b>Accesso al canale non abilitato</b>\n\n"
+            f"Ciao <b>{nome}</b>, il tuo account è stato rimosso e non sei più abilitato all'invio di comunicazioni sul <b>{channel_name}</b>.\n\n"
+            f"📞 <b>Contatta il titolare</b> per farti abilitare nuovamente all'invio delle comunicazioni sul canale."
+        )
+    if status == "wrong_channel":
+        return (
+            f"⛔ <b>Canale non abilitato per la tua mansione</b>\n\n"
+            f"Ciao <b>{mansione_label} {nome}</b>, risulti registrato per un altro reparto e non sei abilitato all'invio di comunicazioni sul <b>{channel_name}</b>.\n\n"
+            f"📞 <b>Contatta il titolare</b> per farti abilitare all'invio delle comunicazioni su questo canale."
+        )
+    return (
+        f"⛔ <b>Utente non abilitato</b>\n\n"
+        f"Non risulti registrato né abilitato all'invio di comunicazioni sul <b>{channel_name}</b>.\n\n"
+        f"📞 <b>Contatta il titolare</b> per farti abilitare all'invio delle comunicazioni sul canale."
+    )
+
+
+def get_container_weight_for_crop(colt_nome: str, company_state: dict) -> float:
+    low = (colt_nome or "").strip().lower()
+    for h in company_state.get("harvests", []):
+        h_name = str(h.get("name") or "").strip().lower()
+        h_id = str(h.get("id") or "").strip().lower()
+        if low and (low == h_name or low == h_id or low in h_name or h_name in low):
+            w = h.get("harvestContainerWeight") or h.get("unitWeight")
+            if w:
+                try:
+                    return float(w)
+                except Exception:
+                    pass
+    return 5.0
+
+
 # --- WEBHOOK TELEGRAM DINAMICO MULTI-AZIENDA E MULTI-BOT ---
 
 @app.post("/api/webhook/telegram/{bot_token}")
@@ -485,16 +726,27 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     if callback_query:
         cq_id = callback_query.get("id")
         cq_data = callback_query.get("data", "")
-        cq_chat_id = callback_query.get("message", {}).get("chat", {}).get("id")
-        if not cq_chat_id and callback_query.get("from"):
-            cq_chat_id = callback_query["from"].get("id")
+        cq_from = callback_query.get("from") or {}
+        cq_chat_id = callback_query.get("message", {}).get("chat", {}).get("id") or cq_from.get("id")
+        cq_username = cq_from.get("username", "")
+        cq_sender = (cq_from.get("first_name", "") + " " + cq_from.get("last_name", "")).strip() or (f"@{cq_username}" if cq_username else "Utente")
         
         azienda_id, role, company_state = resolve_bot_context(bot_token)
-        
+
+        auth_status, matched_cs, mansione_label = resolve_authorized_sender(
+            company_state, role, str(cq_chat_id), cq_username, cq_sender
+        )
+        if auth_status != "authorized":
+            await answer_telegram_callback_query(bot_token, cq_id, "⛔ Utente non abilitato")
+            unauth_msg = build_unauthorized_message(auth_status, role, cq_sender, matched_cs, mansione_label)
+            await send_telegram_message(bot_token, cq_chat_id, unauth_msg, reply_markup={"remove_keyboard": True})
+            return {"ok": True}
+
         if cq_data.startswith("sel_field:"):
             parts = cq_data.split(":", 2)
             f_name = parts[1] if len(parts) > 1 else "Campo"
             crop_name = parts[2] if len(parts) > 2 else "In corso"
+            nome_ab = matched_cs.get("nome", cq_sender)
             
             await answer_telegram_callback_query(bot_token, cq_id, f"Selezionato: {f_name}")
             OPERATOR_FIELD_SELECTIONS[str(cq_chat_id)] = {
@@ -504,6 +756,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             }
             
             prompt_msg = (
+                f"👋 <b>Ciao {mansione_label} {nome_ab}!</b>\n"
                 f"✅ <b>Hai selezionato: {f_name} ({crop_name})</b>\n\n"
                 f"🚚 <b>Carico Camion:</b>\n"
                 f"Invia ora una <b>nota vocale 🎙️</b> (oppure scrivi) indicando il <b>numero di contenitori/casse</b> riempiti e caricati sul camion.\n\n"
@@ -534,90 +787,101 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     if not sender_name.strip():
         sender_name = f"@{username}" if username else "Collaboratore"
 
-    # --- MATCHING PERSONALE / CAPOSQUADRA ASSEGNATO ---
-    matched_cs = None
+    # --- VERIFICA ABILITAZIONE & RICONOSCIMENTO MANSIONE ---
     user_handle = username.strip().lstrip("@").lower() if username else ""
     user_id_str = str(chat_id)
-    tutto_personale = company_state.get("personale", []) + company_state.get("capisquadra", [])
 
-    for cs in tutto_personale:
-        if not cs.get("attivo", True):
-            continue
-        cs_user = (cs.get("telegramUsername") or "").strip().lstrip("@").lower()
-        cs_chat = str(cs.get("telegramChatId") or "").strip()
-        cs_nome = (cs.get("nome") or "").strip().lower()
+    auth_status, matched_cs, mansione_label = resolve_authorized_sender(
+        company_state, role, user_id_str, username, sender_name
+    )
 
-        if user_handle and cs_user and user_handle == cs_user:
-            matched_cs = cs
-            break
-        if cs_chat and user_id_str == cs_chat:
-            matched_cs = cs
-            break
-        if cs_nome and (cs_nome in sender_name.lower() or sender_name.lower() in cs_nome):
-            matched_cs = cs
-            break
+    if auth_status != "authorized":
+        unauth_msg = build_unauthorized_message(auth_status, role, sender_name, matched_cs, mansione_label)
+        await send_telegram_message(bot_token, chat_id, unauth_msg, reply_markup={"remove_keyboard": True})
+        print(f"[TELEGRAM] Accesso bloccato ({auth_status}) su canale '{role}' per {sender_name} (@{username}, chat_id={user_id_str})")
+        return {"ok": True}
 
-    if matched_cs:
-        # Memorizza chat_id se non presente
-        if not matched_cs.get("telegramChatId") or matched_cs.get("telegramChatId") != user_id_str:
+    # Utente abilitato: collega/aggiorna telegramChatId se mancante o cambiato
+    nome_ufficiale = (matched_cs.get("nome") or sender_name).strip()
+    if not matched_cs.get("isOwner"):
+        current_saved_chat = str(matched_cs.get("telegramChatId") or matched_cs.get("chatId") or "").strip()
+        if current_saved_chat != user_id_str:
             matched_cs["telegramChatId"] = user_id_str
+            matched_cs["chatId"] = user_id_str
             for p in company_state.get("personale", []):
                 if p.get("id") == matched_cs.get("id") or (user_handle and (p.get("telegramUsername") or "").strip().lstrip("@").lower() == user_handle):
                     p["telegramChatId"] = user_id_str
             for c in company_state.get("capisquadra", []):
                 if c.get("id") == matched_cs.get("id") or (user_handle and (c.get("telegramUsername") or "").strip().lstrip("@").lower() == user_handle):
                     c["telegramChatId"] = user_id_str
+            tb_extra = company_state.get("telegramBots", {}).get("extraContacts", [])
+            if isinstance(tb_extra, list):
+                for ec in tb_extra:
+                    if ec.get("id") == matched_cs.get("id") or (user_handle and (ec.get("username") or "").strip().lstrip("@").lower() == user_handle):
+                        ec["chatId"] = user_id_str
             save_company_state_file(azienda_id, company_state)
-            print(f"[TELEGRAM] Collegato telegramChatId={user_id_str} per {matched_cs.get('nome')} (@{username})")
-        sender_name = f"{matched_cs.get('nome', sender_name)} ({matched_cs.get('ruolo', 'Collaboratore')})"
+            print(f"[TELEGRAM] Collegato telegramChatId={user_id_str} per {mansione_label} {nome_ufficiale} (@{username})")
 
-    # Gestione Saluti & Avvio Bot (basta scrivere "ciao", "start", o premere AVVIA)
+    sender_name = f"{nome_ufficiale} ({mansione_label})"
+    greeting_header = (
+        f"👋 <b>Ciao {mansione_label} {nome_ufficiale}!</b>\n"
+        f"✅ <i>Utente riconosciuto e abilitato all'invio.</i>"
+    )
+
+    # Gestione Saluti & Avvio Bot (solo se è un comando /start o un saluto breve senza numeri/carichi)
     saluti_start = ["/start", "start", "ciao", "salve", "buongiorno", "buonasera", "buondi", "buondì", "eccomi", "inizio", "help", "/campi", "campi", "campo"]
     clean_txt = text_content.lower().strip().rstrip("!.,?")
-    is_start_or_greeting = (clean_txt in saluti_start) or any(clean_txt.startswith(s) for s in ["ciao", "salve", "buongiorno", "buondi", "eccomi", "/start"])
+    has_digits = bool(re.search(r'\d', clean_txt))
+    word_count = len(clean_txt.split()) if clean_txt else 0
+    voice_obj = message.get("voice") or message.get("audio")
+    is_start_or_greeting = (
+        not voice_obj and (
+            clean_txt.startswith("/start")
+            or clean_txt in saluti_start
+            or (not has_digits and word_count <= 4 and any(clean_txt.startswith(s) for s in ["ciao", "salve", "buongiorno", "buonasera", "buondi", "buondì", "eccomi"]))
+        )
+    )
 
     if is_start_or_greeting:
+        channel_name = get_channel_display_name(role)
+        p_dest = matched_cs.get("assegnazione") or matched_cs.get("campoAssegnato") or ""
         if role == ROLE_CAMPO:
-            remove_kb = {"remove_keyboard": True}
-            if matched_cs:
-                p_campo = matched_cs.get("assegnazione") or matched_cs.get("campoAssegnato", "Campo")
-                c_name, c_icon = resolve_field_crop_info(p_campo, company_state)
-                welcome_msg = (
-                    f"👋 <b>Ciao {matched_cs.get('nome')}!</b>\n\n"
-                    f"✅ <b>Sei collegato con successo come {matched_cs.get('ruolo')} ad AgriAi!</b>\n"
-                    f"📍 Destinazione Oggi: <b>{p_campo}</b>\n"
-                    f"{c_icon} Tipo di Raccolto: <b>{c_name}</b>\n\n"
-                    f"🌱 Da questo momento riceverai qui le <b>notifiche di inizio turno</b> per il tuo campo e potrai inviare note vocali o carichi.\n"
-                    f"<i>Puoi parlare liberamente con un vocale 🎙️ o scrivere il numero di casse caricate!</i>"
-                )
-            else:
-                welcome_msg = (
-                    f"👋 <b>Benvenuto nel Bot Raccolta & Campo!</b>\n\n"
-                    f"Il tuo Telegram ID è: <code>{chat_id}</code> (@{username})\n\n"
-                    f"🌱 <i>Invia note vocali 🎙️ o scrivi i carichi effettuati per registrarli automaticamente!</i>"
-                )
-            await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup=remove_kb)
+            p_campo = p_dest or "Campo 1"
+            c_name, c_icon = resolve_field_crop_info(p_campo, company_state)
+            welcome_msg = (
+                f"{greeting_header}\n\n"
+                f"📡 <b>Canale attivo:</b> {channel_name}\n"
+                f"📍 <b>Campo assegnato:</b> <b>{p_campo}</b>\n"
+                f"{c_icon} <b>Coltura:</b> <b>{c_name}</b>\n\n"
+                f"🎙️ Invia pure una <b>nota vocale</b> o scrivi i carichi effettuati: ti confermerò subito cosa è stato registrato e in quale campo."
+            )
         elif role == ROLE_MAGAZZINO:
             welcome_msg = (
-                f"👋 <b>Ciao {matched_cs.get('nome') if matched_cs else 'Collaboratore'}!</b>\n\n"
-                f"✅ <b>Sei collegato al Bot Magazzino & Bilancia Ricevimento!</b>\n"
-                f"📦 Qui riceverai gli alert dei carichi in arrivo dal campo e potrai confermare le pesate e lo stoccaggio in cella frigo."
+                f"{greeting_header}\n\n"
+                f"📡 <b>Canale attivo:</b> {channel_name}\n"
+                + (f"📍 <b>Postazione assegnata:</b> <b>{p_dest}</b>\n" if p_dest else "")
+                + f"\n📦 Qui puoi registrare le pesate in arrivo dal campo e lo stoccaggio in cella frigo."
             )
-            await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup={"remove_keyboard": True})
+        elif role == ROLE_COMMERCIALE:
+            welcome_msg = (
+                f"{greeting_header}\n\n"
+                f"📡 <b>Canale attivo:</b> {channel_name}\n"
+                + (f"📍 <b>Postazione assegnata:</b> <b>{p_dest}</b>\n" if p_dest else "")
+                + f"\n💼 Qui puoi registrare ordini, confezionamento e spedizioni."
+            )
         else:
             welcome_msg = (
-                f"👋 <b>Ciao {matched_cs.get('nome') if matched_cs else 'Collaboratore'}!</b>\n\n"
-                f"✅ <b>Sei collegato al Bot Gestione Ordini & Spedizioni!</b>\n"
-                f"💼 Qui riceverai le notifiche di inizio turno e potrai registrare confezionamento e pedane per il bilico."
+                f"{greeting_header}\n\n"
+                f"📡 <b>Canale attivo:</b> {channel_name}\n\n"
+                f"👑 Puoi richiedere report direzionali e supervisionare le attività aziendali."
             )
-            await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup={"remove_keyboard": True})
+        await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup={"remove_keyboard": True})
         return {"ok": True}
     
     audio_bytes = None
     audio_mime = "audio/ogg"
 
     # Gestione vocale Telegram (voice note OGG/Opus o file audio)
-    voice_obj = message.get("voice") or message.get("audio")
     if voice_obj:
         file_id = voice_obj.get("file_id")
         audio_mime = voice_obj.get("mime_type", "audio/ogg")
@@ -644,6 +908,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
 
             if not cleaned and not voice_obj:
                 ack_msg = (
+                    f"{greeting_header}\n\n"
                     f"✅ <b>{detected_field} selezionato!</b>\n\n"
                     f"🚚 <b>Carico Camion:</b>\n"
                     f"Ora invia una <b>nota vocale 🎙️</b> o scrivi il numero di casse caricate sul camion.\n"
@@ -652,7 +917,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 await send_telegram_message(bot_token, chat_id, ack_msg, reply_markup={"remove_keyboard": True})
                 return {"ok": True}
 
-    # Se il caposquadra ha un campo assegnato per oggi e non è stato digitato un altro campo nel messaggio
+    # Se il collaboratore ha un campo/postazione assegnata e non è stato digitato un altro campo nel messaggio
     assigned_dest = matched_cs.get("assegnazione") or matched_cs.get("campoAssegnato") if matched_cs else None
     if not detected_field and matched_cs and assigned_dest:
         detected_field = assigned_dest
@@ -660,7 +925,8 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         active_field_ctx = {
             "campo": detected_field,
             "coltura": assigned_crop,
-            "caposquadra": matched_cs.get("nome")
+            "caposquadra": nome_ufficiale,
+            "mansione": mansione_label
         }
     else:
         active_field_ctx = OPERATOR_FIELD_SELECTIONS.get(str(chat_id))
@@ -669,10 +935,13 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             active_field_ctx = {
                 "campo": detected_field,
                 "coltura": assigned_crop,
-                "caposquadra": matched_cs.get("nome") if matched_cs else None
+                "caposquadra": nome_ufficiale,
+                "mansione": mansione_label
             }
+        elif active_field_ctx:
+            active_field_ctx = {**active_field_ctx, "caposquadra": nome_ufficiale, "mansione": mansione_label}
 
-    # Invia a Gemini 3 Flash multilingua
+    # Invia a Gemini Flash multilingua
     ai_result = await process_user_input(
         audio_bytes=audio_bytes,
         audio_mime=audio_mime,
@@ -682,14 +951,15 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         active_field_context=active_field_ctx
     )
 
-    # 1. Rispondi all'utente su Telegram NELLA SUA LINGUA MADRE
-    reply_text = ai_result.get("reply_to_user", "✅ Messaggio registrato.")
-    await send_telegram_message(bot_token, chat_id, reply_text, reply_markup={"remove_keyboard": True})
-
-    # 2. Esegui l'azione sul database dell'azienda
+    # 1. Esegui l'azione sul database dell'azienda e costruisci la risposta dettagliata con saluto + mansione + cosa registrato + campo
     tb_config = company_state.get("telegramBots", {})
     now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
     lot_code = None
+    ai_reply_raw = (ai_result.get("reply_to_user") or "").strip()
+    detected_lang = str(ai_result.get("detected_language") or "Italiano").strip().lower()
+    is_non_italian = bool(detected_lang and not detected_lang.startswith("ital"))
+
+    reply_text = f"{greeting_header}\n\n{ai_reply_raw or '✅ Comunicazione registrata.'}"
 
     if role == ROLE_CAMPO:
         if ai_result.get("intent") == "raccolto" and ai_result.get("raccolto"):
@@ -704,12 +974,14 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             colt_nome = r_info.get("coltura_nome")
             if not colt_nome or str(colt_nome).lower() in ["fragole", "coltura", "none", "null"]:
                 colt_nome = get_crop_for_field(c_nome, company_state)
+            _, c_icon = resolve_field_crop_info(c_nome, company_state)
 
             unita_val = int(r_info.get("unita_raccolte") or 0)
             cont_val = r_info.get("tipo_contenitore") or "casse"
             kg_val = r_info.get("kg_stimati")
             if not kg_val or float(kg_val) == 0:
-                kg_val = round(unita_val * 5.0, 1)
+                unit_w = get_container_weight_for_crop(colt_nome, company_state)
+                kg_val = round(unita_val * unit_w, 1)
             else:
                 kg_val = float(kg_val)
 
@@ -739,12 +1011,28 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             except Exception as e:
                 print(f"[DB] Errore salvataggio lotto nel DB: {e}")
 
-            # Notifica automatica Cross-Bot al Magazziniere (Bot 2)!
+            kg_fmt = f"{kg_val:.1f}".replace(".", ",")
+            reply_text = (
+                f"{greeting_header}\n\n"
+                f"📝 <b>Registrato:</b> <b>{unita_val} {cont_val}</b> di {c_icon} <b>{colt_nome}</b> (~{kg_fmt} kg)\n"
+                f"📍 <b>Campo:</b> <b>{c_nome}</b>\n"
+                f"🏷️ <b>Lotto:</b> <code>{lot_code}</code>"
+            )
+            if is_non_italian and ai_reply_raw:
+                reply_text += f"\n\n💬 {ai_reply_raw}"
+
+            # Aggiorna dettagli per il feed
+            ai_result["raccolto"]["campo_nome"] = c_nome
+            ai_result["raccolto"]["coltura_nome"] = colt_nome
+            ai_result["raccolto"]["kg_stimati"] = kg_val
+
+            # Notifica automatica Cross-Bot al Magazziniere (Canale 2)!
             mag_token = tb_config.get("botMagazzino", {}).get("token")
             mag_chat = tb_config.get("botMagazzino", {}).get("chatId")
             if mag_token and mag_chat:
                 notif_magazzino = (
                     f"📦 <b>NUOVO CARICO IN ARRIVO DAI CAMPI!</b>\n"
+                    f"• <b>Inviato da:</b> {mansione_label} {nome_ufficiale}\n"
                     f"• <b>Lotto:</b> <code>{lot_code}</code>\n"
                     f"• <b>Campo:</b> {nuovo_lotto['campo']}\n"
                     f"• <b>Prodotto:</b> {nuovo_lotto['coltura']}\n"
@@ -754,14 +1042,27 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 await send_telegram_message(mag_token, mag_chat, notif_magazzino)
 
         elif ai_result.get("intent") == "problema_campo":
-            # Alert urgente al Titolare (Bot 4)!
+            prob = ai_result.get("problema_campo", {})
+            c_prob = active_field_ctx.get("campo") if active_field_ctx else (assigned_dest or "Campo aziendale")
+            desc_prob = prob.get("descrizione") or ai_result.get("italian_summary") or text_content
+            reply_text = (
+                f"{greeting_header}\n\n"
+                f"⚠️ <b>Segnalazione registrata:</b> {desc_prob}\n"
+                f"📍 <b>Campo:</b> <b>{c_prob}</b>\n"
+                f"🔔 Il titolare è stato avvisato."
+            )
+            if is_non_italian and ai_reply_raw:
+                reply_text += f"\n\n💬 {ai_reply_raw}"
+
+            # Alert urgente al Titolare (Canale 4)!
             tit_token = tb_config.get("botTitolare", {}).get("token")
             tit_chat = tb_config.get("botTitolare", {}).get("chatId")
             if tit_token and tit_chat:
-                prob = ai_result.get("problema_campo", {})
                 alert_msg = (
                     f"⚠️ <b>SEGNALAZIONE GUASTO / PROBLEMA DAL CAMPO</b>\n"
-                    f"• <b>Descrizione:</b> {prob.get('descrizione', ai_result.get('italian_summary'))}\n"
+                    f"• <b>Segnalato da:</b> {mansione_label} {nome_ufficiale}\n"
+                    f"• <b>Campo:</b> {c_prob}\n"
+                    f"• <b>Descrizione:</b> {desc_prob}\n"
                     f"• <b>Urgenza:</b> {prob.get('urgenza', 'alta').upper()}\n"
                     f"• <b>Lingua operatore:</b> {ai_result.get('detected_language')}"
                 )
@@ -770,15 +1071,32 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     elif role == ROLE_MAGAZZINO:
         if ai_result.get("intent") == "pesatura_stoccaggio" and ai_result.get("pesatura"):
             p_info = ai_result["pesatura"]
-            # Aggiorna il lotto se trovato
             lotti = company_state.get("lottiRaccolto", [])
+            campo_prov = p_info.get("campo_provenienza") or (lotti[0].get("campo") if lotti else "Campo aziendale")
+            dest_stocc = p_info.get("destinazione_stoccaggio") or "Cella Frigo 1"
+            p_lordo = p_info.get("peso_lordo_kg")
+            p_tara = p_info.get("tara_kg")
+            p_netto = p_info.get("peso_netto_kg")
             if lotti:
                 lotto_target = lotti[0]  # assegna all'ultimo in attesa
-                lotto_target["pesoLordo"] = p_info.get("peso_lordo_kg")
-                lotto_target["tara"] = p_info.get("tara_kg")
-                lotto_target["pesoNettoReale"] = p_info.get("peso_netto_kg")
-                lotto_target["cellaStoccaggio"] = p_info.get("destinazione_stoccaggio", "Cella Frigo 1")
+                lotto_target["pesoLordo"] = p_lordo
+                lotto_target["tara"] = p_tara
+                lotto_target["pesoNettoReale"] = p_netto
+                lotto_target["cellaStoccaggio"] = dest_stocc
                 lotto_target["stato"] = "Disponibile alla Vendita (In Cella)"
+
+            reply_text = (
+                f"{greeting_header}\n\n"
+                f"📦 <b>Pesatura registrata:</b> Netto <b>{p_netto} kg</b>"
+                + (f" (Lordo {p_lordo} kg, Tara {p_tara} kg)" if p_lordo is not None else "")
+                + f"\n📍 <b>Campo provenienza:</b> <b>{campo_prov}</b>\n"
+                f"❄️ <b>Destinazione stoccaggio:</b> <b>{dest_stocc}</b>"
+            )
+            if is_non_italian and ai_reply_raw:
+                reply_text += f"\n\n💬 {ai_reply_raw}"
+
+    # 2. Invia risposta su Telegram all'utente abilitato
+    await send_telegram_message(bot_token, chat_id, reply_text, reply_markup={"remove_keyboard": True})
 
     # Registra nel Feed Telegram in tempo reale
     if "telegramFeed" not in company_state or not isinstance(company_state["telegramFeed"], list):
@@ -1024,12 +1342,21 @@ async def notifica_inizio_turno(request: Request):
     falliti = []
     d_str = datetime.now().strftime("%d/%m/%Y")
 
+    revoked_list = tb.get("revokedContacts", []) if isinstance(tb.get("revokedContacts"), list) else []
+    revoked_ids = {str(r.get("contactId", "")) for r in revoked_list if r.get("contactId")}
+    revoked_users = {str(r.get("username", "")).lower().lstrip("@") for r in revoked_list if r.get("username")}
+
     for p in target_personale:
         p_chat_id = (p.get("telegramChatId") or "").strip()
         p_rep = p.get("reparto", "campo")
         tok = tokens.get(p_rep) or default_token
         p_nome = p.get("nome", "Collaboratore")
         p_id = p.get("id")
+        p_user_clean = str(p.get("telegramUsername") or "").lower().lstrip("@")
+
+        if p.get("canaleRevocato") or (p_id and str(p_id) in revoked_ids) or (p_user_clean and p_user_clean in revoked_users):
+            falliti.append({"nome": p_nome, "motivo": "Accesso al canale Telegram revocato dalla direzione"})
+            continue
 
         if not tok:
             falliti.append({"nome": p_nome, "motivo": f"Token Bot Telegram non configurato per {p_rep}"})

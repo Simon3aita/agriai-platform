@@ -43,16 +43,17 @@ def build_system_prompt(role: str, company_context: Dict[str, Any], active_field
     sel_hint = ""
     if active_field_context and active_field_context.get("caposquadra"):
         cs_nome = active_field_context.get("caposquadra")
+        cs_mansione = active_field_context.get("mansione") or "Caposquadra"
         f_pre = active_field_context.get("campo", "Campo 1")
         c_pre = active_field_context.get("coltura", "")
         sel_hint = f"""
-CONTESTO OPERATIVO CAPOSQUADRA ASSEGNATO OGGI:
-Questo messaggio proviene dal Caposquadra '{cs_nome}', che OGGI è assegnato alla raccolta nel '{f_pre}' (Coltura: '{c_pre}').
+CONTESTO OPERATIVO COLLABORATORE ABILITATO:
+Questo messaggio proviene da {cs_mansione} '{cs_nome}' (utente riconosciuto e abilitato), assegnato a '{f_pre}' (Coltura: '{c_pre}').
 REGOLA DI PRIORITÀ FONDAMENTALE:
-Salvo che il caposquadra non indichi chiaramente un campo differente nel suo messaggio (es: "Oggi siamo a Campo 3"), ASSEGNA AUTOMATICAMENTE questo carico a:
+Salvo che il collaboratore non indichi chiaramente un campo differente nel suo messaggio (es: "Oggi siamo a Campo 3"), ASSEGNA AUTOMATICAMENTE questo carico a:
 - campo_nome: "{f_pre}"
 - coltura_nome: "{c_pre}"
-Nella risposta a lui indirizzata, ringrazialo per nome (es: "Ricevuto {cs_nome.split()[0]}!") e conferma chiaramente che il carico è registrato per {f_pre}.
+Nella risposta a lui indirizzata, salutalo con la sua mansione e nome (es: "Ciao {cs_mansione} {cs_nome}!") e conferma chiaramente cosa è stato registrato e in quale campo ({f_pre}).
 """
     elif active_field_context and active_field_context.get("campo"):
         f_pre = active_field_context.get("campo")
@@ -264,21 +265,25 @@ async def process_user_input(
     company_context = company_context or {}
     client = get_genai_client()
 
-    # Fallback dimostrativo simulato se la chiave API non è ancora impostata su Render
+    # Fallback dimostrativo / deterministico se la chiave API Gemini non è impostata
     if not client:
+        if text_content and role == ROLE_CAMPO:
+            fb = extract_harvest_fallback(text_content, active_field_context, company_context)
+            if fb:
+                return fb
         testo = text_content or "Messaggio vocale registrato nel campo"
         return {
-            "intent": "raccolto",
+            "intent": "raccolto" if role == ROLE_CAMPO else "generico",
             "detected_language": "Italiano",
-            "reply_to_user": f"✅ Ricevuto! Ho registrato la tua comunicazione (Modalità simulazione attiva: configura GEMINI_API_KEY su Render per l'ascolto multilingua AI reale).",
+            "reply_to_user": f"Ho registrato la tua comunicazione: {testo}",
             "italian_summary": f"Comunicazione operatore ({role}): {testo}",
             "raccolto": {
               "campo_nome": active_field_context.get("campo") if active_field_context else "Campo 1",
               "coltura_id": "coltura",
               "coltura_nome": active_field_context.get("coltura") if active_field_context else "Coltura",
-              "unita_raccolte": 25,
+              "unita_raccolte": 0,
               "tipo_contenitore": "casse",
-              "kg_stimati": 50.0
+              "kg_stimati": 0.0
             }
         }
 
