@@ -1331,7 +1331,7 @@ function invitaContattoViaWhatsApp(contactId, contactSource, nome, telefono, rol
 
   if (roleKey && BOT_ROLE_META[roleKey]) {
     const roleSel = document.getElementById('tg_invite_role_select');
-    if (roleSel && !roleSel.value) {
+    if (roleSel && (contactSource === 'supervisori' || !roleSel.value)) {
       roleSel.value = roleKey;
       aggiornaAnteprimaInvitoTelegram();
     }
