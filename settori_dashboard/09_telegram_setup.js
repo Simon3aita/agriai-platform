@@ -308,14 +308,24 @@ function renderTelegramSetupSection() {
           </p>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-          <button type="button" id="btnOpenTelegramInvitesPopup" onclick="apriPopupInvitiTelegram()"
+          <button type="button" id="btnOpenWaConnectPopup" onclick="apriPopupCollegaWhatsApp()"
             style="padding:10px 18px; font-size:13.5px; font-weight:800; color:#042014; background:linear-gradient(135deg, #22C55E 0%, #16A34A 100%); border:1px solid #4ADE80; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; box-shadow:0 4px 14px rgba(34,197,94,0.32); transition:all 0.2s ease;"
             onmouseenter="this.style.filter='brightness(1.08)'; this.style.transform='translateY(-1px)';"
             onmouseleave="this.style.filter='none'; this.style.transform='translateY(0)';"
           >
             <span>📲</span>
-            <span>Contatti &amp; Inviti WhatsApp</span>
+            <span id="btnOpenWaConnectLabel">Collega WhatsApp</span>
           </button>
+          <button type="button" id="btnTopImportContacts" onclick="document.getElementById('tgTopImportContactsInput').click()"
+            title="Importa contatti dalla rubrica (.vcf, .csv o Telegram .json)"
+            style="padding:10px 16px; font-size:13.5px; font-weight:800; color:#E0F2FE; background:rgba(14,165,233,0.18); border:1px solid rgba(56,189,248,0.5); border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; transition:all 0.2s ease;"
+            onmouseenter="this.style.background='rgba(14,165,233,0.3)'; this.style.transform='translateY(-1px)';"
+            onmouseleave="this.style.background='rgba(14,165,233,0.18)'; this.style.transform='translateY(0)';"
+          >
+            <span>📥</span>
+            <span>Importa Rubrica Contatti</span>
+          </button>
+          <input type="file" id="tgTopImportContactsInput" accept=".json,.vcf,.csv" style="display:none;" onchange="importaContattiDaFileTelegram(event)">
         </div>
       </div>
     </div>
@@ -337,13 +347,93 @@ function renderTelegramSetupSection() {
         <li>Apri Telegram e cerca l'utente ufficiale <code>@BotFather</code>.</li>
         <li>Invia il comando <code>/newbot</code> e segui le istruzioni scegliendo il nome (es. <em>Rossi Campo Bot</em>) e lo username che termina con <em>_bot</em>.</li>
         <li>Clicca sul <strong>badge del canale</strong> qui sopra e scegli <strong>⚙️ Configurazione Canale</strong> per inserire Username, Token e attivare il webhook.</li>
-        <li>Scegli <strong>📲 Inviti WhatsApp</strong> dentro lo stesso canale per invitare subito i collaboratori di quel reparto!</li>
+        <li>Collega il tuo numero con <strong>📲 Collega WhatsApp</strong>, importa la rubrica con <strong>📥 Importa Rubrica Contatti</strong> e poi invia gli inviti dalla sezione dedicata di ciascun canale!</li>
       </ol>
     </div>
   `;
 
   updateTelegramBadge();
+  aggiornaStatoWhatsAppBridge(true);
 }
+
+function apriPopupCollegaWhatsApp() {
+  chiudiPopupCollegaWhatsApp();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'waConnectQrModal';
+  overlay.style.cssText = 'position:fixed; inset:0; z-index:9999; background:rgba(2, 12, 8, 0.78); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:18px; animation:fadeIn 0.16s ease;';
+  overlay.onclick = (e) => {
+    if (e.target === overlay) chiudiPopupCollegaWhatsApp();
+  };
+
+  overlay.innerHTML = `
+    <div style="width:100%; max-width:520px; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid rgba(37,211,102,0.5); border-radius:16px; padding:22px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid rgba(37,211,102,0.2);">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="width:44px; height:44px; flex-shrink:0; border-radius:12px; background:linear-gradient(135deg, #22C55E 0%, #16A34A 100%); display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 4px 12px rgba(34,197,94,0.32);">
+            📲
+          </div>
+          <div>
+            <h3 style="color:#F8FAFC; font-size:16.5px; font-weight:850; margin:0 0 3px 0;">Collega WhatsApp (QR Code)</h3>
+            <p style="font-size:12px; color:#94A3B8; margin:0; line-height:1.4;">
+              Collega il tuo WhatsApp per inviare gli inviti direttamente dalla dashboard senza passare da WhatsApp Web.
+            </p>
+          </div>
+        </div>
+        <button type="button" onclick="chiudiPopupCollegaWhatsApp()" title="Chiudi"
+          style="flex-shrink:0; width:32px; height:32px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); color:#E2E8F0; font-size:15px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">
+          ✕
+        </button>
+      </div>
+
+      <div id="waQrBridgeCard" style="background:rgba(16,185,129,0.08); border:1px solid rgba(37,211,102,0.35); border-radius:12px; padding:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+            <span id="waBridgeStatusBadge" style="font-size:12.5px; font-weight:800; color:#7DD3FC;">🔄 Verifica stato WhatsApp...</span>
+          </div>
+          <div id="waBridgeActionBtns" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"></div>
+        </div>
+        <div id="waQrImagePanel" style="display:block; margin-top:12px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.08);">
+          <div style="font-size:12px; color:#94A3B8;">⏳ Connessione al servizio WhatsApp in corso...</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+  window._waQrModalEscHandler = (e) => {
+    if (e.key === 'Escape') chiudiPopupCollegaWhatsApp();
+  };
+  document.addEventListener('keydown', window._waQrModalEscHandler);
+
+  // Verifica stato: se non connesso, genera subito il QR Code automaticamente!
+  (async () => {
+    try {
+      const res = await fetch('/api/whatsapp/status');
+      const data = await res.json();
+      if (data && (data.connected || data.status === 'connected' || (data.status === 'qr' && data.qrDataUrl))) {
+        _renderWaBridgeState(data);
+      } else {
+        await avviaCollegamentoWhatsAppQR(false);
+      }
+    } catch (err) {
+      _renderWaBridgeState({ status: 'unavailable', connected: false, error: 'Servizio WhatsApp non raggiungibile.' });
+    }
+  })();
+}
+
+function chiudiPopupCollegaWhatsApp() {
+  _stopWaStatusPolling();
+  const modal = document.getElementById('waConnectQrModal');
+  if (modal) modal.remove();
+  if (window._waQrModalEscHandler) {
+    document.removeEventListener('keydown', window._waQrModalEscHandler);
+    window._waQrModalEscHandler = null;
+  }
+}
+
+window.apriPopupCollegaWhatsApp = apriPopupCollegaWhatsApp;
+window.chiudiPopupCollegaWhatsApp = chiudiPopupCollegaWhatsApp;
 
 function apriHubCanaleBot(roleKey) {
   const cfg = BOT_CARD_CONFIG[roleKey];
@@ -978,22 +1068,6 @@ function apriPopupInvitiTelegram(preselectRoleKey, lockChannel = false) {
             2. Invia Invito Personale via WhatsApp (Verifica Numero)
           </div>
 
-          <!-- Box Collegamento WhatsApp Diretto via QR Code -->
-          <div id="waQrBridgeCard" style="background:rgba(16,185,129,0.08); border:1px solid rgba(37,211,102,0.35); border-radius:10px; padding:10px 12px; margin-bottom:12px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-              <div style="display:flex; align-items:center; gap:7px; min-width:0;">
-                <span id="waBridgeStatusBadge" style="font-size:11.5px; font-weight:800; color:#94A3B8;">⏳ Verifica WhatsApp Diretto...</span>
-              </div>
-              <div id="waBridgeActionBtns" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                <button type="button" onclick="avviaCollegamentoWhatsAppQR(false)"
-                  style="background:rgba(37,211,102,0.2); border:1px solid rgba(74,222,128,0.5); color:#86EFAC; font-weight:800; font-size:11.5px; padding:5px 10px; border-radius:7px; cursor:pointer; white-space:nowrap;">
-                  📷 Collega WhatsApp (QR)
-                </button>
-              </div>
-            </div>
-            <div id="waQrImagePanel" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);"></div>
-          </div>
-
           <div style="margin-bottom:10px;">
             <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
               ${isLocked ? 'Canale di Destinazione (Sezione Attiva)' : 'Seleziona il Canale di Destinazione'}
@@ -1313,7 +1387,7 @@ function _stopWaStatusPolling() {
 function _startWaStatusPolling() {
   _stopWaStatusPolling();
   window._waStatusPollTimer = setInterval(() => {
-    if (!document.getElementById('telegramInvitesPopupModal')) {
+    if (!document.getElementById('waConnectQrModal') && !document.getElementById('telegramInvitesPopupModal')) {
       _stopWaStatusPolling();
       return;
     }
@@ -1374,19 +1448,49 @@ function _syncWaSendButtonState(isSending = false) {
   }
 }
 
-function _renderWaBridgeState(data, wasConnectedBefore) {
-  const badge = document.getElementById('waBridgeStatusBadge');
-  const btns = document.getElementById('waBridgeActionBtns');
-  const panel = document.getElementById('waQrImagePanel');
-  if (!badge || !btns || !panel) return;
+function _updateTopWaConnectButton(data) {
+  const btn = document.getElementById('btnOpenWaConnectPopup');
+  const lbl = document.getElementById('btnOpenWaConnectLabel');
+  if (!btn || !lbl) return;
+  const connected = Boolean(data?.connected || data?.status === 'connected');
+  if (connected) {
+    const phoneDisplay = data?.phone ? ` (+${data.phone})` : '';
+    lbl.textContent = `WhatsApp Collegato${phoneDisplay}`;
+    btn.style.background = 'rgba(16,185,129,0.22)';
+    btn.style.borderColor = 'rgba(52,211,153,0.6)';
+    btn.style.color = '#6EE7B7';
+    btn.style.boxShadow = 'none';
+  } else {
+    lbl.textContent = 'Collega WhatsApp';
+    btn.style.background = 'linear-gradient(135deg, #22C55E 0%, #16A34A 100%)';
+    btn.style.borderColor = '#4ADE80';
+    btn.style.color = '#042014';
+    btn.style.boxShadow = '0 4px 14px rgba(34,197,94,0.32)';
+  }
+}
 
+function _renderWaBridgeState(data, wasConnectedBefore) {
   const st = data?.status || 'disconnected';
   const connected = Boolean(data?.connected || st === 'connected');
   window._waBridgeConnected = connected;
 
+  _updateTopWaConnectButton(data);
+
+  if (connected && Array.isArray(data.supervisori)) {
+    const tbStore = _ensureTelegramContactsStore();
+    tbStore.supervisori = data.supervisori;
+    const supCont = document.getElementById('tgSupervisoriListContainer');
+    if (supCont) supCont.innerHTML = _renderSupervisoriRows();
+  }
+
   if (!window._waSendingInvite) {
     _syncWaSendButtonState(false);
   }
+
+  const badge = document.getElementById('waBridgeStatusBadge');
+  const btns = document.getElementById('waBridgeActionBtns');
+  const panel = document.getElementById('waQrImagePanel');
+  if (!badge || !btns || !panel) return;
 
   if (connected) {
     _stopWaStatusPolling();
