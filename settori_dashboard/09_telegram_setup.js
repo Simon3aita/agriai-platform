@@ -218,13 +218,12 @@ function renderTelegramSetupSection() {
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
           <button type="button" id="btnOpenTelegramInvitesPopup" onclick="apriPopupInvitiTelegram()"
-            style="padding:10px 18px; font-size:13.5px; font-weight:800; color:white; background:linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%); border:1px solid #38BDF8; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; box-shadow:0 4px 14px rgba(14,165,233,0.32); transition:all 0.2s ease;"
-            onmouseenter="this.style.filter='brightness(1.1)'; this.style.transform='translateY(-1px)';"
+            style="padding:10px 18px; font-size:13.5px; font-weight:800; color:#042014; background:linear-gradient(135deg, #22C55E 0%, #16A34A 100%); border:1px solid #4ADE80; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; box-shadow:0 4px 14px rgba(34,197,94,0.32); transition:all 0.2s ease;"
+            onmouseenter="this.style.filter='brightness(1.08)'; this.style.transform='translateY(-1px)';"
             onmouseleave="this.style.filter='none'; this.style.transform='translateY(0)';"
           >
-            <span>✈️</span>
-            <span>Il tuo Telegram &amp; Inviti</span>
-            ${ownerHandle ? `<span id="headerOwnerTgPill" style="font-size:10.5px; background:rgba(6,20,13,0.45); color:#A7F3D0; border:1px solid rgba(52,211,153,0.45); padding:2px 7px; border-radius:6px; font-weight:800;">@${_escapeAttrTg(ownerHandle)}</span>` : `<span id="headerOwnerTgPill" style="display:none;"></span>`}
+            <span>📲</span>
+            <span>Contatti &amp; Inviti WhatsApp</span>
           </button>
           <button class="btn-save-main" onclick="saveTelegramBotsConfig()" style="padding:10px 20px; font-size:14px; background:#10B981;">
             💾 Salva Configurazione Canali
@@ -359,7 +358,7 @@ function renderTelegramSetupSection() {
         <li>Apri Telegram e cerca l'utente ufficiale <code>@BotFather</code>.</li>
         <li>Invia il comando <code>/newbot</code> e segui le istruzioni scegliendo il nome (es. <em>Rossi Campo Bot</em>) e lo username che termina con <em>_bot</em>.</li>
         <li>Copia la stringa del <strong>Token HTTP API</strong> generata da BotFather e incollala nella casella corrispondente qui sopra.</li>
-        <li>Clicca sul pulsante <strong>💾 Salva Configurazione Canali</strong> in alto a destra e poi usa <strong>✈️ Il tuo Telegram &amp; Inviti</strong> in alto per invitare i tuoi collaboratori!</li>
+        <li>Clicca sul pulsante <strong>💾 Salva Configurazione Canali</strong> in alto a destra e poi usa <strong>📲 Contatti &amp; Inviti WhatsApp</strong> in alto per invitare i tuoi collaboratori!</li>
       </ol>
     </div>
   `;
@@ -502,11 +501,6 @@ function _renderPopupContactsRows(searchQuery = '') {
           style="background:rgba(37,211,102,0.22); border:1px solid rgba(37,211,102,0.55); color:#4ADE80; font-size:10.5px; font-weight:850; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
           📲 WhatsApp
         </button>
-        <button type="button" onclick="invitaCollaboratoreTelegram('${safeName}', '${safeUser}', '${safeRole}')"
-          title="${safeUser ? `Copia invito e apri chat Telegram con @${safeUser}` : `Apri Telegram per inviare l'invito a ${safeName}`}"
-          style="background:rgba(14,165,233,0.2); border:1px solid rgba(56,189,248,0.45); color:#7DD3FC; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
-          ✈️ Telegram
-        </button>
         <button type="button" onclick="rimuoviContattoDalCanale('${safeSource}', '${safeId}', '${safeRole}')"
           title="Rimuovi / Blocca ${safeName} dal ${roleMeta.shortLabel}"
           style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#FDA4AF; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
@@ -587,22 +581,19 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
   };
 
   overlay.innerHTML = `
-    <div style="width:100%; max-width:1060px; max-height:92vh; overflow-y:auto; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid rgba(56,189,248,0.45); border-radius:16px; padding:22px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
+    <div style="width:100%; max-width:1060px; max-height:92vh; overflow-y:auto; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid rgba(37,211,102,0.45); border-radius:16px; padding:22px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
       <!-- Header Pop-up -->
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:16px; border-bottom:1px solid rgba(56,189,248,0.2); padding-bottom:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:16px; border-bottom:1px solid rgba(37,211,102,0.2); padding-bottom:14px;">
         <div style="display:flex; align-items:center; gap:12px;">
-          <div style="width:44px; height:44px; flex-shrink:0; border-radius:12px; background:linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%); display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 4px 12px rgba(14,165,233,0.35);">
-            ✈️
+          <div style="width:44px; height:44px; flex-shrink:0; border-radius:12px; background:linear-gradient(135deg, #22C55E 0%, #16A34A 100%); display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 4px 12px rgba(34,197,94,0.35);">
+            📲
           </div>
           <div>
             <h3 style="color:#F8FAFC; font-size:17px; font-weight:850; margin:0 0 3px 0; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span>Il tuo Telegram &amp; Invio Inviti ai Contatti</span>
-              <span id="ownerTelegramStatusBadge" style="font-size:11px; padding:3px 9px; border-radius:6px; font-weight:800; ${ownerHandle ? 'background:rgba(52,211,153,0.18); color:#34D399; border:1px solid rgba(52,211,153,0.4);' : 'background:rgba(56,189,248,0.16); color:#38BDF8; border:1px solid rgba(56,189,248,0.35);'}">
-                ${ownerHandle ? `🟢 Collegato: @${_escapeAttrTg(ownerHandle)}` : '✈️ Pronto per inviare inviti'}
-              </span>
+              <span>Gestione Contatti &amp; Invio Inviti WhatsApp</span>
             </h3>
             <p style="font-size:12.5px; color:#94A3B8; margin:0; line-height:1.45;">
-              Gestisci i tuoi contatti Telegram, invita chi vuoi ad attivare i canali oppure rimuovi l'accesso a un contatto con un clic.
+              Gestisci supervisori e rubrica aziendale, invia gli inviti ai canali bot tramite WhatsApp oppure rimuovi l'accesso a un contatto con un clic.
             </p>
           </div>
         </div>
@@ -616,42 +607,10 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
       </div>
 
       <div style="display:grid; grid-template-columns: minmax(360px, 1.25fr) minmax(320px, 1fr); gap:18px; align-items:start;">
-        <!-- Colonna Sinistra: Account Telegram + Tutti i Contatti & Revoca Canale -->
+        <!-- Colonna Sinistra: Supervisori + Rubrica Contatti & Gestione Accessi -->
         <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:16px;">
-          <div style="font-size:11.5px; font-weight:800; color:#38BDF8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">
-            1. Il tuo Account Telegram Personale
-          </div>
-
-          <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:6px; font-weight:600;">
-            Il tuo Username Telegram (opzionale, per accesso rapido)
-          </label>
-          <div style="display:flex; gap:8px; margin-bottom:10px;">
-            <div style="position:relative; flex:1;">
-              <span style="position:absolute; left:11px; top:50%; transform:translateY(-50%); color:#38BDF8; font-weight:800; font-size:13px;">@</span>
-              <input type="text" id="tg_owner_username" value="${_escapeAttrTg(ownerHandle)}" placeholder="es. Simone_ti"
-                style="width:100%; background:#0E261B; border:1px solid rgba(56,189,248,0.35); border-radius:8px; padding:9px 12px 9px 26px; color:#F8FAFC; font-size:13px; font-weight:700; box-sizing:border-box;">
-            </div>
-            <button type="button" onclick="salvaAccountTelegramTitolare()"
-              style="background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.45); color:#34D399; font-weight:800; font-size:12.5px; padding:9px 14px; border-radius:8px; cursor:pointer; white-space:nowrap;">
-              💾 Collega
-            </button>
-          </div>
-
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" onclick="apriMioTelegram()"
-              style="flex:1; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.38); color:#7DD3FC; font-weight:800; font-size:12px; padding:8px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
-              <span>💬</span>
-              <span>Apri il mio Telegram</span>
-            </button>
-            <button type="button" onclick="apriBotSuTelegramSelezionato()"
-              style="flex:1; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#E2E8F0; font-weight:700; font-size:12px; padding:8px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
-              <span>🤖</span>
-              <span>Testa Canale su Telegram</span>
-            </button>
-          </div>
-
           <!-- Supervisori Autorizzati (Titolare, Ragioniere, Responsabili) -->
-          <div style="margin-top:12px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.08);">
+          <div>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
               <span style="font-size:11px; font-weight:800; color:#FBBF24; text-transform:uppercase; letter-spacing:0.4px;">
                 👑 Supervisori Autorizzati (Titolare, Ragioniere, Gestione)
@@ -765,7 +724,7 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
                 style="width:100%; background:#06140D; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:7px 10px; color:#F8FAFC; font-size:12px; box-sizing:border-box;">
             </div>
 
-            <div id="tgPopupContactsListContainer" style="display:flex; flex-direction:column; gap:6px; max-height:245px; overflow-y:auto; padding-right:2px;">
+            <div id="tgPopupContactsListContainer" style="display:flex; flex-direction:column; gap:6px; max-height:360px; overflow-y:auto; padding-right:2px;">
               ${_renderPopupContactsRows('')}
             </div>
           </div>
@@ -938,9 +897,9 @@ function _renderSupervisoriRows() {
           </div>
         </div>
         <div style="display:flex; gap:4px; align-items:center;">
-          ${!isLinked ? `<button type="button" onclick="attivaSupervisoreDirettoTelegram()" title="Apri subito il Bot Titolare su Telegram per attivare questo supervisore senza inviare messaggi WhatsApp"
+          ${!isLinked ? `<button type="button" onclick="attivaSupervisoreDirettoTelegram()" title="Apri il Bot Direzione su Telegram per attivare questo supervisore"
             style="background:rgba(14,165,233,0.2); border:1px solid rgba(56,189,248,0.5); color:#7DD3FC; font-size:10px; font-weight:800; padding:3px 7px; border-radius:5px; cursor:pointer; white-space:nowrap;">
-            ✈️ Attiva
+            🤖 Apri Bot
           </button>` : ''}
           <button type="button" onclick="invitaContattoViaWhatsApp('${_escapeAttrTg(s.id)}','supervisori','${_escapeAttrTg(s.nome)}','${_escapeAttrTg(s.telefono || '')}','botTitolare','')"
             title="Seleziona per inviare l'invito supervisore via WhatsApp"
