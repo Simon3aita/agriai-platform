@@ -735,6 +735,12 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
               </button>
             </div>
             <div id="tgAddSupForm" style="display:none; background:rgba(251,191,36,0.08); border:1px solid rgba(251,191,36,0.3); border-radius:8px; padding:8px; margin-bottom:8px;">
+              <div style="position:relative; margin-bottom:7px;">
+                <input type="text" id="tgSupContactSearch" oninput="filtraContattiPerSupervisore()"
+                  placeholder="🔍 Scegli dai tuoi contatti (cerca per nome)..."
+                  style="width:100%; background:#06140D; border:1px solid rgba(251,191,36,0.4); border-radius:6px; padding:6px 9px; color:#FEF3C7; font-size:12px; box-sizing:border-box;">
+                <div id="tgSupContactResults" style="display:none; margin-top:4px; max-height:150px; overflow-y:auto; background:#071913; border:1px solid rgba(251,191,36,0.35); border-radius:7px; padding:4px;"></div>
+              </div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
                 <input type="text" id="tgSupNome" placeholder="Nome (es. Rag. Rossi)" style="background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:6px 8px; color:#F8FAFC; font-size:12px;">
                 <input type="text" id="tgSupRuolo" placeholder="Ruolo (es. Ragioniere / Titolare)" style="background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:6px 8px; color:#F8FAFC; font-size:12px;">
@@ -1030,11 +1036,80 @@ function _renderSupervisoriRows() {
   }).join('');
 }
 
+window._supSearchMatches = [];
+
+function filtraContattiPerSupervisore() {
+  const input = document.getElementById('tgSupContactSearch');
+  const box = document.getElementById('tgSupContactResults');
+  if (!input || !box) return;
+  const q = (input.value || '').trim().toLowerCase();
+  if (!q) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    window._supSearchMatches = [];
+    return;
+  }
+  const all = _getAllUnifiedTelegramContacts();
+  const matches = all.filter(c => !c.isRevoked && (c.nome || '').toLowerCase().includes(q)).slice(0, 8);
+  window._supSearchMatches = matches;
+
+  if (matches.length === 0) {
+    box.style.display = 'block';
+    box.innerHTML = `<div style="font-size:11px; color:#94A3B8; padding:5px 7px;">Nessun contatto trovato con "${_escapeAttrTg(input.value.trim())}". Puoi comunque inserirlo a mano qui sotto.</div>`;
+    return;
+  }
+
+  box.style.display = 'block';
+  box.innerHTML = matches.map((c, idx) => `
+    <div onclick="selezionaContattoComeSupervisore(${idx})"
+      style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:11.5px; color:#F8FAFC; transition:background 0.15s;"
+      onmouseenter="this.style.background='rgba(251,191,36,0.16)';"
+      onmouseleave="this.style.background='transparent';">
+      <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+        <strong>${_escapeAttrTg(c.nome)}</strong>
+        ${c.telefono ? `<span style="color:#94A3B8; margin-left:6px; font-size:11px;">${_escapeAttrTg(c.telefono)}</span>` : ''}
+        ${c.username ? `<span style="color:#38BDF8; margin-left:6px; font-size:11px;">@${_escapeAttrTg(c.username)}</span>` : ''}
+      </div>
+      <span style="font-size:10px; font-weight:800; color:#FDE68A; background:rgba(251,191,36,0.18); border:1px solid rgba(251,191,36,0.4); padding:2px 7px; border-radius:5px; flex-shrink:0;">Seleziona</span>
+    </div>
+  `).join('');
+}
+
+function selezionaContattoComeSupervisore(idx) {
+  const c = (window._supSearchMatches || [])[idx];
+  if (!c) return;
+  const nomeEl = document.getElementById('tgSupNome');
+  const telEl = document.getElementById('tgSupTel');
+  const userEl = document.getElementById('tgSupUser');
+  const ruoloEl = document.getElementById('tgSupRuolo');
+  const searchEl = document.getElementById('tgSupContactSearch');
+  const box = document.getElementById('tgSupContactResults');
+
+  if (nomeEl) nomeEl.value = c.nome || '';
+  if (telEl) telEl.value = c.telefono || '';
+  if (userEl) userEl.value = c.username ? '@' + _cleanTgHandle(c.username) : '';
+  if (searchEl) searchEl.value = '';
+  if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+  window._supSearchMatches = [];
+  if (ruoloEl) ruoloEl.focus();
+}
+
+window.filtraContattiPerSupervisore = filtraContattiPerSupervisore;
+window.selezionaContattoComeSupervisore = selezionaContattoComeSupervisore;
+
 function toggleAddSupervisoreForm(force) {
   const el = document.getElementById('tgAddSupForm');
   if (!el) return;
   const show = (typeof force === 'boolean') ? force : (el.style.display === 'none');
   el.style.display = show ? 'block' : 'none';
+  if (show) {
+    setTimeout(() => document.getElementById('tgSupContactSearch')?.focus(), 30);
+  } else {
+    const sEl = document.getElementById('tgSupContactSearch');
+    const bEl = document.getElementById('tgSupContactResults');
+    if (sEl) sEl.value = '';
+    if (bEl) { bEl.style.display = 'none'; bEl.innerHTML = ''; }
+  }
 }
 
 async function salvaNuovoSupervisore() {
@@ -1067,10 +1142,12 @@ async function salvaNuovoSupervisore() {
   } catch (e) {}
   if (typeof saveHarvests === 'function') saveHarvests();
 
-  ['tgSupNome', 'tgSupRuolo', 'tgSupTel', 'tgSupUser'].forEach(id => {
+  ['tgSupNome', 'tgSupRuolo', 'tgSupTel', 'tgSupUser', 'tgSupContactSearch'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
+  const resBox = document.getElementById('tgSupContactResults');
+  if (resBox) { resBox.style.display = 'none'; resBox.innerHTML = ''; }
   toggleAddSupervisoreForm(false);
   const cont = document.getElementById('tgSupervisoriListContainer');
   if (cont) cont.innerHTML = _renderSupervisoriRows();
