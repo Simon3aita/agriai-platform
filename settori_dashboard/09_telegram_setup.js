@@ -863,9 +863,501 @@ function _refreshPopupContactsList() {
   if (listEl) {
     listEl.innerHTML = _renderPopupContactsRows(searchEl ? searchEl.value : '');
   }
+  if (document.getElementById('campoBadgesGridContainer')) {
+    _refreshCampoBadgesGrid();
+  }
 }
 
+function _getCampoListForBadges() {
+  const rawFields = (typeof farmFields !== 'undefined' && Array.isArray(farmFields))
+    ? farmFields
+    : (Array.isArray(window.farmFields) ? window.farmFields : []);
+  const fields = [];
+  const seen = new Set();
+
+  rawFields.forEach((f, idx) => {
+    const name = String(f?.name || f?.nome || `Campo ${idx + 1}`).trim();
+    const key = name.toLowerCase();
+    if (!name || seen.has(key)) return;
+    seen.add(key);
+    let cropName = String(f?.crop || f?.coltura || f?.type || '').trim();
+    let cropIcon = '🌱';
+    if (typeof getColturaInfoPerCampo === 'function') {
+      const info = getColturaInfoPerCampo(name);
+      if (info) {
+        cropName = info.nome || cropName;
+        cropIcon = info.icon || cropIcon;
+      }
+    }
+    fields.push({ id: f?.id || `field_${idx}`, name, cropName: cropName || 'Campo agricolo', cropIcon });
+  });
+
+  // Includi anche eventuali nomi campo presenti sui capisquadra ma non in farmFields
+  const pers = _getPersonaleForInvites();
+  pers.forEach((p, idx) => {
+    if (String(p?.reparto || '').toLowerCase() !== 'campo') return;
+    const assigned = String(p?.campoAssegnato || p?.assegnazione || '').trim();
+    if (!assigned || assigned.toLowerCase().includes('generale')) return;
+    const key = assigned.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    let cropName = 'Raccolta campo';
+    let cropIcon = '🌱';
+    if (typeof getColturaInfoPerCampo === 'function') {
+      const info = getColturaInfoPerCampo(assigned);
+      if (info) {
+        cropName = info.nome || cropName;
+        cropIcon = info.icon || cropIcon;
+      }
+    }
+    fields.push({ id: `extra_field_${idx}`, name: assigned, cropName, cropIcon });
+  });
+
+  return fields;
+}
+
+function _getCapisquadraForField(fieldName) {
+  const target = String(fieldName || '').trim().toLowerCase();
+  const pers = _getPersonaleForInvites();
+  const out = [];
+  pers.forEach(p => {
+    if (String(p?.reparto || '').toLowerCase() !== 'campo') return;
+    const assigned = String(p?.campoAssegnato || p?.assegnazione || '').trim().toLowerCase();
+    if (assigned !== target) return;
+    const isRevoked = _isContactRevoked(p, 'botCampo');
+    const chatId = String(p.telegramChatId || p.chatId || '').trim();
+    const telDigits = String(p.telefono || '').replace(/\D/g, '');
+    out.push({
+      id: String(p.id || ''),
+      nome: p.nome || 'Caposquadra',
+      telefono: p.telefono || '',
+      hasValidPhone: telDigits.length >= 7,
+      username: _cleanTgHandle(p.telegramUsername || p.username || ''),
+      isConnected: !!chatId && !isRevoked,
+      isRevoked
+    });
+  });
+  return out;
+}
+
+window._campoSearchMatches = {};
+
+function _renderCampoBadgesGridHtml() {
+  const fields = _getCampoListForBadges();
+  if (fields.length === 0) {
+    return `
+      <div style="grid-column:1 / -1; text-align:center; padding:28px 16px; background:rgba(255,255,255,0.03); border:1px dashed rgba(255,255,255,0.16); border-radius:12px; color:#94A3B8; font-size:13px;">
+        Nessun campo configurato al momento. Aggiungi i tuoi campi nella sezione <strong>Setup Azienda → Campi</strong> per inviare gli inviti ai capisquadra.
+      </div>
+    `;
+  }
+
+  return fields.map((f, fIdx) => {
+    const safeField = _escapeAttrTg(f.name);
+    const caps = _getCapisquadraForField(f.name);
+    const activeCaps = caps.filter(c => c.isConnected).length;
+    const invitableCaps = caps.filter(c => !c.isRevoked && c.hasValidPhone);
+
+    const capsHtml = caps.length === 0
+      ? `<div style="font-size:11.5px; color:#64748B; padding:8px 10px; background:rgba(0,0,0,0.22); border-radius:8px; text-align:center;">Nessun caposquadra assegnato a questo campo.</div>`
+      : caps.map(c => {
+          const safeId = _escapeAttrTg(c.id);
+          const safeName = _escapeAttrTg(c.nome);
+          const safeTel = _escapeAttrTg(c.telefono);
+          let statusPill = c.isRevoked
+            ? `<span style="font-size:10px; font-weight:800; color:#FCA5A5; background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.38); padding:2px 6px; border-radius:5px;">🚫 Rimosso</span>`
+            : (c.isConnected
+                ? `<span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.38); padding:2px 6px; border-radius:5px;">🟢 Attivo</span>`
+                : `<span style="font-size:10px; font-weight:700; color:#FDE68A; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.32); padding:2px 6px; border-radius:5px;">⏳ Da attivare</span>`);
+
+          let actionBtns = '';
+          if (c.isRevoked) {
+            actionBtns = `
+              <button type="button" onclick="riabilitaContattoNelCanale('personale', '${safeId}', 'botCampo')"
+                style="background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.45); color:#34D399; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
+                ✅ Riabilita
+              </button>
+            `;
+          } else {
+            const sendDisabledAttr = c.hasValidPhone ? '' : 'disabled';
+            const sendStyle = c.hasValidPhone
+              ? 'background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; cursor:pointer; opacity:1;'
+              : 'background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#64748B; cursor:not-allowed; opacity:0.55;';
+            actionBtns = `
+              <button type="button" ${sendDisabledAttr}
+                onclick="inviaInvitoCaposquadraCampo(this, '${safeId}', '${safeName}', '${safeTel}', '${safeField}')"
+                title="${c.hasValidPhone ? `Invia invito WhatsApp a ${safeName} per ${safeField}` : `${safeName} non ha un numero di telefono salvato in rubrica`}"
+                style="${sendStyle} font-size:11px; font-weight:850; padding:5px 10px; border-radius:7px; white-space:nowrap;">
+                📲 Invia WA
+              </button>
+              <button type="button" onclick="rimuoviContattoDalCanale('personale', '${safeId}', 'botCampo')"
+                title="Blocca / Revoca accesso di ${safeName}"
+                style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#FDA4AF; font-size:10.5px; font-weight:800; padding:5px 7px; border-radius:6px; cursor:pointer;">
+                🚫
+              </button>
+              <button type="button" onclick="rimuoviCaposquadraDaCampo('${safeId}', '${safeField}')"
+                title="Rimuovi ${safeName} da ${safeField}"
+                style="background:transparent; border:none; color:#64748B; font-size:12px; font-weight:800; cursor:pointer; padding:2px 4px;">
+                ✕
+              </button>
+            `;
+          }
+
+          return `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.08); border-radius:9px; padding:8px 10px;">
+              <div style="min-width:0; flex:1;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span style="font-size:13px; font-weight:800; color:${c.isRevoked ? '#94A3B8' : '#F8FAFC'}; ${c.isRevoked ? 'text-decoration:line-through;' : ''}">${safeName}</span>
+                  ${statusPill}
+                </div>
+                ${!c.hasValidPhone && !c.isRevoked ? `<div style="font-size:10px; color:#FCA5A5; margin-top:2px;">⚠️ Numero telefono mancante in rubrica</div>` : ''}
+              </div>
+              <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+                ${actionBtns}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+    return `
+      <div style="background:#0B2117; border:1.5px solid rgba(16,185,129,0.35); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:12px;">
+        <!-- Header Badge Campo -->
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08);">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <div style="width:40px; height:40px; flex-shrink:0; border-radius:10px; background:rgba(16,185,129,0.16); display:flex; align-items:center; justify-content:center; font-size:21px;">
+              ${f.cropIcon}
+            </div>
+            <div style="min-width:0;">
+              <h4 style="margin:0 0 2px 0; font-size:15px; font-weight:850; color:#F8FAFC;">${safeField}</h4>
+              <span style="font-size:11.5px; color:#94A3B8; display:block;">${_escapeAttrTg(f.cropName)}</span>
+            </div>
+          </div>
+          <span style="font-size:10.5px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:3px 8px; border-radius:6px; white-space:nowrap;">
+            ${activeCaps}/${caps.length} attivi
+          </span>
+        </div>
+
+        <!-- Lista Capisquadra del Campo -->
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          ${capsHtml}
+        </div>
+
+        <!-- Azioni del Campo: Aggiungi Caposquadra dalla rubrica + Invia a tutti (se >=2) -->
+        <div style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" onclick="togglePickerCaposquadraCampo(${fIdx})"
+              style="flex:1; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.4); color:#7DD3FC; font-size:11.5px; font-weight:800; padding:7px 10px; border-radius:8px; cursor:pointer; white-space:nowrap;">
+              ➕ Aggiungi Caposquadra da Rubrica
+            </button>
+            ${invitableCaps.length >= 2 ? `
+              <button type="button" onclick="inviaInvitoTuttiCapisquadraCampo(this, '${safeField}')"
+                style="background:rgba(37,211,102,0.2); border:1px solid rgba(74,222,128,0.5); color:#86EFAC; font-size:11.5px; font-weight:850; padding:7px 10px; border-radius:8px; cursor:pointer; white-space:nowrap;">
+                📲 Invia a tutti (${invitableCaps.length})
+              </button>
+            ` : ''}
+          </div>
+          <div id="campoPickerBox_${fIdx}" style="display:none; background:rgba(0,0,0,0.3); border:1px solid rgba(56,189,248,0.35); border-radius:8px; padding:8px;">
+            <input type="text" id="campoPickerInput_${fIdx}" oninput="filtraRubricaPerCampo(${fIdx}, '${safeField}')"
+              placeholder="🔍 Cerca per nome nella rubrica..."
+              style="width:100%; background:#06140D; border:1px solid rgba(255,255,255,0.16); border-radius:6px; padding:6px 9px; color:#F8FAFC; font-size:12px; box-sizing:border-box;">
+            <div id="campoPickerResults_${fIdx}" style="display:none; margin-top:5px; max-height:150px; overflow-y:auto; flex-direction:column; gap:3px;"></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function _refreshCampoBadgesGrid() {
+  const grid = document.getElementById('campoBadgesGridContainer');
+  if (grid) grid.innerHTML = _renderCampoBadgesGridHtml();
+}
+
+function togglePickerCaposquadraCampo(fIdx) {
+  const box = document.getElementById('campoPickerBox_' + fIdx);
+  if (!box) return;
+  const show = box.style.display === 'none';
+  box.style.display = show ? 'block' : 'none';
+  if (show) {
+    const inp = document.getElementById('campoPickerInput_' + fIdx);
+    if (inp) { inp.value = ''; inp.focus(); }
+    const res = document.getElementById('campoPickerResults_' + fIdx);
+    if (res) { res.innerHTML = ''; res.style.display = 'none'; }
+  }
+}
+
+function filtraRubricaPerCampo(fIdx, fieldName) {
+  const inp = document.getElementById('campoPickerInput_' + fIdx);
+  const res = document.getElementById('campoPickerResults_' + fIdx);
+  if (!inp || !res) return;
+  const q = (inp.value || '').trim().toLowerCase();
+  if (!q) {
+    res.style.display = 'none';
+    res.innerHTML = '';
+    window._campoSearchMatches[fIdx] = [];
+    return;
+  }
+  const all = _getAllUnifiedTelegramContacts();
+  const matches = all.filter(c => !c.isRevoked && (c.nome || '').toLowerCase().includes(q)).slice(0, 7);
+  window._campoSearchMatches[fIdx] = { fieldName, matches };
+
+  if (matches.length === 0) {
+    res.style.display = 'block';
+    res.innerHTML = `<div style="font-size:11px; color:#94A3B8; padding:4px 6px;">Nessun contatto trovato in rubrica per "${_escapeAttrTg(inp.value.trim())}".</div>`;
+    return;
+  }
+
+  res.style.display = 'flex';
+  res.innerHTML = matches.map((c, mIdx) => {
+    const hasPhone = String(c.telefono || '').replace(/\D/g, '').length >= 7;
+    return `
+      <div onclick="assegnaContattoACampo(${fIdx}, ${mIdx})"
+        style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(255,255,255,0.03); font-size:12px; color:#F8FAFC;"
+        onmouseenter="this.style.background='rgba(16,185,129,0.18)';"
+        onmouseleave="this.style.background='rgba(255,255,255,0.03)';">
+        <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+          <strong>${_escapeAttrTg(c.nome)}</strong>
+          ${!hasPhone ? `<span style="color:#FCA5A5; font-size:10px; margin-left:6px;">(senza tel.)</span>` : ''}
+        </div>
+        <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.18); border:1px solid rgba(52,211,153,0.45); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Assegna</span>
+      </div>
+    `;
+  }).join('');
+}
+
+async function assegnaContattoACampo(fIdx, mIdx) {
+  const pack = window._campoSearchMatches[fIdx];
+  if (!pack || !pack.matches || !pack.matches[mIdx]) return;
+  const c = pack.matches[mIdx];
+  const fieldName = pack.fieldName;
+
+  const list = (typeof getPersonaleList === 'function') ? getPersonaleList() : _getPersonaleForInvites();
+  const telDigits = String(c.telefono || '').replace(/\D/g, '');
+  const existing = list.find(p =>
+    String(p.reparto || '').toLowerCase() === 'campo' &&
+    String(p.campoAssegnato || p.assegnazione || '').trim().toLowerCase() === fieldName.toLowerCase() &&
+    ((telDigits && String(p.telefono || '').replace(/\D/g, '') === telDigits) || String(p.nome || '').trim().toLowerCase() === String(c.nome || '').trim().toLowerCase())
+  );
+
+  if (existing) {
+    existing.attivo = true;
+    existing.canaleRevocato = false;
+    if (c.telefono && !existing.telefono) existing.telefono = c.telefono;
+  } else {
+    list.push({
+      id: 'pers_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      reparto: 'campo',
+      nome: c.nome || 'Caposquadra',
+      ruolo: `Caposquadra ${fieldName}`,
+      telegramUsername: c.username || '',
+      telegramChatId: c.chatId || '',
+      assegnazione: fieldName,
+      campoAssegnato: fieldName,
+      telefono: c.telefono || '',
+      attivo: true,
+      note: `Assegnato a ${fieldName}`
+    });
+  }
+
+  window.personale = list;
+  try {
+    await fetch('/api/personale', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ personale: list })
+    });
+  } catch (e) {}
+  _persistPersonaleAfterChannelChange();
+  _refreshCampoBadgesGrid();
+  if (typeof showToast === 'function') {
+    showToast(`✅ ${c.nome} assegnato come Caposquadra di ${fieldName}!`);
+  }
+}
+
+async function rimuoviCaposquadraDaCampo(personId, fieldName) {
+  const list = (typeof getPersonaleList === 'function') ? getPersonaleList() : _getPersonaleForInvites();
+  const target = list.find(p => String(p.id) === String(personId));
+  if (!target) return;
+  if (!confirm(`Rimuovere "${target.nome}" dai capisquadra di ${fieldName}?`)) return;
+  window.personale = list.filter(p => String(p.id) !== String(personId));
+  try {
+    await fetch('/api/personale', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ personale: window.personale })
+    });
+  } catch (e) {}
+  _persistPersonaleAfterChannelChange();
+  _refreshCampoBadgesGrid();
+  if (typeof showToast === 'function') {
+    showToast(`${target.nome} rimosso da ${fieldName}.`);
+  }
+}
+
+async function inviaInvitoCaposquadraCampo(btnEl, contactId, nome, telefono, fieldName) {
+  const customText = (document.getElementById('tg_invite_message_text')?.value || '').trim();
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.dataset.prevHtml = btnEl.innerHTML;
+    btnEl.textContent = '⏳...';
+  }
+  try {
+    await _eseguiInvitoWhatsApp({
+      contactId,
+      contactSource: 'personale',
+      nome,
+      telefono,
+      roleKey: 'botCampo',
+      campoAssegnato: fieldName,
+      customText
+    });
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = btnEl.dataset.prevHtml || '📲 Invia WA';
+    }
+  }
+}
+
+async function inviaInvitoTuttiCapisquadraCampo(btnEl, fieldName) {
+  const caps = _getCapisquadraForField(fieldName).filter(c => !c.isRevoked && c.hasValidPhone);
+  if (caps.length === 0) return;
+  if (!confirm(`Inviare l'invito WhatsApp a tutti i ${caps.length} capisquadra di ${fieldName}?`)) return;
+  const customText = (document.getElementById('tg_invite_message_text')?.value || '').trim();
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.dataset.prevHtml = btnEl.innerHTML;
+    btnEl.textContent = '⏳ Invio in corso...';
+  }
+  let okCount = 0;
+  try {
+    for (const c of caps) {
+      const res = await fetch('/api/telegram/genera-invito-whatsapp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contactId: c.id,
+          contactSource: 'personale',
+          nome: c.nome,
+          telefono: c.telefono,
+          roleKey: 'botCampo',
+          campoAssegnato: fieldName,
+          customText,
+          sendDirect: true
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.sentDirectly) {
+        okCount += 1;
+      }
+    }
+    _setWaDirectFeedback(
+      okCount > 0
+        ? `✅ <strong>Invito inviato su WhatsApp a ${okCount}/${caps.length} capisquadra di ${_escapeAttrTg(fieldName)}!</strong>`
+        : `⚠️ Collega prima WhatsApp (bottone in alto) per inviare direttamente a tutti i capisquadra.`,
+      okCount > 0 ? 'success' : 'error'
+    );
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = btnEl.dataset.prevHtml || `📲 Invia a tutti (${caps.length})`;
+    }
+  }
+}
+
+function apriPopupInvitiCampoPerCampi() {
+  const existing = document.getElementById('telegramInvitesPopupModal');
+  if (existing) existing.remove();
+  window._lockedInviteRoleKey = 'botCampo';
+
+  const handle = _getBotHandleForRole('botCampo');
+  const defaultMsg = _getInviteTextForRole('botCampo');
+
+  const overlay = document.createElement('div');
+  overlay.id = 'telegramInvitesPopupModal';
+  overlay.style.cssText = 'position:fixed; inset:0; z-index:9999; background:rgba(2, 12, 8, 0.78); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:18px; overflow-y:auto; animation:fadeIn 0.18s ease;';
+  overlay.onclick = (e) => {
+    if (e.target === overlay) chiudiPopupInvitiTelegram();
+  };
+
+  overlay.innerHTML = `
+    <div style="width:100%; max-width:980px; max-height:92vh; overflow-y:auto; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid rgba(52,211,153,0.55); border-radius:16px; padding:22px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
+      <!-- Header -->
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:16px; border-bottom:1px solid rgba(52,211,153,0.2); padding-bottom:14px;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="width:44px; height:44px; flex-shrink:0; border-radius:12px; background:rgba(16,185,129,0.18); display:flex; align-items:center; justify-content:center; font-size:22px;">
+            🌾
+          </div>
+          <div>
+            <h3 style="color:#F8FAFC; font-size:17px; font-weight:850; margin:0 0 3px 0;">
+              Inviti WhatsApp — Capisquadra per Campo
+            </h3>
+            <p style="font-size:12.5px; color:#94A3B8; margin:0; line-height:1.4;">
+              Assegna i capisquadra a ciascun campo e invia l'invito su WhatsApp${handle ? ` per <strong style="color:#34D399; font-family:monospace;">@${_escapeAttrTg(handle)}</strong>` : ''}.
+            </p>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+          <button type="button" onclick="chiudiPopupInvitiTelegram(); apriHubCanaleBot('botCampo');" title="Torna ai 2 badge del canale"
+            style="height:34px; padding:0 12px; border-radius:8px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.18); color:#CBD5E1; font-size:12px; font-weight:750; cursor:pointer;">
+            ← Indietro
+          </button>
+          <button type="button" onclick="chiudiPopupInvitiTelegram()" title="Chiudi finestra"
+            style="width:34px; height:34px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; font-size:16px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Feedback invio diretto -->
+      <div id="waDirectFeedbackBanner" style="display:none; margin-bottom:12px; padding:9px 12px; border-radius:9px; font-size:12px; font-weight:700; line-height:1.4;"></div>
+
+      <!-- Griglia Badge per ogni Campo -->
+      <div id="campoBadgesGridContainer" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:14px; margin-bottom:18px;">
+        ${_renderCampoBadgesGridHtml()}
+      </div>
+
+      <!-- Testo invito salvato in memoria per il Canale Campo -->
+      <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:14px;">
+        <input type="hidden" id="tg_invite_role_select" value="botCampo">
+        <label for="tg_invite_message_text" style="font-size:11.5px; color:#CBD5E1; display:block; margin-bottom:6px; font-weight:700;">
+          Testo che accompagna il link di invito WhatsApp (valido 24 ore, allegato in automatico)
+        </label>
+        <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
+          <textarea id="tg_invite_message_text" rows="2"
+            style="flex:1; min-width:260px; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:8px 10px; color:#E2E8F0; font-size:12px; line-height:1.45; resize:vertical; box-sizing:border-box;">${_escapeAttrTg(defaultMsg)}</textarea>
+          <button type="button" onclick="salvaTestoInvitoInMemoria()"
+            style="background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.45); color:#7DD3FC; font-weight:800; font-size:12px; padding:10px 14px; border-radius:8px; cursor:pointer; white-space:nowrap;">
+            💾 Salva Testo in Memoria
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+  window._tgPopupEscHandler = (e) => {
+    if (e.key === 'Escape') chiudiPopupInvitiTelegram();
+  };
+  document.addEventListener('keydown', window._tgPopupEscHandler);
+  aggiornaStatoWhatsAppBridge(true);
+}
+
+window.apriPopupInvitiCampoPerCampi = apriPopupInvitiCampoPerCampi;
+window.togglePickerCaposquadraCampo = togglePickerCaposquadraCampo;
+window.filtraRubricaPerCampo = filtraRubricaPerCampo;
+window.assegnaContattoACampo = assegnaContattoACampo;
+window.rimuoviCaposquadraDaCampo = rimuoviCaposquadraDaCampo;
+window.inviaInvitoCaposquadraCampo = inviaInvitoCaposquadraCampo;
+window.inviaInvitoTuttiCapisquadraCampo = inviaInvitoTuttiCapisquadraCampo;
+
 function apriPopupInvitiTelegram(preselectRoleKey, lockChannel = false) {
+  // Se siamo nella sezione dedicata al Canale Campo & Raccolta, apri la vista pulita a badge per singolo campo!
+  if (lockChannel && preselectRoleKey === 'botCampo') {
+    apriPopupInvitiCampoPerCampi();
+    return;
+  }
+
   // Rimuove eventuale modale precedente
   const existing = document.getElementById('telegramInvitesPopupModal');
   if (existing) existing.remove();
