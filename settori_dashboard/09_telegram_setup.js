@@ -937,8 +937,13 @@ function _renderSupervisoriRows() {
             ${isLinked ? ' • <span style="color:#34D399; font-weight:700;">🟢 Attivo</span>' : ' • <span>⏳ Da attivare</span>'}
           </div>
         </div>
-        <div style="display:flex; gap:4px;">
+        <div style="display:flex; gap:4px; align-items:center;">
+          ${!isLinked ? `<button type="button" onclick="attivaSupervisoreDirettoTelegram()" title="Apri subito il Bot Titolare su Telegram per attivare questo supervisore senza inviare messaggi WhatsApp"
+            style="background:rgba(14,165,233,0.2); border:1px solid rgba(56,189,248,0.5); color:#7DD3FC; font-size:10px; font-weight:800; padding:3px 7px; border-radius:5px; cursor:pointer; white-space:nowrap;">
+            ✈️ Attiva
+          </button>` : ''}
           <button type="button" onclick="invitaContattoViaWhatsApp('${_escapeAttrTg(s.id)}','supervisori','${_escapeAttrTg(s.nome)}','${_escapeAttrTg(s.telefono || '')}','botTitolare','')"
+            title="Seleziona per inviare l'invito supervisore via WhatsApp"
             style="background:rgba(37,211,102,0.2); border:1px solid rgba(37,211,102,0.5); color:#4ADE80; font-size:10px; font-weight:800; padding:3px 7px; border-radius:5px; cursor:pointer;">
             📲 WA
           </button>
@@ -1117,8 +1122,14 @@ function _renderWaBridgeState(data, wasConnectedBefore) {
     `;
     panel.style.display = 'none';
     panel.innerHTML = '';
+    if (Array.isArray(data.supervisori)) {
+      const tbStore = _ensureTelegramContactsStore();
+      tbStore.supervisori = data.supervisori;
+      const supCont = document.getElementById('tgSupervisoriListContainer');
+      if (supCont) supCont.innerHTML = _renderSupervisoriRows();
+    }
     if (wasConnectedBefore === false && typeof showToast === 'function') {
-      showToast(`✅ WhatsApp collegato (${phoneDisplay})! Ora gli inviti partono direttamente dalla dashboard.`);
+      showToast(`✅ WhatsApp collegato (${phoneDisplay}) e aggiunto automaticamente ai Supervisori!`);
     }
     return;
   }
@@ -1358,6 +1369,19 @@ function invitaContattoViaWhatsApp(contactId, contactSource, nome, telefono, rol
     );
   }
 }
+
+function attivaSupervisoreDirettoTelegram() {
+  const url = _getBotInviteUrl('botTitolare', 'attiva');
+  if (!url) {
+    alert('Configura prima il canale 4. Canale Titolare & Direzione (username e token da @BotFather) nella schermata dei 4 canali.');
+    return;
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
+  if (typeof showToast === 'function') {
+    showToast('Apro il Bot Titolare su Telegram: premi AVVIA e conferma il tuo numero per attivarti subito!');
+  }
+}
+window.attivaSupervisoreDirettoTelegram = attivaSupervisoreDirettoTelegram;
 
 window.toggleAddSupervisoreForm = toggleAddSupervisoreForm;
 window.salvaNuovoSupervisore = salvaNuovoSupervisore;

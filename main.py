@@ -2391,13 +2391,44 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         print(f"[TELEGRAM] Accesso bloccato ({auth_status}) su canale '{role}' per {sender_name} (@{username}, chat_id={user_id_str})")
         return {"ok": True}
 
-    # Utente abilitato: collega/aggiorna telegramChatId se mancante o cambiato
+    # Utente abilitato: collega/aggiorna telegramChatId se mancante o cambiato (inclusi Supervisori e Bot Titolare)
     nome_ufficiale = (matched_cs.get("nome") or sender_name).strip()
+    state_dirty = False
+    if role == ROLE_TITOLARE:
+        tb_tit = company_state.setdefault("telegramBots", {}).setdefault("botTitolare", {})
+        if not str(tb_tit.get("chatId") or "").strip():
+            tb_tit["chatId"] = user_id_str
+            state_dirty = True
+        tb_sups = company_state.setdefault("telegramBots", {}).setdefault("supervisori", [])
+        if isinstance(tb_sups, list):
+            for sup in tb_sups:
+                if not isinstance(sup, dict):
+                    continue
+                sup_user = (sup.get("telegramUsername") or sup.get("username") or "").strip().lstrip("@").lower()
+                sup_id = str(sup.get("id") or "")
+                sup_nome = (sup.get("nome") or "").strip().lower()
+                is_sup_match = (
+                    (matched_cs.get("id") and sup_id == str(matched_cs.get("id")))
+                    or (user_handle and sup_user and sup_user == user_handle)
+                    or (matched_cs.get("isOwner") and sup.get("fromWhatsAppQR"))
+                    or (sup_nome and len(sup_nome) >= 3 and sup_nome == nome_ufficiale.lower())
+                )
+                if is_sup_match and str(sup.get("telegramChatId") or sup.get("chatId") or "").strip() != user_id_str:
+                    sup["telegramChatId"] = user_id_str
+                    sup["chatId"] = user_id_str
+                    if username and not sup.get("telegramUsername"):
+                        sup["telegramUsername"] = username
+                    state_dirty = True
+
     if not matched_cs.get("isOwner"):
         current_saved_chat = str(matched_cs.get("telegramChatId") or matched_cs.get("chatId") or "").strip()
         if current_saved_chat != user_id_str:
             matched_cs["telegramChatId"] = user_id_str
             matched_cs["chatId"] = user_id_str
+            for sup in company_state.get("telegramBots", {}).get("supervisori", []):
+                if isinstance(sup, dict) and (sup.get("id") == matched_cs.get("id") or (user_handle and (sup.get("telegramUsername") or "").strip().lstrip("@").lower() == user_handle)):
+                    sup["telegramChatId"] = user_id_str
+                    sup["chatId"] = user_id_str
             for p in company_state.get("personale", []):
                 if p.get("id") == matched_cs.get("id") or (user_handle and (p.get("telegramUsername") or "").strip().lstrip("@").lower() == user_handle):
                     p["telegramChatId"] = user_id_str
@@ -2409,8 +2440,11 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 for ec in tb_extra:
                     if ec.get("id") == matched_cs.get("id") or (user_handle and (ec.get("username") or "").strip().lstrip("@").lower() == user_handle):
                         ec["chatId"] = user_id_str
-            save_company_state_file(azienda_id, company_state)
-            print(f"[TELEGRAM] Collegato telegramChatId={user_id_str} per {mansione_label} {nome_ufficiale} (@{username})")
+            state_dirty = True
+
+    if state_dirty:
+        save_company_state_file(azienda_id, company_state)
+        print(f"[TELEGRAM] Collegato telegramChatId={user_id_str} per {mansione_label} {nome_ufficiale} (@{username})")
 
     sender_name = f"{nome_ufficiale} ({mansione_label})"
     greeting_header = (
@@ -3697,6 +3731,65 @@ async def _wa_bridge_request(method: str, path: str, payload: dict = None, timeo
         return {"ok": False, "status": 503, "error": f"Servizio WhatsApp Bridge non raggiungibile ({e})"}
 
 
+def _ensure_whatsapp_owner_supervisor(azienda_id: str, phone_raw: str, push_name: str = "") -> list:
+    """
+    Quando un'azienda collega il proprio account WhatsApp via QR Code,
+    registra automaticamente quel numero tra i Supervisori Autorizzati se non è già presente.
+    """
+    phone_digits = normalize_phone_digits(phone_raw)
+    if not phone_digits:
+        return []
+    try:
+        state_file, _ = get_company_paths(azienda_id)
+        with open(state_file, "r", encoding="utf-8") as f:
+            state = json.load(f)
+        tb = state.setdefault("telegramBots", {})
+        sups = tb.setdefault("supervisori", [])
+        if not isinstance(sups, list):
+            sups = []
+            tb["supervisori"] = sups
+
+        found = None
+        for s in sups:
+            if isinstance(s, dict) and phones_match(s.get("telefono"), phone_digits):
+                found = s
+                break
+
+        changed = False
+        tit_chat_id = str((tb.get("botTitolare") or {}).get("chatId") or "").strip()
+        if found:
+            if not found.get("fromWhatsAppQR"):
+                found["fromWhatsAppQR"] = True
+                changed = True
+            if tit_chat_id and not str(found.get("telegramChatId") or found.get("chatId") or "").strip():
+                found["telegramChatId"] = tit_chat_id
+                found["chatId"] = tit_chat_id
+                changed = True
+        else:
+            owner_handle = str(tb.get("ownerTelegram") or "").strip().lstrip("@")
+            sups.insert(0, {
+                "id": f"sup_wa_{phone_digits}",
+                "nome": (push_name or "Titolare").strip(),
+                "ruolo": "Titolare / Supervisore (WhatsApp)",
+                "reparto": "supervisore",
+                "telefono": "+" + phone_digits,
+                "telegramUsername": owner_handle,
+                "telegramChatId": tit_chat_id,
+                "chatId": tit_chat_id,
+                "attivo": True,
+                "isSupervisor": True,
+                "fromWhatsAppQR": True,
+            })
+            changed = True
+
+        if changed:
+            save_company_state_file(azienda_id, state)
+        return sups
+    except Exception as e:
+        print(f"[WA] Errore auto-registrazione supervisore per {azienda_id}: {e}")
+        return []
+
+
 @app.get("/api/whatsapp/status")
 async def api_whatsapp_status(request: Request):
     user = get_current_company(request)
@@ -3712,7 +3805,12 @@ async def api_whatsapp_status(request: Request):
             "pushName": None,
             "error": res.get("error") or "Bridge WhatsApp non attivo",
         }
-    return res["data"]
+    data = dict(res["data"] or {})
+    if data.get("connected") and data.get("phone"):
+        sups = _ensure_whatsapp_owner_supervisor(user["id"], data.get("phone"), data.get("pushName") or "")
+        if sups:
+            data["supervisori"] = sups
+    return data
 
 
 @app.post("/api/whatsapp/connect")
@@ -3727,7 +3825,12 @@ async def api_whatsapp_connect(request: Request):
     res = await _wa_bridge_request("POST", f"/connect/{user['id']}", payload={"forceNew": bool(body.get("forceNew"))}, timeout=16.0)
     if not res["ok"]:
         raise HTTPException(status_code=res.get("status", 503), detail=res.get("error") or "Errore avvio sessione WhatsApp")
-    return res["data"]
+    data = dict(res["data"] or {})
+    if data.get("connected") and data.get("phone"):
+        sups = _ensure_whatsapp_owner_supervisor(user["id"], data.get("phone"), data.get("pushName") or "")
+        if sups:
+            data["supervisori"] = sups
+    return data
 
 
 @app.post("/api/whatsapp/disconnect")
