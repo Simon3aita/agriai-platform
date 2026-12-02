@@ -1341,6 +1341,377 @@ def get_mansione_label(person: Optional[dict], role: str) -> str:
 
 # Mappa in-memory di inviti pendenti in attesa di conferma numero telefono via request_contact
 PENDING_PHONE_INVITES: Dict[str, str] = {}
+# Mappa lingua preferita/rilevata per chat_id e modifica pendente sull'ultimo carico
+USER_LAST_LANG: Dict[str, str] = {}
+PENDING_LOT_EDIT: Dict[str, str] = {}
+
+BOT_I18N: Dict[str, Dict[str, str]] = {
+    "it": {
+        "ok_load": "✅ <b>OK! Carico registrato</b>",
+        "ok_updated": "✅ <b>OK! Ultimo carico aggiornato</b>",
+        "ok_cancelled": "🗑️ <b>Ultimo carico annullato</b>",
+        "qty": "Quantità",
+        "field": "Campo",
+        "lot": "Lotto",
+        "before_after": "Modifica",
+        "daily_field": "📊 <b>Totale oggi ({date}) — {field}:</b> <b>{units} {cont}</b> (~{kg} kg • {loads} {loads_word})",
+        "daily_all": "📦 <b>Totale azienda oggi:</b> <b>{units} contenitori</b> (~{kg} kg • {loads} {loads_word})",
+        "daily_empty": "📊 <b>Totale oggi ({date}) — {field}:</b> <b>0</b> (nessun carico registrato oggi)",
+        "load_sg": "carico",
+        "load_pl": "carichi",
+        "btn_edit": "✏️ Modifica ultimo carico",
+        "btn_cancel": "🗑️ Annulla carico",
+        "edit_prompt": (
+            "✏️ <b>Modifica carico</b> <code>{lot_id}</code> (attuale: <b>{units} {cont}</b> su {field}).\n\n"
+            "Invia ora (testo o vocale 🎙️):\n"
+            "• Il <b>numero esatto</b> (es. <code>174</code>)\n"
+            "• Oppure <b>+10</b> per aggiungere / <b>-10</b> per togliere la differenza."
+        ),
+        "no_last_lot": "⚠️ Non ho trovato un carico recente da modificare.",
+        "cancelled_detail": "Rimosso lotto <code>{lot_id}</code> ({units} {cont} su {field}).",
+        "welcome_field": (
+            "👋 <b>Ciao {name}!</b>\n"
+            "📡 <b>Canale attivo:</b> Canale Campo & Raccolta\n"
+            "📍 <b>Campo assegnato:</b> <b>{field}</b> ({crop})\n\n"
+            "🎙️ Invia una <b>nota vocale</b> o scrivi i carichi effettuati: ti confermerò subito quantità e totale giornaliero."
+        ),
+    },
+    "en": {
+        "ok_load": "✅ <b>OK! Load recorded</b>",
+        "ok_updated": "✅ <b>OK! Last load updated</b>",
+        "ok_cancelled": "🗑️ <b>Last load cancelled</b>",
+        "qty": "Quantity",
+        "field": "Field",
+        "lot": "Lot",
+        "before_after": "Change",
+        "daily_field": "📊 <b>Today's total ({date}) — {field}:</b> <b>{units} {cont}</b> (~{kg} kg • {loads} {loads_word})",
+        "daily_all": "📦 <b>Company total today:</b> <b>{units} units</b> (~{kg} kg • {loads} {loads_word})",
+        "daily_empty": "📊 <b>Today's total ({date}) — {field}:</b> <b>0</b> (no loads recorded today)",
+        "load_sg": "load",
+        "load_pl": "loads",
+        "btn_edit": "✏️ Edit last load",
+        "btn_cancel": "🗑️ Cancel load",
+        "edit_prompt": (
+            "✏️ <b>Edit load</b> <code>{lot_id}</code> (current: <b>{units} {cont}</b> in {field}).\n\n"
+            "Send now (text or voice 🎙️):\n"
+            "• The <b>exact new number</b> (e.g. <code>174</code>)\n"
+            "• Or <b>+10</b> to add / <b>-10</b> to subtract the difference."
+        ),
+        "no_last_lot": "⚠️ No recent load found to edit.",
+        "cancelled_detail": "Removed lot <code>{lot_id}</code> ({units} {cont} in {field}).",
+        "welcome_field": (
+            "👋 <b>Hello {name}!</b>\n"
+            "📡 <b>Active channel:</b> Field & Harvest Channel\n"
+            "📍 <b>Assigned field:</b> <b>{field}</b> ({crop})\n\n"
+            "🎙️ Send a <b>voice note</b> or type the boxes/crates loaded: I will confirm the load and your daily total right away."
+        ),
+    },
+    "ro": {
+        "ok_load": "✅ <b>OK! Încărcare înregistrată</b>",
+        "ok_updated": "✅ <b>OK! Ultima încărcare actualizată</b>",
+        "ok_cancelled": "🗑️ <b>Ultima încărcare anulată</b>",
+        "qty": "Cantitate",
+        "field": "Câmp",
+        "lot": "Lot",
+        "before_after": "Modificare",
+        "daily_field": "📊 <b>Total astăzi ({date}) — {field}:</b> <b>{units} {cont}</b> (~{kg} kg • {loads} {loads_word})",
+        "daily_all": "📦 <b>Total fermă astăzi:</b> <b>{units} unități</b> (~{kg} kg • {loads} {loads_word})",
+        "daily_empty": "📊 <b>Total astăzi ({date}) — {field}:</b> <b>0</b>",
+        "load_sg": "încărcare",
+        "load_pl": "încărcări",
+        "btn_edit": "✏️ Modifică ultima încărcare",
+        "btn_cancel": "🗑️ Anulează",
+        "edit_prompt": "✏️ <b>Modifică lotul</b> <code>{lot_id}</code> (actual: <b>{units} {cont}</b>).\nTrimite numărul exact (ex. <code>174</code>) sau <b>+10</b> / <b>-10</b>.",
+        "no_last_lot": "⚠️ Nu am găsit o încărcare recentă de modificat.",
+        "cancelled_detail": "Lot șters: <code>{lot_id}</code> ({units} {cont}).",
+        "welcome_field": "👋 <b>Salut {name}!</b>\n📍 <b>Câmp:</b> <b>{field}</b> ({crop})\n🎙️ Trimite un mesaj vocal sau text cu cantitățile recoltate.",
+    },
+    "sq": {
+        "ok_load": "✅ <b>OK! Ngarkesa u regjistrua</b>",
+        "ok_updated": "✅ <b>OK! Ngarkesa e fundit u përditësua</b>",
+        "ok_cancelled": "🗑️ <b>Ngarkesa e fundit u anulua</b>",
+        "qty": "Sasia",
+        "field": "Fusha",
+        "lot": "Lot",
+        "before_after": "Ndryshimi",
+        "daily_field": "📊 <b>Totali sot ({date}) — {field}:</b> <b>{units} {cont}</b> (~{kg} kg • {loads} {loads_word})",
+        "daily_all": "📦 <b>Totali i fermës sot:</b> <b>{units} njësi</b> (~{kg} kg • {loads} {loads_word})",
+        "daily_empty": "📊 <b>Totali sot ({date}) — {field}:</b> <b>0</b>",
+        "load_sg": "ngarkesë",
+        "load_pl": "ngarkesa",
+        "btn_edit": "✏️ Ndrysho ngarkesën",
+        "btn_cancel": "🗑️ Anulo",
+        "edit_prompt": "✏️ <b>Ndrysho lotin</b> <code>{lot_id}</code> (aktualisht: <b>{units} {cont}</b>).\nDërgo numrin e saktë (p.sh. <code>174</code>) ose <b>+10</b> / <b>-10</b>.",
+        "no_last_lot": "⚠️ Nuk u gjet asnjë ngarkesë e fundit për ta ndryshuar.",
+        "cancelled_detail": "U fshi loti <code>{lot_id}</code> ({units} {cont}).",
+        "welcome_field": "👋 <b>Përshëndetje {name}!</b>\n📍 <b>Fusha:</b> <b>{field}</b> ({crop})\n🎙️ Dërgo një mesazh zanor ose tekst me ngarkesat.",
+    },
+    "es": {
+        "ok_load": "✅ <b>¡OK! Carga registrada</b>",
+        "ok_updated": "✅ <b>¡OK! Última carga actualizada</b>",
+        "ok_cancelled": "🗑️ <b>Última carga cancelada</b>",
+        "qty": "Cantidad",
+        "field": "Campo",
+        "lot": "Lote",
+        "before_after": "Cambio",
+        "daily_field": "📊 <b>Total hoy ({date}) — {field}:</b> <b>{units} {cont}</b> (~{kg} kg • {loads} {loads_word})",
+        "daily_all": "📦 <b>Total empresa hoy:</b> <b>{units} unidades</b> (~{kg} kg • {loads} {loads_word})",
+        "daily_empty": "📊 <b>Total hoy ({date}) — {field}:</b> <b>0</b>",
+        "load_sg": "carga",
+        "load_pl": "cargas",
+        "btn_edit": "✏️ Editar última carga",
+        "btn_cancel": "🗑️ Cancelar",
+        "edit_prompt": "✏️ <b>Editar carga</b> <code>{lot_id}</code> (actual: <b>{units} {cont}</b>).\nEnvía el número exacto (ej. <code>174</code>) o <b>+10</b> / <b>-10</b>.",
+        "no_last_lot": "⚠️ No se encontró una carga reciente para modificar.",
+        "cancelled_detail": "Lote eliminado: <code>{lot_id}</code> ({units} {cont}).",
+        "welcome_field": "👋 <b>¡Hola {name}!</b>\n📍 <b>Campo:</b> <b>{field}</b> ({crop})\n🎙️ Envía una nota de voz o mensaje con las cajas cargadas.",
+    },
+    "fr": {
+        "ok_load": "✅ <b>OK ! Chargement enregistré</b>",
+        "ok_updated": "✅ <b>OK ! Dernier chargement mis à jour</b>",
+        "ok_cancelled": "🗑️ <b>Dernier chargement annulé</b>",
+        "qty": "Quantité",
+        "field": "Champ",
+        "lot": "Lot",
+        "before_after": "Modification",
+        "daily_field": "📊 <b>Total aujourd'hui ({date}) — {field} :</b> <b>{units} {cont}</b> (~{kg} kg • {loads} {loads_word})",
+        "daily_all": "📦 <b>Total exploitation aujourd'hui :</b> <b>{units} unités</b> (~{kg} kg • {loads} {loads_word})",
+        "daily_empty": "📊 <b>Total aujourd'hui ({date}) — {field} :</b> <b>0</b>",
+        "load_sg": "chargement",
+        "load_pl": "chargements",
+        "btn_edit": "✏️ Modifier dernier chargement",
+        "btn_cancel": "🗑️ Annuler",
+        "edit_prompt": "✏️ <b>Modifier le lot</b> <code>{lot_id}</code> (actuel : <b>{units} {cont}</b>).\nEnvoyez le nombre exact (ex. <code>174</code>) ou <b>+10</b> / <b>-10</b>.",
+        "no_last_lot": "⚠️ Aucun chargement récent trouvé à modifier.",
+        "cancelled_detail": "Lot supprimé : <code>{lot_id}</code> ({units} {cont}).",
+        "welcome_field": "👋 <b>Bonjour {name} !</b>\n📍 <b>Champ :</b> <b>{field}</b> ({crop})\n🎙️ Envoyez un message vocal ou texte avec vos chargements.",
+    },
+    "ar": {
+        "ok_load": "✅ <b>تم! تم تسجيل الحمولة</b>",
+        "ok_updated": "✅ <b>تم! تم تعديل آخر حمولة</b>",
+        "ok_cancelled": "🗑️ <b>تم إلغاء آخر حمولة</b>",
+        "qty": "الكمية",
+        "field": "الحقل",
+        "lot": "الدفعة",
+        "before_after": "التعديل",
+        "daily_field": "📊 <b>إجمالي اليوم ({date}) — {field}:</b> <b>{units} {cont}</b> (~{kg} كغ • {loads})",
+        "daily_all": "📦 <b>إجمالي المزرعة اليوم:</b> <b>{units}</b> (~{kg} كغ • {loads})",
+        "daily_empty": "📊 <b>إجمالي اليوم ({date}) — {field}:</b> <b>0</b>",
+        "load_sg": "حمولة",
+        "load_pl": "حمولات",
+        "btn_edit": "✏️ تعديل آخر حمولة",
+        "btn_cancel": "🗑️ إلغاء",
+        "edit_prompt": "✏️ <b>تعديل الحمولة</b> <code>{lot_id}</code> (الحالي: <b>{units} {cont}</b>).\nأرسل الرقم الصحيح (مثل <code>174</code>) أو <b>+10</b> / <b>-10</b>.",
+        "no_last_lot": "⚠️ لم يتم العثور على حمولة حديثة للتعديل.",
+        "cancelled_detail": "تم حذف الدفعة <code>{lot_id}</code> ({units} {cont}).",
+        "welcome_field": "👋 <b>مرحباً {name}!</b>\n📍 <b>الحقل:</b> <b>{field}</b> ({crop})\n🎙️ أرسل رسالة صوتية أو نصية بالكميات المحملة.",
+    },
+}
+
+CONTAINER_TRANSLATIONS: Dict[str, Dict[str, str]] = {
+    "en": {
+        "cartoni": "boxes", "cartone": "boxes", "casse": "crates", "cassa": "crates",
+        "cassette": "crates", "cassetta": "crates", "platoncini": "trays", "platoncino": "trays",
+        "cassoni": "bins", "cassone": "bins", "cassoni (bins)": "bins", "cassone_bins": "bins",
+    },
+    "es": {
+        "cartoni": "cajas", "cartone": "cajas", "casse": "cajas", "cassette": "cajas",
+        "platoncini": "bandejas", "cassoni (bins)": "contenedores", "cassone_bins": "contenedores",
+    },
+    "fr": {
+        "cartoni": "cartons", "cartone": "cartons", "casse": "caisses", "cassette": "caisses",
+        "platoncini": "barquettes", "cassoni (bins)": "palox", "cassone_bins": "palox",
+    },
+    "ro": {
+        "cartoni": "cutii", "cartone": "cutii", "casse": "lădițe", "cassette": "lădițe",
+        "platoncini": "tăvițe", "cassoni (bins)": "containere", "cassone_bins": "containere",
+    },
+}
+
+
+def normalize_lang_code(lang_code: Optional[str], detected_language: Optional[str] = None, fallback: str = "it") -> str:
+    lc = (lang_code or "").strip().lower()[:2]
+    if lc in BOT_I18N:
+        return lc
+    dl = (detected_language or "").strip().lower()
+    mapping = {
+        "ital": "it", "engl": "en", "ingles": "en", "rom": "ro",
+        "alb": "sq", "shqip": "sq", "span": "es", "spag": "es", "espa": "es",
+        "fren": "fr", "fran": "fr", "arab": "ar", "العرب": "ar",
+    }
+    for pref, code in mapping.items():
+        if pref in dl:
+            return code
+    if lc and lc != "it":
+        return "en"
+    return fallback if fallback in BOT_I18N else "it"
+
+
+def translate_container_label(container: str, lang_code: str) -> str:
+    c = (container or "casse").strip()
+    if lang_code == "it":
+        return c
+    cmap = CONTAINER_TRANSLATIONS.get(lang_code) or CONTAINER_TRANSLATIONS.get("en", {})
+    return cmap.get(c.lower(), c)
+
+
+def get_i18n(lang_code: str) -> Dict[str, str]:
+    return BOT_I18N.get(lang_code) or BOT_I18N["en"]
+
+
+def build_lot_action_keyboard(lot_id: str, lang_code: str) -> dict:
+    tr = get_i18n(lang_code)
+    return {
+        "inline_keyboard": [[
+            {"text": tr["btn_edit"], "callback_data": f"edit_lot:{lot_id}"},
+            {"text": tr["btn_cancel"], "callback_data": f"cancel_lot:{lot_id}"},
+        ]]
+    }
+
+
+def format_daily_totals_block(azienda_id: str, company_state: dict, campo: str, default_container: str, lang_code: str) -> str:
+    """Calcola e formatta il totale giornaliero dei contenitori caricati oggi nella lingua dell'operatore."""
+    tr = get_i18n(lang_code)
+    today_prefix = datetime.now().strftime("%Y-%m-%d")
+    today_human = datetime.now().strftime("%d/%m/%Y")
+    try:
+        summary = database.get_daily_harvest_summary(azienda_id, today_prefix, campo=campo)
+    except Exception:
+        summary = None
+
+    # Fallback su company_state se il DB non ha ancora record
+    if not summary or summary.get("total_loads", 0) == 0:
+        lotti = [l for l in (company_state.get("lottiRaccolto") or []) if str(l.get("timestamp") or "").startswith(today_prefix)]
+        f_lotti = [l for l in lotti if str(l.get("campo") or "").strip().lower() == (campo or "").strip().lower()]
+        summary = {
+            "total_units": sum(int(l.get("unita") or 0) for l in lotti),
+            "total_kg": round(sum(float(l.get("kgStimati") or 0) for l in lotti), 1),
+            "total_loads": len(lotti),
+            "field_units": sum(int(l.get("unita") or 0) for l in f_lotti),
+            "field_kg": round(sum(float(l.get("kgStimati") or 0) for l in f_lotti), 1),
+            "field_loads": len(f_lotti),
+            "field_by_container": {},
+        }
+        for l in f_lotti:
+            k = (l.get("contenitore") or default_container or "casse").strip()
+            summary["field_by_container"][k] = summary["field_by_container"].get(k, 0) + int(l.get("unita") or 0)
+
+    f_loads = int(summary.get("field_loads") or 0)
+    f_units = int(summary.get("field_units") or 0)
+    f_kg = float(summary.get("field_kg") or 0.0)
+    kg_str = f"{f_kg:.1f}".replace(".", ",") if lang_code == "it" else f"{f_kg:.1f}"
+
+    if f_loads <= 0:
+        out = tr["daily_empty"].format(date=today_human, field=campo)
+    else:
+        # Se c'è un solo tipo di contenitore sul campo oggi usalo, altrimenti usa default_container
+        fbc = summary.get("field_by_container") or {}
+        if len(fbc) == 1:
+            cont_label = translate_container_label(next(iter(fbc.keys())), lang_code)
+        else:
+            cont_label = translate_container_label(default_container, lang_code)
+        loads_word = tr["load_sg"] if f_loads == 1 else tr["load_pl"]
+        out = tr["daily_field"].format(
+            date=today_human, field=campo, units=f_units, cont=cont_label, kg=kg_str, loads=f_loads, loads_word=loads_word
+        )
+
+    tot_loads = int(summary.get("total_loads") or 0)
+    if tot_loads > f_loads and tot_loads > 0:
+        t_units = int(summary.get("total_units") or 0)
+        t_kg = float(summary.get("total_kg") or 0.0)
+        t_kg_str = f"{t_kg:.1f}".replace(".", ",") if lang_code == "it" else f"{t_kg:.1f}"
+        t_word = tr["load_sg"] if tot_loads == 1 else tr["load_pl"]
+        out += "\n" + tr["daily_all"].format(units=t_units, kg=t_kg_str, loads=tot_loads, loads_word=t_word)
+    return out
+
+
+def find_last_lot_for_operator(azienda_id: str, company_state: dict, username: str = "", nome_ufficiale: str = "", lot_id_hint: str = "") -> Optional[dict]:
+    """Trova il lotto target (o l'ultimo lotto registrato dall'operatore/azienda) in company_state."""
+    lotti = company_state.get("lottiRaccolto") or []
+    if not lotti:
+        try:
+            db_lotti = database.get_harvest_lots(azienda_id=azienda_id, limit=30)
+            if db_lotti:
+                company_state["lottiRaccolto"] = db_lotti
+                lotti = db_lotti
+        except Exception:
+            pass
+    if not lotti:
+        return None
+    if lot_id_hint:
+        for l in lotti:
+            if str(l.get("id") or "") == str(lot_id_hint):
+                return l
+    u_low = (username or "").strip().lstrip("@").lower()
+    n_low = (nome_ufficiale or "").strip().lower()
+    for l in lotti:
+        lu = str(l.get("username") or "").strip().lstrip("@").lower()
+        lo = str(l.get("operaio") or "").strip().lower()
+        if (u_low and lu and lu == u_low) or (n_low and n_low in lo):
+            return l
+    return lotti[0]
+
+
+def apply_harvest_lot_modification(
+    azienda_id: str,
+    company_state: dict,
+    lot_obj: dict,
+    action: str,
+    value: Optional[int] = None,
+    new_container: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Applica modifica (set/add/subtract/cancel) a un lotto sia su JSON che su SQLite."""
+    lot_id = str(lot_obj.get("id") or "")
+    old_units = int(lot_obj.get("unita") or 0)
+    old_kg = float(lot_obj.get("kgStimati") or 0.0)
+    campo = lot_obj.get("campo") or "Campo 1"
+    coltura = lot_obj.get("coltura") or "Coltura"
+    cont = (new_container or lot_obj.get("contenitore") or "casse").strip()
+
+    if action == "cancel":
+        company_state["lottiRaccolto"] = [l for l in (company_state.get("lottiRaccolto") or []) if str(l.get("id") or "") != lot_id]
+        try:
+            database.delete_harvest_lot(lot_id, azienda_id=azienda_id)
+        except Exception as e:
+            print(f"[DB] Errore eliminazione lotto {lot_id}: {e}")
+        save_company_state_file(azienda_id, company_state)
+        return {"action": "cancel", "lot_id": lot_id, "old_units": old_units, "new_units": 0, "campo": campo, "coltura": coltura, "contenitore": cont}
+
+    val = int(value or 0)
+    if action == "add":
+        new_units = max(0, old_units + val)
+    elif action == "subtract":
+        new_units = max(0, old_units - val)
+    else:  # set
+        new_units = max(0, val)
+
+    if new_units == 0:
+        return apply_harvest_lot_modification(azienda_id, company_state, lot_obj, "cancel")
+
+    unit_w = (old_kg / old_units) if (old_units > 0 and old_kg > 0) else get_container_weight_for_crop(coltura, company_state)
+    new_kg = round(new_units * unit_w, 1)
+
+    lot_obj["unita"] = new_units
+    lot_obj["contenitore"] = cont
+    lot_obj["kgStimati"] = new_kg
+    lot_obj["note"] = f"Carico aggiornato: {old_units} → {new_units} {cont} (~{new_kg} kg) su {campo} ({coltura})."
+
+    try:
+        database.save_harvest_lot(lot_obj, azienda_id=azienda_id)
+    except Exception as e:
+        print(f"[DB] Errore aggiornamento lotto {lot_id}: {e}")
+    save_company_state_file(azienda_id, company_state)
+
+    return {
+        "action": action,
+        "lot_id": lot_id,
+        "old_units": old_units,
+        "new_units": new_units,
+        "new_kg": new_kg,
+        "campo": campo,
+        "coltura": coltura,
+        "contenitore": cont,
+    }
 
 
 def normalize_phone_digits(raw: Optional[str]) -> str:
@@ -1666,6 +2037,49 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             await send_telegram_message(bot_token, cq_chat_id, unauth_msg, reply_markup={"remove_keyboard": True})
             return {"ok": True}
 
+        if cq_data.startswith("edit_lot:"):
+            target_lot_id = cq_data.split(":", 1)[1].strip()
+            lang_c = USER_LAST_LANG.get(str(cq_chat_id), "it")
+            tr = get_i18n(lang_c)
+            lot_obj = find_last_lot_for_operator(azienda_id, company_state, cq_username, matched_cs.get("nome", cq_sender), lot_id_hint=target_lot_id)
+            if not lot_obj:
+                await answer_telegram_callback_query(bot_token, cq_id, tr["no_last_lot"])
+                await send_telegram_message(bot_token, cq_chat_id, tr["no_last_lot"])
+                return {"ok": True}
+            PENDING_LOT_EDIT[str(cq_chat_id)] = str(lot_obj.get("id"))
+            await answer_telegram_callback_query(bot_token, cq_id, "✏️ OK")
+            cont_lbl = translate_container_label(lot_obj.get("contenitore") or "casse", lang_c)
+            msg = tr["edit_prompt"].format(
+                lot_id=lot_obj.get("id"),
+                units=int(lot_obj.get("unita") or 0),
+                cont=cont_lbl,
+                field=lot_obj.get("campo") or "Campo 1",
+            )
+            await send_telegram_message(bot_token, cq_chat_id, msg)
+            return {"ok": True}
+
+        if cq_data.startswith("cancel_lot:"):
+            target_lot_id = cq_data.split(":", 1)[1].strip()
+            lang_c = USER_LAST_LANG.get(str(cq_chat_id), "it")
+            tr = get_i18n(lang_c)
+            lot_obj = find_last_lot_for_operator(azienda_id, company_state, cq_username, matched_cs.get("nome", cq_sender), lot_id_hint=target_lot_id)
+            if not lot_obj:
+                await answer_telegram_callback_query(bot_token, cq_id, tr["no_last_lot"])
+                await send_telegram_message(bot_token, cq_chat_id, tr["no_last_lot"])
+                return {"ok": True}
+            res_mod = apply_harvest_lot_modification(azienda_id, company_state, lot_obj, "cancel")
+            PENDING_LOT_EDIT.pop(str(cq_chat_id), None)
+            await answer_telegram_callback_query(bot_token, cq_id, "🗑️ OK")
+            cont_lbl = translate_container_label(res_mod["contenitore"], lang_c)
+            daily_block = format_daily_totals_block(azienda_id, company_state, res_mod["campo"], res_mod["contenitore"], lang_c)
+            msg = (
+                f"{tr['ok_cancelled']}\n"
+                f"{tr['cancelled_detail'].format(lot_id=res_mod['lot_id'], units=res_mod['old_units'], cont=cont_lbl, field=res_mod['campo'])}\n\n"
+                f"{daily_block}"
+            )
+            await send_telegram_message(bot_token, cq_chat_id, msg)
+            return {"ok": True}
+
         if cq_data.startswith("sel_field:"):
             parts = cq_data.split(":", 2)
             f_name = parts[1] if len(parts) > 1 else "Campo"
@@ -1968,32 +2382,46 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         f"✅ <i>Utente riconosciuto e abilitato all'invio.</i>"
     )
 
-    # Gestione Saluti & Avvio Bot (solo se è un comando /start o un saluto breve senza numeri/carichi)
-    saluti_start = ["/start", "start", "ciao", "salve", "buongiorno", "buonasera", "buondi", "buondì", "eccomi", "inizio", "help", "/campi", "campi", "campo"]
+    # Gestione Saluti & Avvio Bot multilingua (solo se è /start o saluto breve senza numeri/carichi)
+    saluti_it = ["/start", "start", "ciao", "salve", "buongiorno", "buonasera", "buondi", "buondì", "eccomi", "inizio", "help", "/campi", "campi", "campo"]
+    saluti_en = ["hello", "hi", "hey", "good morning", "good afternoon", "good evening"]
+    saluti_ro = ["salut", "buna", "bună", "buna ziua", "bună ziua"]
+    saluti_es = ["hola", "buenos dias", "buenos días", "buenas tardes"]
+    saluti_fr = ["bonjour", "bonsoir", "coucou"]
+    saluti_sq = ["pershendetje", "përshëndetje", "tung", "miredita", "mirëdita"]
+
     clean_txt = text_content.lower().strip().rstrip("!.,?")
     has_digits = bool(re.search(r'\d', clean_txt))
     word_count = len(clean_txt.split()) if clean_txt else 0
     voice_obj = message.get("voice") or message.get("audio")
-    is_start_or_greeting = (
-        not voice_obj and (
-            clean_txt.startswith("/start")
-            or clean_txt in saluti_start
-            or (not has_digits and word_count <= 4 and any(clean_txt.startswith(s) for s in ["ciao", "salve", "buongiorno", "buonasera", "buondi", "buondì", "eccomi"]))
-        )
-    )
 
-    if is_start_or_greeting:
+    greeting_lang = None
+    if not voice_obj and not has_digits and word_count <= 4:
+        if clean_txt in saluti_en or any(clean_txt.startswith(s + " ") for s in saluti_en):
+            greeting_lang = "en"
+        elif clean_txt in saluti_ro or any(clean_txt.startswith(s + " ") for s in saluti_ro):
+            greeting_lang = "ro"
+        elif clean_txt in saluti_es or any(clean_txt.startswith(s + " ") for s in saluti_es):
+            greeting_lang = "es"
+        elif clean_txt in saluti_fr or any(clean_txt.startswith(s + " ") for s in saluti_fr):
+            greeting_lang = "fr"
+        elif clean_txt in saluti_sq or any(clean_txt.startswith(s + " ") for s in saluti_sq):
+            greeting_lang = "sq"
+        elif clean_txt.startswith("/start") or clean_txt in saluti_it or any(clean_txt.startswith(s) for s in ["ciao", "salve", "buongiorno", "buonasera", "buondi", "buondì", "eccomi"]):
+            greeting_lang = USER_LAST_LANG.get(user_id_str, "it") if clean_txt.startswith("/start") else "it"
+
+    if greeting_lang:
+        USER_LAST_LANG[user_id_str] = greeting_lang
         channel_name = get_channel_display_name(role)
         p_dest = matched_cs.get("assegnazione") or matched_cs.get("campoAssegnato") or ""
         if role == ROLE_CAMPO:
             p_campo = p_dest or "Campo 1"
             c_name, c_icon = resolve_field_crop_info(p_campo, company_state)
+            tr = get_i18n(greeting_lang)
+            daily_block = format_daily_totals_block(azienda_id, company_state, p_campo, "casse", greeting_lang)
             welcome_msg = (
-                f"{greeting_header}\n\n"
-                f"📡 <b>Canale attivo:</b> {channel_name}\n"
-                f"📍 <b>Campo assegnato:</b> <b>{p_campo}</b>\n"
-                f"{c_icon} <b>Coltura:</b> <b>{c_name}</b>\n\n"
-                f"🎙️ Invia pure una <b>nota vocale</b> o scrivi i carichi effettuati: ti confermerò subito cosa è stato registrato e in quale campo."
+                tr["welcome_field"].format(name=nome_ufficiale, field=p_campo, crop=f"{c_icon} {c_name}")
+                + f"\n\n{daily_block}"
             )
         elif role == ROLE_MAGAZZINO:
             welcome_msg = (
@@ -2017,6 +2445,48 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             )
         await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup={"remove_keyboard": True})
         return {"ok": True}
+
+    # --- GESTIONE RAPIDA MODIFICA / DELTA ULTIMO CARICO (+10, -5, =174 oppure numero secco dopo tasto ✏️ Modifica) ---
+    if role == ROLE_CAMPO and not voice_obj and text_content:
+        pending_lot_id = PENDING_LOT_EDIT.get(user_id_str)
+        m_delta = re.match(r"^\s*([+\-=])\s*(\d+)\b", text_content)
+        m_plain_edit = re.match(r"^\s*(\d+)\s*$", text_content) if pending_lot_id else None
+        if m_delta or m_plain_edit:
+            lang_c = USER_LAST_LANG.get(user_id_str, "it")
+            tr = get_i18n(lang_c)
+            lot_obj = find_last_lot_for_operator(azienda_id, company_state, username, nome_ufficiale, lot_id_hint=pending_lot_id or "")
+            if not lot_obj:
+                PENDING_LOT_EDIT.pop(user_id_str, None)
+                await send_telegram_message(bot_token, chat_id, tr["no_last_lot"])
+                return {"ok": True}
+            if m_delta:
+                sym, num_s = m_delta.group(1), int(m_delta.group(2))
+                act = "add" if sym == "+" else ("subtract" if sym == "-" else "set")
+                val_num = num_s
+            else:
+                act = "set"
+                val_num = int(m_plain_edit.group(1))
+            res_mod = apply_harvest_lot_modification(azienda_id, company_state, lot_obj, act, val_num)
+            PENDING_LOT_EDIT.pop(user_id_str, None)
+            cont_lbl = translate_container_label(res_mod["contenitore"], lang_c)
+            daily_block = format_daily_totals_block(azienda_id, company_state, res_mod["campo"], res_mod["contenitore"], lang_c)
+            if res_mod["action"] == "cancel":
+                reply_mod = (
+                    f"{tr['ok_cancelled']}\n"
+                    f"{tr['cancelled_detail'].format(lot_id=res_mod['lot_id'], units=res_mod['old_units'], cont=cont_lbl, field=res_mod['campo'])}\n\n"
+                    f"{daily_block}"
+                )
+                await send_telegram_message(bot_token, chat_id, reply_mod, reply_markup={"remove_keyboard": True})
+            else:
+                kg_fmt = f"{res_mod['new_kg']:.1f}".replace(".", ",") if lang_c == "it" else f"{res_mod['new_kg']:.1f}"
+                reply_mod = (
+                    f"{tr['ok_updated']}\n\n"
+                    f"🔄 <b>{tr['before_after']}:</b> <s>{res_mod['old_units']}</s> → <b>{res_mod['new_units']} {cont_lbl}</b> (~{kg_fmt} kg)\n"
+                    f"📍 <b>{tr['field']}:</b> <b>{res_mod['campo']}</b> • 🏷️ <code>{res_mod['lot_id']}</code>\n\n"
+                    f"{daily_block}"
+                )
+                await send_telegram_message(bot_token, chat_id, reply_mod, reply_markup=build_lot_action_keyboard(res_mod["lot_id"], lang_c))
+            return {"ok": True}
     
     audio_bytes = None
     audio_mime = "audio/ogg"
@@ -2081,6 +2551,12 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         elif active_field_ctx:
             active_field_ctx = {**active_field_ctx, "caposquadra": nome_ufficiale, "mansione": mansione_label}
 
+    # Ultimo carico registrato dall'operatore (passato a Gemini così comprende modifiche/correzioni vocali!)
+    pending_edit_lot_id = PENDING_LOT_EDIT.get(user_id_str)
+    last_lot_for_ctx = find_last_lot_for_operator(
+        azienda_id, company_state, username, nome_ufficiale, lot_id_hint=pending_edit_lot_id or ""
+    ) if role == ROLE_CAMPO else None
+
     # Invia a Gemini Flash multilingua
     ai_result = await process_user_input(
         audio_bytes=audio_bytes,
@@ -2088,23 +2564,85 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         text_content=text_content if not audio_bytes else None,
         role=role,
         company_context=company_state,
-        active_field_context=active_field_ctx
+        active_field_context=active_field_ctx,
+        last_lot_context=last_lot_for_ctx,
     )
 
-    # 1. Esegui l'azione sul database dell'azienda e costruisci la risposta dettagliata con saluto + mansione + cosa registrato + campo
+    # 1. Esegui l'azione sul database dell'azienda e costruisci la risposta NELLA LINGUA RICONOSCIUTA
     tb_config = company_state.get("telegramBots", {})
     now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
     lot_code = None
+    reply_markup_to_send = {"remove_keyboard": True}
     ai_reply_raw = (ai_result.get("reply_to_user") or "").strip()
+    lang_code = normalize_lang_code(
+        ai_result.get("language_code"),
+        ai_result.get("detected_language"),
+        fallback=USER_LAST_LANG.get(user_id_str, "it"),
+    )
+    USER_LAST_LANG[user_id_str] = lang_code
+    tr = get_i18n(lang_code)
     detected_lang = str(ai_result.get("detected_language") or "Italiano").strip().lower()
-    is_non_italian = bool(detected_lang and not detected_lang.startswith("ital"))
+    is_non_italian = (lang_code != "it") or bool(detected_lang and not detected_lang.startswith("ital"))
 
-    reply_text = f"{greeting_header}\n\n{ai_reply_raw or '✅ Comunicazione registrata.'}"
+    reply_text = ai_reply_raw if (is_non_italian and ai_reply_raw) else f"{greeting_header}\n\n{ai_reply_raw or '✅ Comunicazione registrata.'}"
 
     if role == ROLE_CAMPO:
-        if ai_result.get("intent") == "raccolto" and ai_result.get("raccolto"):
+        # Se l'operatore aveva cliccato "Modifica ultimo carico" e manda un vocale con il nuovo numero, trattalo come modifica!
+        intent_ai = ai_result.get("intent")
+        if pending_edit_lot_id and intent_ai == "raccolto" and ai_result.get("raccolto"):
+            intent_ai = "modifica_ultimo_carico"
+            ai_result["modifica_carico"] = {
+                "azione": "set",
+                "valore": int(ai_result["raccolto"].get("unita_raccolte") or 0),
+                "tipo_contenitore": ai_result["raccolto"].get("tipo_contenitore"),
+            }
+
+        if intent_ai == "modifica_ultimo_carico":
+            mod_info = ai_result.get("modifica_carico") or {}
+            action = str(mod_info.get("azione") or "set").strip().lower()
+            if action not in ("set", "add", "subtract", "cancel"):
+                action = "set"
+            val_num = mod_info.get("valore")
+            if val_num is None and ai_result.get("raccolto"):
+                val_num = ai_result["raccolto"].get("unita_raccolte")
+
+            target_lot = last_lot_for_ctx
+            PENDING_LOT_EDIT.pop(user_id_str, None)
+            if not target_lot:
+                reply_text = ai_reply_raw if (is_non_italian and ai_reply_raw) else tr["no_last_lot"]
+            else:
+                res_mod = apply_harvest_lot_modification(
+                    azienda_id,
+                    company_state,
+                    target_lot,
+                    action=action,
+                    value=int(val_num or 0),
+                    new_container=mod_info.get("tipo_contenitore"),
+                )
+                lot_code = res_mod["lot_id"]
+                cont_lbl = translate_container_label(res_mod["contenitore"], lang_code)
+                daily_block = format_daily_totals_block(azienda_id, company_state, res_mod["campo"], res_mod["contenitore"], lang_code)
+                if res_mod["action"] == "cancel":
+                    reply_text = (
+                        f"{tr['ok_cancelled']}\n"
+                        + (f"{ai_reply_raw}\n" if ai_reply_raw else "")
+                        + f"{tr['cancelled_detail'].format(lot_id=res_mod['lot_id'], units=res_mod['old_units'], cont=cont_lbl, field=res_mod['campo'])}\n\n"
+                        + f"{daily_block}"
+                    )
+                else:
+                    kg_fmt = f"{res_mod['new_kg']:.1f}".replace(".", ",") if lang_code == "it" else f"{res_mod['new_kg']:.1f}"
+                    reply_text = (
+                        f"{tr['ok_updated']}\n"
+                        + (f"💬 {ai_reply_raw}\n\n" if ai_reply_raw else "\n")
+                        + f"🔄 <b>{tr['before_after']}:</b> <s>{res_mod['old_units']}</s> → <b>{res_mod['new_units']} {cont_lbl}</b> (~{kg_fmt} kg)\n"
+                        + f"📍 <b>{tr['field']}:</b> <b>{res_mod['campo']}</b> • 🏷️ <code>{res_mod['lot_id']}</code>\n\n"
+                        + f"{daily_block}"
+                    )
+                    reply_markup_to_send = build_lot_action_keyboard(res_mod["lot_id"], lang_code)
+
+        elif intent_ai == "raccolto" and ai_result.get("raccolto"):
             r_info = ai_result["raccolto"]
-            lot_code = f"LOT-{datetime.now().strftime('%y%m%d%H%M')}"
+            lot_code = f"LOT-{datetime.now().strftime('%y%m%d%H%M%S')}"
             
             c_nome = r_info.get("campo_nome")
             if (not c_nome or str(c_nome).lower() == "campo 1") and active_field_ctx:
@@ -2151,15 +2689,18 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             except Exception as e:
                 print(f"[DB] Errore salvataggio lotto nel DB: {e}")
 
-            kg_fmt = f"{kg_val:.1f}".replace(".", ",")
+            kg_fmt = f"{kg_val:.1f}".replace(".", ",") if lang_code == "it" else f"{kg_val:.1f}"
+            cont_lbl = translate_container_label(cont_val, lang_code)
+            daily_block = format_daily_totals_block(azienda_id, company_state, c_nome, cont_val, lang_code)
+
             reply_text = (
-                f"{greeting_header}\n\n"
-                f"📝 <b>Registrato:</b> <b>{unita_val} {cont_val}</b> di {c_icon} <b>{colt_nome}</b> (~{kg_fmt} kg)\n"
-                f"📍 <b>Campo:</b> <b>{c_nome}</b>\n"
-                f"🏷️ <b>Lotto:</b> <code>{lot_code}</code>"
+                f"{tr['ok_load']}\n"
+                + (f"💬 {ai_reply_raw}\n\n" if ai_reply_raw else "\n")
+                + f"📝 <b>{tr['qty']}:</b> <b>{unita_val} {cont_lbl}</b> — {c_icon} <b>{colt_nome}</b> (~{kg_fmt} kg)\n"
+                + f"📍 <b>{tr['field']}:</b> <b>{c_nome}</b> • 🏷️ <code>{lot_code}</code>\n\n"
+                + f"{daily_block}"
             )
-            if is_non_italian and ai_reply_raw:
-                reply_text += f"\n\n💬 {ai_reply_raw}"
+            reply_markup_to_send = build_lot_action_keyboard(lot_code, lang_code)
 
             # Aggiorna dettagli per il feed
             ai_result["raccolto"]["campo_nome"] = c_nome
@@ -2235,8 +2776,8 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             if is_non_italian and ai_reply_raw:
                 reply_text += f"\n\n💬 {ai_reply_raw}"
 
-    # 2. Invia risposta su Telegram all'utente abilitato
-    await send_telegram_message(bot_token, chat_id, reply_text, reply_markup={"remove_keyboard": True})
+    # 2. Invia risposta su Telegram all'utente abilitato (con eventuali pulsanti rapidi Modifica / Annulla)
+    await send_telegram_message(bot_token, chat_id, reply_text, reply_markup=reply_markup_to_send)
 
     # Registra nel Feed Telegram in tempo reale
     if "telegramFeed" not in company_state or not isinstance(company_state["telegramFeed"], list):

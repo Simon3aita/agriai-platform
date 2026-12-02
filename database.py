@@ -495,3 +495,69 @@ def consume_telegram_invite(code: str, chat_id: str) -> bool:
     conn.commit()
     conn.close()
     return True
+
+
+def delete_harvest_lot(lot_id: str, azienda_id: str = "rossi") -> bool:
+    """Elimina un singolo lotto di raccolta dal database (es. annullamento ultimo carico)."""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    cursor.execute(
+        f"DELETE FROM carichi_raccolta WHERE id = {ph} AND azienda_id = {ph}",
+        (lot_id, azienda_id),
+    )
+    conn.commit()
+    conn.close()
+    return True
+
+
+def get_daily_harvest_summary(azienda_id: str, date_prefix: str, campo: Optional[str] = None) -> Dict[str, Any]:
+    """Calcola il totale giornaliero (contenitori, kg, numero carichi) dalla tabella carichi_raccolta."""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    if db_type == "postgres":
+        from psycopg2.extras import RealDictCursor
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+
+    cursor.execute(
+        f"SELECT id, campo, coltura, unita, contenitore, kg_stimati, timestamp FROM carichi_raccolta WHERE azienda_id = {ph} AND timestamp LIKE {ph}",
+        (azienda_id, f"{date_prefix}%"),
+    )
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+
+    total_units = 0
+    total_kg = 0.0
+    total_loads = len(rows)
+    field_units = 0
+    field_kg = 0.0
+    field_loads = 0
+    by_container: Dict[str, int] = {}
+    field_by_container: Dict[str, int] = {}
+
+    campo_low = (campo or "").strip().lower()
+    for r in rows:
+        u = int(r.get("unita") or 0)
+        kg = float(r.get("kg_stimati") or 0.0)
+        cont = (r.get("contenitore") or "casse").strip()
+        total_units += u
+        total_kg += kg
+        by_container[cont] = by_container.get(cont, 0) + u
+        if campo_low and str(r.get("campo") or "").strip().lower() == campo_low:
+            field_units += u
+            field_kg += kg
+            field_loads += 1
+            field_by_container[cont] = field_by_container.get(cont, 0) + u
+
+    return {
+        "date": date_prefix,
+        "total_units": total_units,
+        "total_kg": round(total_kg, 1),
+        "total_loads": total_loads,
+        "by_container": by_container,
+        "field_units": field_units,
+        "field_kg": round(field_kg, 1),
+        "field_loads": field_loads,
+        "field_by_container": field_by_container,
+    }

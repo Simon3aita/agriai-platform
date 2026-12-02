@@ -21,7 +21,12 @@ def get_genai_client():
         print(f"[AI_ENGINE] Errore inizializzazione client Gemini: {e}")
         return None
 
-def build_system_prompt(role: str, company_context: Dict[str, Any], active_field_context: Optional[Dict[str, Any]] = None) -> str:
+def build_system_prompt(
+    role: str,
+    company_context: Dict[str, Any],
+    active_field_context: Optional[Dict[str, Any]] = None,
+    last_lot_context: Optional[Dict[str, Any]] = None,
+) -> str:
     crops_map = {h.get("id"): h.get("name", h.get("id")) for h in company_context.get("harvests", [])}
     campi_info = []
     for f in company_context.get("farmFields", []):
@@ -50,10 +55,10 @@ def build_system_prompt(role: str, company_context: Dict[str, Any], active_field
 CONTESTO OPERATIVO COLLABORATORE ABILITATO:
 Questo messaggio proviene da {cs_mansione} '{cs_nome}' (utente riconosciuto e abilitato), assegnato a '{f_pre}' (Coltura: '{c_pre}').
 REGOLA DI PRIORITÀ FONDAMENTALE:
-Salvo che il collaboratore non indichi chiaramente un campo differente nel suo messaggio (es: "Oggi siamo a Campo 3"), ASSEGNA AUTOMATICAMENTE questo carico a:
+Salvo che il collaboratore non indichi chiaramente un campo differente nel suo messaggio (es: "Oggi siamo a Campo 3" / "Field 3"), ASSEGNA AUTOMATICAMENTE questo carico a:
 - campo_nome: "{f_pre}"
 - coltura_nome: "{c_pre}"
-Nella risposta a lui indirizzata, salutalo con la sua mansione e nome (es: "Ciao {cs_mansione} {cs_nome}!") e conferma chiaramente cosa è stato registrato e in quale campo ({f_pre}).
+Nella risposta 'reply_to_user', salutalo con il suo nome ('{cs_nome}') rigorosamente NELLA STESSA LINGUA usata dall'utente!
 """
     elif active_field_context and active_field_context.get("campo"):
         f_pre = active_field_context.get("campo")
@@ -66,6 +71,16 @@ REGOLA DI PRIORITÀ: A meno che l'operatore non dica chiaramente un nome di camp
 - coltura_nome: "{c_pre}"
 """
 
+    last_lot_hint = ""
+    if last_lot_context and last_lot_context.get("id"):
+        last_lot_hint = f"""
+ULTIMO CARICO REGISTRATO OGGI DA QUESTO OPERATORE:
+- ID Lotto: {last_lot_context.get('id')}
+- Quantità attuale: {last_lot_context.get('unita')} {last_lot_context.get('contenitore', 'casse')}
+- Campo: {last_lot_context.get('campo')} | Coltura: {last_lot_context.get('coltura')}
+Se l'utente chiede di CORREGGERE, MODIFICARE, AGGIUNGERE, SOTTRARRE o ANNULLARE l'ultimo carico (es. "No erano 174", "Wrong, it was 174", "Aggiungi 10", "Add 10 boxes", "Togli 5", "Subtract 5", "Annulla ultimo carico", "Cancel last load"), devi usare intent = "modifica_ultimo_carico"!
+"""
+
     base = f"""Sei l'assistente vocale intelligente e interprete multilingua della piattaforma AiGrario per l'azienda '{company_name}'.
 DATI AZIENDALI NOTI:
 Campi dell'azienda:
@@ -73,34 +88,45 @@ Campi dell'azienda:
 
 Colture attive e specifiche di raccolta:
 {colture_str}
-{sel_hint}
-REGOLE LINGUISTICHE FONDAMENTALI:
-1. Gli utenti possono inviare note vocali o messaggi in QUALSIASI LINGUA (Italiano, Punjabi, Hindi, Arabo, Rumeno, Albanese, Francese, Spagnolo, Inglese, dialetti locali o italiano stentato/colloquiale).
-2. Devi COMPRENDERE SEMPRE il significato indipendentemente dalla lingua o dagli errori grammaticali.
-3. Nel campo 'reply_to_user' DEVI RISPONDERE NELLA STESSA LINGUA USATA DALL'UTENTE, con tono caloroso, chiaro e rassicurante, confermando le quantità e il carico effettuato.
-4. Nei campi 'italian_summary' e nei dati strutturati JSON DEVI SCRIVERE SEMPRE IN PERFETTO ITALIANO TECNICO per la dashboard e il database aziendale.
+{sel_hint}{last_lot_hint}
+REGOLE LINGUISTICHE FONDAMENTALI (ASSOLUTAMENTE OBBLIGATORIE):
+1. Gli utenti possono inviare note vocali o messaggi in QUALSIASI LINGUA (Italiano, Inglese, Punjabi, Hindi, Urdu, Arabo, Rumeno, Albanese, Francese, Spagnolo, ecc.).
+2. Rileva con precisione la lingua dell'utente e imposta sia 'detected_language' (es. "English", "Italiano", "Română", "Shqip", "Français", "Español", "العربية", "Punjabi") sia 'language_code' in codice ISO-639-1 a 2 lettere ("it", "en", "ro", "sq", "fr", "es", "ar", "pa", "hi", "ur", ecc.).
+3. Nel campo 'reply_to_user' DEVI RISPONDERE ESCLUSIVAMENTE NELLA STESSA LINGUA USATA DALL'UTENTE (zero parole italiane se l'utente parla inglese o un'altra lingua!), con tono chiaro, breve e rassicurante.
+4. Nei campi 'italian_summary' e nei dati strutturati JSON ('campo_nome', 'coltura_nome', 'tipo_contenitore') scrivi SEMPRE in italiano pulito per la dashboard aziendale.
 """
 
     if role == ROLE_CAMPO:
         return base + """
 RUOLO: ASSISTENTE CAMPO & RACCOLTA
-Il tuo compito è ascoltare i capisquadra o gli operai che comunicano il raccolto effettuato durante il turno o eventuali problemi nel campo.
-Deduci la coltura, il numero di contenitori (platoncini, cassette, bins/cassoni) e il campo. Se il nome del contenitore è espresso nella lingua madre (es. sanduq, peti, crate, lădiță), associalo al contenitore corretto della coltura nota.
+Il tuo compito è interpretare i capisquadra/operai nei campi:
+- Nuovi carichi raccolti (intent: "raccolto")
+- Correzione / aggiunta / sottrazione / annullamento dell'ultimo carico (intent: "modifica_ultimo_carico")
+- Segnalazioni guasti o problemi nel campo (intent: "problema_campo")
+- Saluti o chiacchiere senza quantità (intent: "chiacchiera")
+
+Deduci la coltura, il numero di contenitori (platoncini, cartoni, cassette, bins/cassoni) e il campo. Se il contenitore è espresso in altra lingua (es. boxes, cartons, crates, trays, sanduq, peti, lădițe), mappalo sul contenitore corretto (cartoni / casse / platoncini / cassoni (bins)).
 
 Devi restituire un JSON con questa struttura esatta:
 {
-  "intent": "raccolto" oppure "problema_campo" oppure "chiacchiera",
-  "detected_language": "Italiano" / "Punjabi" / "Arabo" / "Rumeno" / ...,
-  "transcription": "Trascrizione testuale fedele e completa delle parole pronunciate nell'audio (o del testo inviato)",
-  "reply_to_user": "Risposta cortese di conferma NELLA LINGUA MADRE DELL'UTENTE",
-  "italian_summary": "Sintesi chiara in italiano per il magazziniere e il titolare",
+  "intent": "raccolto" oppure "modifica_ultimo_carico" oppure "problema_campo" oppure "chiacchiera",
+  "detected_language": "Italiano" / "English" / "Română" / "Shqip" / "Punjabi" / ...,
+  "language_code": "it" / "en" / "ro" / "sq" / "pa" / "fr" / "es" / "ar" / "hi",
+  "transcription": "Trascrizione testuale fedele delle parole pronunciate nell'audio (o del testo inviato)",
+  "reply_to_user": "Breve conferma cordiale ESCLUSIVAMENTE NELLA LINGUA RILEVATA DELL'UTENTE",
+  "italian_summary": "Sintesi chiara in italiano per la dashboard e il database",
   "raccolto": {
-    "campo_nome": "Campo 1" (o il campo dedotto),
-    "coltura_id": "fragole" (l'ID della coltura),
+    "campo_nome": "Campo 1",
+    "coltura_id": "fragole",
     "coltura_nome": "Fragole",
     "unita_raccolte": 40,
-    "tipo_contenitore": "platoncino" / "cassetta" / "cassone_bins",
-    "kg_stimati": 60.0
+    "tipo_contenitore": "cartoni",
+    "kg_stimati": 80.0
+  },
+  "modifica_carico": {
+    "azione": "set" oppure "add" oppure "subtract" oppure "cancel",
+    "valore": 174,
+    "tipo_contenitore": null
   },
   "problema_campo": {
     "descrizione": "descrizione problema se presente",
@@ -257,7 +283,8 @@ async def process_user_input(
     text_content: Optional[str] = None,
     role: str = ROLE_CAMPO,
     company_context: Optional[Dict[str, Any]] = None,
-    active_field_context: Optional[Dict[str, Any]] = None
+    active_field_context: Optional[Dict[str, Any]] = None,
+    last_lot_context: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Invia audio o testo a Gemini 3 Flash ed estrae il risultato semantico strutturato.
@@ -289,7 +316,12 @@ async def process_user_input(
 
     from google.genai import types
 
-    sys_instruction = build_system_prompt(role, company_context, active_field_context=active_field_context)
+    sys_instruction = build_system_prompt(
+        role,
+        company_context,
+        active_field_context=active_field_context,
+        last_lot_context=last_lot_context,
+    )
     
     contents = []
     if audio_bytes:
