@@ -1362,13 +1362,13 @@ BOT_I18N: Dict[str, Dict[str, str]] = {
         "btn_edit": "✏️ Modifica ultimo carico",
         "btn_cancel": "🗑️ Annulla carico",
         "edit_prompt": (
-            "✏️ <b>Modifica carico</b> <code>{lot_id}</code> (attuale: <b>{units} {cont}</b> su {field}).\n\n"
+            "✏️ <b>Modifica ultimo carico</b> (attuale: <b>{units} {cont}</b> su {field}).\n\n"
             "Invia ora (testo o vocale 🎙️):\n"
             "• Il <b>numero esatto</b> (es. <code>174</code>)\n"
             "• Oppure <b>+10</b> per aggiungere / <b>-10</b> per togliere la differenza."
         ),
         "no_last_lot": "⚠️ Non ho trovato un carico recente da modificare.",
-        "cancelled_detail": "Rimosso lotto <code>{lot_id}</code> ({units} {cont} su {field}).",
+        "cancelled_detail": "Carico rimosso ({units} {cont} su {field}).",
         "welcome_field": (
             "👋 <b>Ciao {name}!</b>\n"
             "📡 <b>Canale attivo:</b> Canale Campo & Raccolta\n"
@@ -1392,13 +1392,13 @@ BOT_I18N: Dict[str, Dict[str, str]] = {
         "btn_edit": "✏️ Edit last load",
         "btn_cancel": "🗑️ Cancel load",
         "edit_prompt": (
-            "✏️ <b>Edit load</b> <code>{lot_id}</code> (current: <b>{units} {cont}</b> in {field}).\n\n"
+            "✏️ <b>Edit last load</b> (current: <b>{units} {cont}</b> in {field}).\n\n"
             "Send now (text or voice 🎙️):\n"
             "• The <b>exact new number</b> (e.g. <code>174</code>)\n"
             "• Or <b>+10</b> to add / <b>-10</b> to subtract the difference."
         ),
         "no_last_lot": "⚠️ No recent load found to edit.",
-        "cancelled_detail": "Removed lot <code>{lot_id}</code> ({units} {cont} in {field}).",
+        "cancelled_detail": "Removed load ({units} {cont} in {field}).",
         "welcome_field": (
             "👋 <b>Hello {name}!</b>\n"
             "📡 <b>Active channel:</b> Field & Harvest Channel\n"
@@ -1421,9 +1421,9 @@ BOT_I18N: Dict[str, Dict[str, str]] = {
         "load_pl": "încărcări",
         "btn_edit": "✏️ Modifică ultima încărcare",
         "btn_cancel": "🗑️ Anulează",
-        "edit_prompt": "✏️ <b>Modifică lotul</b> <code>{lot_id}</code> (actual: <b>{units} {cont}</b>).\nTrimite numărul exact (ex. <code>174</code>) sau <b>+10</b> / <b>-10</b>.",
+        "edit_prompt": "✏️ <b>Modifică ultima încărcare</b> (actual: <b>{units} {cont}</b>).\nTrimite numărul exact (ex. <code>174</code>) sau <b>+10</b> / <b>-10</b>.",
         "no_last_lot": "⚠️ Nu am găsit o încărcare recentă de modificat.",
-        "cancelled_detail": "Lot șters: <code>{lot_id}</code> ({units} {cont}).",
+        "cancelled_detail": "Încărcare ștearsă ({units} {cont}).",
         "welcome_field": "👋 <b>Salut {name}!</b>\n📍 <b>Câmp:</b> <b>{field}</b> ({crop})\n🎙️ Trimite un mesaj vocal sau text cu cantitățile recoltate.",
     },
     "sq": {
@@ -1441,9 +1441,9 @@ BOT_I18N: Dict[str, Dict[str, str]] = {
         "load_pl": "ngarkesa",
         "btn_edit": "✏️ Ndrysho ngarkesën",
         "btn_cancel": "🗑️ Anulo",
-        "edit_prompt": "✏️ <b>Ndrysho lotin</b> <code>{lot_id}</code> (aktualisht: <b>{units} {cont}</b>).\nDërgo numrin e saktë (p.sh. <code>174</code>) ose <b>+10</b> / <b>-10</b>.",
+        "edit_prompt": "✏️ <b>Ndrysho ngarkesën</b> (aktualisht: <b>{units} {cont}</b>).\nDërgo numrin e saktë (p.sh. <code>174</code>) ose <b>+10</b> / <b>-10</b>.",
         "no_last_lot": "⚠️ Nuk u gjet asnjë ngarkesë e fundit për ta ndryshuar.",
-        "cancelled_detail": "U fshi loti <code>{lot_id}</code> ({units} {cont}).",
+        "cancelled_detail": "Ngarkesa u fshi ({units} {cont}).",
         "welcome_field": "👋 <b>Përshëndetje {name}!</b>\n📍 <b>Fusha:</b> <b>{field}</b> ({crop})\n🎙️ Dërgo një mesazh zanor ose tekst me ngarkesat.",
     },
     "es": {
@@ -1461,9 +1461,9 @@ BOT_I18N: Dict[str, Dict[str, str]] = {
         "load_pl": "cargas",
         "btn_edit": "✏️ Editar última carga",
         "btn_cancel": "🗑️ Cancelar",
-        "edit_prompt": "✏️ <b>Editar carga</b> <code>{lot_id}</code> (actual: <b>{units} {cont}</b>).\nEnvía el número exacto (ej. <code>174</code>) o <b>+10</b> / <b>-10</b>.",
+        "edit_prompt": "✏️ <b>Editar última carga</b> (actual: <b>{units} {cont}</b>).\nEnvía el número exacto (ej. <code>174</code>) o <b>+10</b> / <b>-10</b>.",
         "no_last_lot": "⚠️ No se encontró una carga reciente para modificar.",
-        "cancelled_detail": "Lote eliminado: <code>{lot_id}</code> ({units} {cont}).",
+        "cancelled_detail": "Carga eliminada ({units} {cont}).",
         "welcome_field": "👋 <b>¡Hola {name}!</b>\n📍 <b>Campo:</b> <b>{field}</b> ({crop})\n🎙️ Envía una nota de voz o mensaje con las cajas cargadas.",
     },
     "fr": {
@@ -1481,9 +1481,9 @@ BOT_I18N: Dict[str, Dict[str, str]] = {
         "load_pl": "chargements",
         "btn_edit": "✏️ Modifier dernier chargement",
         "btn_cancel": "🗑️ Annuler",
-        "edit_prompt": "✏️ <b>Modifier le lot</b> <code>{lot_id}</code> (actuel : <b>{units} {cont}</b>).\nEnvoyez le nombre exact (ex. <code>174</code>) ou <b>+10</b> / <b>-10</b>.",
+        "edit_prompt": "✏️ <b>Modifier le dernier chargement</b> (actuel : <b>{units} {cont}</b>).\nEnvoyez le nombre exact (ex. <code>174</code>) ou <b>+10</b> / <b>-10</b>.",
         "no_last_lot": "⚠️ Aucun chargement récent trouvé à modifier.",
-        "cancelled_detail": "Lot supprimé : <code>{lot_id}</code> ({units} {cont}).",
+        "cancelled_detail": "Chargement supprimé ({units} {cont}).",
         "welcome_field": "👋 <b>Bonjour {name} !</b>\n📍 <b>Champ :</b> <b>{field}</b> ({crop})\n🎙️ Envoyez un message vocal ou texte avec vos chargements.",
     },
     "ar": {
@@ -1501,9 +1501,9 @@ BOT_I18N: Dict[str, Dict[str, str]] = {
         "load_pl": "حمولات",
         "btn_edit": "✏️ تعديل آخر حمولة",
         "btn_cancel": "🗑️ إلغاء",
-        "edit_prompt": "✏️ <b>تعديل الحمولة</b> <code>{lot_id}</code> (الحالي: <b>{units} {cont}</b>).\nأرسل الرقم الصحيح (مثل <code>174</code>) أو <b>+10</b> / <b>-10</b>.",
+        "edit_prompt": "✏️ <b>تعديل الحمولة</b> (الحالي: <b>{units} {cont}</b>).\nأرسل الرقم الصحيح (مثل <code>174</code>) أو <b>+10</b> / <b>-10</b>.",
         "no_last_lot": "⚠️ لم يتم العثور على حمولة حديثة للتعديل.",
-        "cancelled_detail": "تم حذف الدفعة <code>{lot_id}</code> ({units} {cont}).",
+        "cancelled_detail": "تم حذف الحمولة ({units} {cont}).",
         "welcome_field": "👋 <b>مرحباً {name}!</b>\n📍 <b>الحقل:</b> <b>{field}</b> ({crop})\n🎙️ أرسل رسالة صوتية أو نصية بالكميات المحملة.",
     },
 }
@@ -1622,6 +1622,53 @@ def format_daily_totals_block(azienda_id: str, company_state: dict, campo: str, 
         t_kg_str = f"{t_kg:.1f}".replace(".", ",") if lang_code == "it" else f"{t_kg:.1f}"
         t_word = tr["load_sg"] if tot_loads == 1 else tr["load_pl"]
         out += "\n" + tr["daily_all"].format(units=t_units, kg=t_kg_str, loads=tot_loads, loads_word=t_word)
+    return out
+
+
+def format_supervisor_daily_total(azienda_id: str, company_state: dict, campo: str, default_container: str) -> str:
+    """Formatta la riga del totale giornaliero per le notifiche al Supervisore/Titolare."""
+    today_prefix = datetime.now().strftime("%Y-%m-%d")
+    try:
+        summary = database.get_daily_harvest_summary(azienda_id, today_prefix, campo=campo)
+    except Exception:
+        summary = None
+
+    if not summary or summary.get("total_loads", 0) == 0:
+        lotti = [l for l in (company_state.get("lottiRaccolto") or []) if str(l.get("timestamp") or "").startswith(today_prefix)]
+        f_lotti = [l for l in lotti if str(l.get("campo") or "").strip().lower() == (campo or "").strip().lower()]
+        summary = {
+            "total_units": sum(int(l.get("unita") or 0) for l in lotti),
+            "total_kg": round(sum(float(l.get("kgStimati") or 0) for l in lotti), 1),
+            "total_loads": len(lotti),
+            "field_units": sum(int(l.get("unita") or 0) for l in f_lotti),
+            "field_kg": round(sum(float(l.get("kgStimati") or 0) for l in f_lotti), 1),
+            "field_loads": len(f_lotti),
+            "field_by_container": {},
+        }
+        for l in f_lotti:
+            k = (l.get("contenitore") or default_container or "casse").strip()
+            summary["field_by_container"][k] = summary["field_by_container"].get(k, 0) + int(l.get("unita") or 0)
+
+    f_loads = int(summary.get("field_loads") or 0)
+    f_units = int(summary.get("field_units") or 0)
+    f_kg = float(summary.get("field_kg") or 0.0)
+    kg_str = f"{f_kg:.1f}".replace(".", ",")
+
+    if f_loads <= 0:
+        out = f"<b>Totale di oggi al {campo}:</b> <b>0</b> (nessun carico registrato)"
+    else:
+        fbc = summary.get("field_by_container") or {}
+        cont_label = next(iter(fbc.keys())) if len(fbc) == 1 else (default_container or "casse")
+        loads_word = "carico" if f_loads == 1 else "carichi"
+        out = f"<b>Totale di oggi al {campo}:</b> <b>{f_units} {cont_label}</b> (~{kg_str} kg • {f_loads} {loads_word})"
+
+    tot_loads = int(summary.get("total_loads") or 0)
+    if tot_loads > f_loads and tot_loads > 0:
+        t_units = int(summary.get("total_units") or 0)
+        t_kg = float(summary.get("total_kg") or 0.0)
+        t_kg_str = f"{t_kg:.1f}".replace(".", ",")
+        t_word = "carico" if tot_loads == 1 else "carichi"
+        out += f"\n📦 <b>Totale azienda oggi:</b> <b>{t_units} contenitori</b> (~{t_kg_str} kg • {tot_loads} {t_word})"
     return out
 
 
@@ -2102,15 +2149,17 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 f"{daily_block}"
             )
             await send_telegram_message(bot_token, cq_chat_id, msg)
-            daily_it = format_daily_totals_block(azienda_id, company_state, res_mod["campo"], res_mod["contenitore"], "it")
+            sup_daily = format_supervisor_daily_total(azienda_id, company_state, res_mod["campo"], res_mod["contenitore"])
+            now_dt = datetime.now()
             await notify_supervisors_realtime(
                 company_state,
                 bot_token,
                 (
                     f"🗑️ <b>CARICO ANNULLATO DAL CAMPO</b>\n"
-                    f"• <b>Operatore:</b> {mansione_label} {matched_cs.get('nome', cq_sender)}\n"
-                    f"• <b>Lotto rimosso:</b> <code>{res_mod['lot_id']}</code> ({res_mod['old_units']} {res_mod['contenitore']} su <b>{res_mod['campo']}</b>)\n\n"
-                    f"{daily_it}"
+                    f"• Data {now_dt.strftime('%d/%m/%Y')} alle ore {now_dt.strftime('%H:%M')}\n"
+                    f"• {mansione_label} {matched_cs.get('nome', cq_sender)} - <b>{res_mod['campo']}</b>\n"
+                    f"• Carico rimosso: <b>{res_mod['old_units']} {res_mod['contenitore']}</b>\n\n"
+                    f"{sup_daily}"
                 ),
                 exclude_chat_id=str(cq_chat_id),
             )
@@ -2570,29 +2619,31 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 reply_mod = (
                     f"{tr['ok_updated']}\n\n"
                     f"🔄 <b>{tr['before_after']}:</b> <s>{res_mod['old_units']}</s> → <b>{res_mod['new_units']} {cont_lbl}</b> (~{kg_fmt} kg)\n"
-                    f"📍 <b>{tr['field']}:</b> <b>{res_mod['campo']}</b> • 🏷️ <code>{res_mod['lot_id']}</code>\n\n"
+                    f"📍 <b>{tr['field']}:</b> <b>{res_mod['campo']}</b>\n\n"
                     f"{daily_block}"
                 )
                 await send_telegram_message(bot_token, chat_id, reply_mod, reply_markup=build_lot_action_keyboard(res_mod["lot_id"], lang_c))
 
             # Notifica in tempo reale ai Supervisori / Bot Titolare
-            daily_it = format_daily_totals_block(azienda_id, company_state, res_mod["campo"], res_mod["contenitore"], "it")
+            sup_daily = format_supervisor_daily_total(azienda_id, company_state, res_mod["campo"], res_mod["contenitore"])
+            now_dt = datetime.now()
+            _, c_icon_mod = resolve_field_crop_info(res_mod["campo"], company_state)
             if res_mod["action"] == "cancel":
                 sup_mod_msg = (
                     f"🗑️ <b>CARICO ANNULLATO DAL CAMPO</b>\n"
-                    f"• <b>Operatore:</b> {mansione_label} {nome_ufficiale}\n"
-                    f"• <b>Lotto rimosso:</b> <code>{res_mod['lot_id']}</code> ({res_mod['old_units']} {res_mod['contenitore']} su <b>{res_mod['campo']}</b>)\n\n"
-                    f"{daily_it}"
+                    f"• Data {now_dt.strftime('%d/%m/%Y')} alle ore {now_dt.strftime('%H:%M')}\n"
+                    f"• {mansione_label} {nome_ufficiale} - <b>{res_mod['campo']}</b> • {c_icon_mod} <b>{res_mod['coltura']}</b>\n"
+                    f"• Carico rimosso: <b>{res_mod['old_units']} {res_mod['contenitore']}</b>\n\n"
+                    f"{sup_daily}"
                 )
             else:
                 kg_it = f"{res_mod['new_kg']:.1f}".replace(".", ",")
                 sup_mod_msg = (
                     f"✏️ <b>CARICO MODIFICATO DAL CAMPO</b>\n"
-                    f"• <b>Operatore:</b> {mansione_label} {nome_ufficiale}\n"
-                    f"• <b>Campo:</b> <b>{res_mod['campo']}</b> ({res_mod['coltura']})\n"
-                    f"• <b>Variazione:</b> <s>{res_mod['old_units']}</s> → <b>{res_mod['new_units']} {res_mod['contenitore']}</b> (~{kg_it} kg)\n"
-                    f"• <b>Lotto:</b> <code>{res_mod['lot_id']}</code>\n\n"
-                    f"{daily_it}"
+                    f"• Data {now_dt.strftime('%d/%m/%Y')} alle ore {now_dt.strftime('%H:%M')}\n"
+                    f"• {mansione_label} {nome_ufficiale} - <b>{res_mod['campo']}</b> • {c_icon_mod} <b>{res_mod['coltura']}</b>\n"
+                    f"• Variazione: <s>{res_mod['old_units']}</s> → <b>{res_mod['new_units']} {res_mod['contenitore']}</b> (~{kg_it} kg)\n\n"
+                    f"{sup_daily}"
                 )
             await notify_supervisors_realtime(company_state, bot_token, sup_mod_msg, exclude_chat_id=user_id_str)
             return {"ok": True}
@@ -2744,35 +2795,37 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                         f"{tr['ok_updated']}\n"
                         + (f"💬 {ai_reply_raw}\n\n" if ai_reply_raw else "\n")
                         + f"🔄 <b>{tr['before_after']}:</b> <s>{res_mod['old_units']}</s> → <b>{res_mod['new_units']} {cont_lbl}</b> (~{kg_fmt} kg)\n"
-                        + f"📍 <b>{tr['field']}:</b> <b>{res_mod['campo']}</b> • 🏷️ <code>{res_mod['lot_id']}</code>\n\n"
+                        + f"📍 <b>{tr['field']}:</b> <b>{res_mod['campo']}</b>\n\n"
                         + f"{daily_block}"
                     )
                     reply_markup_to_send = build_lot_action_keyboard(res_mod["lot_id"], lang_code)
 
                 # Notifica in tempo reale al Bot Titolare / Supervisori
-                daily_it = format_daily_totals_block(azienda_id, company_state, res_mod["campo"], res_mod["contenitore"], "it")
+                sup_daily = format_supervisor_daily_total(azienda_id, company_state, res_mod["campo"], res_mod["contenitore"])
+                now_dt = datetime.now()
+                _, c_icon_mod = resolve_field_crop_info(res_mod["campo"], company_state)
                 if res_mod["action"] == "cancel":
                     sup_msg = (
                         f"🗑️ <b>CARICO ANNULLATO DAL CAMPO</b>\n"
-                        f"• <b>Operatore:</b> {mansione_label} {nome_ufficiale}\n"
-                        f"• <b>Lotto rimosso:</b> <code>{res_mod['lot_id']}</code> ({res_mod['old_units']} {res_mod['contenitore']} su <b>{res_mod['campo']}</b>)\n\n"
-                        f"{daily_it}"
+                        f"• Data {now_dt.strftime('%d/%m/%Y')} alle ore {now_dt.strftime('%H:%M')}\n"
+                        f"• {mansione_label} {nome_ufficiale} - <b>{res_mod['campo']}</b> • {c_icon_mod} <b>{res_mod['coltura']}</b>\n"
+                        f"• Carico rimosso: <b>{res_mod['old_units']} {res_mod['contenitore']}</b>\n\n"
+                        f"{sup_daily}"
                     )
                 else:
                     kg_it = f"{res_mod['new_kg']:.1f}".replace(".", ",")
                     sup_msg = (
                         f"✏️ <b>CARICO MODIFICATO DAL CAMPO</b>\n"
-                        f"• <b>Operatore:</b> {mansione_label} {nome_ufficiale}\n"
-                        f"• <b>Campo:</b> <b>{res_mod['campo']}</b> ({res_mod['coltura']})\n"
-                        f"• <b>Variazione:</b> <s>{res_mod['old_units']}</s> → <b>{res_mod['new_units']} {res_mod['contenitore']}</b> (~{kg_it} kg)\n"
-                        f"• <b>Lotto:</b> <code>{res_mod['lot_id']}</code>\n\n"
-                        f"{daily_it}"
+                        f"• Data {now_dt.strftime('%d/%m/%Y')} alle ore {now_dt.strftime('%H:%M')}\n"
+                        f"• {mansione_label} {nome_ufficiale} - <b>{res_mod['campo']}</b> • {c_icon_mod} <b>{res_mod['coltura']}</b>\n"
+                        f"• Variazione: <s>{res_mod['old_units']}</s> → <b>{res_mod['new_units']} {res_mod['contenitore']}</b> (~{kg_it} kg)\n\n"
+                        f"{sup_daily}"
                     )
                 await notify_supervisors_realtime(company_state, bot_token, sup_msg, exclude_chat_id=user_id_str)
 
         elif intent_ai == "raccolto" and ai_result.get("raccolto"):
             r_info = ai_result["raccolto"]
-            lot_code = f"LOT-{datetime.now().strftime('%y%m%d%H%M%S')}"
+            lot_code = f"car_{datetime.now().strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}"
             
             c_nome = r_info.get("campo_nome")
             if (not c_nome or str(c_nome).lower() == "campo 1") and active_field_ctx:
@@ -2827,7 +2880,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 f"{tr['ok_load']}\n"
                 + (f"💬 {ai_reply_raw}\n\n" if ai_reply_raw else "\n")
                 + f"📝 <b>{tr['qty']}:</b> <b>{unita_val} {cont_lbl}</b> — {c_icon} <b>{colt_nome}</b> (~{kg_fmt} kg)\n"
-                + f"📍 <b>{tr['field']}:</b> <b>{c_nome}</b> • 🏷️ <code>{lot_code}</code>\n\n"
+                + f"📍 <b>{tr['field']}:</b> <b>{c_nome}</b>\n\n"
                 + f"{daily_block}"
             )
             reply_markup_to_send = build_lot_action_keyboard(lot_code, lang_code)
@@ -2844,7 +2897,6 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 notif_magazzino = (
                     f"📦 <b>NUOVO CARICO IN ARRIVO DAI CAMPI!</b>\n"
                     f"• <b>Inviato da:</b> {mansione_label} {nome_ufficiale}\n"
-                    f"• <b>Lotto:</b> <code>{lot_code}</code>\n"
                     f"• <b>Campo:</b> {nuovo_lotto['campo']}\n"
                     f"• <b>Prodotto:</b> {nuovo_lotto['coltura']}\n"
                     f"• <b>Carico Stimato:</b> {nuovo_lotto['unita']} {nuovo_lotto['contenitore']} (~{nuovo_lotto['kgStimati']} kg)\n"
@@ -2852,20 +2904,18 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 )
                 await send_telegram_message(mag_token, mag_chat, notif_magazzino)
 
-            # Notifica in tempo reale al Bot Titolare / Supervisori (sempre in italiano pulito + totale giornaliero!)
-            ora_str = datetime.now().strftime("%H:%M")
+            # Notifica in tempo reale al Bot Titolare / Supervisori (formato pulito richiesto)
+            now_dt = datetime.now()
+            data_str = now_dt.strftime("%d/%m/%Y")
+            ora_str = now_dt.strftime("%H:%M")
             kg_it = f"{kg_val:.1f}".replace(".", ",")
-            daily_it = format_daily_totals_block(azienda_id, company_state, c_nome, cont_val, "it")
-            lingua_orig = ai_result.get("detected_language", "Italiano")
-            trasc_orig = nuovo_lotto.get("testoTrascritto") or ""
+            sup_daily = format_supervisor_daily_total(azienda_id, company_state, c_nome, cont_val)
             notif_titolare = (
-                f"🌱 <b>NUOVO CARICO REGISTRATO ({ora_str})</b>\n"
-                f"• <b>Operatore:</b> {mansione_label} {nome_ufficiale}\n"
-                f"• <b>Campo:</b> <b>{c_nome}</b> • {c_icon} <b>{colt_nome}</b>\n"
-                f"• <b>Quantità:</b> <b>{unita_val} {cont_val}</b> (~{kg_it} kg)\n"
-                f"• <b>Lotto:</b> <code>{lot_code}</code>"
-                + (f"\n• <b>Messaggio ({lingua_orig}):</b> <i>\"{trasc_orig}\"</i>" if trasc_orig else "")
-                + f"\n\n{daily_it}"
+                f"🌱 <b>NUOVO CARICO PARZIALE REGISTRATO</b>\n"
+                f"• Data {data_str} alle ore {ora_str}\n"
+                f"• {mansione_label} {nome_ufficiale} - <b>{c_nome}</b> • {c_icon} <b>{colt_nome}</b>\n"
+                f"• Quantità: <b>{unita_val} {cont_val}</b> (~{kg_it} kg)\n\n"
+                f"{sup_daily}"
             )
             await notify_supervisors_realtime(company_state, bot_token, notif_titolare, exclude_chat_id=user_id_str)
 
@@ -2965,8 +3015,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         "campo": r_detail.get("campo_nome", ""),
         "prodotto": r_detail.get("coltura_nome", ""),
         "quantita": f"{r_detail.get('unita_raccolte', '')} {r_detail.get('tipo_contenitore', '')}".strip(),
-        "kg": r_detail.get("kg_stimati", 0),
-        "lottoId": lot_code
+        "kg": r_detail.get("kg_stimati", 0)
     }
     company_state["telegramFeed"].insert(0, feed_item)
     company_state["telegramFeed"] = company_state["telegramFeed"][:200]
@@ -3312,7 +3361,7 @@ async def registra_carico_manuale(request: Request):
 
     body = await request.json()
     now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
-    lot_code = f"LOT-{datetime.now().strftime('%y%m%d%H%M')}"
+    lot_code = f"car_{datetime.now().strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}"
 
     nuovo_lotto = {
         "id": lot_code,
@@ -3351,12 +3400,11 @@ async def registra_carico_manuale(request: Request):
         "text": body.get("messaggio", f"Registrato carico: {nuovo_lotto['unita']} {nuovo_lotto['contenitore']} di {nuovo_lotto['coltura']}"),
         "aiSummary": f"Carico su {nuovo_lotto['campo']}: {nuovo_lotto['unita']} {nuovo_lotto['contenitore']} (~{nuovo_lotto['kgStimati']} kg)",
         "intent": "raccolto",
-        "reply": f"✅ Carico registrato con codice lotto {lot_code}.",
+        "reply": "✅ Carico registrato correttamente.",
         "campo": nuovo_lotto["campo"],
         "prodotto": nuovo_lotto["coltura"],
         "quantita": f"{nuovo_lotto['unita']} {nuovo_lotto['contenitore']}",
-        "kg": nuovo_lotto["kgStimati"],
-        "lottoId": lot_code
+        "kg": nuovo_lotto["kgStimati"]
     }
     try:
         database.save_telegram_feed_message(feed_item, azienda_id=azienda_id)

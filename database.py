@@ -74,7 +74,6 @@ def init_db():
                 prodotto VARCHAR(128),
                 quantita VARCHAR(64),
                 kg NUMERIC DEFAULT 0,
-                lotto_id VARCHAR(64),
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
             CREATE TABLE IF NOT EXISTS password_reset_tokens (
@@ -139,10 +138,16 @@ def init_db():
                 prodotto TEXT,
                 quantita TEXT,
                 kg REAL DEFAULT 0,
-                lotto_id TEXT,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
         """)
+        # Migrazione sicura: rimuove la colonna legacy lotto_id da telegram_messaggi se presente
+        try:
+            cols = [row[1] for row in cursor.execute("PRAGMA table_info(telegram_messaggi)").fetchall()]
+            if "lotto_id" in cols:
+                cursor.execute("ALTER TABLE telegram_messaggi DROP COLUMN lotto_id")
+        except Exception as e:
+            print(f"[DB] Nota migrazione rimozione lotto_id: {e}")
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS password_reset_tokens (
                 token_hash TEXT PRIMARY KEY,
@@ -181,7 +186,7 @@ def save_harvest_lot(lot: Dict[str, Any], azienda_id: str = "rossi") -> bool:
     conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
-    lot_id = lot.get("id") or f"LOT-{datetime.now().strftime('%y%m%d%H%M%S')}"
+    lot_id = lot.get("id") or f"car_{datetime.now().strftime('%y%m%d%H%M%S')}"
     ph = "%s" if db_type == "postgres" else "?"
     
     sql = f"""
@@ -309,8 +314,8 @@ def save_telegram_feed_message(m: Dict[str, Any], azienda_id: str = "rossi") -> 
     sql = f"""
         INSERT INTO telegram_messaggi (
             id, azienda_id, timestamp, role, sender, username, type,
-            text, ai_summary, intent, reply, campo, prodotto, quantita, kg, lotto_id
-        ) VALUES ({','.join([ph]*16)})
+            text, ai_summary, intent, reply, campo, prodotto, quantita, kg
+        ) VALUES ({','.join([ph]*15)})
         ON CONFLICT(id) DO NOTHING;
     """
     params = (
@@ -328,8 +333,7 @@ def save_telegram_feed_message(m: Dict[str, Any], azienda_id: str = "rossi") -> 
         m.get("campo", ""),
         m.get("prodotto", ""),
         m.get("quantita", ""),
-        float(m.get("kg", 0)),
-        m.get("lottoId", m.get("lotto_id"))
+        float(m.get("kg", 0))
     )
     cursor.execute(sql, params)
     conn.commit()
@@ -363,8 +367,7 @@ def get_telegram_feed_messages(azienda_id: str = "rossi", limit: int = 150) -> L
             "campo": d["campo"],
             "prodotto": d["prodotto"],
             "quantita": d["quantita"],
-            "kg": float(d["kg"] or 0),
-            "lottoId": d["lotto_id"]
+            "kg": float(d["kg"] or 0)
         })
     conn.close()
     return feed

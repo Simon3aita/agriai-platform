@@ -865,7 +865,6 @@ function renderTelegramFeedBubble(m) {
           <div style="font-size:10.5px; font-weight:800; color:#38BDF8; margin-bottom:4px; display:flex; align-items:center; gap:4px;">
             <span>🤖 AiGrario Bot</span>
             ${m.campo ? `<span style="font-size:10px; color:#94A3B8; font-weight:600;">[${m.campo}]</span>` : ''}
-            ${m.lottoId ? `<span style="font-size:9.5px; background:rgba(34,197,94,0.2); color:#4ADE80; padding:1px 5px; border-radius:4px; font-weight:700;">${m.lottoId}</span>` : ''}
           </div>
           <div style="font-size:12px; line-height:1.4; word-break:break-word;">
             ${m.reply}
@@ -1193,12 +1192,11 @@ async function submitQuickManualHarvest() {
       sender: operaio,
       type: "text",
       text: messaggio,
-      reply: `✅ Carico registrato con lotto ${fallbackLotto.id}`,
+      reply: `✅ Carico registrato correttamente.`,
       campo,
       prodotto: coltura,
       quantita: `${unita} ${contenitore}`,
-      kg: kgStimati,
-      lottoId: fallbackLotto.id
+      kg: kgStimati
     });
   }
 
@@ -1233,10 +1231,10 @@ function exportHarvestLotsCsv() {
     return;
   }
 
-  let csv = "ID_Lotto;Data_Ora;Campo;Caposquadra;Account_Telegram;Coltura;Contenitore;Colli;Kg_Stimati;Canale;Stato_Magazzino\n";
+  let csv = "Data_Ora;Campo;Caposquadra;Account_Telegram;Coltura;Contenitore;Colli;Kg_Stimati;Canale;Stato_Magazzino\n";
   lots.forEach(l => {
     const dt = l.timestamp || '';
-    csv += `"${l.id}";"${dt}";"${l.campo}";"${l.operaio || ''}";"${l.username || ''}";"${l.coltura}";"${l.contenitore}";${l.unita};${l.kgStimati};"${l.tipoCanale || ''}";"${l.stato || ''}"\n`;
+    csv += `"${dt}";"${l.campo}";"${l.operaio || ''}";"${l.username || ''}";"${l.coltura}";"${l.contenitore}";${l.unita};${l.kgStimati};"${l.tipoCanale || ''}";"${l.stato || ''}"\n`;
   });
 
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
