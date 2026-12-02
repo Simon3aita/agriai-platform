@@ -236,7 +236,10 @@ def get_current_company(request: Request) -> Optional[dict]:
             return None
         reg = load_registry()
         az = reg.get("aziende", {}).get(azienda_id)
-        if not az or az.get("status", "active") != "active":
+        if not az:
+            return None
+        # Permette anteprima/collaudo dal SuperAdmin anche su aziende in stato 'pending'
+        if az.get("status", "active") != "active" and not payload.get("impersonated_by_superadmin"):
             return None
         return az
     except JWTError:
@@ -599,6 +602,23 @@ async def api_superadmin_list(x_master_key: Optional[str] = Header(None)):
     reg = load_registry()
     aziende_list = []
     for az_id, az in reg.get("aziende", {}).items():
+        # Calcola contatori rapidi di configurazione dallo stato dell'azienda (se esiste)
+        fields_cnt = 0
+        crops_cnt = 0
+        staff_cnt = 0
+        bots_cnt = 0
+        st_path = os.path.join(AZIENDE_DATA_DIR, az_id, "dati_azienda_agriagent.json")
+        if os.path.exists(st_path):
+            try:
+                with open(st_path, "r", encoding="utf-8") as sf:
+                    st_data = json.load(sf)
+                fields_cnt = len(st_data.get("farmFields") or [])
+                crops_cnt = len(st_data.get("harvests") or [])
+                staff_cnt = len(st_data.get("personale") or [])
+                tb = st_data.get("telegramBots") or {}
+                bots_cnt = sum(1 for k in ("botCampo", "botMagazzino", "botCommerciale", "botTitolare") if isinstance(tb.get(k), dict) and (tb[k].get("token") or "").strip())
+            except Exception:
+                pass
         aziende_list.append({
             "id": az["id"],
             "nome": az["nome"],
@@ -608,6 +628,12 @@ async def api_superadmin_list(x_master_key: Optional[str] = Header(None)):
             "createdAt": az.get("createdAt", "-"),
             "approvedAt": az.get("approvedAt"),
             "rejectedReason": az.get("rejectedReason", ""),
+            "summary": {
+                "fields": fields_cnt,
+                "crops": crops_cnt,
+                "staff": staff_cnt,
+                "bots": bots_cnt,
+            }
         })
     # Ordina: prima pending, poi active, poi resto
     order = {"pending": 0, "active": 1, "suspended": 2, "rejected": 3}
@@ -717,6 +743,271 @@ async def api_superadmin_test_email(x_master_key: Optional[str] = Header(None)):
     if not ok:
         raise HTTPException(status_code=500, detail=msg)
     return {"success": True, "message": f"Email di test inviata con successo a {email_service.get_admin_email()}!"}
+
+# --- API SUPERADMIN: CONFIGURATORE STRUTTURA AZIENDA & ANTEPRIMA CLIENTE ---
+
+@app.get("/api/superadmin/catalogo-colture")
+async def api_superadmin_crop_catalog(x_master_key: Optional[str] = Header(None)):
+    """Restituisce il catalogo colture master (sesti, contenitori, pesi, prezzi) dal template."""
+    require_superadmin(x_master_key)
+    crops = []
+    if os.path.exists(TEMPLATE_STATE_PATH):
+        try:
+            with open(TEMPLATE_STATE_PATH, "r", encoding="utf-8") as f:
+                tpl = json.load(f)
+            for h in tpl.get("harvests") or []:
+                item = dict(h)
+                item["fields"] = []  # Rimuove eventuali assegnazioni di Rossi
+                crops.append(item)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Errore lettura catalogo colture: {e}")
+    return {"crops": crops}
+
+
+@app.get("/api/superadmin/aziende/{azienda_id}/config")
+async def api_superadmin_get_company_config(azienda_id: str, x_master_key: Optional[str] = Header(None)):
+    """Carica lo stato completo di un'azienda (anche se 'pending') per il Configuratore SuperAdmin."""
+    require_superadmin(x_master_key)
+    reg = load_registry()
+    az = reg.get("aziende", {}).get(azienda_id)
+    if not az:
+        raise HTTPException(status_code=404, detail="Azienda non trovata")
+
+    state_file, _ = get_company_paths(azienda_id)
+    with open(state_file, "r", encoding="utf-8") as f:
+        st = json.load(f)
+
+    # Garantisce che la struttura companyProfile abbia i dati del registry se mancanti
+    if not st.get("companyProfile") and az.get("companyProfile"):
+        st["companyProfile"] = az["companyProfile"]
+
+    return {
+        "azienda": {
+            "id": az["id"],
+            "nome": az["nome"],
+            "username": az["username"],
+            "status": az.get("status", "active"),
+            "createdAt": az.get("createdAt", "-"),
+            "approvedAt": az.get("approvedAt"),
+        },
+        "state": st,
+    }
+
+
+@app.put("/api/superadmin/aziende/{azienda_id}/config")
+async def api_superadmin_save_company_config(azienda_id: str, request: Request, x_master_key: Optional[str] = Header(None)):
+    """Salva la configurazione completa dell'azienda (Colture, Campi, Personale, Bot Telegram, Ragione Sociale)."""
+    require_superadmin(x_master_key)
+    reg = load_registry()
+    az = reg.get("aziende", {}).get(azienda_id)
+    if not az:
+        raise HTTPException(status_code=404, detail="Azienda non trovata")
+
+    body = await request.json()
+    state_file, planting_file = get_company_paths(azienda_id)
+    with open(state_file, "r", encoding="utf-8") as f:
+        st = json.load(f)
+
+    # Aggiorna solo le sezioni fornite preservando lotti/feed esistenti dell'azienda
+    if isinstance(body.get("companyProfile"), dict):
+        merged_cp = dict(st.get("companyProfile") or {})
+        merged_cp.update(body["companyProfile"])
+        st["companyProfile"] = merged_cp
+        az["companyProfile"] = {
+            k: merged_cp.get(k, "")
+            for k in (
+                "ragioneSociale", "formaGiuridica", "partitaIva", "codiceFiscale",
+                "codiceSdi", "pec", "email", "telefono", "indirizzo", "cap",
+                "comune", "provincia", "ateco", "regimeFiscale", "banca", "iban"
+            )
+        }
+        if merged_cp.get("ragioneSociale"):
+            az["nome"] = merged_cp["ragioneSociale"].strip()
+
+    if isinstance(body.get("harvests"), list):
+        st["harvests"] = body["harvests"]
+
+    if isinstance(body.get("farmFields"), list):
+        st["farmFields"] = body["farmFields"]
+
+    # Ri-indicizza harvests[].fields a partire da farmFields[].harvestCycles
+    if isinstance(st.get("harvests"), list) and isinstance(st.get("farmFields"), list):
+        by_crop = {c.get("id"): c for c in st["harvests"] if isinstance(c, dict)}
+        for c in st["harvests"]:
+            if isinstance(c, dict):
+                c["fields"] = []
+        for ff in st["farmFields"]:
+            if not isinstance(ff, dict):
+                continue
+            for cy in ff.get("harvestCycles") or []:
+                cid = cy.get("cropId")
+                if cid in by_crop:
+                    by_crop[cid]["fields"].append({
+                        "fieldId": ff.get("id"),
+                        "name": ff.get("name"),
+                        "type": ff.get("type", "Pieno Campo"),
+                        "sqm": ff.get("sqm", 0),
+                        "cycleId": cy.get("id"),
+                        "startDate": cy.get("startDate", ""),
+                        "harvestWeeks": cy.get("harvestWeeks", 8),
+                        "endDate": cy.get("endDate", ""),
+                    })
+
+    if isinstance(body.get("personale"), list):
+        st["personale"] = body["personale"]
+        # Sincronizza capisquadra con il personale di reparto 'campo'
+        st["capisquadra"] = [p for p in body["personale"] if isinstance(p, dict) and p.get("reparto") == "campo"]
+
+    if isinstance(body.get("telegramBots"), dict):
+        merged_tb = dict(st.get("telegramBots") or {})
+        merged_tb.update(body["telegramBots"])
+        st["telegramBots"] = merged_tb
+        # Sincronizza i token principali anche nel registry per il routing dei webhook
+        bc = merged_tb.get("botCampo") or {}
+        bm = merged_tb.get("botMagazzino") or {}
+        bcom = merged_tb.get("botCommerciale") or {}
+        bt = merged_tb.get("botTitolare") or {}
+        az["botCampoToken"] = (bc.get("token") or "").strip()
+        az["botMagazzinoToken"] = (bm.get("token") or "").strip()
+        az["botCommercialeToken"] = (bcom.get("token") or "").strip()
+        az["botTitolareToken"] = (bt.get("token") or "").strip()
+
+    now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
+    st["updatedAt"] = now_iso
+    st["isEmptyInitialized"] = True
+
+    with open(state_file, "w", encoding="utf-8") as f:
+        json.dump(st, f, indent=2, ensure_ascii=False)
+
+    try:
+        from server_agriagent import extract_planting_payload
+        planting_payload = extract_planting_payload(st)
+        with open(planting_file, "w", encoding="utf-8") as pf:
+            json.dump(planting_payload, pf, indent=2, ensure_ascii=False)
+    except Exception:
+        pass
+
+    save_registry(reg)
+    return {"success": True, "updatedAt": now_iso, "message": f"Configurazione di '{az['nome']}' salvata e sincronizzata!"}
+
+
+@app.post("/api/superadmin/aziende/{azienda_id}/attiva-webhook")
+async def api_superadmin_activate_webhook(azienda_id: str, request: Request, x_master_key: Optional[str] = Header(None)):
+    """Attiva un Webhook Telegram su https://app.aigrario.it per un bot di una specifica azienda direttamente dal SuperAdmin."""
+    require_superadmin(x_master_key)
+    reg = load_registry()
+    az = reg.get("aziende", {}).get(azienda_id)
+    if not az:
+        raise HTTPException(status_code=404, detail="Azienda non trovata")
+
+    body = await request.json()
+    role_key = (body.get("roleKey") or "botCampo").strip()
+    token = (body.get("token") or "").strip()
+    bot_name = (body.get("name") or "").strip()
+    if role_key not in ("botCampo", "botMagazzino", "botCommerciale", "botTitolare"):
+        raise HTTPException(status_code=400, detail="Canale bot non valido")
+    if not token or ":" not in token:
+        raise HTTPException(status_code=400, detail="Token Telegram non valido (deve contenere ':')")
+
+    # Salva subito il token nello stato dell'azienda e nel registry
+    state_file, _ = get_company_paths(azienda_id)
+    with open(state_file, "r", encoding="utf-8") as f:
+        st = json.load(f)
+    tb = st.setdefault("telegramBots", {})
+    bot_cfg = dict(tb.get(role_key) or {})
+    bot_cfg["token"] = token
+    if bot_name:
+        bot_cfg["name"] = bot_name
+    bot_cfg["active"] = True
+    tb[role_key] = bot_cfg
+    with open(state_file, "w", encoding="utf-8") as f:
+        json.dump(st, f, indent=2, ensure_ascii=False)
+
+    az[f"{role_key}Token"] = token
+    save_registry(reg)
+
+    base_url = email_service.get_public_base_url()
+    webhook_url = f"{base_url}/api/webhook/telegram/{token}"
+    set_url = f"https://api.telegram.org/bot{token}/setWebhook?url={webhook_url}"
+    me_url = f"https://api.telegram.org/bot{token}/getMe"
+
+    try:
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            res = await client.get(set_url)
+            data = res.json()
+            bot_username = bot_name
+            try:
+                me_res = await client.get(me_url)
+                me_data = me_res.json()
+                if me_data.get("ok") and me_data.get("result", {}).get("username"):
+                    bot_username = "@" + me_data["result"]["username"]
+                    tb[role_key]["name"] = bot_username
+                    with open(state_file, "w", encoding="utf-8") as f:
+                        json.dump(st, f, indent=2, ensure_ascii=False)
+            except Exception:
+                pass
+            if data.get("ok"):
+                return {
+                    "success": True,
+                    "webhook_url": webhook_url,
+                    "botUsername": bot_username,
+                    "message": f"Webhook attivato su {base_url} per {bot_username or role_key}!",
+                }
+            return {"success": False, "error": data.get("description", "Errore impostazione webhook")}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore di connessione a Telegram: {e}")
+
+
+@app.post("/api/superadmin/aziende/{azienda_id}/impersona")
+async def api_superadmin_impersonate(azienda_id: str, x_master_key: Optional[str] = Header(None)):
+    """Crea una sessione temporanea (4h) per aprire la Dashboard reale dell'azienda in anteprima dal SuperAdmin."""
+    require_superadmin(x_master_key)
+    reg = load_registry()
+    az = reg.get("aziende", {}).get(azienda_id)
+    if not az:
+        raise HTTPException(status_code=404, detail="Azienda non trovata")
+
+    # Assicura che i file di stato dell'azienda esistano
+    get_company_paths(azienda_id)
+
+    expire = datetime.utcnow() + timedelta(hours=4)
+    token = jwt.encode(
+        {
+            "sub": az["id"],
+            "name": az["nome"],
+            "impersonated_by_superadmin": True,
+            "exp": expire,
+        },
+        SECRET_KEY,
+        algorithm=ALGORITHM,
+    )
+    res = JSONResponse(content={"success": True, "azienda": az["nome"], "id": az["id"], "redirect": "/"})
+    res.set_cookie(
+        key="agriai_session",
+        value=token,
+        max_age=60 * 60 * 4,
+        httponly=True,
+        samesite="lax",
+        secure=False,
+    )
+    return res
+
+
+@app.post("/api/superadmin/aziende/{azienda_id}/reset-password-manuale")
+async def api_superadmin_manual_password(azienda_id: str, request: Request, x_master_key: Optional[str] = Header(None)):
+    """Consente al SuperAdmin di reimpostare manualmente la password di un'azienda."""
+    require_superadmin(x_master_key)
+    body = await request.json()
+    new_pwd = (body.get("newPassword") or "").strip()
+    if len(new_pwd) < 8:
+        raise HTTPException(status_code=400, detail="La password deve contenere almeno 8 caratteri")
+    reg = load_registry()
+    az = reg.get("aziende", {}).get(azienda_id)
+    if not az:
+        raise HTTPException(status_code=404, detail="Azienda non trovata")
+    az["password_hash"] = hash_password(new_pwd)
+    save_registry(reg)
+    return {"success": True, "message": f"Password aggiornata per '{az['nome']}'!"}
 
 # --- API SUPERADMIN: ACCESSO CASELLE EMAIL @aigrario.it ---
 
