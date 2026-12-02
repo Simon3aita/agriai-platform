@@ -1716,7 +1716,7 @@ def _extract_hhmm(ts: str) -> str:
     return m.group(1) if m else "--:--"
 
 
-def _get_today_feed_items(azienda_id: str, company_state: dict, today_prefix: str) -> List[dict]:
+def _get_today_feed_items(azienda_id: str, company_state: dict, today_prefix: str) -> list:
     items_by_id = {}
     try:
         db_feed = database.get_telegram_feed_messages(azienda_id=azienda_id, limit=300)
@@ -1737,7 +1737,7 @@ def _get_today_feed_items(azienda_id: str, company_state: dict, today_prefix: st
     return sorted(items_by_id.values(), key=lambda x: str(x.get("timestamp") or ""))
 
 
-def build_supervisor_four_part_summary(azienda_id: str, company_state: dict) -> List[str]:
+def build_supervisor_four_part_summary(azienda_id: str, company_state: dict) -> list:
     """
     Genera i 4 messaggi separati di riepilogo fino a quel momento per il Supervisore:
       1. Attività di tutti i campi
