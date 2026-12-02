@@ -799,6 +799,50 @@ function _searchRubricaContactsByName(query, limit = 7) {
   return deduped.slice(0, limit);
 }
 
+function _normalizeDirectPhoneInput(raw) {
+  const trimmed = String(raw || '').trim();
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length < 7) return null;
+  if (trimmed.startsWith('+')) {
+    return '+' + digits;
+  }
+  if (digits.startsWith('00')) {
+    return '+' + digits.slice(2);
+  }
+  if (digits.length === 10 && digits.startsWith('3')) {
+    return '+39 ' + digits;
+  }
+  if (digits.startsWith('39') && digits.length >= 11) {
+    return '+39 ' + digits.slice(2);
+  }
+  return '+' + digits;
+}
+
+function _buildDirectPhoneContact(rawPhone) {
+  const formatted = _normalizeDirectPhoneInput(rawPhone);
+  if (!formatted) return null;
+  const all = _getAllUnifiedTelegramContacts();
+  const existing = all.find(c => _phonesMatchTg(c.telefono, formatted));
+  if (existing) {
+    return {
+      nome: existing.nome || formatted,
+      telefono: existing.telefono || formatted,
+      username: existing.username || ''
+    };
+  }
+  return {
+    nome: formatted,
+    telefono: formatted,
+    username: ''
+  };
+}
+
+function _looksLikePhoneQuery(raw) {
+  const t = String(raw || '').trim();
+  if (!t || /[a-zA-Z]/.test(t)) return false;
+  return _digitsOnlyTg(t).length >= 7;
+}
+
 async function _syncPersonaleListToServer(list) {
   window.personale = Array.isArray(list) ? list : [];
   try {
@@ -1172,9 +1216,19 @@ function _renderCampoBadgesGridHtml() {
           </div>
           <div id="campoPickerBox_${fIdx}" style="display:none; background:rgba(0,0,0,0.3); border:1px solid rgba(56,189,248,0.35); border-radius:7px; padding:7px;">
             <input type="text" id="campoPickerInput_${fIdx}" oninput="filtraRubricaPerCampo(${fIdx}, '${safeField}')"
-              placeholder="🔍 Cerca per nome..."
+              placeholder="🔍 Cerca nome in rubrica..."
               style="width:100%; background:#06140D; border:1px solid rgba(255,255,255,0.16); border-radius:6px; padding:5px 8px; color:#F8FAFC; font-size:11.5px; box-sizing:border-box;">
             <div id="campoPickerResults_${fIdx}" style="display:none; margin-top:5px; max-height:140px; overflow-y:auto; flex-direction:column; gap:3px;"></div>
+            <div style="margin-top:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08); display:flex; gap:5px; align-items:center;">
+              <input type="tel" id="campoPhoneInput_${fIdx}"
+                onkeydown="if(event.key==='Enter'){event.preventDefault(); aggiungiNumeroACampo(${fIdx}, '${safeField}');}"
+                placeholder="📞 Oppure solo numero (+39...)"
+                style="flex:1; min-width:0; background:#06140D; border:1px solid rgba(255,255,255,0.16); border-radius:6px; padding:5px 8px; color:#F8FAFC; font-size:11.5px; box-sizing:border-box;">
+              <button type="button" onclick="aggiungiNumeroACampo(${fIdx}, '${safeField}')"
+                style="background:rgba(16,185,129,0.2); border:1px solid rgba(52,211,153,0.48); color:#6EE7B7; font-size:11px; font-weight:800; padding:5px 8px; border-radius:6px; cursor:pointer; white-space:nowrap; flex-shrink:0;">
+                + Aggiungi
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1195,6 +1249,8 @@ function togglePickerCaposquadraCampo(fIdx) {
   if (show) {
     const inp = document.getElementById('campoPickerInput_' + fIdx);
     if (inp) { inp.value = ''; inp.focus(); }
+    const phoneInp = document.getElementById('campoPhoneInput_' + fIdx);
+    if (phoneInp) phoneInp.value = '';
     const res = document.getElementById('campoPickerResults_' + fIdx);
     if (res) { res.innerHTML = ''; res.style.display = 'none'; }
   }
@@ -1204,7 +1260,8 @@ function filtraRubricaPerCampo(fIdx, fieldName) {
   const inp = document.getElementById('campoPickerInput_' + fIdx);
   const res = document.getElementById('campoPickerResults_' + fIdx);
   if (!inp || !res) return;
-  const q = (inp.value || '').trim().toLowerCase();
+  const rawVal = (inp.value || '').trim();
+  const q = rawVal.toLowerCase();
   if (!q) {
     res.style.display = 'none';
     res.innerHTML = '';
@@ -1213,15 +1270,27 @@ function filtraRubricaPerCampo(fIdx, fieldName) {
   }
   const matches = _searchRubricaContactsByName(q, 7);
   window._campoSearchMatches[fIdx] = { fieldName, matches };
+  const isPhone = _looksLikePhoneQuery(rawVal);
+  const directPhone = isPhone ? _normalizeDirectPhoneInput(rawVal) : null;
 
-  if (matches.length === 0) {
+  if (matches.length === 0 && !directPhone) {
     res.style.display = 'block';
-    res.innerHTML = `<div style="font-size:11px; color:#94A3B8; padding:4px 6px;">Nessun contatto trovato in rubrica per "${_escapeAttrTg(inp.value.trim())}".</div>`;
+    res.innerHTML = `<div style="font-size:11px; color:#94A3B8; padding:4px 6px;">Nessun contatto trovato in rubrica per "${_escapeAttrTg(rawVal)}".</div>`;
     return;
   }
 
+  const directRow = directPhone ? `
+    <div onclick="aggiungiNumeroDirettoACampo('${_escapeAttrTg(directPhone)}', '${_escapeAttrTg(fieldName)}')"
+      style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.4); font-size:12px; color:#A7F3D0;">
+      <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+        📞 <strong>${_escapeAttrTg(directPhone)}</strong>
+      </div>
+      <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.22); border:1px solid rgba(52,211,153,0.5); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Aggiungi numero</span>
+    </div>
+  ` : '';
+
   res.style.display = 'flex';
-  res.innerHTML = matches.map((c, mIdx) => {
+  res.innerHTML = directRow + matches.map((c, mIdx) => {
     const hasPhone = String(c.telefono || '').replace(/\D/g, '').length >= 7;
     return `
       <div onclick="assegnaContattoACampo(${fIdx}, ${mIdx})"
@@ -1238,11 +1307,8 @@ function filtraRubricaPerCampo(fIdx, fieldName) {
   }).join('');
 }
 
-async function assegnaContattoACampo(fIdx, mIdx) {
-  const pack = window._campoSearchMatches[fIdx];
-  if (!pack || !pack.matches || !pack.matches[mIdx]) return;
-  const c = pack.matches[mIdx];
-  const fieldName = pack.fieldName;
+async function _assegnaOggettoContattoACampo(c, fieldName) {
+  if (!c || !fieldName) return;
 
   const tb = _ensureTelegramContactsStore();
   _clearChannelRevocation(tb, 'botCampo', c);
@@ -1265,7 +1331,7 @@ async function assegnaContattoACampo(fIdx, mIdx) {
     list.push({
       id: 'pers_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
       reparto: 'campo',
-      nome: c.nome || 'Caposquadra',
+      nome: c.nome || c.telefono || 'Caposquadra',
       ruolo: `Caposquadra ${fieldName}`,
       telegramUsername: c.username || '',
       telegramChatId: '',
@@ -1282,8 +1348,37 @@ async function assegnaContattoACampo(fIdx, mIdx) {
   await _syncPersonaleListToServer(list);
   _refreshCampoBadgesGrid();
   if (typeof showToast === 'function') {
-    showToast(`✅ ${c.nome} aggiunto a ${fieldName} (⏳ Da attivare via WhatsApp).`);
+    showToast(`✅ ${c.nome || c.telefono} aggiunto a ${fieldName} (⏳ Da attivare via WhatsApp).`);
   }
+}
+
+async function assegnaContattoACampo(fIdx, mIdx) {
+  const pack = window._campoSearchMatches[fIdx];
+  if (!pack || !pack.matches || !pack.matches[mIdx]) return;
+  await _assegnaOggettoContattoACampo(pack.matches[mIdx], pack.fieldName);
+}
+
+async function aggiungiNumeroDirettoACampo(rawPhone, fieldName) {
+  const contact = _buildDirectPhoneContact(rawPhone);
+  if (!contact) {
+    alert('Inserisci un numero di telefono valido (almeno 7 cifre, es. +39 340 1234567).');
+    return;
+  }
+  await _assegnaOggettoContattoACampo(contact, fieldName);
+}
+
+async function aggiungiNumeroACampo(fIdx, fieldName) {
+  const inp = document.getElementById('campoPhoneInput_' + fIdx);
+  if (!inp) return;
+  const raw = (inp.value || '').trim();
+  const contact = _buildDirectPhoneContact(raw);
+  if (!contact) {
+    alert('Inserisci un numero di telefono valido (almeno 7 cifre, es. +39 340 1234567).');
+    inp.focus();
+    return;
+  }
+  inp.value = '';
+  await _assegnaOggettoContattoACampo(contact, fieldName);
 }
 
 async function rimuoviCaposquadraDaCampo(personId, fieldName) {
@@ -1461,6 +1556,8 @@ window.apriPopupInvitiCampoPerCampi = apriPopupInvitiCampoPerCampi;
 window.togglePickerCaposquadraCampo = togglePickerCaposquadraCampo;
 window.filtraRubricaPerCampo = filtraRubricaPerCampo;
 window.assegnaContattoACampo = assegnaContattoACampo;
+window.aggiungiNumeroACampo = aggiungiNumeroACampo;
+window.aggiungiNumeroDirettoACampo = aggiungiNumeroDirettoACampo;
 window.rimuoviCaposquadraDaCampo = rimuoviCaposquadraDaCampo;
 window.inviaInvitoCaposquadraCampo = inviaInvitoCaposquadraCampo;
 window.inviaInvitoTuttiCapisquadraCampo = inviaInvitoTuttiCapisquadraCampo;
@@ -1474,7 +1571,7 @@ const MAGAZZINO_BADGE_GROUPS = [
     subtitle: 'Pesatura e registrazione merce arrivata dai campi con il camion',
     defaultRuolo: 'Magazziniere Pesatura',
     defaultAssegnazione: 'Bilancia Pesa Ricevimento',
-    addBtnLabel: '➕ Aggiungi Magazziniere da Rubrica'
+    addBtnLabel: '➕ Aggiungi Magazziniere'
   },
   {
     key: 'mulettisti',
@@ -1483,7 +1580,7 @@ const MAGAZZINO_BADGE_GROUPS = [
     subtitle: 'Scarico camion dai campi, movimentazione pedane e stoccaggio in cella',
     defaultRuolo: 'Mulettista / Carrellista',
     defaultAssegnazione: 'Scarico Camion & Celle Frigo',
-    addBtnLabel: '➕ Aggiungi Mulettista da Rubrica'
+    addBtnLabel: '➕ Aggiungi Mulettista'
   }
 ];
 
@@ -1613,9 +1710,19 @@ function _renderMagazzinoBadgesGridHtml() {
           </div>
           <div id="magPickerBox_${gIdx}" style="display:none; background:rgba(0,0,0,0.3); border:1px solid rgba(245,158,11,0.38); border-radius:8px; padding:8px;">
             <input type="text" id="magPickerInput_${gIdx}" oninput="filtraRubricaPerMagazzino(${gIdx})"
-              placeholder="🔍 Cerca per nome nella rubrica..."
+              placeholder="🔍 Cerca nome in rubrica..."
               style="width:100%; background:#06140D; border:1px solid rgba(255,255,255,0.16); border-radius:6px; padding:6px 9px; color:#F8FAFC; font-size:12px; box-sizing:border-box;">
             <div id="magPickerResults_${gIdx}" style="display:none; margin-top:5px; max-height:150px; overflow-y:auto; flex-direction:column; gap:3px;"></div>
+            <div style="margin-top:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08); display:flex; gap:5px; align-items:center;">
+              <input type="tel" id="magPhoneInput_${gIdx}"
+                onkeydown="if(event.key==='Enter'){event.preventDefault(); aggiungiNumeroAMagazzino(${gIdx});}"
+                placeholder="📞 Oppure solo numero (+39...)"
+                style="flex:1; min-width:0; background:#06140D; border:1px solid rgba(255,255,255,0.16); border-radius:6px; padding:6px 9px; color:#F8FAFC; font-size:12px; box-sizing:border-box;">
+              <button type="button" onclick="aggiungiNumeroAMagazzino(${gIdx})"
+                style="background:rgba(245,158,11,0.2); border:1px solid rgba(245,158,11,0.48); color:#FDE68A; font-size:11.5px; font-weight:800; padding:6px 10px; border-radius:6px; cursor:pointer; white-space:nowrap; flex-shrink:0;">
+                + Aggiungi
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1636,6 +1743,8 @@ function togglePickerMagazzino(gIdx) {
   if (show) {
     const inp = document.getElementById('magPickerInput_' + gIdx);
     if (inp) { inp.value = ''; inp.focus(); }
+    const phoneInp = document.getElementById('magPhoneInput_' + gIdx);
+    if (phoneInp) phoneInp.value = '';
     const res = document.getElementById('magPickerResults_' + gIdx);
     if (res) { res.innerHTML = ''; res.style.display = 'none'; }
   }
@@ -1645,7 +1754,8 @@ function filtraRubricaPerMagazzino(gIdx) {
   const inp = document.getElementById('magPickerInput_' + gIdx);
   const res = document.getElementById('magPickerResults_' + gIdx);
   if (!inp || !res) return;
-  const q = (inp.value || '').trim().toLowerCase();
+  const rawVal = (inp.value || '').trim();
+  const q = rawVal.toLowerCase();
   if (!q) {
     res.style.display = 'none';
     res.innerHTML = '';
@@ -1654,15 +1764,26 @@ function filtraRubricaPerMagazzino(gIdx) {
   }
   const matches = _searchRubricaContactsByName(q, 7);
   window._magazzinoSearchMatches[gIdx] = matches;
+  const directPhone = _looksLikePhoneQuery(rawVal) ? _normalizeDirectPhoneInput(rawVal) : null;
 
-  if (matches.length === 0) {
+  if (matches.length === 0 && !directPhone) {
     res.style.display = 'block';
-    res.innerHTML = `<div style="font-size:11px; color:#94A3B8; padding:4px 6px;">Nessun contatto trovato in rubrica per "${_escapeAttrTg(inp.value.trim())}".</div>`;
+    res.innerHTML = `<div style="font-size:11px; color:#94A3B8; padding:4px 6px;">Nessun contatto trovato in rubrica per "${_escapeAttrTg(rawVal)}".</div>`;
     return;
   }
 
+  const directRow = directPhone ? `
+    <div onclick="aggiungiNumeroDirettoAMagazzino(${gIdx}, '${_escapeAttrTg(directPhone)}')"
+      style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.45); font-size:12px; color:#FDE68A;">
+      <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+        📞 <strong>${_escapeAttrTg(directPhone)}</strong>
+      </div>
+      <span style="font-size:10px; font-weight:800; color:#FBBF24; background:rgba(245,158,11,0.22); border:1px solid rgba(245,158,11,0.5); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Aggiungi numero</span>
+    </div>
+  ` : '';
+
   res.style.display = 'flex';
-  res.innerHTML = matches.map((c, mIdx) => {
+  res.innerHTML = directRow + matches.map((c, mIdx) => {
     const hasPhone = String(c.telefono || '').replace(/\D/g, '').length >= 7;
     return `
       <div onclick="assegnaContattoAMagazzino(${gIdx}, ${mIdx})"
@@ -1679,10 +1800,8 @@ function filtraRubricaPerMagazzino(gIdx) {
   }).join('');
 }
 
-async function assegnaContattoAMagazzino(gIdx, mIdx) {
+async function _assegnaOggettoContattoAMagazzino(gIdx, c) {
   const g = MAGAZZINO_BADGE_GROUPS[gIdx];
-  const matches = window._magazzinoSearchMatches[gIdx] || [];
-  const c = matches[mIdx];
   if (!g || !c) return;
 
   const tb = _ensureTelegramContactsStore();
@@ -1706,7 +1825,7 @@ async function assegnaContattoAMagazzino(gIdx, mIdx) {
     list.push({
       id: 'pers_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
       reparto: 'magazzino',
-      nome: c.nome || 'Addetto Magazzino',
+      nome: c.nome || c.telefono || 'Addetto Magazzino',
       ruolo: g.defaultRuolo,
       telegramUsername: c.username || '',
       telegramChatId: '',
@@ -1723,8 +1842,37 @@ async function assegnaContattoAMagazzino(gIdx, mIdx) {
   await _syncPersonaleListToServer(list);
   _refreshMagazzinoBadgesGrid();
   if (typeof showToast === 'function') {
-    showToast(`✅ ${c.nome} aggiunto a ${g.title} (⏳ Da attivare via WhatsApp).`);
+    showToast(`✅ ${c.nome || c.telefono} aggiunto a ${g.title} (⏳ Da attivare via WhatsApp).`);
   }
+}
+
+async function assegnaContattoAMagazzino(gIdx, mIdx) {
+  const matches = window._magazzinoSearchMatches[gIdx] || [];
+  const c = matches[mIdx];
+  if (!c) return;
+  await _assegnaOggettoContattoAMagazzino(gIdx, c);
+}
+
+async function aggiungiNumeroDirettoAMagazzino(gIdx, rawPhone) {
+  const contact = _buildDirectPhoneContact(rawPhone);
+  if (!contact) {
+    alert('Inserisci un numero di telefono valido (almeno 7 cifre, es. +39 340 1234567).');
+    return;
+  }
+  await _assegnaOggettoContattoAMagazzino(gIdx, contact);
+}
+
+async function aggiungiNumeroAMagazzino(gIdx) {
+  const inp = document.getElementById('magPhoneInput_' + gIdx);
+  if (!inp) return;
+  const contact = _buildDirectPhoneContact((inp.value || '').trim());
+  if (!contact) {
+    alert('Inserisci un numero di telefono valido (almeno 7 cifre, es. +39 340 1234567).');
+    inp.focus();
+    return;
+  }
+  inp.value = '';
+  await _assegnaOggettoContattoAMagazzino(gIdx, contact);
 }
 
 async function rimuoviOperatoreMagazzino(personId, nome) {
@@ -1906,6 +2054,8 @@ window.apriPopupInvitiMagazzino = apriPopupInvitiMagazzino;
 window.togglePickerMagazzino = togglePickerMagazzino;
 window.filtraRubricaPerMagazzino = filtraRubricaPerMagazzino;
 window.assegnaContattoAMagazzino = assegnaContattoAMagazzino;
+window.aggiungiNumeroAMagazzino = aggiungiNumeroAMagazzino;
+window.aggiungiNumeroDirettoAMagazzino = aggiungiNumeroDirettoAMagazzino;
 window.rimuoviOperatoreMagazzino = rimuoviOperatoreMagazzino;
 window.inviaInvitoOperatoreMagazzino = inviaInvitoOperatoreMagazzino;
 window.inviaInvitoTuttiMagazzinoGroup = inviaInvitoTuttiMagazzinoGroup;
@@ -1919,7 +2069,7 @@ const COMMERCIALE_BADGE_GROUPS = [
     subtitle: 'Gestione ordini clienti B2B, vendite e confezionamento',
     defaultRuolo: 'Addetto Commerciale & Ordini',
     defaultAssegnazione: 'Ufficio Commerciale & Ordini',
-    addBtnLabel: '➕ Aggiungi Commerciale da Rubrica'
+    addBtnLabel: '➕ Aggiungi Commerciale'
   },
   {
     key: 'spedizioni',
@@ -1928,7 +2078,7 @@ const COMMERCIALE_BADGE_GROUPS = [
     subtitle: 'Preparazione spedizioni in uscita, pallettizzazione e carico camion',
     defaultRuolo: 'Responsabile Spedizioni',
     defaultAssegnazione: 'Organizzazione Spedizioni & Pedane',
-    addBtnLabel: '➕ Aggiungi Addetto Spedizioni da Rubrica'
+    addBtnLabel: '➕ Aggiungi Addetto Spedizioni'
   }
 ];
 
@@ -2071,9 +2221,19 @@ function _renderCommercialeBadgesGridHtml() {
           </div>
           <div id="commPickerBox_${gIdx}" style="display:none; background:rgba(0,0,0,0.3); border:1px solid rgba(56,189,248,0.38); border-radius:8px; padding:8px;">
             <input type="text" id="commPickerInput_${gIdx}" oninput="filtraRubricaPerCommerciale(${gIdx})"
-              placeholder="🔍 Cerca per nome nella rubrica..."
+              placeholder="🔍 Cerca nome in rubrica..."
               style="width:100%; background:#06140D; border:1px solid rgba(255,255,255,0.16); border-radius:6px; padding:6px 9px; color:#F8FAFC; font-size:12px; box-sizing:border-box;">
             <div id="commPickerResults_${gIdx}" style="display:none; margin-top:5px; max-height:150px; overflow-y:auto; flex-direction:column; gap:3px;"></div>
+            <div style="margin-top:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08); display:flex; gap:5px; align-items:center;">
+              <input type="tel" id="commPhoneInput_${gIdx}"
+                onkeydown="if(event.key==='Enter'){event.preventDefault(); aggiungiNumeroACommerciale(${gIdx});}"
+                placeholder="📞 Oppure solo numero (+39...)"
+                style="flex:1; min-width:0; background:#06140D; border:1px solid rgba(255,255,255,0.16); border-radius:6px; padding:6px 9px; color:#F8FAFC; font-size:12px; box-sizing:border-box;">
+              <button type="button" onclick="aggiungiNumeroACommerciale(${gIdx})"
+                style="background:rgba(56,189,248,0.2); border:1px solid rgba(56,189,248,0.48); color:#7DD3FC; font-size:11.5px; font-weight:800; padding:6px 10px; border-radius:6px; cursor:pointer; white-space:nowrap; flex-shrink:0;">
+                + Aggiungi
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -2094,6 +2254,8 @@ function togglePickerCommerciale(gIdx) {
   if (show) {
     const inp = document.getElementById('commPickerInput_' + gIdx);
     if (inp) { inp.value = ''; inp.focus(); }
+    const phoneInp = document.getElementById('commPhoneInput_' + gIdx);
+    if (phoneInp) phoneInp.value = '';
     const res = document.getElementById('commPickerResults_' + gIdx);
     if (res) { res.innerHTML = ''; res.style.display = 'none'; }
   }
@@ -2103,7 +2265,8 @@ function filtraRubricaPerCommerciale(gIdx) {
   const inp = document.getElementById('commPickerInput_' + gIdx);
   const res = document.getElementById('commPickerResults_' + gIdx);
   if (!inp || !res) return;
-  const q = (inp.value || '').trim().toLowerCase();
+  const rawVal = (inp.value || '').trim();
+  const q = rawVal.toLowerCase();
   if (!q) {
     res.style.display = 'none';
     res.innerHTML = '';
@@ -2112,15 +2275,26 @@ function filtraRubricaPerCommerciale(gIdx) {
   }
   const matches = _searchRubricaContactsByName(q, 7);
   window._commercialeSearchMatches[gIdx] = matches;
+  const directPhone = _looksLikePhoneQuery(rawVal) ? _normalizeDirectPhoneInput(rawVal) : null;
 
-  if (matches.length === 0) {
+  if (matches.length === 0 && !directPhone) {
     res.style.display = 'block';
-    res.innerHTML = `<div style="font-size:11px; color:#94A3B8; padding:4px 6px;">Nessun contatto trovato in rubrica per "${_escapeAttrTg(inp.value.trim())}".</div>`;
+    res.innerHTML = `<div style="font-size:11px; color:#94A3B8; padding:4px 6px;">Nessun contatto trovato in rubrica per "${_escapeAttrTg(rawVal)}".</div>`;
     return;
   }
 
+  const directRow = directPhone ? `
+    <div onclick="aggiungiNumeroDirettoACommerciale(${gIdx}, '${_escapeAttrTg(directPhone)}')"
+      style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.45); font-size:12px; color:#BAE6FD;">
+      <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+        📞 <strong>${_escapeAttrTg(directPhone)}</strong>
+      </div>
+      <span style="font-size:10px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.22); border:1px solid rgba(56,189,248,0.5); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Aggiungi numero</span>
+    </div>
+  ` : '';
+
   res.style.display = 'flex';
-  res.innerHTML = matches.map((c, mIdx) => {
+  res.innerHTML = directRow + matches.map((c, mIdx) => {
     const hasPhone = String(c.telefono || '').replace(/\D/g, '').length >= 7;
     return `
       <div onclick="assegnaContattoACommerciale(${gIdx}, ${mIdx})"
@@ -2137,10 +2311,8 @@ function filtraRubricaPerCommerciale(gIdx) {
   }).join('');
 }
 
-async function assegnaContattoACommerciale(gIdx, mIdx) {
+async function _assegnaOggettoContattoACommerciale(gIdx, c) {
   const g = COMMERCIALE_BADGE_GROUPS[gIdx];
-  const matches = window._commercialeSearchMatches[gIdx] || [];
-  const c = matches[mIdx];
   if (!g || !c) return;
 
   const tb = _ensureTelegramContactsStore();
@@ -2164,7 +2336,7 @@ async function assegnaContattoACommerciale(gIdx, mIdx) {
     list.push({
       id: 'pers_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
       reparto: 'ordini',
-      nome: c.nome || 'Addetto Commerciale',
+      nome: c.nome || c.telefono || 'Addetto Commerciale',
       ruolo: g.defaultRuolo,
       telegramUsername: c.username || '',
       telegramChatId: '',
@@ -2181,8 +2353,37 @@ async function assegnaContattoACommerciale(gIdx, mIdx) {
   await _syncPersonaleListToServer(list);
   _refreshCommercialeBadgesGrid();
   if (typeof showToast === 'function') {
-    showToast(`✅ ${c.nome} assegnato a ${g.title} (⏳ Da attivare via WhatsApp).`);
+    showToast(`✅ ${c.nome || c.telefono} assegnato a ${g.title} (⏳ Da attivare via WhatsApp).`);
   }
+}
+
+async function assegnaContattoACommerciale(gIdx, mIdx) {
+  const matches = window._commercialeSearchMatches[gIdx] || [];
+  const c = matches[mIdx];
+  if (!c) return;
+  await _assegnaOggettoContattoACommerciale(gIdx, c);
+}
+
+async function aggiungiNumeroDirettoACommerciale(gIdx, rawPhone) {
+  const contact = _buildDirectPhoneContact(rawPhone);
+  if (!contact) {
+    alert('Inserisci un numero di telefono valido (almeno 7 cifre, es. +39 340 1234567).');
+    return;
+  }
+  await _assegnaOggettoContattoACommerciale(gIdx, contact);
+}
+
+async function aggiungiNumeroACommerciale(gIdx) {
+  const inp = document.getElementById('commPhoneInput_' + gIdx);
+  if (!inp) return;
+  const contact = _buildDirectPhoneContact((inp.value || '').trim());
+  if (!contact) {
+    alert('Inserisci un numero di telefono valido (almeno 7 cifre, es. +39 340 1234567).');
+    inp.focus();
+    return;
+  }
+  inp.value = '';
+  await _assegnaOggettoContattoACommerciale(gIdx, contact);
 }
 
 async function rimuoviOperatoreCommerciale(personId, nome) {
@@ -2364,6 +2565,8 @@ window.apriPopupInvitiCommerciale = apriPopupInvitiCommerciale;
 window.togglePickerCommerciale = togglePickerCommerciale;
 window.filtraRubricaPerCommerciale = filtraRubricaPerCommerciale;
 window.assegnaContattoACommerciale = assegnaContattoACommerciale;
+window.aggiungiNumeroACommerciale = aggiungiNumeroACommerciale;
+window.aggiungiNumeroDirettoACommerciale = aggiungiNumeroDirettoACommerciale;
 window.rimuoviOperatoreCommerciale = rimuoviOperatoreCommerciale;
 window.inviaInvitoOperatoreCommerciale = inviaInvitoOperatoreCommerciale;
 window.inviaInvitoTuttiCommercialeGroup = inviaInvitoTuttiCommercialeGroup;
@@ -2835,11 +3038,14 @@ function toggleAddSupervisoreForm(force) {
 }
 
 async function salvaNuovoSupervisore() {
-  const nome = (document.getElementById('tgSupNome')?.value || '').trim();
+  const rawNome = (document.getElementById('tgSupNome')?.value || '').trim();
   const ruolo = (document.getElementById('tgSupRuolo')?.value || '').trim() || 'Supervisore';
-  const telefono = (document.getElementById('tgSupTel')?.value || '').trim();
+  const rawTel = (document.getElementById('tgSupTel')?.value || '').trim();
+  const normalizedTel = rawTel ? (_normalizeDirectPhoneInput(rawTel) || rawTel) : '';
+  const nome = rawNome || normalizedTel;
+  const telefono = normalizedTel;
   const telegramUsername = _cleanTgHandle(document.getElementById('tgSupUser')?.value || '');
-  if (!nome) { alert('Inserisci il nome del supervisore.'); return; }
+  if (!nome) { alert('Inserisci almeno il nome o il numero di telefono del supervisore.'); return; }
 
   const tb = _ensureTelegramContactsStore();
   if (!Array.isArray(tb.supervisori)) tb.supervisori = [];
