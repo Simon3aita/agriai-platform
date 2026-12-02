@@ -3175,14 +3175,36 @@ function _syncWaSendButtonState(isSending = false) {
   }
 }
 
+function _resolveWaConnectedLabel(data) {
+  const rawPhone = String(data?.phone || '').trim();
+  if (!rawPhone) return '';
+  const tb = _ensureTelegramContactsStore();
+  const candidates = [
+    ...(Array.isArray(tb.extraContacts) ? tb.extraContacts : []),
+    ..._getPersonaleForInvites(),
+    ...(Array.isArray(tb.supervisori) ? tb.supervisori : [])
+  ];
+  const match = candidates.find(c => {
+    if (!c || !c.nome) return false;
+    const nome = String(c.nome).trim();
+    if (!nome || !/[a-zA-ZÀ-ÿ]/.test(nome)) return false;
+    return _phonesMatchTg(c.telefono || c.phone, rawPhone);
+  });
+  if (match && match.nome) {
+    return String(match.nome).trim();
+  }
+  return rawPhone.startsWith('+') ? rawPhone : `+${rawPhone}`;
+}
+
 function _updateTopWaConnectButton(data) {
+  window._lastWaBridgeData = data || window._lastWaBridgeData;
   const btn = document.getElementById('btnOpenWaConnectPopup');
   const lbl = document.getElementById('btnOpenWaConnectLabel');
   if (!btn || !lbl) return;
   const connected = Boolean(data?.connected || data?.status === 'connected');
   if (connected) {
-    const phoneDisplay = data?.phone ? ` (+${data.phone})` : '';
-    lbl.textContent = `WhatsApp Collegato${phoneDisplay}`;
+    const displayLabel = _resolveWaConnectedLabel(data);
+    lbl.textContent = displayLabel ? `WhatsApp Collegato (${displayLabel})` : 'WhatsApp Collegato';
     btn.style.background = 'rgba(16,185,129,0.22)';
     btn.style.borderColor = 'rgba(52,211,153,0.6)';
     btn.style.color = '#6EE7B7';
@@ -3201,14 +3223,14 @@ function _renderWaBridgeState(data, wasConnectedBefore) {
   const connected = Boolean(data?.connected || st === 'connected');
   window._waBridgeConnected = connected;
 
-  _updateTopWaConnectButton(data);
-
   if (connected && Array.isArray(data.supervisori)) {
     const tbStore = _ensureTelegramContactsStore();
     tbStore.supervisori = data.supervisori;
     const supCont = document.getElementById('tgSupervisoriListContainer');
     if (supCont) supCont.innerHTML = _renderSupervisoriRows();
   }
+
+  _updateTopWaConnectButton(data);
 
   if (!window._waSendingInvite) {
     _syncWaSendButtonState(false);
@@ -3221,10 +3243,9 @@ function _renderWaBridgeState(data, wasConnectedBefore) {
 
   if (connected) {
     _stopWaStatusPolling();
-    const phoneDisplay = data.phone ? `+${data.phone}` : 'Attivo';
-    const namePart = data.pushName ? ` · ${_escapeAttrTg(data.pushName)}` : '';
+    const displayLabel = _resolveWaConnectedLabel(data) || 'Attivo';
     badge.style.color = '#4ADE80';
-    badge.innerHTML = `🟢 WhatsApp Collegato (${_escapeAttrTg(phoneDisplay)}${namePart})`;
+    badge.innerHTML = `🟢 WhatsApp Collegato (${_escapeAttrTg(displayLabel)})`;
     btns.innerHTML = `
       <button type="button" onclick="disconnettiWhatsAppQR()"
         style="background:rgba(239,68,68,0.14); border:1px solid rgba(248,113,113,0.42); color:#FCA5A5; font-weight:800; font-size:11px; padding:4px 9px; border-radius:7px; cursor:pointer; white-space:nowrap;">
@@ -3664,6 +3685,7 @@ function importaContattiDaFileTelegram(event) {
 
       if (typeof saveHarvests === 'function') saveHarvests();
       _refreshPopupContactsList();
+      if (window._lastWaBridgeData) _updateTopWaConnectButton(window._lastWaBridgeData);
       if (typeof showToast === 'function') {
         showToast(`Importati ${addedCount} nuovi contatti nella rubrica Telegram!`);
       }
