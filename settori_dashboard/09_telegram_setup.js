@@ -691,16 +691,140 @@ function _ensureTelegramContactsStore() {
   return window.telegramBots;
 }
 
+function _digitsOnlyTg(tel) {
+  return String(tel || '').replace(/\D/g, '');
+}
+
+function _phonesMatchTg(a, b) {
+  const da = _digitsOnlyTg(a);
+  const db = _digitsOnlyTg(b);
+  if (!da || !db) return false;
+  if (da === db) return true;
+  if (da.length >= 9 && db.length >= 9 && da.slice(-10) === db.slice(-10)) return true;
+  return false;
+}
+
+function _samePersonTg(a, b) {
+  if (!a || !b) return false;
+  if (a.id && b.id && String(a.id) === String(b.id)) return true;
+  if (_phonesMatchTg(a.telefono, b.telefono)) return true;
+  const ua = _cleanTgHandle(a.telegramUsername || a.username || '').toLowerCase();
+  const ub = _cleanTgHandle(b.telegramUsername || b.username || '').toLowerCase();
+  if (ua && ub && ua === ub) return true;
+  const ca = String(a.telegramChatId || a.chatId || '').trim();
+  const cb = String(b.telegramChatId || b.chatId || '').trim();
+  if (ca && cb && ca === cb) return true;
+  const na = String(a.nome || '').trim().toLowerCase();
+  const nb = String(b.nome || '').trim().toLowerCase();
+  if (na && nb && na === nb) return true;
+  return false;
+}
+
+function _recordChannelRevocation(tb, roleKey, personObj) {
+  if (!tb || !personObj) return;
+  if (!Array.isArray(tb.revokedContacts)) tb.revokedContacts = [];
+  const cId = String(personObj.id || '').trim();
+  const cUser = _cleanTgHandle(personObj.telegramUsername || personObj.username || '');
+  const cTel = String(personObj.telefono || '').trim();
+  const cChat = String(personObj.telegramChatId || personObj.chatId || '').trim();
+  const cNome = String(personObj.nome || '').trim();
+
+  const already = tb.revokedContacts.some(r =>
+    r.roleKey === roleKey && (
+      (cId && String(r.contactId || '') === cId) ||
+      (cChat && String(r.chatId || '') === cChat) ||
+      (cTel && _phonesMatchTg(r.telefono, cTel)) ||
+      (cUser && _cleanTgHandle(r.username || '').toLowerCase() === cUser.toLowerCase())
+    )
+  );
+  if (!already) {
+    tb.revokedContacts.push({
+      contactId: cId,
+      nome: cNome,
+      username: cUser,
+      telefono: cTel,
+      chatId: cChat,
+      roleKey,
+      revokedAt: new Date().toISOString()
+    });
+  }
+}
+
+function _clearChannelRevocation(tb, roleKey, contactObj) {
+  if (!tb || !Array.isArray(tb.revokedContacts) || !contactObj) return;
+  const cId = String(contactObj.id || '').trim();
+  const cUser = _cleanTgHandle(contactObj.telegramUsername || contactObj.username || '').toLowerCase();
+  const cTel = String(contactObj.telefono || '').trim();
+  const cChat = String(contactObj.telegramChatId || contactObj.chatId || '').trim();
+  const cNome = String(contactObj.nome || '').trim().toLowerCase();
+
+  tb.revokedContacts = tb.revokedContacts.filter(r => {
+    if (!r || (r.roleKey && roleKey && r.roleKey !== roleKey)) return true;
+    if (cId && String(r.contactId || '').trim() === cId) return false;
+    if (cTel && _phonesMatchTg(r.telefono, cTel)) return false;
+    if (cUser && _cleanTgHandle(r.username || '').toLowerCase() === cUser) return false;
+    if (cChat && String(r.chatId || '').trim() === cChat) return false;
+    if (cNome && String(r.nome || '').trim().toLowerCase() === cNome) return false;
+    return true;
+  });
+}
+
+function _searchRubricaContactsByName(query, limit = 7) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  const all = _getAllUnifiedTelegramContacts();
+  const filtered = all.filter(c => (c.nome || '').toLowerCase().includes(q));
+
+  // Deduplica per numero di telefono normalizzato (o nome se senza tel), dando priorità ai contatti con telefono valido
+  const deduped = [];
+  const seenKeys = new Map();
+  filtered.forEach(c => {
+    const digits = _digitsOnlyTg(c.telefono);
+    const key = digits.length >= 7
+      ? 'p:' + digits.slice(-10)
+      : 'n:' + String(c.nome || '').trim().toLowerCase();
+    if (!seenKeys.has(key)) {
+      seenKeys.set(key, deduped.length);
+      deduped.push(c);
+    } else {
+      const idx = seenKeys.get(key);
+      const prev = deduped[idx];
+      const prevHasPhone = _digitsOnlyTg(prev.telefono).length >= 7;
+      const curHasPhone = digits.length >= 7;
+      if (!prevHasPhone && curHasPhone) {
+        deduped[idx] = c;
+      }
+    }
+  });
+  return deduped.slice(0, limit);
+}
+
+async function _syncPersonaleListToServer(list) {
+  window.personale = Array.isArray(list) ? list : [];
+  try {
+    await fetch('/api/personale', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ personale: window.personale })
+    });
+  } catch (e) {}
+  _persistPersonaleAfterChannelChange();
+}
+
 function _isContactRevoked(contact, roleKey) {
   if (contact.canaleRevocato === true) return true;
   const tb = _ensureTelegramContactsStore();
   const cId = String(contact.id || '');
   const cUser = _cleanTgHandle(contact.telegramUsername || contact.username || '').toLowerCase();
+  const cTel = String(contact.telefono || '').trim();
+  const cChat = String(contact.telegramChatId || contact.chatId || '').trim();
   return tb.revokedContacts.some(r => {
     const sameRole = !r.roleKey || !roleKey || r.roleKey === roleKey;
     if (!sameRole) return false;
     if (cId && r.contactId && String(r.contactId) === cId) return true;
+    if (cTel && r.telefono && _phonesMatchTg(r.telefono, cTel)) return true;
     if (cUser && r.username && _cleanTgHandle(r.username).toLowerCase() === cUser) return true;
+    if (cChat && r.chatId && String(r.chatId).trim() === cChat) return true;
     return false;
   });
 }
@@ -928,6 +1052,7 @@ function _getCapisquadraForField(fieldName) {
   const out = [];
   pers.forEach(p => {
     if (String(p?.reparto || '').toLowerCase() !== 'campo') return;
+    if (p?.canaleRevocato === true) return;
     const assigned = String(p?.campoAssegnato || p?.assegnazione || '').trim().toLowerCase();
     if (assigned !== target) return;
     const isRevoked = _isContactRevoked(p, 'botCampo');
@@ -962,7 +1087,7 @@ function _renderCampoBadgesGridHtml() {
     const safeField = _escapeAttrTg(f.name);
     const caps = _getCapisquadraForField(f.name);
     const activeCaps = caps.filter(c => c.isConnected).length;
-    const invitableCaps = caps.filter(c => !c.isRevoked && c.hasValidPhone);
+    const invitableCaps = caps.filter(c => c.hasValidPhone);
 
     const capsHtml = caps.length === 0
       ? `<div style="font-size:11.5px; color:#64748B; padding:8px 10px; background:rgba(0,0,0,0.22); border-radius:8px; text-align:center;">Nessun caposquadra assegnato a questo campo.</div>`
@@ -970,53 +1095,36 @@ function _renderCampoBadgesGridHtml() {
           const safeId = _escapeAttrTg(c.id);
           const safeName = _escapeAttrTg(c.nome);
           const safeTel = _escapeAttrTg(c.telefono);
-          let statusPill = c.isRevoked
-            ? `<span style="font-size:10px; font-weight:800; color:#FCA5A5; background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.38); padding:2px 6px; border-radius:5px;">🚫 Rimosso</span>`
-            : (c.isConnected
-                ? `<span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.38); padding:2px 6px; border-radius:5px;">🟢 Attivo</span>`
-                : `<span style="font-size:10px; font-weight:700; color:#FDE68A; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.32); padding:2px 6px; border-radius:5px;">⏳ Da attivare</span>`);
+          const statusPill = c.isConnected
+            ? `<span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.38); padding:2px 6px; border-radius:5px;">🟢 Attivo</span>`
+            : `<span style="font-size:10px; font-weight:700; color:#FDE68A; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.32); padding:2px 6px; border-radius:5px;">⏳ Da attivare</span>`;
 
-          let actionBtns = '';
-          if (c.isRevoked) {
-            actionBtns = `
-              <button type="button" onclick="riabilitaContattoNelCanale('personale', '${safeId}', 'botCampo')"
-                style="background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.45); color:#34D399; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
-                ✅ Riabilita
-              </button>
-            `;
-          } else {
-            const sendDisabledAttr = c.hasValidPhone ? '' : 'disabled';
-            const sendStyle = c.hasValidPhone
-              ? 'background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; cursor:pointer; opacity:1;'
-              : 'background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#64748B; cursor:not-allowed; opacity:0.55;';
-            actionBtns = `
-              <button type="button" ${sendDisabledAttr}
-                onclick="inviaInvitoCaposquadraCampo(this, '${safeId}', '${safeName}', '${safeTel}', '${safeField}')"
-                title="${c.hasValidPhone ? `Invia invito WhatsApp a ${safeName} per ${safeField}` : `${safeName} non ha un numero di telefono salvato in rubrica`}"
-                style="${sendStyle} font-size:10.5px; font-weight:850; padding:4px 8px; border-radius:6px; white-space:nowrap;">
-                📲 Invia WA
-              </button>
-              <button type="button" onclick="rimuoviContattoDalCanale('personale', '${safeId}', 'botCampo')"
-                title="Blocca / Revoca accesso di ${safeName}"
-                style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#FDA4AF; font-size:10px; font-weight:800; padding:4px 6px; border-radius:6px; cursor:pointer;">
-                🚫
-              </button>
-              <button type="button" onclick="rimuoviCaposquadraDaCampo('${safeId}', '${safeField}')"
-                title="Rimuovi ${safeName} da ${safeField}"
-                style="background:transparent; border:none; color:#64748B; font-size:11.5px; font-weight:800; cursor:pointer; padding:2px 3px;">
-                ✕
-              </button>
-            `;
-          }
+          const sendDisabledAttr = c.hasValidPhone ? '' : 'disabled';
+          const sendStyle = c.hasValidPhone
+            ? 'background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; cursor:pointer; opacity:1;'
+            : 'background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#64748B; cursor:not-allowed; opacity:0.55;';
+          const actionBtns = `
+            <button type="button" ${sendDisabledAttr}
+              onclick="inviaInvitoCaposquadraCampo(this, '${safeId}', '${safeName}', '${safeTel}', '${safeField}')"
+              title="${c.hasValidPhone ? `Invia invito WhatsApp a ${safeName} per ${safeField}` : `${safeName} non ha un numero di telefono salvato in rubrica`}"
+              style="${sendStyle} font-size:10.5px; font-weight:850; padding:4px 8px; border-radius:6px; white-space:nowrap;">
+              📲 Invia WA
+            </button>
+            <button type="button" onclick="rimuoviCaposquadraDaCampo('${safeId}', '${safeField}')"
+              title="Rimuovi ${safeName} da ${safeField}"
+              style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#FDA4AF; font-size:10.5px; font-weight:800; padding:4px 7px; border-radius:6px; cursor:pointer;">
+              ✕
+            </button>
+          `;
 
           return `
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:6px 8px;">
               <div style="min-width:0; flex:1;">
                 <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                  <span style="font-size:12px; font-weight:800; color:${c.isRevoked ? '#94A3B8' : '#F8FAFC'}; ${c.isRevoked ? 'text-decoration:line-through;' : ''}">${safeName}</span>
+                  <span style="font-size:12px; font-weight:800; color:#F8FAFC;">${safeName}</span>
                   ${statusPill}
                 </div>
-                ${!c.hasValidPhone && !c.isRevoked ? `<div style="font-size:9.5px; color:#FCA5A5; margin-top:2px;">⚠️ Numero mancante in rubrica</div>` : ''}
+                ${!c.hasValidPhone ? `<div style="font-size:9.5px; color:#FCA5A5; margin-top:2px;">⚠️ Numero mancante in rubrica</div>` : ''}
               </div>
               <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
                 ${actionBtns}
@@ -1103,8 +1211,7 @@ function filtraRubricaPerCampo(fIdx, fieldName) {
     window._campoSearchMatches[fIdx] = [];
     return;
   }
-  const all = _getAllUnifiedTelegramContacts();
-  const matches = all.filter(c => !c.isRevoked && (c.nome || '').toLowerCase().includes(q)).slice(0, 7);
+  const matches = _searchRubricaContactsByName(q, 7);
   window._campoSearchMatches[fIdx] = { fieldName, matches };
 
   if (matches.length === 0) {
@@ -1137,17 +1244,22 @@ async function assegnaContattoACampo(fIdx, mIdx) {
   const c = pack.matches[mIdx];
   const fieldName = pack.fieldName;
 
+  const tb = _ensureTelegramContactsStore();
+  _clearChannelRevocation(tb, 'botCampo', c);
+
   const list = (typeof getPersonaleList === 'function') ? getPersonaleList() : _getPersonaleForInvites();
   const telDigits = String(c.telefono || '').replace(/\D/g, '');
   const existing = list.find(p =>
     String(p.reparto || '').toLowerCase() === 'campo' &&
     String(p.campoAssegnato || p.assegnazione || '').trim().toLowerCase() === fieldName.toLowerCase() &&
-    ((telDigits && String(p.telefono || '').replace(/\D/g, '') === telDigits) || String(p.nome || '').trim().toLowerCase() === String(c.nome || '').trim().toLowerCase())
+    ((telDigits && _phonesMatchTg(p.telefono, telDigits)) || String(p.nome || '').trim().toLowerCase() === String(c.nome || '').trim().toLowerCase())
   );
 
   if (existing) {
     existing.attivo = true;
     existing.canaleRevocato = false;
+    existing.telegramChatId = '';
+    existing.chatId = '';
     if (c.telefono && !existing.telefono) existing.telefono = c.telefono;
   } else {
     list.push({
@@ -1156,27 +1268,21 @@ async function assegnaContattoACampo(fIdx, mIdx) {
       nome: c.nome || 'Caposquadra',
       ruolo: `Caposquadra ${fieldName}`,
       telegramUsername: c.username || '',
-      telegramChatId: c.chatId || '',
+      telegramChatId: '',
+      chatId: '',
       assegnazione: fieldName,
       campoAssegnato: fieldName,
       telefono: c.telefono || '',
       attivo: true,
+      canaleRevocato: false,
       note: `Assegnato a ${fieldName}`
     });
   }
 
-  window.personale = list;
-  try {
-    await fetch('/api/personale', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ personale: list })
-    });
-  } catch (e) {}
-  _persistPersonaleAfterChannelChange();
+  await _syncPersonaleListToServer(list);
   _refreshCampoBadgesGrid();
   if (typeof showToast === 'function') {
-    showToast(`✅ ${c.nome} assegnato come Caposquadra di ${fieldName}!`);
+    showToast(`✅ ${c.nome} aggiunto a ${fieldName} (⏳ Da attivare via WhatsApp).`);
   }
 }
 
@@ -1184,19 +1290,23 @@ async function rimuoviCaposquadraDaCampo(personId, fieldName) {
   const list = (typeof getPersonaleList === 'function') ? getPersonaleList() : _getPersonaleForInvites();
   const target = list.find(p => String(p.id) === String(personId));
   if (!target) return;
-  if (!confirm(`Rimuovere "${target.nome}" dai capisquadra di ${fieldName}?`)) return;
-  window.personale = list.filter(p => String(p.id) !== String(personId));
-  try {
-    await fetch('/api/personale', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ personale: window.personale })
-    });
-  } catch (e) {}
-  _persistPersonaleAfterChannelChange();
+  if (!confirm(`Rimuovere "${target.nome}" dai capisquadra di ${fieldName}?\n\nVerrà eliminato subito dalla lista e non potrà più usare il bot Campo finché non verrà riaggiunto e riattivato.`)) return;
+
+  const remaining = list.filter(p => String(p.id) !== String(personId));
+  const stillInCampo = remaining.some(p =>
+    String(p?.reparto || '').toLowerCase() === 'campo' &&
+    p?.canaleRevocato !== true &&
+    _samePersonTg(p, target)
+  );
+  if (!stillInCampo) {
+    const tb = _ensureTelegramContactsStore();
+    _recordChannelRevocation(tb, 'botCampo', target);
+  }
+
+  await _syncPersonaleListToServer(remaining);
   _refreshCampoBadgesGrid();
   if (typeof showToast === 'function') {
-    showToast(`${target.nome} rimosso da ${fieldName}.`);
+    showToast(`🗑️ ${target.nome} rimosso da ${fieldName}.`);
   }
 }
 
@@ -1392,6 +1502,7 @@ function _getOperatoriForMagazzinoGroup(groupKey) {
   const out = [];
   pers.forEach(p => {
     if (String(p?.reparto || '').toLowerCase() !== 'magazzino') return;
+    if (p?.canaleRevocato === true) return;
     if (_classifyMagazzinoGroup(p) !== groupKey) return;
     const isRevoked = _isContactRevoked(p, 'botMagazzino');
     const chatId = String(p.telegramChatId || p.chatId || '').trim();
@@ -1414,7 +1525,7 @@ function _renderMagazzinoBadgesGridHtml() {
   return MAGAZZINO_BADGE_GROUPS.map((g, gIdx) => {
     const ops = _getOperatoriForMagazzinoGroup(g.key);
     const activeOps = ops.filter(o => o.isConnected).length;
-    const invitableOps = ops.filter(o => !o.isRevoked && o.hasValidPhone);
+    const invitableOps = ops.filter(o => o.hasValidPhone);
 
     const opsHtml = ops.length === 0
       ? `<div style="font-size:11.5px; color:#64748B; padding:8px 10px; background:rgba(0,0,0,0.22); border-radius:8px; text-align:center;">Nessun operatore assegnato. Aggiungilo dalla rubrica qui sotto.</div>`
@@ -1425,53 +1536,36 @@ function _renderMagazzinoBadgesGridHtml() {
           const safeRuolo = _escapeAttrTg(o.ruolo);
           const safeAss = _escapeAttrTg(o.assegnazione);
 
-          const statusPill = o.isRevoked
-            ? `<span style="font-size:10px; font-weight:800; color:#FCA5A5; background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.38); padding:2px 6px; border-radius:5px;">🚫 Rimosso</span>`
-            : (o.isConnected
-                ? `<span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.38); padding:2px 6px; border-radius:5px;">🟢 Attivo</span>`
-                : `<span style="font-size:10px; font-weight:700; color:#FDE68A; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.32); padding:2px 6px; border-radius:5px;">⏳ Da attivare</span>`);
+          const statusPill = o.isConnected
+            ? `<span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.38); padding:2px 6px; border-radius:5px;">🟢 Attivo</span>`
+            : `<span style="font-size:10px; font-weight:700; color:#FDE68A; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.32); padding:2px 6px; border-radius:5px;">⏳ Da attivare</span>`;
 
-          let actionBtns = '';
-          if (o.isRevoked) {
-            actionBtns = `
-              <button type="button" onclick="riabilitaContattoNelCanale('personale', '${safeId}', 'botMagazzino')"
-                style="background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.45); color:#34D399; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
-                ✅ Riabilita
-              </button>
-            `;
-          } else {
-            const sendDisabledAttr = o.hasValidPhone ? '' : 'disabled';
-            const sendStyle = o.hasValidPhone
-              ? 'background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; cursor:pointer; opacity:1;'
-              : 'background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#64748B; cursor:not-allowed; opacity:0.55;';
-            actionBtns = `
-              <button type="button" ${sendDisabledAttr}
-                onclick="inviaInvitoOperatoreMagazzino(this, '${safeId}', '${safeName}', '${safeTel}', '${safeRuolo}', '${safeAss}')"
-                title="${o.hasValidPhone ? `Invia invito WhatsApp a ${safeName}` : `${safeName} non ha un numero di telefono salvato in rubrica`}"
-                style="${sendStyle} font-size:11px; font-weight:850; padding:5px 10px; border-radius:7px; white-space:nowrap;">
-                📲 Invia WA
-              </button>
-              <button type="button" onclick="rimuoviContattoDalCanale('personale', '${safeId}', 'botMagazzino')"
-                title="Blocca / Revoca accesso di ${safeName}"
-                style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#FDA4AF; font-size:10.5px; font-weight:800; padding:5px 7px; border-radius:6px; cursor:pointer;">
-                🚫
-              </button>
-              <button type="button" onclick="rimuoviOperatoreMagazzino('${safeId}', '${safeName}')"
-                title="Rimuovi ${safeName} dal magazzino"
-                style="background:transparent; border:none; color:#64748B; font-size:12px; font-weight:800; cursor:pointer; padding:2px 4px;">
-                ✕
-              </button>
-            `;
-          }
+          const sendDisabledAttr = o.hasValidPhone ? '' : 'disabled';
+          const sendStyle = o.hasValidPhone
+            ? 'background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; cursor:pointer; opacity:1;'
+            : 'background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#64748B; cursor:not-allowed; opacity:0.55;';
+          const actionBtns = `
+            <button type="button" ${sendDisabledAttr}
+              onclick="inviaInvitoOperatoreMagazzino(this, '${safeId}', '${safeName}', '${safeTel}', '${safeRuolo}', '${safeAss}')"
+              title="${o.hasValidPhone ? `Invia invito WhatsApp a ${safeName}` : `${safeName} non ha un numero di telefono salvato in rubrica`}"
+              style="${sendStyle} font-size:11px; font-weight:850; padding:5px 10px; border-radius:7px; white-space:nowrap;">
+              📲 Invia WA
+            </button>
+            <button type="button" onclick="rimuoviOperatoreMagazzino('${safeId}', '${safeName}')"
+              title="Rimuovi ${safeName} dal magazzino"
+              style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#FDA4AF; font-size:11px; font-weight:800; padding:5px 8px; border-radius:6px; cursor:pointer;">
+              ✕
+            </button>
+          `;
 
           return `
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.08); border-radius:9px; padding:8px 10px;">
               <div style="min-width:0; flex:1;">
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <span style="font-size:13px; font-weight:800; color:${o.isRevoked ? '#94A3B8' : '#F8FAFC'}; ${o.isRevoked ? 'text-decoration:line-through;' : ''}">${safeName}</span>
+                  <span style="font-size:13px; font-weight:800; color:#F8FAFC;">${safeName}</span>
                   ${statusPill}
                 </div>
-                ${!o.hasValidPhone && !o.isRevoked ? `<div style="font-size:10px; color:#FCA5A5; margin-top:2px;">⚠️ Numero telefono mancante in rubrica</div>` : ''}
+                ${!o.hasValidPhone ? `<div style="font-size:10px; color:#FCA5A5; margin-top:2px;">⚠️ Numero telefono mancante in rubrica</div>` : ''}
               </div>
               <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
                 ${actionBtns}
@@ -1558,8 +1652,7 @@ function filtraRubricaPerMagazzino(gIdx) {
     window._magazzinoSearchMatches[gIdx] = [];
     return;
   }
-  const all = _getAllUnifiedTelegramContacts();
-  const matches = all.filter(c => !c.isRevoked && (c.nome || '').toLowerCase().includes(q)).slice(0, 7);
+  const matches = _searchRubricaContactsByName(q, 7);
   window._magazzinoSearchMatches[gIdx] = matches;
 
   if (matches.length === 0) {
@@ -1592,17 +1685,22 @@ async function assegnaContattoAMagazzino(gIdx, mIdx) {
   const c = matches[mIdx];
   if (!g || !c) return;
 
+  const tb = _ensureTelegramContactsStore();
+  _clearChannelRevocation(tb, 'botMagazzino', c);
+
   const list = (typeof getPersonaleList === 'function') ? getPersonaleList() : _getPersonaleForInvites();
   const telDigits = String(c.telefono || '').replace(/\D/g, '');
   const existing = list.find(p =>
     String(p.reparto || '').toLowerCase() === 'magazzino' &&
     _classifyMagazzinoGroup(p) === g.key &&
-    ((telDigits && String(p.telefono || '').replace(/\D/g, '') === telDigits) || String(p.nome || '').trim().toLowerCase() === String(c.nome || '').trim().toLowerCase())
+    ((telDigits && _phonesMatchTg(p.telefono, telDigits)) || String(p.nome || '').trim().toLowerCase() === String(c.nome || '').trim().toLowerCase())
   );
 
   if (existing) {
     existing.attivo = true;
     existing.canaleRevocato = false;
+    existing.telegramChatId = '';
+    existing.chatId = '';
     if (c.telefono && !existing.telefono) existing.telefono = c.telefono;
   } else {
     list.push({
@@ -1611,45 +1709,45 @@ async function assegnaContattoAMagazzino(gIdx, mIdx) {
       nome: c.nome || 'Addetto Magazzino',
       ruolo: g.defaultRuolo,
       telegramUsername: c.username || '',
-      telegramChatId: c.chatId || '',
+      telegramChatId: '',
+      chatId: '',
       assegnazione: g.defaultAssegnazione,
       campoAssegnato: '',
       telefono: c.telefono || '',
       attivo: true,
+      canaleRevocato: false,
       note: g.subtitle
     });
   }
 
-  window.personale = list;
-  try {
-    await fetch('/api/personale', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ personale: list })
-    });
-  } catch (e) {}
-  _persistPersonaleAfterChannelChange();
+  await _syncPersonaleListToServer(list);
   _refreshMagazzinoBadgesGrid();
   if (typeof showToast === 'function') {
-    showToast(`✅ ${c.nome} aggiunto a ${g.title}!`);
+    showToast(`✅ ${c.nome} aggiunto a ${g.title} (⏳ Da attivare via WhatsApp).`);
   }
 }
 
 async function rimuoviOperatoreMagazzino(personId, nome) {
   const list = (typeof getPersonaleList === 'function') ? getPersonaleList() : _getPersonaleForInvites();
-  if (!confirm(`Rimuovere "${nome}" dal canale Magazzino?`)) return;
-  window.personale = list.filter(p => String(p.id) !== String(personId));
-  try {
-    await fetch('/api/personale', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ personale: window.personale })
-    });
-  } catch (e) {}
-  _persistPersonaleAfterChannelChange();
+  const target = list.find(p => String(p.id) === String(personId));
+  if (!target) return;
+  if (!confirm(`Rimuovere "${nome}" dal canale Magazzino?\n\nVerrà eliminato subito dalla lista e non potrà più usare il bot Magazzino finché non verrà riaggiunto e riattivato.`)) return;
+
+  const remaining = list.filter(p => String(p.id) !== String(personId));
+  const stillInMag = remaining.some(p =>
+    String(p?.reparto || '').toLowerCase() === 'magazzino' &&
+    p?.canaleRevocato !== true &&
+    _samePersonTg(p, target)
+  );
+  if (!stillInMag) {
+    const tb = _ensureTelegramContactsStore();
+    _recordChannelRevocation(tb, 'botMagazzino', target);
+  }
+
+  await _syncPersonaleListToServer(remaining);
   _refreshMagazzinoBadgesGrid();
   if (typeof showToast === 'function') {
-    showToast(`${nome} rimosso dal Magazzino.`);
+    showToast(`🗑️ ${nome} rimosso dal Magazzino.`);
   }
 }
 
@@ -1862,6 +1960,7 @@ function _getOperatoriForCommercialeGroup(groupKey) {
   const out = [];
   pers.forEach(p => {
     if (!_isCommercialeReparto(p)) return;
+    if (p?.canaleRevocato === true) return;
     if (_classifyCommercialeGroup(p) !== groupKey) return;
     const isRevoked = _isContactRevoked(p, 'botCommerciale');
     const chatId = String(p.telegramChatId || p.chatId || '').trim();
@@ -1884,7 +1983,7 @@ function _renderCommercialeBadgesGridHtml() {
   return COMMERCIALE_BADGE_GROUPS.map((g, gIdx) => {
     const ops = _getOperatoriForCommercialeGroup(g.key);
     const activeOps = ops.filter(o => o.isConnected).length;
-    const invitableOps = ops.filter(o => !o.isRevoked && o.hasValidPhone);
+    const invitableOps = ops.filter(o => o.hasValidPhone);
 
     const opsHtml = ops.length === 0
       ? `<div style="font-size:11.5px; color:#64748B; padding:8px 10px; background:rgba(0,0,0,0.22); border-radius:8px; text-align:center;">Nessun operatore assegnato a questa funzione. Aggiungilo dalla rubrica qui sotto.</div>`
@@ -1895,53 +1994,36 @@ function _renderCommercialeBadgesGridHtml() {
           const safeRuolo = _escapeAttrTg(o.ruolo);
           const safeAss = _escapeAttrTg(o.assegnazione);
 
-          const statusPill = o.isRevoked
-            ? `<span style="font-size:10px; font-weight:800; color:#FCA5A5; background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.38); padding:2px 6px; border-radius:5px;">🚫 Rimosso</span>`
-            : (o.isConnected
-                ? `<span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.38); padding:2px 6px; border-radius:5px;">🟢 Attivo</span>`
-                : `<span style="font-size:10px; font-weight:700; color:#FDE68A; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.32); padding:2px 6px; border-radius:5px;">⏳ Da attivare</span>`);
+          const statusPill = o.isConnected
+            ? `<span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.38); padding:2px 6px; border-radius:5px;">🟢 Attivo</span>`
+            : `<span style="font-size:10px; font-weight:700; color:#FDE68A; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.32); padding:2px 6px; border-radius:5px;">⏳ Da attivare</span>`;
 
-          let actionBtns = '';
-          if (o.isRevoked) {
-            actionBtns = `
-              <button type="button" onclick="riabilitaContattoNelCanale('personale', '${safeId}', 'botCommerciale')"
-                style="background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.45); color:#34D399; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
-                ✅ Riabilita
-              </button>
-            `;
-          } else {
-            const sendDisabledAttr = o.hasValidPhone ? '' : 'disabled';
-            const sendStyle = o.hasValidPhone
-              ? 'background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; cursor:pointer; opacity:1;'
-              : 'background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#64748B; cursor:not-allowed; opacity:0.55;';
-            actionBtns = `
-              <button type="button" ${sendDisabledAttr}
-                onclick="inviaInvitoOperatoreCommerciale(this, '${safeId}', '${safeName}', '${safeTel}', '${safeRuolo}', '${safeAss}')"
-                title="${o.hasValidPhone ? `Invia invito WhatsApp a ${safeName}` : `${safeName} non ha un numero di telefono salvato in rubrica`}"
-                style="${sendStyle} font-size:11px; font-weight:850; padding:5px 10px; border-radius:7px; white-space:nowrap;">
-                📲 Invia WA
-              </button>
-              <button type="button" onclick="rimuoviContattoDalCanale('personale', '${safeId}', 'botCommerciale')"
-                title="Blocca / Revoca accesso di ${safeName}"
-                style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#FDA4AF; font-size:10.5px; font-weight:800; padding:5px 7px; border-radius:6px; cursor:pointer;">
-                🚫
-              </button>
-              <button type="button" onclick="rimuoviOperatoreCommerciale('${safeId}', '${safeName}')"
-                title="Rimuovi ${safeName} dal reparto commerciale/spedizioni"
-                style="background:transparent; border:none; color:#64748B; font-size:12px; font-weight:800; cursor:pointer; padding:2px 4px;">
-                ✕
-              </button>
-            `;
-          }
+          const sendDisabledAttr = o.hasValidPhone ? '' : 'disabled';
+          const sendStyle = o.hasValidPhone
+            ? 'background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; cursor:pointer; opacity:1;'
+            : 'background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#64748B; cursor:not-allowed; opacity:0.55;';
+          const actionBtns = `
+            <button type="button" ${sendDisabledAttr}
+              onclick="inviaInvitoOperatoreCommerciale(this, '${safeId}', '${safeName}', '${safeTel}', '${safeRuolo}', '${safeAss}')"
+              title="${o.hasValidPhone ? `Invia invito WhatsApp a ${safeName}` : `${safeName} non ha un numero di telefono salvato in rubrica`}"
+              style="${sendStyle} font-size:11px; font-weight:850; padding:5px 10px; border-radius:7px; white-space:nowrap;">
+              📲 Invia WA
+            </button>
+            <button type="button" onclick="rimuoviOperatoreCommerciale('${safeId}', '${safeName}')"
+              title="Rimuovi ${safeName} dal reparto commerciale/spedizioni"
+              style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#FDA4AF; font-size:11px; font-weight:800; padding:5px 8px; border-radius:6px; cursor:pointer;">
+              ✕
+            </button>
+          `;
 
           return `
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.08); border-radius:9px; padding:8px 10px;">
               <div style="min-width:0; flex:1;">
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <span style="font-size:13px; font-weight:800; color:${o.isRevoked ? '#94A3B8' : '#F8FAFC'}; ${o.isRevoked ? 'text-decoration:line-through;' : ''}">${safeName}</span>
+                  <span style="font-size:13px; font-weight:800; color:#F8FAFC;">${safeName}</span>
                   ${statusPill}
                 </div>
-                ${!o.hasValidPhone && !o.isRevoked ? `<div style="font-size:10px; color:#FCA5A5; margin-top:2px;">⚠️ Numero telefono mancante in rubrica</div>` : ''}
+                ${!o.hasValidPhone ? `<div style="font-size:10px; color:#FCA5A5; margin-top:2px;">⚠️ Numero telefono mancante in rubrica</div>` : ''}
               </div>
               <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
                 ${actionBtns}
@@ -2028,8 +2110,7 @@ function filtraRubricaPerCommerciale(gIdx) {
     window._commercialeSearchMatches[gIdx] = [];
     return;
   }
-  const all = _getAllUnifiedTelegramContacts();
-  const matches = all.filter(c => !c.isRevoked && (c.nome || '').toLowerCase().includes(q)).slice(0, 7);
+  const matches = _searchRubricaContactsByName(q, 7);
   window._commercialeSearchMatches[gIdx] = matches;
 
   if (matches.length === 0) {
@@ -2062,17 +2143,22 @@ async function assegnaContattoACommerciale(gIdx, mIdx) {
   const c = matches[mIdx];
   if (!g || !c) return;
 
+  const tb = _ensureTelegramContactsStore();
+  _clearChannelRevocation(tb, 'botCommerciale', c);
+
   const list = (typeof getPersonaleList === 'function') ? getPersonaleList() : _getPersonaleForInvites();
   const telDigits = String(c.telefono || '').replace(/\D/g, '');
   const existing = list.find(p =>
     _isCommercialeReparto(p) &&
     _classifyCommercialeGroup(p) === g.key &&
-    ((telDigits && String(p.telefono || '').replace(/\D/g, '') === telDigits) || String(p.nome || '').trim().toLowerCase() === String(c.nome || '').trim().toLowerCase())
+    ((telDigits && _phonesMatchTg(p.telefono, telDigits)) || String(p.nome || '').trim().toLowerCase() === String(c.nome || '').trim().toLowerCase())
   );
 
   if (existing) {
     existing.attivo = true;
     existing.canaleRevocato = false;
+    existing.telegramChatId = '';
+    existing.chatId = '';
     if (c.telefono && !existing.telefono) existing.telefono = c.telefono;
   } else {
     list.push({
@@ -2081,45 +2167,45 @@ async function assegnaContattoACommerciale(gIdx, mIdx) {
       nome: c.nome || 'Addetto Commerciale',
       ruolo: g.defaultRuolo,
       telegramUsername: c.username || '',
-      telegramChatId: c.chatId || '',
+      telegramChatId: '',
+      chatId: '',
       assegnazione: g.defaultAssegnazione,
       campoAssegnato: '',
       telefono: c.telefono || '',
       attivo: true,
+      canaleRevocato: false,
       note: g.subtitle
     });
   }
 
-  window.personale = list;
-  try {
-    await fetch('/api/personale', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ personale: list })
-    });
-  } catch (e) {}
-  _persistPersonaleAfterChannelChange();
+  await _syncPersonaleListToServer(list);
   _refreshCommercialeBadgesGrid();
   if (typeof showToast === 'function') {
-    showToast(`✅ ${c.nome} assegnato a ${g.title}!`);
+    showToast(`✅ ${c.nome} assegnato a ${g.title} (⏳ Da attivare via WhatsApp).`);
   }
 }
 
 async function rimuoviOperatoreCommerciale(personId, nome) {
   const list = (typeof getPersonaleList === 'function') ? getPersonaleList() : _getPersonaleForInvites();
-  if (!confirm(`Rimuovere "${nome}" dal reparto Commerciale / Spedizioni?`)) return;
-  window.personale = list.filter(p => String(p.id) !== String(personId));
-  try {
-    await fetch('/api/personale', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ personale: window.personale })
-    });
-  } catch (e) {}
-  _persistPersonaleAfterChannelChange();
+  const target = list.find(p => String(p.id) === String(personId));
+  if (!target) return;
+  if (!confirm(`Rimuovere "${nome}" dal reparto Commerciale / Spedizioni?\n\nVerrà eliminato subito dalla lista e non potrà più usare il bot Commerciale finché non verrà riaggiunto e riattivato.`)) return;
+
+  const remaining = list.filter(p => String(p.id) !== String(personId));
+  const stillInComm = remaining.some(p =>
+    _isCommercialeReparto(p) &&
+    p?.canaleRevocato !== true &&
+    _samePersonTg(p, target)
+  );
+  if (!stillInComm) {
+    const tb = _ensureTelegramContactsStore();
+    _recordChannelRevocation(tb, 'botCommerciale', target);
+  }
+
+  await _syncPersonaleListToServer(remaining);
   _refreshCommercialeBadgesGrid();
   if (typeof showToast === 'function') {
-    showToast(`${nome} rimosso dal reparto Commerciale / Spedizioni.`);
+    showToast(`🗑️ ${nome} rimosso dal reparto Commerciale / Spedizioni.`);
   }
 }
 
@@ -2686,8 +2772,7 @@ function filtraContattiPerSupervisore() {
     window._supSearchMatches = [];
     return;
   }
-  const all = _getAllUnifiedTelegramContacts();
-  const matches = all.filter(c => !c.isRevoked && (c.nome || '').toLowerCase().includes(q)).slice(0, 8);
+  const matches = _searchRubricaContactsByName(q, 8);
   window._supSearchMatches = matches;
 
   if (matches.length === 0) {
@@ -2758,6 +2843,8 @@ async function salvaNuovoSupervisore() {
 
   const tb = _ensureTelegramContactsStore();
   if (!Array.isArray(tb.supervisori)) tb.supervisori = [];
+  _clearChannelRevocation(tb, 'botTitolare', { nome, telefono, username: telegramUsername });
+
   tb.supervisori.push({
     id: 'sup_' + Date.now(),
     nome,
@@ -2766,6 +2853,7 @@ async function salvaNuovoSupervisore() {
     telefono,
     telegramUsername,
     telegramChatId: '',
+    chatId: '',
     attivo: true,
     isSupervisor: true
   });
@@ -2788,13 +2876,23 @@ async function salvaNuovoSupervisore() {
   toggleAddSupervisoreForm(false);
   const cont = document.getElementById('tgSupervisoriListContainer');
   if (cont) cont.innerHTML = _renderSupervisoriRows();
-  if (typeof showToast === 'function') showToast(`Supervisore "${nome}" abilitato!`);
+  if (typeof showToast === 'function') showToast(`Supervisore "${nome}" aggiunto (⏳ Da attivare)!`);
 }
 
 async function rimuoviSupervisore(supId) {
   const tb = _ensureTelegramContactsStore();
   if (!Array.isArray(tb.supervisori)) return;
+  const target = tb.supervisori.find(s => String(s.id) === String(supId));
+  if (!target) return;
+  if (!confirm(`Rimuovere "${target.nome}" dai Supervisori?\n\nVerrà eliminato subito dalla lista e non riceverà più notifiche dal canale Direzione finché non verrà riaggiunto e riattivato.`)) return;
+
+  const targetChat = String(target.telegramChatId || target.chatId || '').trim();
   tb.supervisori = tb.supervisori.filter(s => String(s.id) !== String(supId));
+  if (targetChat && tb.botTitolare && String(tb.botTitolare.chatId || '').trim() === targetChat) {
+    tb.botTitolare.chatId = '';
+  }
+  _recordChannelRevocation(tb, 'botTitolare', target);
+
   try {
     await fetch('/api/telegram/supervisori', {
       method: 'POST',
@@ -2805,6 +2903,7 @@ async function rimuoviSupervisore(supId) {
   if (typeof saveHarvests === 'function') saveHarvests();
   const cont = document.getElementById('tgSupervisoriListContainer');
   if (cont) cont.innerHTML = _renderSupervisoriRows();
+  if (typeof showToast === 'function') showToast(`🗑️ Supervisore "${target.nome}" rimosso.`);
 }
 
 window._waBridgeConnected = false;
@@ -3401,64 +3500,45 @@ function _persistPersonaleAfterChannelChange() {
   }
 }
 
-function rimuoviContattoDalCanale(source, contactId, roleKey) {
+async function rimuoviContattoDalCanale(source, contactId, roleKey) {
   const roleMeta = BOT_ROLE_META[roleKey] || BOT_ROLE_META.botCampo;
   const tb = _ensureTelegramContactsStore();
   let targetName = 'questo contatto';
-  let targetUser = '';
-  let targetChatId = '';
 
   if (source === 'personale') {
     const list = (typeof getPersonaleList === 'function') ? getPersonaleList() : _getPersonaleForInvites();
     const p = list.find(x => String(x.id) === String(contactId));
     if (!p) return;
     targetName = p.nome || targetName;
-    targetUser = _cleanTgHandle(p.telegramUsername || p.username || '');
-    targetChatId = String(p.telegramChatId || p.chatId || '').trim();
+    const targetUser = _cleanTgHandle(p.telegramUsername || p.username || '');
 
-    if (!confirm(`Vuoi rimuovere ${targetName}${targetUser ? ' (@' + targetUser + ')' : ''} dal ${roleMeta.shortLabel}?\n\nNon potrà più utilizzare questo canale né ricevere notifiche finché non verrà riabilitato.`)) {
+    if (!confirm(`Vuoi rimuovere ${targetName}${targetUser ? ' (@' + targetUser + ')' : ''} dal ${roleMeta.shortLabel}?\n\nVerrà eliminato subito dalla lista e non potrà più usare questo canale finché non verrà riaggiunto e riattivato.`)) {
       return;
     }
 
-    if (targetChatId) p.previousTelegramChatId = targetChatId;
-    p.telegramChatId = '';
-    p.chatId = '';
-    p.canaleRevocato = true;
-    window.personale = list;
+    const remaining = list.filter(x => String(x.id) !== String(contactId));
+    _recordChannelRevocation(tb, roleKey, p);
+    await _syncPersonaleListToServer(remaining);
   } else {
     const c = tb.extraContacts.find(x => String(x.id) === String(contactId));
     if (!c) return;
     targetName = c.nome || targetName;
-    targetUser = _cleanTgHandle(c.username || '');
-    targetChatId = String(c.chatId || '').trim();
+    const targetUser = _cleanTgHandle(c.username || '');
 
-    if (!confirm(`Vuoi rimuovere ${targetName}${targetUser ? ' (@' + targetUser + ')' : ''} dal ${roleMeta.shortLabel}?\n\nNon potrà più utilizzare questo canale finché non verrà riabilitato.`)) {
+    if (!confirm(`Vuoi rimuovere ${targetName}${targetUser ? ' (@' + targetUser + ')' : ''} dal ${roleMeta.shortLabel}?`)) {
       return;
     }
 
-    if (targetChatId) c.previousChatId = targetChatId;
     c.chatId = '';
-    c.canaleRevocato = true;
+    c.telegramChatId = '';
+    _recordChannelRevocation(tb, roleKey, c);
+    _persistPersonaleAfterChannelChange();
   }
 
-  // Registra revoca anche lato backend/stato Telegram
-  const alreadyRevoked = tb.revokedContacts.some(r => String(r.contactId) === String(contactId) && r.roleKey === roleKey);
-  if (!alreadyRevoked) {
-    tb.revokedContacts.push({
-      contactId: String(contactId),
-      nome: targetName,
-      username: targetUser,
-      chatId: targetChatId,
-      roleKey,
-      revokedAt: new Date().toISOString()
-    });
-  }
-
-  _persistPersonaleAfterChannelChange();
   _refreshPopupContactsList();
 
   if (typeof showToast === 'function') {
-    showToast(`🚫 ${targetName} rimosso dal ${roleMeta.shortLabel}.`);
+    showToast(`🗑️ ${targetName} rimosso dal ${roleMeta.shortLabel}.`);
   }
 }
 

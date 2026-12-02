@@ -854,9 +854,10 @@ async def api_superadmin_save_company_config(azienda_id: str, request: Request, 
                     })
 
     if isinstance(body.get("personale"), list):
-        st["personale"] = body["personale"]
+        clean_pers = [p for p in body["personale"] if isinstance(p, dict) and not ("personale" in p and "nome" not in p)]
+        st["personale"] = clean_pers
         # Sincronizza capisquadra con il personale di reparto 'campo'
-        st["capisquadra"] = [p for p in body["personale"] if isinstance(p, dict) and p.get("reparto") == "campo"]
+        st["capisquadra"] = [p for p in clean_pers if p.get("reparto") == "campo"]
 
     if isinstance(body.get("telegramBots"), dict):
         merged_tb = dict(st.get("telegramBots") or {})
@@ -2061,6 +2062,21 @@ def is_person_allowed_for_role(person: dict, role: str) -> bool:
     return False
 
 
+def _person_matches_role_key(item: dict, role_key: str) -> bool:
+    if not role_key:
+        return True
+    rep = str(item.get("reparto") or "").strip().lower()
+    if role_key == "botCampo":
+        return rep == "campo"
+    if role_key == "botMagazzino":
+        return rep == "magazzino"
+    if role_key == "botCommerciale":
+        return rep in ("ordini", "commerciale", "spedizioni")
+    if role_key == "botTitolare":
+        return bool(item.get("isSupervisor")) or rep in ("supervisore", "titolare", "direzione")
+    return True
+
+
 def _link_telegram_identity_to_company_state(
     azienda_id: str,
     company_state: dict,
@@ -2069,25 +2085,44 @@ def _link_telegram_identity_to_company_state(
     phone_digits: str = "",
     contact_id: str = "",
     nome_hint: str = "",
+    role_key: str = "",
 ) -> Optional[dict]:
-    """Collega chat_id/username/telefono sul profilo corrispondente in personale/capisquadra/extra/supervisori."""
+    """Collega chat_id/username/telefono solo sul profilo del canale/bot corrispondente."""
     u_clean = (username or "").strip().lstrip("@")
     u_low = u_clean.lower()
     tb = company_state.setdefault("telegramBots", {})
     matched_obj = None
 
-    lists_to_scan = [
-        company_state.get("personale", []),
-        company_state.get("capisquadra", []),
-        tb.get("extraContacts", []),
-        tb.get("supervisori", []),
-    ]
-    for lst in lists_to_scan:
+    if role_key == "botTitolare":
+        lists_to_scan = [
+            ("supervisori", tb.get("supervisori", [])),
+            ("personale", company_state.get("personale", [])),
+        ]
+    elif role_key == "botCampo":
+        lists_to_scan = [
+            ("personale", company_state.get("personale", [])),
+            ("capisquadra", company_state.get("capisquadra", [])),
+        ]
+    elif role_key in ("botMagazzino", "botCommerciale"):
+        lists_to_scan = [
+            ("personale", company_state.get("personale", [])),
+        ]
+    else:
+        lists_to_scan = [
+            ("personale", company_state.get("personale", [])),
+            ("capisquadra", company_state.get("capisquadra", [])),
+            ("supervisori", tb.get("supervisori", [])),
+        ]
+
+    for src_name, lst in lists_to_scan:
         if not isinstance(lst, list):
             continue
         for item in lst:
             if not isinstance(item, dict):
                 continue
+            if role_key and src_name == "personale" and not _person_matches_role_key(item, role_key):
+                if not (contact_id and str(item.get("id") or "") == str(contact_id)):
+                    continue
             hit = False
             if contact_id and str(item.get("id") or "") == str(contact_id):
                 hit = True
@@ -2110,6 +2145,22 @@ def _link_telegram_identity_to_company_state(
                 item.pop("canaleRevocato", None)
                 if matched_obj is None:
                     matched_obj = item
+
+    # Rimuovi eventuale revoca per questo role_key al momento dell'attivazione riuscita
+    if isinstance(tb.get("revokedContacts"), list):
+        tb["revokedContacts"] = [
+            r for r in tb["revokedContacts"]
+            if not (
+                isinstance(r, dict)
+                and (not role_key or not r.get("roleKey") or r.get("roleKey") == role_key)
+                and (
+                    (contact_id and str(r.get("contactId") or "") == str(contact_id))
+                    or (chat_id_str and str(r.get("chatId") or "").strip() == chat_id_str)
+                    or (phone_digits and phones_match(r.get("telefono"), phone_digits))
+                    or (u_low and str(r.get("username") or "").strip().lstrip("@").lower() == u_low)
+                )
+            )
+        ]
 
     if matched_obj is not None:
         save_company_state_file(azienda_id, company_state)
@@ -2184,13 +2235,17 @@ def resolve_authorized_sender(company_state: dict, role: str, user_id_str: str, 
         p_id = str(person_obj.get("id", "")) if person_obj else ""
         p_user = (person_obj.get("telegramUsername") or person_obj.get("username") or "").strip().lstrip("@").lower() if person_obj else ""
         p_chat = str(person_obj.get("telegramChatId") or person_obj.get("chatId") or "").strip() if person_obj else ""
+        p_tel = str(person_obj.get("telefono") or person_obj.get("phone") or "").strip() if person_obj else ""
         for r in revoked_list:
+            if not isinstance(r, dict):
+                continue
             r_role = str(r.get("roleKey") or "").strip()
             if r_role and r_role != target_role_key:
                 continue
             r_id = str(r.get("contactId") or "").strip()
             r_user = str(r.get("username") or "").strip().lstrip("@").lower()
             r_chat = str(r.get("chatId") or "").strip()
+            r_tel = str(r.get("telefono") or "").strip()
             if p_id and r_id and p_id == r_id:
                 return True
             if user_handle and r_user and user_handle == r_user:
@@ -2200,6 +2255,8 @@ def resolve_authorized_sender(company_state: dict, role: str, user_id_str: str, 
             if user_id_str and r_chat and user_id_str == r_chat:
                 return True
             if p_chat and r_chat and p_chat == r_chat:
+                return True
+            if p_tel and r_tel and phones_match(p_tel, r_tel):
                 return True
         return False
 
@@ -2498,6 +2555,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 phone_digits=verified_digits,
                 contact_id=inv.get("contact_id") or "",
                 nome_hint=inv.get("nome") or "",
+                role_key=target_role_key,
             )
             database.consume_telegram_invite(inv["code"], user_id_str)
             PENDING_PHONE_INVITES.pop(user_id_str, None)
@@ -2586,6 +2644,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             phone_digits=verified_digits,
             contact_id=str(phone_match.get("id") or ""),
             nome_hint=phone_match.get("nome") or "",
+            role_key=target_role_key,
         )
         nome_ok = phone_match.get("nome") or sender_name
         mans_ok = get_mansione_label(phone_match, role)
@@ -2655,6 +2714,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 username=username,
                 contact_id=inv.get("contact_id") or "",
                 nome_hint=inv_nome,
+                role_key=target_role_key,
             )
             database.consume_telegram_invite(inv_code, user_id_str)
             welcome_nophone = (
@@ -2733,21 +2793,22 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         if current_saved_chat != user_id_str:
             matched_cs["telegramChatId"] = user_id_str
             matched_cs["chatId"] = user_id_str
-            for sup in company_state.get("telegramBots", {}).get("supervisori", []):
-                if isinstance(sup, dict) and (sup.get("id") == matched_cs.get("id") or (user_handle and (sup.get("telegramUsername") or "").strip().lstrip("@").lower() == user_handle)):
-                    sup["telegramChatId"] = user_id_str
-                    sup["chatId"] = user_id_str
+            if target_role_key == "botTitolare":
+                for sup in company_state.get("telegramBots", {}).get("supervisori", []):
+                    if isinstance(sup, dict) and (sup.get("id") == matched_cs.get("id") or (user_handle and (sup.get("telegramUsername") or "").strip().lstrip("@").lower() == user_handle)):
+                        sup["telegramChatId"] = user_id_str
+                        sup["chatId"] = user_id_str
             for p in company_state.get("personale", []):
+                if not isinstance(p, dict) or not _person_matches_role_key(p, target_role_key):
+                    continue
                 if p.get("id") == matched_cs.get("id") or (user_handle and (p.get("telegramUsername") or "").strip().lstrip("@").lower() == user_handle):
                     p["telegramChatId"] = user_id_str
-            for c in company_state.get("capisquadra", []):
-                if c.get("id") == matched_cs.get("id") or (user_handle and (c.get("telegramUsername") or "").strip().lstrip("@").lower() == user_handle):
-                    c["telegramChatId"] = user_id_str
-            tb_extra = company_state.get("telegramBots", {}).get("extraContacts", [])
-            if isinstance(tb_extra, list):
-                for ec in tb_extra:
-                    if ec.get("id") == matched_cs.get("id") or (user_handle and (ec.get("username") or "").strip().lstrip("@").lower() == user_handle):
-                        ec["chatId"] = user_id_str
+                    p["chatId"] = user_id_str
+            if target_role_key == "botCampo":
+                for c in company_state.get("capisquadra", []):
+                    if isinstance(c, dict) and (c.get("id") == matched_cs.get("id") or (user_handle and (c.get("telegramUsername") or "").strip().lstrip("@").lower() == user_handle)):
+                        c["telegramChatId"] = user_id_str
+                        c["chatId"] = user_id_str
             state_dirty = True
 
     if state_dirty:
@@ -3368,7 +3429,18 @@ async def save_personale(request: Request):
     body = await request.json()
     if "personale" not in state or not isinstance(state["personale"], list):
         state["personale"] = []
-        
+
+    # Supporto sostituzione lista completa: { "personale": [...] }
+    if isinstance(body, dict) and isinstance(body.get("personale"), list):
+        clean_list = [p for p in body["personale"] if isinstance(p, dict) and not ("personale" in p and "nome" not in p)]
+        state["personale"] = clean_list
+        state["capisquadra"] = [p for p in clean_list if p.get("reparto") == "campo"]
+        save_company_state_file(azienda_id, state)
+        return JSONResponse(content={"ok": True, "personale": state["personale"], "capisquadra": state["capisquadra"]})
+
+    # Pulizia preventiva di eventuali record malformati precedenti
+    state["personale"] = [p for p in state["personale"] if isinstance(p, dict) and not ("personale" in p and "nome" not in p)]
+
     p_id = body.get("id")
     if not p_id:
         p_id = f"pers_{int(datetime.now().timestamp())}"
@@ -3867,10 +3939,17 @@ async def api_genera_invito_whatsapp(request: Request):
     else:
         pers_list = state.setdefault("personale", [])
         found = None
-        for p in pers_list:
-            if (person_id and str(p.get("id") or "") == person_id) or (telefono_digits and phones_match(p.get("telefono"), telefono_digits)):
-                found = p
-                break
+        if person_id:
+            for p in pers_list:
+                if isinstance(p, dict) and str(p.get("id") or "") == person_id:
+                    found = p
+                    break
+        if not found and telefono_digits:
+            for p in pers_list:
+                if isinstance(p, dict) and _person_matches_role_key(p, role_key) and phones_match(p.get("telefono"), telefono_digits):
+                    if reparto != "campo" or not campo_assegnato or str(p.get("campoAssegnato") or p.get("assegnazione") or "").strip().lower() == campo_assegnato.strip().lower():
+                        found = p
+                        break
         if found:
             found["nome"] = nome
             found["reparto"] = reparto
@@ -3902,13 +3981,17 @@ async def api_genera_invito_whatsapp(request: Request):
         # Sincronizza capisquadra se reparto campo
         state["capisquadra"] = [p for p in pers_list if isinstance(p, dict) and p.get("reparto") == "campo"]
 
-    # Rimuovi eventuale vecchio blocco in revokedContacts per questo contatto/telefono
+    # Rimuovi eventuale vecchio blocco in revokedContacts per questo canale/contatto/telefono
     if isinstance(tb.get("revokedContacts"), list):
         tb["revokedContacts"] = [
             r for r in tb["revokedContacts"]
             if not (
-                (person_id and str(r.get("contactId") or "") == person_id)
-                or (telefono_digits and phones_match(r.get("telefono"), telefono_digits))
+                isinstance(r, dict)
+                and (not r.get("roleKey") or r.get("roleKey") == role_key)
+                and (
+                    (person_id and str(r.get("contactId") or "") == person_id)
+                    or (telefono_digits and phones_match(r.get("telefono"), telefono_digits))
+                )
             )
         ]
 
