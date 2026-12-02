@@ -550,6 +550,9 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                 </div>
 
                 <div style="display:flex; align-items:center; gap:6px;">
+                  <button type="button" onclick="invitaPersonaleSuWhatsApp('${p.id}')" style="background:rgba(37,211,102,0.18); border:1px solid rgba(37,211,102,0.5); color:#4ADE80; border-radius:6px; padding:4px 8px; font-size:11px; font-weight:800; cursor:pointer;" title="Genera link monouso e invita ${p.nome} via WhatsApp">
+                    📲 WA
+                  </button>
                   <button type="button" onclick="openPersonaleModal('${p.id}')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#CBD5E1; border-radius:6px; padding:4px 8px; font-size:11.5px; cursor:pointer;" title="Modifica Scheda">
                     ✏️
                   </button>
@@ -1366,6 +1369,16 @@ window.onAggiornaNotaGenerale = onAggiornaNotaGenerale;
 window.generaMessaggioPersonalizzatoSingolo = generaMessaggioPersonalizzatoSingolo;
 window.formatMansioneEstesa = formatMansioneEstesa;
 window.getColturaInfoPerCampo = getColturaInfoPerCampo;
+window.invitaPersonaleSuWhatsApp = async function(personId) {
+  const list = getPersonaleList();
+  const p = list.find(x => String(x.id) === String(personId));
+  if (!p) return;
+  if (typeof window.invitaOperatoreWhatsApp === 'function') {
+    await window.invitaOperatoreWhatsApp(p);
+  } else {
+    alert('Apri Configurazione Canali Telegram per inviare l\'invito WhatsApp.');
+  }
+};
 
 // Sincronizzazione automatica iniziale
 syncPersonaleWithServer();

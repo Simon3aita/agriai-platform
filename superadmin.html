@@ -443,6 +443,7 @@
                   <option value="campo">🚜 Squadre Campo &amp; Capisquadra</option>
                   <option value="magazzino">📦 Personale di Magazzino</option>
                   <option value="ordini">🚚 Commerciale / Vendite &amp; Spedizioni</option>
+                  <option value="supervisore">👑 Supervisore / Gestione (Titolare, Ragioniere)</option>
                 </select>
               </div>
               <div class="form-group"><label>Nome e Cognome *</label><input type="text" id="np_nome" placeholder="es. Marco Verdi"></div>
@@ -1084,6 +1085,7 @@
     function renderStaffSection() {
       renderStaffFieldDropdown();
       const groups = [
+        { key: 'supervisore', title: '👑 Supervisori / Direzione (Titolare, Ragioniere)', color: '#A78BFA' },
         { key: 'campo', title: '🚜 Squadre di Campo & Capisquadra', color: '#34D399' },
         { key: 'magazzino', title: '📦 Personale di Magazzino', color: '#FBBF24' },
         { key: 'ordini', title: '🚚 Personale Commerciale / Vendite & Spedizioni', color: '#38BDF8' }

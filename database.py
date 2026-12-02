@@ -85,6 +85,22 @@ def init_db():
                 used INTEGER DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
+            CREATE TABLE IF NOT EXISTS telegram_invites (
+                code VARCHAR(64) PRIMARY KEY,
+                azienda_id VARCHAR(64) NOT NULL,
+                role_key VARCHAR(32) NOT NULL,
+                contact_id VARCHAR(128) DEFAULT '',
+                contact_source VARCHAR(32) DEFAULT 'personale',
+                nome VARCHAR(128) NOT NULL,
+                telefono VARCHAR(64) DEFAULT '',
+                ruolo VARCHAR(128) DEFAULT '',
+                campo_assegnato VARCHAR(128) DEFAULT '',
+                created_by VARCHAR(128) DEFAULT '',
+                used INTEGER DEFAULT 0,
+                used_by_chat_id VARCHAR(64) DEFAULT '',
+                expires_at VARCHAR(64) NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
         """)
     else:
         cursor.execute("""
@@ -134,6 +150,24 @@ def init_db():
                 email TEXT NOT NULL,
                 expires_at TEXT NOT NULL,
                 used INTEGER DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS telegram_invites (
+                code TEXT PRIMARY KEY,
+                azienda_id TEXT NOT NULL,
+                role_key TEXT NOT NULL,
+                contact_id TEXT DEFAULT '',
+                contact_source TEXT DEFAULT 'personale',
+                nome TEXT NOT NULL,
+                telefono TEXT DEFAULT '',
+                ruolo TEXT DEFAULT '',
+                campo_assegnato TEXT DEFAULT '',
+                created_by TEXT DEFAULT '',
+                used INTEGER DEFAULT 0,
+                used_by_chat_id TEXT DEFAULT '',
+                expires_at TEXT NOT NULL,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
         """)
@@ -386,6 +420,78 @@ def consume_password_reset_token(token_hash: str) -> bool:
     cursor = conn.cursor()
     ph = "%s" if db_type == "postgres" else "?"
     cursor.execute(f"UPDATE password_reset_tokens SET used = 1 WHERE token_hash = {ph}", (token_hash,))
+    conn.commit()
+    conn.close()
+    return True
+
+
+def create_telegram_invite(
+    code: str,
+    azienda_id: str,
+    role_key: str,
+    nome: str,
+    telefono: str = "",
+    ruolo: str = "",
+    campo_assegnato: str = "",
+    contact_id: str = "",
+    contact_source: str = "personale",
+    created_by: str = "",
+    expires_at_iso: str = "",
+) -> bool:
+    """Salva un invito personale monouso per Telegram (collegato a canale/campo/telefono)."""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    cursor.execute(
+        f"""
+        INSERT INTO telegram_invites (
+            code, azienda_id, role_key, contact_id, contact_source,
+            nome, telefono, ruolo, campo_assegnato, created_by, used, expires_at
+        ) VALUES ({','.join([ph]*12)})
+        """,
+        (
+            code, azienda_id, role_key, contact_id or "", contact_source or "personale",
+            nome, telefono or "", ruolo or "", campo_assegnato or "", created_by or "", 0, expires_at_iso
+        ),
+    )
+    conn.commit()
+    conn.close()
+    return True
+
+
+def get_telegram_invite(code: str) -> Optional[Dict[str, Any]]:
+    """Recupera un invito Telegram se valido, non usato e non scaduto."""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    if db_type == "postgres":
+        from psycopg2.extras import RealDictCursor
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+    cursor.execute(f"SELECT * FROM telegram_invites WHERE code = {ph}", (code.strip(),))
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        return None
+    rec = dict(row)
+    if int(rec.get("used") or 0) != 0:
+        return None
+    try:
+        if rec.get("expires_at") and datetime.utcnow() > datetime.fromisoformat(rec["expires_at"]):
+            return None
+    except Exception:
+        return None
+    return rec
+
+
+def consume_telegram_invite(code: str, chat_id: str) -> bool:
+    """Marca un invito Telegram come utilizzato da uno specifico chat_id."""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    cursor.execute(
+        f"UPDATE telegram_invites SET used = 1, used_by_chat_id = {ph} WHERE code = {ph}",
+        (str(chat_id), code.strip()),
+    )
     conn.commit()
     conn.close()
     return True

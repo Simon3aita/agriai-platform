@@ -493,6 +493,9 @@ function _renderPopupContactsRows(searchQuery = '') {
     const safeSource = _escapeAttrTg(c.source);
     const subInfo = [c.subtitle, roleMeta.shortLabel].filter(Boolean).join(' • ');
 
+    const safeTel = _escapeAttrTg(c.telefono || '');
+    const safeCampo = _escapeAttrTg(c.subtitle || '');
+
     let actionsHtml = '';
     if (c.isRevoked) {
       actionsHtml = `
@@ -510,23 +513,33 @@ function _renderPopupContactsRows(searchQuery = '') {
         <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.3); padding:3px 7px; border-radius:6px; white-space:nowrap;">
           🟢 Attivo
         </span>
+        <button type="button" onclick="invitaContattoViaWhatsApp('${safeId}', '${safeSource}', '${safeName}', '${safeTel}', '${safeRole}', '${safeCampo}')"
+          title="Invia nuovo link di accesso via WhatsApp a ${safeName}"
+          style="background:rgba(37,211,102,0.18); border:1px solid rgba(37,211,102,0.5); color:#4ADE80; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
+          📲 WhatsApp
+        </button>
         <button type="button" onclick="rimuoviContattoDalCanale('${safeSource}', '${safeId}', '${safeRole}')"
           title="Rimuovi ${safeName} dal ${roleMeta.shortLabel}: non potrà più usare questo canale"
           style="background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.45); color:#FDA4AF; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
-          🚫 Rimuovi dal Canale
+          🚫 Rimuovi
         </button>
       `;
     } else {
       actionsHtml = `
+        <button type="button" onclick="invitaContattoViaWhatsApp('${safeId}', '${safeSource}', '${safeName}', '${safeTel}', '${safeRole}', '${safeCampo}')"
+          title="Genera link personale monouso e invia invito su WhatsApp a ${safeName}"
+          style="background:rgba(37,211,102,0.22); border:1px solid rgba(37,211,102,0.55); color:#4ADE80; font-size:10.5px; font-weight:850; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
+          📲 WhatsApp
+        </button>
         <button type="button" onclick="invitaCollaboratoreTelegram('${safeName}', '${safeUser}', '${safeRole}')"
           title="${safeUser ? `Copia invito e apri chat Telegram con @${safeUser}` : `Apri Telegram per inviare l'invito a ${safeName}`}"
           style="background:rgba(14,165,233,0.2); border:1px solid rgba(56,189,248,0.45); color:#7DD3FC; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
-          ✈️ Invita
+          ✈️ Telegram
         </button>
         <button type="button" onclick="rimuoviContattoDalCanale('${safeSource}', '${safeId}', '${safeRole}')"
           title="Rimuovi / Blocca ${safeName} dal ${roleMeta.shortLabel}"
           style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#FDA4AF; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
-          🚫 Rimuovi
+          🚫
         </button>
       `;
     }
@@ -665,6 +678,33 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
             </button>
           </div>
 
+          <!-- Supervisori Autorizzati (Titolare, Ragioniere, Responsabili) -->
+          <div style="margin-top:12px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.08);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+              <span style="font-size:11px; font-weight:800; color:#FBBF24; text-transform:uppercase; letter-spacing:0.4px;">
+                👑 Supervisori Autorizzati (Titolare, Ragioniere, Gestione)
+              </span>
+              <button type="button" onclick="toggleAddSupervisoreForm()"
+                style="background:rgba(251,191,36,0.15); border:1px solid rgba(251,191,36,0.4); color:#FDE68A; font-size:10.5px; font-weight:800; padding:3px 8px; border-radius:6px; cursor:pointer;">
+                ➕ Aggiungi Supervisore
+              </button>
+            </div>
+            <div id="tgAddSupForm" style="display:none; background:rgba(251,191,36,0.08); border:1px solid rgba(251,191,36,0.3); border-radius:8px; padding:8px; margin-bottom:8px;">
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
+                <input type="text" id="tgSupNome" placeholder="Nome (es. Rag. Rossi)" style="background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:6px 8px; color:#F8FAFC; font-size:12px;">
+                <input type="text" id="tgSupRuolo" placeholder="Ruolo (es. Ragioniere / Titolare)" style="background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:6px 8px; color:#F8FAFC; font-size:12px;">
+              </div>
+              <div style="display:flex; gap:6px;">
+                <input type="tel" id="tgSupTel" placeholder="Telefono (+39 340...)" style="flex:1; background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:6px 8px; color:#F8FAFC; font-size:12px;">
+                <input type="text" id="tgSupUser" placeholder="@telegram (opz.)" style="flex:1; background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:6px 8px; color:#38BDF8; font-size:12px;">
+                <button type="button" onclick="salvaNuovoSupervisore()" style="background:#F59E0B; border:none; color:#05110B; font-weight:850; font-size:11.5px; padding:6px 10px; border-radius:6px; cursor:pointer;">Salva</button>
+              </div>
+            </div>
+            <div id="tgSupervisoriListContainer" style="display:flex; flex-direction:column; gap:5px;">
+              ${_renderSupervisoriRows()}
+            </div>
+          </div>
+
           <!-- Rubrica Contatti & Gestione Accessi -->
           <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.08);">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
@@ -677,9 +717,9 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
                   ➕ Aggiungi
                 </button>
                 <button type="button" onclick="document.getElementById('tgContactsImportFileInput').click()"
-                  title="Importa tutti i tuoi contatti da Telegram Desktop (Impostazioni → Avanzate → Esporta dati Telegram → Lista contatti in JSON) oppure file .vcf / .csv"
+                  title="Importa contatti dalla rubrica dello smartphone (.vcf / .csv) oppure da Telegram Desktop (.json)"
                   style="background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.4); color:#7DD3FC; font-size:11px; font-weight:800; padding:4px 9px; border-radius:6px; cursor:pointer;">
-                  📥 Importa da Telegram
+                  📥 Importa Rubrica (.vcf)
                 </button>
                 <input type="file" id="tgContactsImportFileInput" accept=".json,.vcf,.csv" style="display:none;" onchange="importaContattiDaFileTelegram(event)">
               </div>
@@ -688,22 +728,26 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
             <!-- Mini-Form Aggiunta Rapida Contatto (nascosto di default) -->
             <div id="tgAddContactInlineForm" style="display:none; background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.3); border-radius:10px; padding:10px; margin-bottom:8px;">
               <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px; margin-bottom:6px;">
-                <input type="text" id="tgNewContactName" placeholder="Nome contatto (es. Mario Rossi)"
+                <input type="text" id="tgNewContactName" placeholder="Nome (es. Mario Rossi)"
                   style="background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:7px 9px; color:#F8FAFC; font-size:12px;">
-                <input type="text" id="tgNewContactUser" placeholder="@username Telegram"
-                  style="background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:7px 9px; color:#38BDF8; font-size:12px;">
+                <input type="tel" id="tgNewContactPhone" placeholder="Telefono (+39 340...)"
+                  style="background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:7px 9px; color:#4ADE80; font-size:12px;">
               </div>
-              <div style="display:flex; gap:6px;">
-                <select id="tgNewContactRole" style="flex:1; background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:6px 8px; color:#F8FAFC; font-size:11.5px;">
+              <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px; margin-bottom:6px;">
+                <input type="text" id="tgNewContactUser" placeholder="@username Telegram (opzionale)"
+                  style="background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:7px 9px; color:#38BDF8; font-size:12px;">
+                <select id="tgNewContactRole" style="background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:6px 8px; color:#F8FAFC; font-size:11.5px;">
                   ${roleKeys.map(k => `<option value="${k}">${BOT_ROLE_META[k].icon} ${BOT_ROLE_META[k].shortLabel}</option>`).join('')}
                 </select>
-                <button type="button" onclick="salvaNuovoContattoTelegram()"
-                  style="background:#10B981; border:none; color:#042014; font-weight:850; font-size:11.5px; padding:6px 12px; border-radius:6px; cursor:pointer;">
-                  Salva
-                </button>
+              </div>
+              <div style="display:flex; gap:6px; justify-content:flex-end;">
                 <button type="button" onclick="toggleAddTelegramContactForm(false)"
                   style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); color:#CBD5E1; font-weight:700; font-size:11.5px; padding:6px 9px; border-radius:6px; cursor:pointer;">
                   Annulla
+                </button>
+                <button type="button" onclick="salvaNuovoContattoTelegram()"
+                  style="background:#10B981; border:none; color:#042014; font-weight:850; font-size:11.5px; padding:6px 12px; border-radius:6px; cursor:pointer;">
+                  Salva in Rubrica
                 </button>
               </div>
             </div>
@@ -720,15 +764,15 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
           </div>
         </div>
 
-        <!-- Colonna Destra: Invio Invito Diretto ai Contatti Telegram -->
-        <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(56,189,248,0.22); border-radius:12px; padding:16px;">
-          <div style="font-size:11.5px; font-weight:800; color:#34D399; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">
-            2. Invia Invito ai tuoi Contatti Telegram
+        <!-- Colonna Destra: Invio Invito Personale su WhatsApp (con verifica numero) -->
+        <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(37,211,102,0.32); border-radius:12px; padding:16px;">
+          <div style="font-size:11.5px; font-weight:800; color:#4ADE80; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">
+            2. Invia Invito Personale via WhatsApp (Verifica Numero)
           </div>
 
           <div style="margin-bottom:10px;">
             <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
-              Seleziona il Canale da far attivare
+              Seleziona il Canale di Destinazione
             </label>
             <select id="tg_invite_role_select" onchange="aggiornaAnteprimaInvitoTelegram()"
               style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:9px 12px; color:#F8FAFC; font-size:13px; font-weight:700;">
@@ -740,9 +784,39 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
             </select>
           </div>
 
-          <div style="margin-bottom:10px;">
+          <div id="tg_invite_campo_wrap" style="margin-bottom:10px; display:${defaultRoleKey === 'botCampo' ? 'block' : 'none'};">
             <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
-              Link Diretto di Attivazione Canale
+              Campo Specifico Assegnato (opzionale)
+            </label>
+            <select id="tg_invite_campo_select"
+              style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:8px 11px; color:#F8FAFC; font-size:12.5px; font-weight:700;">
+              <option value="">— Tutti i campi / Campo Generale —</option>
+              ${(typeof farmFields !== 'undefined' && Array.isArray(farmFields) ? farmFields : []).map(ff => `<option value="${_escapeAttrTg(ff.name)}">🌱 ${_escapeAttrTg(ff.name)} (${_escapeAttrTg(ff.type || 'Campo')})</option>`).join('')}
+            </select>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+            <div>
+              <label style="font-size:11.5px; color:#CBD5E1; display:block; margin-bottom:4px; font-weight:600;">Nome Collaboratore *</label>
+              <input type="text" id="tg_wa_nome" placeholder="es. Mario Rossi"
+                style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:8px 10px; color:#F8FAFC; font-size:12.5px; box-sizing:border-box;">
+            </div>
+            <div>
+              <label style="font-size:11.5px; color:#CBD5E1; display:block; margin-bottom:4px; font-weight:600;">Numero Telefono (da rubrica) *</label>
+              <input type="tel" id="tg_wa_telefono" placeholder="es. +39 340 1234567"
+                style="width:100%; background:#0E261B; border:1px solid rgba(37,211,102,0.4); border-radius:8px; padding:8px 10px; color:#4ADE80; font-size:12.5px; font-weight:700; box-sizing:border-box;">
+            </div>
+          </div>
+
+          <button type="button" id="tg_wa_send_btn" onclick="generaEInviaInvitoWhatsAppDaForm()"
+            style="width:100%; background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; font-weight:900; font-size:13.5px; padding:12px 16px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(34,197,94,0.35); margin-bottom:12px;">
+            <span>📲</span>
+            <span>Genera Link Monouso &amp; Invia su WhatsApp</span>
+          </button>
+
+          <div style="margin-bottom:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
+            <label style="font-size:11.5px; color:#94A3B8; display:block; margin-bottom:5px; font-weight:600;">
+              Link Diretto Generico del Canale (o ultimo link monouso generato)
             </label>
             <div style="display:flex; gap:6px; align-items:center;">
               <input type="text" id="tg_invite_link_preview" readonly value="${_escapeAttrTg(defaultLink)}" placeholder="Inserisci prima lo username del canale"
@@ -754,31 +828,25 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
             </div>
           </div>
 
-          <div style="margin-bottom:12px;">
-            <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
-              Messaggio di Invito (personalizzabile)
-            </label>
-            <textarea id="tg_invite_message_text" rows="3"
-              style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:9px 11px; color:#F8FAFC; font-size:12.5px; line-height:1.45; resize:vertical; box-sizing:border-box;">${_escapeAttrTg(defaultMsg)}</textarea>
+          <div style="margin-bottom:10px;">
+            <textarea id="tg_invite_message_text" rows="2"
+              style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:8px 10px; color:#CBD5E1; font-size:12px; line-height:1.4; resize:vertical; box-sizing:border-box;">${_escapeAttrTg(defaultMsg)}</textarea>
           </div>
 
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" onclick="apriSelettoreContattiTelegram()"
-              style="flex:2; min-width:210px; background:linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%); border:1px solid #38BDF8; color:white; font-weight:850; font-size:13px; padding:11px 16px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(14,165,233,0.35); transition:all 0.2s ease;"
-              onmouseenter="this.style.filter='brightness(1.1)'; this.style.transform='translateY(-1px)';"
-              onmouseleave="this.style.filter='none'; this.style.transform='translateY(0)';"
-            >
+              style="flex:1; background:rgba(14,165,233,0.18); border:1px solid rgba(56,189,248,0.4); color:#7DD3FC; font-weight:800; font-size:12px; padding:9px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
               <span>✈️</span>
-              <span>Scegli Contatti su Telegram e Invia Invito</span>
+              <span>Invia via Telegram</span>
             </button>
             <button type="button" onclick="copiaMessaggioCompletoInvito()"
-              style="flex:1; min-width:130px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; font-weight:750; font-size:12px; padding:10px 12px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+              style="flex:1; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; font-weight:750; font-size:12px; padding:9px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
               <span>📄</span>
               <span>Copia Testo</span>
             </button>
           </div>
           <div style="font-size:11px; color:#94A3B8; margin-top:8px; line-height:1.45;">
-            💡 <strong>Per importare tutta la tua rubrica Telegram</strong>: su Telegram Desktop vai in <em>Impostazioni → Avanzate → Esporta dati di Telegram</em>, spunta solo <em>Lista contatti</em> (formato JSON) e clicca <strong>📥 Importa da Telegram</strong> qui a sinistra.
+            🔒 <strong>Verifica sicura via numero di telefono:</strong> quando il dipendente clicca il link ricevuto su WhatsApp, Telegram gli chiede 1 solo tocco sul pulsante <em>"Conferma il mio numero"</em> per collegare il suo account e bloccare estranei.
           </div>
         </div>
       </div>
@@ -805,6 +873,7 @@ function toggleAddTelegramContactForm(forceState) {
 
 function salvaNuovoContattoTelegram() {
   const nome = (document.getElementById('tgNewContactName')?.value || '').trim();
+  const telefono = (document.getElementById('tgNewContactPhone')?.value || '').trim();
   const username = _cleanTgHandle(document.getElementById('tgNewContactUser')?.value || '');
   const roleKey = document.getElementById('tgNewContactRole')?.value || 'botCampo';
 
@@ -818,25 +887,214 @@ function salvaNuovoContattoTelegram() {
     id: 'tg_c_' + Date.now(),
     nome,
     username,
-    telefono: '',
+    telefono,
     roleKey,
     chatId: '',
     canaleRevocato: false,
-    note: 'Contatto Telegram'
+    note: telefono ? 'Contatto Rubrica' : 'Contatto Telegram'
   });
 
   if (typeof saveHarvests === 'function') saveHarvests();
   toggleAddTelegramContactForm(false);
   const nEl = document.getElementById('tgNewContactName');
+  const pEl = document.getElementById('tgNewContactPhone');
   const uEl = document.getElementById('tgNewContactUser');
   if (nEl) nEl.value = '';
+  if (pEl) pEl.value = '';
   if (uEl) uEl.value = '';
 
   _refreshPopupContactsList();
   if (typeof showToast === 'function') {
-    showToast(`Contatto "${nome}" aggiunto alla rubrica!`);
+    showToast(`Contatto "${nome}" aggiunto alla rubrica! Puoi invitarlo subito su WhatsApp.`);
   }
 }
+
+// ============================================================
+// SUPERVISORI AUTORIZZATI & INVITO PERSONALE VIA WHATSAPP
+// ============================================================
+
+function _renderSupervisoriRows() {
+  const tb = _ensureTelegramContactsStore();
+  if (!Array.isArray(tb.supervisori)) tb.supervisori = [];
+  if (tb.supervisori.length === 0) {
+    return `<div style="font-size:11.5px; color:#94A3B8; padding:6px 8px; background:rgba(255,255,255,0.02); border-radius:6px;">Nessun supervisore aggiuntivo inserito (es. Ragioniere, Agronomo, Co-Titolare).</div>`;
+  }
+  return tb.supervisori.map(s => {
+    const isLinked = !!(s.telegramChatId || s.chatId);
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; background:rgba(251,191,36,0.06); border:1px solid rgba(251,191,36,0.22); border-radius:7px; padding:6px 8px;">
+        <div style="min-width:0; flex:1;">
+          <div style="font-size:12px; font-weight:800; color:#FEF3C7;">
+            👑 ${_escapeAttrTg(s.nome)} <span style="font-weight:600; color:#94A3B8; font-size:11px;">(${_escapeAttrTg(s.ruolo || 'Supervisore')})</span>
+          </div>
+          <div style="font-size:10.5px; color:#94A3B8;">
+            ${s.telefono ? `📞 ${_escapeAttrTg(s.telefono)}` : ''}
+            ${s.telegramUsername ? ` • @${_escapeAttrTg(s.telegramUsername)}` : ''}
+            ${isLinked ? ' • <span style="color:#34D399; font-weight:700;">🟢 Attivo</span>' : ' • <span>⏳ Da attivare</span>'}
+          </div>
+        </div>
+        <div style="display:flex; gap:4px;">
+          <button type="button" onclick="invitaContattoViaWhatsApp('${_escapeAttrTg(s.id)}','supervisori','${_escapeAttrTg(s.nome)}','${_escapeAttrTg(s.telefono || '')}','botTitolare','')"
+            style="background:rgba(37,211,102,0.2); border:1px solid rgba(37,211,102,0.5); color:#4ADE80; font-size:10px; font-weight:800; padding:3px 7px; border-radius:5px; cursor:pointer;">
+            📲 WA
+          </button>
+          <button type="button" onclick="rimuoviSupervisore('${_escapeAttrTg(s.id)}')"
+            style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.35); color:#FCA5A5; font-size:10px; font-weight:800; padding:3px 6px; border-radius:5px; cursor:pointer;">
+            ✕
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleAddSupervisoreForm(force) {
+  const el = document.getElementById('tgAddSupForm');
+  if (!el) return;
+  const show = (typeof force === 'boolean') ? force : (el.style.display === 'none');
+  el.style.display = show ? 'block' : 'none';
+}
+
+async function salvaNuovoSupervisore() {
+  const nome = (document.getElementById('tgSupNome')?.value || '').trim();
+  const ruolo = (document.getElementById('tgSupRuolo')?.value || '').trim() || 'Supervisore';
+  const telefono = (document.getElementById('tgSupTel')?.value || '').trim();
+  const telegramUsername = _cleanTgHandle(document.getElementById('tgSupUser')?.value || '');
+  if (!nome) { alert('Inserisci il nome del supervisore.'); return; }
+
+  const tb = _ensureTelegramContactsStore();
+  if (!Array.isArray(tb.supervisori)) tb.supervisori = [];
+  tb.supervisori.push({
+    id: 'sup_' + Date.now(),
+    nome,
+    ruolo,
+    reparto: 'supervisore',
+    telefono,
+    telegramUsername,
+    telegramChatId: '',
+    attivo: true,
+    isSupervisor: true
+  });
+
+  try {
+    await fetch('/api/telegram/supervisori', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ supervisori: tb.supervisori })
+    });
+  } catch (e) {}
+  if (typeof saveHarvests === 'function') saveHarvests();
+
+  ['tgSupNome', 'tgSupRuolo', 'tgSupTel', 'tgSupUser'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  toggleAddSupervisoreForm(false);
+  const cont = document.getElementById('tgSupervisoriListContainer');
+  if (cont) cont.innerHTML = _renderSupervisoriRows();
+  if (typeof showToast === 'function') showToast(`Supervisore "${nome}" abilitato!`);
+}
+
+async function rimuoviSupervisore(supId) {
+  const tb = _ensureTelegramContactsStore();
+  if (!Array.isArray(tb.supervisori)) return;
+  tb.supervisori = tb.supervisori.filter(s => String(s.id) !== String(supId));
+  try {
+    await fetch('/api/telegram/supervisori', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ supervisori: tb.supervisori })
+    });
+  } catch (e) {}
+  if (typeof saveHarvests === 'function') saveHarvests();
+  const cont = document.getElementById('tgSupervisoriListContainer');
+  if (cont) cont.innerHTML = _renderSupervisoriRows();
+}
+
+async function _eseguiInvitoWhatsApp(payload) {
+  try {
+    const res = await fetch('/api/telegram/genera-invito-whatsapp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      alert('⚠️ ' + (data.detail || data.error || 'Impossibile generare invito WhatsApp'));
+      return;
+    }
+    const linkEl = document.getElementById('tg_invite_link_preview');
+    const msgEl = document.getElementById('tg_invite_message_text');
+    if (linkEl) linkEl.value = data.inviteUrl;
+    if (msgEl) msgEl.value = data.messageText;
+
+    _copyTextToClipboard(data.messageText, `Link monouso creato! Apro WhatsApp per ${payload.nome}...`);
+    window.open(data.whatsappUrl, '_blank', 'noopener,noreferrer');
+  } catch (err) {
+    alert('❌ Errore di rete durante la generazione dell\'invito: ' + err.message);
+  }
+}
+
+async function generaEInviaInvitoWhatsAppDaForm() {
+  const nome = (document.getElementById('tg_wa_nome')?.value || '').trim();
+  const telefono = (document.getElementById('tg_wa_telefono')?.value || '').trim();
+  const roleKey = document.getElementById('tg_invite_role_select')?.value || 'botCampo';
+  const campoAssegnato = roleKey === 'botCampo' ? (document.getElementById('tg_invite_campo_select')?.value || '') : '';
+  if (!nome) {
+    alert('Inserisci il nome del collaboratore da invitare.');
+    document.getElementById('tg_wa_nome')?.focus();
+    return;
+  }
+  const btn = document.getElementById('tg_wa_send_btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Generazione link monouso...'; }
+  await _eseguiInvitoWhatsApp({ nome, telefono, roleKey, campoAssegnato });
+  if (btn) { btn.disabled = false; btn.innerHTML = '<span>📲</span><span>Genera Link Monouso &amp; Invia su WhatsApp</span>'; }
+}
+
+async function invitaContattoViaWhatsApp(contactId, contactSource, nome, telefono, roleKey, campoHint) {
+  const selectedRole = document.getElementById('tg_invite_role_select')?.value || roleKey || 'botCampo';
+  const finalRole = roleKey || selectedRole;
+  let campoAssegnato = '';
+  if (finalRole === 'botCampo') {
+    const selCampo = document.getElementById('tg_invite_campo_select')?.value || '';
+    campoAssegnato = selCampo || (campoHint && campoHint.toLowerCase().includes('campo') ? campoHint.split('•')[0].trim() : '');
+  }
+  // Precompila anche i campi sulla destra per comodità visiva
+  const nIn = document.getElementById('tg_wa_nome');
+  const tIn = document.getElementById('tg_wa_telefono');
+  if (nIn) nIn.value = nome || '';
+  if (tIn) tIn.value = telefono || '';
+
+  await _eseguiInvitoWhatsApp({
+    contactId,
+    contactSource,
+    nome,
+    telefono,
+    roleKey: finalRole,
+    campoAssegnato
+  });
+}
+
+window.toggleAddSupervisoreForm = toggleAddSupervisoreForm;
+window.salvaNuovoSupervisore = salvaNuovoSupervisore;
+window.rimuoviSupervisore = rimuoviSupervisore;
+window.generaEInviaInvitoWhatsAppDaForm = generaEInviaInvitoWhatsAppDaForm;
+window.invitaContattoViaWhatsApp = invitaContattoViaWhatsApp;
+window.invitaOperatoreWhatsApp = async function(personObj) {
+  if (!personObj) return;
+  const rep = (personObj.reparto || 'campo').toLowerCase();
+  const roleKey = rep === 'magazzino' ? 'botMagazzino' : ((rep === 'ordini' || rep === 'commerciale') ? 'botCommerciale' : (rep === 'supervisore' ? 'botTitolare' : 'botCampo'));
+  await _eseguiInvitoWhatsApp({
+    contactId: personObj.id || '',
+    contactSource: 'personale',
+    nome: personObj.nome || 'Collaboratore',
+    telefono: personObj.telefono || '',
+    roleKey,
+    reparto: rep,
+    ruolo: personObj.ruolo || '',
+    campoAssegnato: personObj.campoAssegnato || personObj.assegnazione || ''
+  });
+};
 
 function importaContattiDaFileTelegram(event) {
   const file = event?.target?.files?.[0];
@@ -1148,6 +1406,8 @@ function aggiornaAnteprimaInvitoTelegram() {
   });
 
   const roleKey = sel.value;
+  const campoWrap = document.getElementById('tg_invite_campo_wrap');
+  if (campoWrap) campoWrap.style.display = (roleKey === 'botCampo') ? 'block' : 'none';
   const handle = _getBotHandleForRole(roleKey);
   const url = handle ? `https://t.me/${handle}?start=attiva` : '';
 
