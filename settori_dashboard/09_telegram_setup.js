@@ -827,8 +827,8 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
             <input type="hidden" id="tg_wa_contact_source" value="">
           </div>
 
-          <button type="button" id="tg_wa_send_btn" onclick="generaEInviaInvitoWhatsAppDaForm()"
-            style="width:100%; background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; font-weight:900; font-size:13.5px; padding:12px 16px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(34,197,94,0.35); margin-bottom:8px;">
+          <button type="button" id="tg_wa_send_btn" disabled onclick="generaEInviaInvitoWhatsAppDaForm()"
+            style="width:100%; background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; font-weight:900; font-size:13.5px; padding:12px 16px; border-radius:10px; cursor:not-allowed; opacity:0.42; filter:grayscale(0.65); display:inline-flex; align-items:center; justify-content:center; gap:8px; box-shadow:none; margin-bottom:8px; transition:all 0.2s ease;">
             <span>📲</span>
             <span>Invia su WhatsApp</span>
           </button>
@@ -1053,21 +1053,54 @@ function _setWaDirectFeedback(html, variant = 'info') {
   el.innerHTML = html;
 }
 
+function _hasValidSelectedWaContact() {
+  const nome = (document.getElementById('tg_wa_nome')?.value || '').trim();
+  const telDigits = (document.getElementById('tg_wa_telefono')?.value || '').replace(/\D/g, '');
+  return Boolean(nome && telDigits.length >= 7);
+}
+
+function _syncWaSendButtonState(isSending = false) {
+  const btn = document.getElementById('tg_wa_send_btn');
+  if (!btn) return;
+  if (isSending) {
+    btn.disabled = true;
+    btn.style.opacity = '0.7';
+    btn.style.cursor = 'wait';
+    btn.style.filter = 'none';
+    btn.style.boxShadow = 'none';
+    btn.textContent = window._waBridgeConnected ? 'Invio diretto su WhatsApp in corso...' : 'Generazione link monouso...';
+    return;
+  }
+  const valid = _hasValidSelectedWaContact();
+  btn.disabled = !valid;
+  btn.innerHTML = window._waBridgeConnected
+    ? '<span>⚡</span><span>Invia su WhatsApp</span>'
+    : '<span>📲</span><span>Invia su WhatsApp</span>';
+  if (valid) {
+    btn.style.opacity = '1';
+    btn.style.cursor = 'pointer';
+    btn.style.filter = 'none';
+    btn.style.boxShadow = '0 4px 14px rgba(34,197,94,0.35)';
+  } else {
+    btn.style.opacity = '0.42';
+    btn.style.cursor = 'not-allowed';
+    btn.style.filter = 'grayscale(0.65)';
+    btn.style.boxShadow = 'none';
+  }
+}
+
 function _renderWaBridgeState(data, wasConnectedBefore) {
   const badge = document.getElementById('waBridgeStatusBadge');
   const btns = document.getElementById('waBridgeActionBtns');
   const panel = document.getElementById('waQrImagePanel');
-  const sendBtn = document.getElementById('tg_wa_send_btn');
   if (!badge || !btns || !panel) return;
 
   const st = data?.status || 'disconnected';
   const connected = Boolean(data?.connected || st === 'connected');
   window._waBridgeConnected = connected;
 
-  if (sendBtn && !sendBtn.disabled) {
-    sendBtn.innerHTML = connected
-      ? '<span>⚡</span><span>Invia su WhatsApp</span>'
-      : '<span>📲</span><span>Invia su WhatsApp</span>';
+  if (!window._waSendingInvite) {
+    _syncWaSendButtonState(false);
   }
 
   if (connected) {
@@ -1271,26 +1304,17 @@ async function generaEInviaInvitoWhatsAppDaForm() {
   const roleKey = document.getElementById('tg_invite_role_select')?.value || 'botCampo';
   const campoAssegnato = roleKey === 'botCampo' ? (document.getElementById('tg_invite_campo_select')?.value || '') : '';
   const customText = (document.getElementById('tg_invite_message_text')?.value || '').trim();
-  if (!nome) {
-    alert('Seleziona prima un collaboratore dalla rubrica contatti a sinistra.');
-    document.getElementById('tgPopupContactSearch')?.focus();
+  if (!_hasValidSelectedWaContact()) {
+    _syncWaSendButtonState(false);
     return;
   }
-  if (window._waBridgeConnected && !telefono) {
-    alert(`Il contatto "${nome}" non ha un numero di telefono salvato in rubrica.`);
-    return;
-  }
-  const btn = document.getElementById('tg_wa_send_btn');
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = window._waBridgeConnected ? 'Invio diretto su WhatsApp in corso...' : 'Generazione link monouso...';
-  }
-  await _eseguiInvitoWhatsApp({ contactId, contactSource, nome, telefono, roleKey, campoAssegnato, customText });
-  if (btn) {
-    btn.disabled = false;
-    btn.innerHTML = window._waBridgeConnected
-      ? '<span>⚡</span><span>Invia su WhatsApp</span>'
-      : '<span>📲</span><span>Invia su WhatsApp</span>';
+  window._waSendingInvite = true;
+  _syncWaSendButtonState(true);
+  try {
+    await _eseguiInvitoWhatsApp({ contactId, contactSource, nome, telefono, roleKey, campoAssegnato, customText });
+  } finally {
+    window._waSendingInvite = false;
+    _syncWaSendButtonState(false);
   }
 }
 
@@ -1321,10 +1345,18 @@ function invitaContattoViaWhatsApp(contactId, contactSource, nome, telefono, rol
   }
 
   _refreshPopupContactsList();
-  _setWaDirectFeedback(
-    `👤 Collaboratore selezionato: <strong>${_escapeAttrTg(nome || '')}</strong>. Scegli il canale e clicca su <strong>Invia su WhatsApp</strong> per spedire l'invito.`,
-    'info'
-  );
+  _syncWaSendButtonState(false);
+  if (!_hasValidSelectedWaContact()) {
+    _setWaDirectFeedback(
+      `⚠️ <strong>${_escapeAttrTg(nome || 'Questo contatto')}</strong> non ha un numero di telefono valido in rubrica: seleziona un contatto con numero per attivare l'invio su WhatsApp.`,
+      'error'
+    );
+  } else {
+    _setWaDirectFeedback(
+      `👤 Collaboratore selezionato: <strong>${_escapeAttrTg(nome || '')}</strong>. Scegli il canale e clicca su <strong>Invia su WhatsApp</strong> per spedire l'invito.`,
+      'info'
+    );
+  }
 }
 
 window.toggleAddSupervisoreForm = toggleAddSupervisoreForm;
