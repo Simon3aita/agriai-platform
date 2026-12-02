@@ -578,11 +578,7 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
     ? preselectRoleKey
     : (roleKeys.find(k => _getBotHandleForRole(k)) || 'botCampo');
   const defaultHandle = _getBotHandleForRole(defaultRoleKey);
-  const defaultLink = defaultHandle ? `https://t.me/${defaultHandle}?start=attiva` : '';
-  const defaultMsg = BOT_ROLE_META[defaultRoleKey].defaultInvite(
-    companyName,
-    defaultHandle ? '@' + defaultHandle : BOT_ROLE_META[defaultRoleKey].shortLabel
-  );
+  const defaultMsg = _getInviteTextForRole(defaultRoleKey);
 
   const allContacts = _getAllUnifiedTelegramContacts();
   const activeCount = allContacts.filter(c => c.isConnected).length;
@@ -844,36 +840,18 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
           <div id="waDirectFeedbackBanner" style="display:none; margin-bottom:10px; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; line-height:1.4;"></div>
 
           <div style="margin-bottom:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
-            <label style="font-size:11.5px; color:#94A3B8; display:block; margin-bottom:5px; font-weight:600;">
-              Link Diretto Generico del Canale (o ultimo link monouso generato)
+            <label for="tg_invite_message_text" style="font-size:11.5px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
+              Testo che accompagna il link di invito (il link personale viene allegato automaticamente)
             </label>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <input type="text" id="tg_invite_link_preview" readonly value="${_escapeAttrTg(defaultLink)}" placeholder="Inserisci prima lo username del canale"
-                style="flex:1; background:#06140D; border:1px solid rgba(52,211,153,0.3); border-radius:8px; padding:8px 10px; color:#34D399; font-size:12px; font-family:monospace; font-weight:700;">
-              <button type="button" onclick="copiaLinkInvitoSelezionato()"
-                style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#F8FAFC; font-weight:700; font-size:12px; padding:8px 11px; border-radius:8px; cursor:pointer; white-space:nowrap;">
-                📋 Copia
-              </button>
-            </div>
+            <textarea id="tg_invite_message_text" rows="3"
+              style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:8px 10px; color:#E2E8F0; font-size:12px; line-height:1.45; resize:vertical; box-sizing:border-box;">${_escapeAttrTg(defaultMsg)}</textarea>
           </div>
 
-          <div style="margin-bottom:10px;">
-            <textarea id="tg_invite_message_text" rows="2"
-              style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:8px 10px; color:#CBD5E1; font-size:12px; line-height:1.4; resize:vertical; box-sizing:border-box;">${_escapeAttrTg(defaultMsg)}</textarea>
-          </div>
-
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" onclick="apriSelettoreContattiTelegram()"
-              style="flex:1; background:rgba(14,165,233,0.18); border:1px solid rgba(56,189,248,0.4); color:#7DD3FC; font-weight:800; font-size:12px; padding:9px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
-              <span>✈️</span>
-              <span>Invia via Telegram</span>
-            </button>
-            <button type="button" onclick="copiaMessaggioCompletoInvito()"
-              style="flex:1; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; font-weight:750; font-size:12px; padding:9px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
-              <span>📄</span>
-              <span>Copia Testo</span>
-            </button>
-          </div>
+          <button type="button" onclick="salvaTestoInvitoInMemoria()"
+            style="width:100%; background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.45); color:#7DD3FC; font-weight:800; font-size:12.5px; padding:9px 14px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:7px;">
+            <span>💾</span>
+            <span>Salva Testo Invito in Memoria</span>
+          </button>
           <div style="font-size:11px; color:#94A3B8; margin-top:8px; line-height:1.45;">
             🔒 <strong>Verifica sicura via numero di telefono:</strong> quando il dipendente clicca il link ricevuto su WhatsApp, Telegram gli chiede 1 solo tocco sul pulsante <em>"Conferma il mio numero"</em> per collegare il suo account e bloccare estranei.
           </div>
@@ -1253,10 +1231,6 @@ async function _eseguiInvitoWhatsApp(payload) {
       alert('⚠️ ' + (data.detail || data.error || 'Impossibile generare invito WhatsApp'));
       return;
     }
-    const linkEl = document.getElementById('tg_invite_link_preview');
-    const msgEl = document.getElementById('tg_invite_message_text');
-    if (linkEl) linkEl.value = data.inviteUrl;
-    if (msgEl) msgEl.value = data.messageText;
 
     if (data.sentDirectly) {
       _setWaDirectFeedback(
@@ -1301,6 +1275,7 @@ async function generaEInviaInvitoWhatsAppDaForm() {
   const contactSource = (document.getElementById('tg_wa_contact_source')?.value || 'personale').trim();
   const roleKey = document.getElementById('tg_invite_role_select')?.value || 'botCampo';
   const campoAssegnato = roleKey === 'botCampo' ? (document.getElementById('tg_invite_campo_select')?.value || '') : '';
+  const customText = (document.getElementById('tg_invite_message_text')?.value || '').trim();
   if (!nome) {
     alert('Seleziona prima un collaboratore dalla rubrica contatti a sinistra.');
     document.getElementById('tgPopupContactSearch')?.focus();
@@ -1315,7 +1290,7 @@ async function generaEInviaInvitoWhatsAppDaForm() {
     btn.disabled = true;
     btn.textContent = window._waBridgeConnected ? 'Invio diretto su WhatsApp in corso...' : 'Generazione link monouso...';
   }
-  await _eseguiInvitoWhatsApp({ contactId, contactSource, nome, telefono, roleKey, campoAssegnato });
+  await _eseguiInvitoWhatsApp({ contactId, contactSource, nome, telefono, roleKey, campoAssegnato, customText });
   if (btn) {
     btn.disabled = false;
     btn.innerHTML = window._waBridgeConnected
@@ -1742,9 +1717,46 @@ function apriBotSuTelegramSelezionato() {
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
+function _getInviteTextForRole(roleKey) {
+  const tb = _ensureTelegramContactsStore();
+  const saved = tb.customInviteTexts && typeof tb.customInviteTexts === 'object'
+    ? (tb.customInviteTexts[roleKey] || '').trim()
+    : '';
+  if (saved) return saved;
+  const meta = BOT_ROLE_META[roleKey] || BOT_ROLE_META.botCampo;
+  const handle = _getBotHandleForRole(roleKey);
+  const companyName = _getCompanyDisplayName();
+  return meta.defaultInvite(companyName, handle ? '@' + handle : meta.shortLabel);
+}
+
+function salvaTestoInvitoInMemoria() {
+  const sel = document.getElementById('tg_invite_role_select');
+  const msgArea = document.getElementById('tg_invite_message_text');
+  const roleKey = sel ? sel.value : 'botCampo';
+  const text = (msgArea ? msgArea.value : '').trim();
+  if (!text) {
+    alert('Inserisci il testo che vuoi salvare per accompagnare il link di invito.');
+    if (msgArea) msgArea.focus();
+    return;
+  }
+  const tb = _ensureTelegramContactsStore();
+  if (!tb.customInviteTexts || typeof tb.customInviteTexts !== 'object') {
+    tb.customInviteTexts = {};
+  }
+  tb.customInviteTexts[roleKey] = text;
+  if (typeof saveHarvests === 'function') {
+    saveHarvests();
+  }
+  const label = BOT_ROLE_META[roleKey]?.shortLabel || roleKey;
+  _setWaDirectFeedback(`💾 Testo di invito salvato in memoria per <strong>${_escapeAttrTg(label)}</strong>!`, 'success');
+  if (typeof showToast === 'function') {
+    showToast(`💾 Testo invito salvato per ${label}!`);
+  }
+}
+window.salvaTestoInvitoInMemoria = salvaTestoInvitoInMemoria;
+
 function aggiornaAnteprimaInvitoTelegram() {
   const sel = document.getElementById('tg_invite_role_select');
-  const linkInput = document.getElementById('tg_invite_link_preview');
   const msgArea = document.getElementById('tg_invite_message_text');
   if (!sel) return;
 
@@ -1760,18 +1772,9 @@ function aggiornaAnteprimaInvitoTelegram() {
   const roleKey = sel.value;
   const campoWrap = document.getElementById('tg_invite_campo_wrap');
   if (campoWrap) campoWrap.style.display = (roleKey === 'botCampo') ? 'block' : 'none';
-  const handle = _getBotHandleForRole(roleKey);
-  const url = handle ? `https://t.me/${handle}?start=attiva` : '';
 
-  if (linkInput) {
-    linkInput.value = url;
-  }
   if (msgArea && BOT_ROLE_META[roleKey]) {
-    const companyName = _getCompanyDisplayName();
-    msgArea.value = BOT_ROLE_META[roleKey].defaultInvite(
-      companyName,
-      handle ? '@' + handle : BOT_ROLE_META[roleKey].shortLabel
-    );
+    msgArea.value = _getInviteTextForRole(roleKey);
   }
 }
 

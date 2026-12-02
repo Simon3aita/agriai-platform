@@ -3602,14 +3602,32 @@ async def api_genera_invito_whatsapp(request: Request):
         if telefono_digits else
         "2) Premi AVVIA per attivare subito il tuo accesso."
     )
-    msg_text = (
-        f"Ciao {nome}! 👋\n"
-        f"{company_name} ti ha abilitato su AiGrario ({ch_label}{dest_part} — {ruolo}).\n\n"
-        f"Per collegarti subito:\n"
-        f"1) Apri questo link su Telegram: {invite_url}\n"
-        f"{verify_step}\n\n"
-        f"(Link personale monouso valido 7 giorni)"
-    )
+    custom_text = (body.get("customText") or "").strip()
+    if not custom_text and isinstance(tb.get("customInviteTexts"), dict):
+        custom_text = str(tb["customInviteTexts"].get(role_key) or "").strip()
+
+    if custom_text:
+        rendered = (
+            custom_text
+            .replace("{nome}", nome)
+            .replace("{azienda}", company_name)
+            .replace("{canale}", ch_label)
+            .replace("{campo}", campo_assegnato or "")
+            .replace("{ruolo}", ruolo)
+        )
+        if "{link}" in rendered:
+            msg_text = rendered.replace("{link}", invite_url)
+        else:
+            msg_text = f"{rendered}\n\n{invite_url}"
+    else:
+        msg_text = (
+            f"Ciao {nome}! 👋\n"
+            f"{company_name} ti ha abilitato su AiGrario ({ch_label}{dest_part} — {ruolo}).\n\n"
+            f"Per collegarti subito:\n"
+            f"1) Apri questo link su Telegram: {invite_url}\n"
+            f"{verify_step}\n\n"
+            f"(Link personale monouso valido 7 giorni)"
+        )
 
     from urllib.parse import quote
     wa_url = f"https://wa.me/{telefono_digits}?text={quote(msg_text)}" if telefono_digits else f"https://wa.me/?text={quote(msg_text)}"
