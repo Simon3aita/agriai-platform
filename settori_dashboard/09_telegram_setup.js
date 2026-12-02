@@ -711,7 +711,7 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
               <span id="tgPopupContactsCounter" style="font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.4px;">
                 I tuoi Contatti &amp; Accesso Canali (${activeCount}/${allContacts.length} attivi${revokedCount > 0 ? ` • ${revokedCount} rimossi` : ''})
               </span>
-              <div style="display:flex; gap:6px;">
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
                 <button type="button" onclick="toggleAddTelegramContactForm()"
                   style="background:rgba(52,211,153,0.16); border:1px solid rgba(52,211,153,0.4); color:#34D399; font-size:11px; font-weight:800; padding:4px 9px; border-radius:6px; cursor:pointer;">
                   ➕ Aggiungi
@@ -719,9 +719,44 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
                 <button type="button" onclick="document.getElementById('tgContactsImportFileInput').click()"
                   title="Importa contatti dalla rubrica dello smartphone (.vcf / .csv) oppure da Telegram Desktop (.json)"
                   style="background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.4); color:#7DD3FC; font-size:11px; font-weight:800; padding:4px 9px; border-radius:6px; cursor:pointer;">
-                  📥 Importa Rubrica (.vcf)
+                  📥 Importa (.vcf / .csv)
+                </button>
+                <button type="button" onclick="toggleExportContactsGuide()"
+                  title="Come esportare la rubrica da iPhone, Android, Google Contatti, Excel o Telegram"
+                  style="background:rgba(251,191,36,0.15); border:1px solid rgba(251,191,36,0.42); color:#FDE68A; font-size:11px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer;">
+                  ❓ Guida Export
                 </button>
                 <input type="file" id="tgContactsImportFileInput" accept=".json,.vcf,.csv" style="display:none;" onchange="importaContattiDaFileTelegram(event)">
+              </div>
+            </div>
+
+            <!-- Guida Passo-Passo Export Rubrica (.vcf / .csv / Telegram) -->
+            <div id="tgExportContactsGuideBox" style="display:none; background:rgba(15, 23, 42, 0.85); border:1px solid rgba(251,191,36,0.42); border-radius:10px; padding:12px; margin-bottom:10px; font-size:11.5px; color:#E2E8F0; line-height:1.5;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.08);">
+                <strong style="color:#FDE68A; font-size:12px;">📖 Come esportare i contatti (Rubrica / CSV / Telegram)</strong>
+                <button type="button" onclick="toggleExportContactsGuide(false)" style="background:none; border:none; color:#94A3B8; font-weight:800; cursor:pointer; font-size:13px;">✕</button>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:7px;">
+                <div>
+                  <strong style="color:#38BDF8;">📱 iPhone (File .vcf):</strong><br>
+                  Apri <em>Contatti</em> → tocca <strong>Elenchi</strong> (in alto a sinistra) → tieni premuto su <strong>Tutti i contatti</strong> (o una lista es. <em>Dipendenti</em>) → <strong>Esporta</strong> → <strong>Salva su File</strong> → poi clicca <em>📥 Importa (.vcf / .csv)</em> qui sopra.
+                </div>
+                <div>
+                  <strong style="color:#34D399;">🤖 Android / Google Contatti (.vcf o .csv):</strong><br>
+                  Da telefono: app <em>Contatti Google</em> → <strong>Correggi e gestisci</strong> → <strong>Esporta in file</strong> (salva <code>contacts.vcf</code>).<br>
+                  Da PC: vai su <strong>contacts.google.com</strong> → <strong>Esporta</strong> → scegli <strong>vCard (.vcf)</strong> oppure <strong>Google CSV (.csv)</strong>.
+                </div>
+                <div>
+                  <strong style="color:#7DD3FC;">✈️ Telegram Desktop (.json):</strong><br>
+                  Su PC/Mac apri <em>Telegram Desktop</em> → <strong>Impostazioni → Avanzate → Esporta dati di Telegram</strong> → spunta <strong>solo "Lista contatti"</strong> → Formato: <strong>JSON leggibile</strong> → <strong>Esporta</strong> → importa il file <code>result.json</code>.
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08);">
+                  <span><strong style="color:#FBBF24;">📊 Excel / CSV:</strong> colonne <code>Nome,Telefono,Username</code> (accetta sia <code>,</code> che <code>;</code>).</span>
+                  <button type="button" onclick="scaricaModelloCsvContatti()"
+                    style="background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.45); color:#34D399; font-size:10.5px; font-weight:800; padding:4px 9px; border-radius:6px; cursor:pointer; white-space:nowrap;">
+                    ⬇️ Scarica Modello .CSV
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1096,6 +1131,32 @@ window.invitaOperatoreWhatsApp = async function(personObj) {
   });
 };
 
+function toggleExportContactsGuide(force) {
+  const el = document.getElementById('tgExportContactsGuideBox');
+  if (!el) return;
+  const show = (typeof force === 'boolean') ? force : (el.style.display === 'none');
+  el.style.display = show ? 'block' : 'none';
+}
+
+function scaricaModelloCsvContatti() {
+  const csv = [
+    'Nome,Telefono,Username',
+    'Mario Rossi,+39 340 1234567,',
+    'Luigi Bianchi,+39 338 9876543,luigi_magazzino',
+    'Anna Verdi,+39 349 5554433,'
+  ].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'modello_rubrica_aigrario.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  if (typeof showToast === 'function') showToast('Modello CSV scaricato! Compilalo con Excel e importalo qui.');
+}
+
+window.toggleExportContactsGuide = toggleExportContactsGuide;
+window.scaricaModelloCsvContatti = scaricaModelloCsvContatti;
+
 function importaContattiDaFileTelegram(event) {
   const file = event?.target?.files?.[0];
   if (!file) return;
@@ -1133,18 +1194,61 @@ function importaContattiDaFileTelegram(event) {
           }
         });
       } else {
-        // CSV: Nome,Username,Telefono
+        // CSV intelligente: supporta Google Contatti CSV, Excel italiano (;) e formati Nome,Telefono[,Username] o Nome,Username,Telefono
         const lines = content.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        lines.forEach((line, idx) => {
-          const parts = line.split(/[;,]/).map(s => s.replace(/^"|"$/g, '').trim());
-          if (idx === 0 && /nome|name/i.test(parts[0] || '')) return;
-          const nome = parts[0] || '';
-          const username = _cleanTgHandle(parts[1] || '');
-          const telefono = parts[2] || '';
-          if (nome || username) {
-            imported.push({ nome: nome || ('@' + username), username, telefono });
+        if (lines.length > 0) {
+          const delim = (lines[0].split(';').length > lines[0].split(',').length) ? ';' : ',';
+          const parseCsvRow = (rowStr) => {
+            const out = [];
+            let cur = '', inQ = false;
+            for (let i = 0; i < rowStr.length; i++) {
+              const ch = rowStr[i];
+              if (ch === '"') { inQ = !inQ; continue; }
+              if (ch === delim && !inQ) { out.push(cur.trim()); cur = ''; continue; }
+              cur += ch;
+            }
+            out.push(cur.trim());
+            return out;
+          };
+
+          const firstCols = parseCsvRow(lines[0]).map(h => h.toLowerCase());
+          const hasHeader = firstCols.some(h => /nome|name|cognome|telefono|phone|cellulare|username|telegram/.test(h));
+          let idxNome = -1, idxCognome = -1, idxTel = -1, idxUser = -1;
+          if (hasHeader) {
+            idxNome = firstCols.findIndex(h => /^(nome|name|first name|given name|full name)$/.test(h) || h.includes('first name') || h === 'nome');
+            idxCognome = firstCols.findIndex(h => /^(cognome|last name|family name)$/.test(h) || h.includes('last name'));
+            idxTel = firstCols.findIndex(h => h.includes('phone') || h.includes('telef') || h.includes('cell') || h.includes('mobile'));
+            idxUser = firstCols.findIndex(h => h.includes('user') || h.includes('telegram'));
           }
-        });
+
+          const startIdx = hasHeader ? 1 : 0;
+          for (let i = startIdx; i < lines.length; i++) {
+            const parts = parseCsvRow(lines[i]);
+            let nome = '', telefono = '', username = '';
+            if (hasHeader) {
+              const n1 = idxNome >= 0 ? (parts[idxNome] || '') : (parts[0] || '');
+              const n2 = idxCognome >= 0 ? (parts[idxCognome] || '') : '';
+              nome = [n1, n2].filter(Boolean).join(' ').trim();
+              telefono = idxTel >= 0 ? (parts[idxTel] || '').split(':::')[0].trim() : '';
+              username = idxUser >= 0 ? _cleanTgHandle(parts[idxUser] || '') : '';
+            } else {
+              nome = parts[0] || '';
+              const c1 = parts[1] || '';
+              const c2 = parts[2] || '';
+              const looksLikePhone = (s) => (s.replace(/\D/g, '').length >= 7 && !s.startsWith('@'));
+              if (looksLikePhone(c1)) {
+                telefono = c1;
+                username = _cleanTgHandle(c2);
+              } else {
+                username = _cleanTgHandle(c1);
+                telefono = c2;
+              }
+            }
+            if (nome || username || telefono) {
+              imported.push({ nome: nome || ('@' + username) || telefono, username, telefono });
+            }
+          }
+        }
       }
 
       if (imported.length === 0) {
