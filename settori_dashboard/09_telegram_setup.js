@@ -866,6 +866,9 @@ function _refreshPopupContactsList() {
   if (document.getElementById('campoBadgesGridContainer')) {
     _refreshCampoBadgesGrid();
   }
+  if (document.getElementById('magazzinoBadgesGridContainer')) {
+    _refreshMagazzinoBadgesGrid();
+  }
 }
 
 function _getCampoListForBadges() {
@@ -1351,10 +1354,474 @@ window.rimuoviCaposquadraDaCampo = rimuoviCaposquadraDaCampo;
 window.inviaInvitoCaposquadraCampo = inviaInvitoCaposquadraCampo;
 window.inviaInvitoTuttiCapisquadraCampo = inviaInvitoTuttiCapisquadraCampo;
 
+// --- SEZIONE DEDICATA INVITI WHATSAPP: 2. CANALE MAGAZZINO & CELLE FRIGO (BADGE PER RUOLO MAGAZZINO) ---
+const MAGAZZINO_BADGE_GROUPS = [
+  {
+    key: 'bilancia',
+    icon: '⚖️',
+    title: 'Magazzinieri — Bilancia & Pesatura',
+    subtitle: 'Pesatura e registrazione merce arrivata dai campi con il camion',
+    defaultRuolo: 'Magazziniere Pesatura',
+    defaultAssegnazione: 'Bilancia Pesa Ricevimento',
+    addBtnLabel: '➕ Aggiungi Magazziniere da Rubrica'
+  },
+  {
+    key: 'mulettisti',
+    icon: '🚜',
+    title: 'Mulettisti / Carrellisti & Celle Frigo',
+    subtitle: 'Scarico camion dai campi, movimentazione pedane e stoccaggio in cella',
+    defaultRuolo: 'Mulettista / Carrellista',
+    defaultAssegnazione: 'Scarico Camion & Celle Frigo',
+    addBtnLabel: '➕ Aggiungi Mulettista da Rubrica'
+  }
+];
+
+window._magazzinoSearchMatches = {};
+
+function _classifyMagazzinoGroup(p) {
+  const txt = `${p?.ruolo || ''} ${p?.assegnazione || ''} ${p?.note || ''}`.toLowerCase();
+  if (txt.includes('mulett') || txt.includes('carrell') || txt.includes('cella') || txt.includes('frigo') || txt.includes('scarico')) {
+    return 'mulettisti';
+  }
+  return 'bilancia';
+}
+
+function _getOperatoriForMagazzinoGroup(groupKey) {
+  const pers = _getPersonaleForInvites();
+  const out = [];
+  pers.forEach(p => {
+    if (String(p?.reparto || '').toLowerCase() !== 'magazzino') return;
+    if (_classifyMagazzinoGroup(p) !== groupKey) return;
+    const isRevoked = _isContactRevoked(p, 'botMagazzino');
+    const chatId = String(p.telegramChatId || p.chatId || '').trim();
+    const telDigits = String(p.telefono || '').replace(/\D/g, '');
+    out.push({
+      id: String(p.id || ''),
+      nome: p.nome || 'Addetto Magazzino',
+      ruolo: p.ruolo || 'Addetto Magazzino',
+      assegnazione: p.assegnazione || 'Magazzino',
+      telefono: p.telefono || '',
+      hasValidPhone: telDigits.length >= 7,
+      isConnected: !!chatId && !isRevoked,
+      isRevoked
+    });
+  });
+  return out;
+}
+
+function _renderMagazzinoBadgesGridHtml() {
+  return MAGAZZINO_BADGE_GROUPS.map((g, gIdx) => {
+    const ops = _getOperatoriForMagazzinoGroup(g.key);
+    const activeOps = ops.filter(o => o.isConnected).length;
+    const invitableOps = ops.filter(o => !o.isRevoked && o.hasValidPhone);
+
+    const opsHtml = ops.length === 0
+      ? `<div style="font-size:11.5px; color:#64748B; padding:8px 10px; background:rgba(0,0,0,0.22); border-radius:8px; text-align:center;">Nessun operatore assegnato. Aggiungilo dalla rubrica qui sotto.</div>`
+      : ops.map(o => {
+          const safeId = _escapeAttrTg(o.id);
+          const safeName = _escapeAttrTg(o.nome);
+          const safeTel = _escapeAttrTg(o.telefono);
+          const safeRuolo = _escapeAttrTg(o.ruolo);
+          const safeAss = _escapeAttrTg(o.assegnazione);
+
+          const statusPill = o.isRevoked
+            ? `<span style="font-size:10px; font-weight:800; color:#FCA5A5; background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.38); padding:2px 6px; border-radius:5px;">🚫 Rimosso</span>`
+            : (o.isConnected
+                ? `<span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.38); padding:2px 6px; border-radius:5px;">🟢 Attivo</span>`
+                : `<span style="font-size:10px; font-weight:700; color:#FDE68A; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.32); padding:2px 6px; border-radius:5px;">⏳ Da attivare</span>`);
+
+          let actionBtns = '';
+          if (o.isRevoked) {
+            actionBtns = `
+              <button type="button" onclick="riabilitaContattoNelCanale('personale', '${safeId}', 'botMagazzino')"
+                style="background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.45); color:#34D399; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
+                ✅ Riabilita
+              </button>
+            `;
+          } else {
+            const sendDisabledAttr = o.hasValidPhone ? '' : 'disabled';
+            const sendStyle = o.hasValidPhone
+              ? 'background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; cursor:pointer; opacity:1;'
+              : 'background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#64748B; cursor:not-allowed; opacity:0.55;';
+            actionBtns = `
+              <button type="button" ${sendDisabledAttr}
+                onclick="inviaInvitoOperatoreMagazzino(this, '${safeId}', '${safeName}', '${safeTel}', '${safeRuolo}', '${safeAss}')"
+                title="${o.hasValidPhone ? `Invia invito WhatsApp a ${safeName}` : `${safeName} non ha un numero di telefono salvato in rubrica`}"
+                style="${sendStyle} font-size:11px; font-weight:850; padding:5px 10px; border-radius:7px; white-space:nowrap;">
+                📲 Invia WA
+              </button>
+              <button type="button" onclick="rimuoviContattoDalCanale('personale', '${safeId}', 'botMagazzino')"
+                title="Blocca / Revoca accesso di ${safeName}"
+                style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#FDA4AF; font-size:10.5px; font-weight:800; padding:5px 7px; border-radius:6px; cursor:pointer;">
+                🚫
+              </button>
+              <button type="button" onclick="rimuoviOperatoreMagazzino('${safeId}', '${safeName}')"
+                title="Rimuovi ${safeName} dal magazzino"
+                style="background:transparent; border:none; color:#64748B; font-size:12px; font-weight:800; cursor:pointer; padding:2px 4px;">
+                ✕
+              </button>
+            `;
+          }
+
+          return `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.08); border-radius:9px; padding:8px 10px;">
+              <div style="min-width:0; flex:1;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span style="font-size:13px; font-weight:800; color:${o.isRevoked ? '#94A3B8' : '#F8FAFC'}; ${o.isRevoked ? 'text-decoration:line-through;' : ''}">${safeName}</span>
+                  ${statusPill}
+                </div>
+                ${!o.hasValidPhone && !o.isRevoked ? `<div style="font-size:10px; color:#FCA5A5; margin-top:2px;">⚠️ Numero telefono mancante in rubrica</div>` : ''}
+              </div>
+              <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+                ${actionBtns}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+    return `
+      <div style="background:#141E14; border:1.5px solid rgba(245,158,11,0.38); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:12px;">
+        <!-- Header Badge Magazzino -->
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08);">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <div style="width:40px; height:40px; flex-shrink:0; border-radius:10px; background:rgba(245,158,11,0.16); display:flex; align-items:center; justify-content:center; font-size:21px;">
+              ${g.icon}
+            </div>
+            <div style="min-width:0;">
+              <h4 style="margin:0 0 2px 0; font-size:15px; font-weight:850; color:#F8FAFC;">${g.title}</h4>
+              <span style="font-size:11.5px; color:#94A3B8; display:block;">${g.subtitle}</span>
+            </div>
+          </div>
+          <span style="font-size:10.5px; font-weight:800; color:#FBBF24; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.38); padding:3px 8px; border-radius:6px; white-space:nowrap;">
+            ${activeOps}/${ops.length} attivi
+          </span>
+        </div>
+
+        <!-- Lista Operatori -->
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          ${opsHtml}
+        </div>
+
+        <!-- Azioni: Aggiungi dalla rubrica + Invia a tutti -->
+        <div style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" onclick="togglePickerMagazzino(${gIdx})"
+              style="flex:1; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.42); color:#FDE68A; font-size:11.5px; font-weight:800; padding:7px 10px; border-radius:8px; cursor:pointer; white-space:nowrap;">
+              ${g.addBtnLabel}
+            </button>
+            ${invitableOps.length >= 2 ? `
+              <button type="button" onclick="inviaInvitoTuttiMagazzinoGroup(this, '${g.key}', '${_escapeAttrTg(g.title)}')"
+                style="background:rgba(37,211,102,0.2); border:1px solid rgba(74,222,128,0.5); color:#86EFAC; font-size:11.5px; font-weight:850; padding:7px 10px; border-radius:8px; cursor:pointer; white-space:nowrap;">
+                📲 Invia a tutti (${invitableOps.length})
+              </button>
+            ` : ''}
+          </div>
+          <div id="magPickerBox_${gIdx}" style="display:none; background:rgba(0,0,0,0.3); border:1px solid rgba(245,158,11,0.38); border-radius:8px; padding:8px;">
+            <input type="text" id="magPickerInput_${gIdx}" oninput="filtraRubricaPerMagazzino(${gIdx})"
+              placeholder="🔍 Cerca per nome nella rubrica..."
+              style="width:100%; background:#06140D; border:1px solid rgba(255,255,255,0.16); border-radius:6px; padding:6px 9px; color:#F8FAFC; font-size:12px; box-sizing:border-box;">
+            <div id="magPickerResults_${gIdx}" style="display:none; margin-top:5px; max-height:150px; overflow-y:auto; flex-direction:column; gap:3px;"></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function _refreshMagazzinoBadgesGrid() {
+  const grid = document.getElementById('magazzinoBadgesGridContainer');
+  if (grid) grid.innerHTML = _renderMagazzinoBadgesGridHtml();
+}
+
+function togglePickerMagazzino(gIdx) {
+  const box = document.getElementById('magPickerBox_' + gIdx);
+  if (!box) return;
+  const show = box.style.display === 'none';
+  box.style.display = show ? 'block' : 'none';
+  if (show) {
+    const inp = document.getElementById('magPickerInput_' + gIdx);
+    if (inp) { inp.value = ''; inp.focus(); }
+    const res = document.getElementById('magPickerResults_' + gIdx);
+    if (res) { res.innerHTML = ''; res.style.display = 'none'; }
+  }
+}
+
+function filtraRubricaPerMagazzino(gIdx) {
+  const inp = document.getElementById('magPickerInput_' + gIdx);
+  const res = document.getElementById('magPickerResults_' + gIdx);
+  if (!inp || !res) return;
+  const q = (inp.value || '').trim().toLowerCase();
+  if (!q) {
+    res.style.display = 'none';
+    res.innerHTML = '';
+    window._magazzinoSearchMatches[gIdx] = [];
+    return;
+  }
+  const all = _getAllUnifiedTelegramContacts();
+  const matches = all.filter(c => !c.isRevoked && (c.nome || '').toLowerCase().includes(q)).slice(0, 7);
+  window._magazzinoSearchMatches[gIdx] = matches;
+
+  if (matches.length === 0) {
+    res.style.display = 'block';
+    res.innerHTML = `<div style="font-size:11px; color:#94A3B8; padding:4px 6px;">Nessun contatto trovato in rubrica per "${_escapeAttrTg(inp.value.trim())}".</div>`;
+    return;
+  }
+
+  res.style.display = 'flex';
+  res.innerHTML = matches.map((c, mIdx) => {
+    const hasPhone = String(c.telefono || '').replace(/\D/g, '').length >= 7;
+    return `
+      <div onclick="assegnaContattoAMagazzino(${gIdx}, ${mIdx})"
+        style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(255,255,255,0.03); font-size:12px; color:#F8FAFC;"
+        onmouseenter="this.style.background='rgba(245,158,11,0.18)';"
+        onmouseleave="this.style.background='rgba(255,255,255,0.03)';">
+        <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+          <strong>${_escapeAttrTg(c.nome)}</strong>
+          ${!hasPhone ? `<span style="color:#FCA5A5; font-size:10px; margin-left:6px;">(senza tel.)</span>` : ''}
+        </div>
+        <span style="font-size:10px; font-weight:800; color:#FBBF24; background:rgba(245,158,11,0.18); border:1px solid rgba(245,158,11,0.45); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Assegna</span>
+      </div>
+    `;
+  }).join('');
+}
+
+async function assegnaContattoAMagazzino(gIdx, mIdx) {
+  const g = MAGAZZINO_BADGE_GROUPS[gIdx];
+  const matches = window._magazzinoSearchMatches[gIdx] || [];
+  const c = matches[mIdx];
+  if (!g || !c) return;
+
+  const list = (typeof getPersonaleList === 'function') ? getPersonaleList() : _getPersonaleForInvites();
+  const telDigits = String(c.telefono || '').replace(/\D/g, '');
+  const existing = list.find(p =>
+    String(p.reparto || '').toLowerCase() === 'magazzino' &&
+    _classifyMagazzinoGroup(p) === g.key &&
+    ((telDigits && String(p.telefono || '').replace(/\D/g, '') === telDigits) || String(p.nome || '').trim().toLowerCase() === String(c.nome || '').trim().toLowerCase())
+  );
+
+  if (existing) {
+    existing.attivo = true;
+    existing.canaleRevocato = false;
+    if (c.telefono && !existing.telefono) existing.telefono = c.telefono;
+  } else {
+    list.push({
+      id: 'pers_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      reparto: 'magazzino',
+      nome: c.nome || 'Addetto Magazzino',
+      ruolo: g.defaultRuolo,
+      telegramUsername: c.username || '',
+      telegramChatId: c.chatId || '',
+      assegnazione: g.defaultAssegnazione,
+      campoAssegnato: '',
+      telefono: c.telefono || '',
+      attivo: true,
+      note: g.subtitle
+    });
+  }
+
+  window.personale = list;
+  try {
+    await fetch('/api/personale', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ personale: list })
+    });
+  } catch (e) {}
+  _persistPersonaleAfterChannelChange();
+  _refreshMagazzinoBadgesGrid();
+  if (typeof showToast === 'function') {
+    showToast(`✅ ${c.nome} aggiunto a ${g.title}!`);
+  }
+}
+
+async function rimuoviOperatoreMagazzino(personId, nome) {
+  const list = (typeof getPersonaleList === 'function') ? getPersonaleList() : _getPersonaleForInvites();
+  if (!confirm(`Rimuovere "${nome}" dal canale Magazzino?`)) return;
+  window.personale = list.filter(p => String(p.id) !== String(personId));
+  try {
+    await fetch('/api/personale', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ personale: window.personale })
+    });
+  } catch (e) {}
+  _persistPersonaleAfterChannelChange();
+  _refreshMagazzinoBadgesGrid();
+  if (typeof showToast === 'function') {
+    showToast(`${nome} rimosso dal Magazzino.`);
+  }
+}
+
+async function inviaInvitoOperatoreMagazzino(btnEl, contactId, nome, telefono, ruolo, assegnazione) {
+  const customText = (document.getElementById('tg_invite_message_text')?.value || '').trim();
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.dataset.prevHtml = btnEl.innerHTML;
+    btnEl.textContent = '⏳...';
+  }
+  try {
+    await _eseguiInvitoWhatsApp({
+      contactId,
+      contactSource: 'personale',
+      nome,
+      telefono,
+      roleKey: 'botMagazzino',
+      reparto: 'magazzino',
+      ruolo: ruolo || 'Addetto Magazzino',
+      campoAssegnato: assegnazione || '',
+      customText
+    });
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = btnEl.dataset.prevHtml || '📲 Invia WA';
+    }
+  }
+}
+
+async function inviaInvitoTuttiMagazzinoGroup(btnEl, groupKey, groupTitle) {
+  const ops = _getOperatoriForMagazzinoGroup(groupKey).filter(o => !o.isRevoked && o.hasValidPhone);
+  if (ops.length === 0) return;
+  if (!confirm(`Inviare l'invito WhatsApp a tutti i ${ops.length} operatori di "${groupTitle}"?`)) return;
+  const customText = (document.getElementById('tg_invite_message_text')?.value || '').trim();
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.dataset.prevHtml = btnEl.innerHTML;
+    btnEl.textContent = '⏳ Invio in corso...';
+  }
+  let okCount = 0;
+  try {
+    for (const o of ops) {
+      const res = await fetch('/api/telegram/genera-invito-whatsapp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contactId: o.id,
+          contactSource: 'personale',
+          nome: o.nome,
+          telefono: o.telefono,
+          roleKey: 'botMagazzino',
+          reparto: 'magazzino',
+          ruolo: o.ruolo,
+          campoAssegnato: o.assegnazione || '',
+          customText,
+          sendDirect: true
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.sentDirectly) {
+        okCount += 1;
+      }
+    }
+    _setWaDirectFeedback(
+      okCount > 0
+        ? `✅ <strong>Invito inviato su WhatsApp a ${okCount}/${ops.length} operatori (${_escapeAttrTg(groupTitle)})!</strong>`
+        : `⚠️ Collega prima WhatsApp (bottone in alto) per inviare direttamente a tutti gli operatori.`,
+      okCount > 0 ? 'success' : 'error'
+    );
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = btnEl.dataset.prevHtml || `📲 Invia a tutti (${ops.length})`;
+    }
+  }
+}
+
+function apriPopupInvitiMagazzino() {
+  const existing = document.getElementById('telegramInvitesPopupModal');
+  if (existing) existing.remove();
+  window._lockedInviteRoleKey = 'botMagazzino';
+
+  const handle = _getBotHandleForRole('botMagazzino');
+  const defaultMsg = _getInviteTextForRole('botMagazzino');
+
+  const overlay = document.createElement('div');
+  overlay.id = 'telegramInvitesPopupModal';
+  overlay.style.cssText = 'position:fixed; inset:0; z-index:9999; background:rgba(2, 12, 8, 0.78); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:18px; overflow-y:auto; animation:fadeIn 0.18s ease;';
+  overlay.onclick = (e) => {
+    if (e.target === overlay) chiudiPopupInvitiTelegram();
+  };
+
+  overlay.innerHTML = `
+    <div style="width:100%; max-width:980px; max-height:92vh; overflow-y:auto; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid rgba(251,191,36,0.55); border-radius:16px; padding:22px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
+      <!-- Header -->
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:16px; border-bottom:1px solid rgba(245,158,11,0.22); padding-bottom:14px;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="width:44px; height:44px; flex-shrink:0; border-radius:12px; background:rgba(245,158,11,0.18); display:flex; align-items:center; justify-content:center; font-size:22px;">
+            📦
+          </div>
+          <div>
+            <h3 style="color:#F8FAFC; font-size:17px; font-weight:850; margin:0 0 3px 0;">
+              Inviti WhatsApp — Magazzinieri &amp; Mulettisti
+            </h3>
+            <p style="font-size:12.5px; color:#94A3B8; margin:0; line-height:1.4;">
+              Assegna i magazzinieri e mulettisti addetti al peso e scarico merce dai campi e invia l'invito su WhatsApp${handle ? ` per <strong style="color:#FBBF24; font-family:monospace;">@${_escapeAttrTg(handle)}</strong>` : ''}.
+            </p>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+          <button type="button" onclick="chiudiPopupInvitiTelegram(); apriHubCanaleBot('botMagazzino');" title="Torna ai 2 badge del canale"
+            style="height:34px; padding:0 12px; border-radius:8px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.18); color:#CBD5E1; font-size:12px; font-weight:750; cursor:pointer;">
+            ← Indietro
+          </button>
+          <button type="button" onclick="chiudiPopupInvitiTelegram()" title="Chiudi finestra"
+            style="width:34px; height:34px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; font-size:16px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Feedback invio diretto -->
+      <div id="waDirectFeedbackBanner" style="display:none; margin-bottom:12px; padding:9px 12px; border-radius:9px; font-size:12px; font-weight:700; line-height:1.4;"></div>
+
+      <!-- Griglia Badge Magazzino (Bilancia/Pesatura + Mulettisti/Carrellisti) -->
+      <div id="magazzinoBadgesGridContainer" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:14px; margin-bottom:18px;">
+        ${_renderMagazzinoBadgesGridHtml()}
+      </div>
+
+      <!-- Testo invito salvato in memoria per il Canale Magazzino -->
+      <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:14px;">
+        <input type="hidden" id="tg_invite_role_select" value="botMagazzino">
+        <label for="tg_invite_message_text" style="font-size:11.5px; color:#CBD5E1; display:block; margin-bottom:6px; font-weight:700;">
+          Testo che accompagna il link di invito WhatsApp (valido 24 ore, allegato in automatico)
+        </label>
+        <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
+          <textarea id="tg_invite_message_text" rows="2"
+            style="flex:1; min-width:260px; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:8px 10px; color:#E2E8F0; font-size:12px; line-height:1.45; resize:vertical; box-sizing:border-box;">${_escapeAttrTg(defaultMsg)}</textarea>
+          <button type="button" onclick="salvaTestoInvitoInMemoria()"
+            style="background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.45); color:#7DD3FC; font-weight:800; font-size:12px; padding:10px 14px; border-radius:8px; cursor:pointer; white-space:nowrap;">
+            💾 Salva Testo in Memoria
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+  window._tgPopupEscHandler = (e) => {
+    if (e.key === 'Escape') chiudiPopupInvitiTelegram();
+  };
+  document.addEventListener('keydown', window._tgPopupEscHandler);
+  aggiornaStatoWhatsAppBridge(true);
+}
+
+window.apriPopupInvitiMagazzino = apriPopupInvitiMagazzino;
+window.togglePickerMagazzino = togglePickerMagazzino;
+window.filtraRubricaPerMagazzino = filtraRubricaPerMagazzino;
+window.assegnaContattoAMagazzino = assegnaContattoAMagazzino;
+window.rimuoviOperatoreMagazzino = rimuoviOperatoreMagazzino;
+window.inviaInvitoOperatoreMagazzino = inviaInvitoOperatoreMagazzino;
+window.inviaInvitoTuttiMagazzinoGroup = inviaInvitoTuttiMagazzinoGroup;
+
 function apriPopupInvitiTelegram(preselectRoleKey, lockChannel = false) {
   // Se siamo nella sezione dedicata al Canale Campo & Raccolta, apri la vista pulita a badge per singolo campo!
   if (lockChannel && preselectRoleKey === 'botCampo') {
     apriPopupInvitiCampoPerCampi();
+    return;
+  }
+  // Se siamo nella sezione dedicata al Canale Magazzino & Celle Frigo, apri la vista pulita a badge per Magazzinieri / Mulettisti!
+  if (lockChannel && preselectRoleKey === 'botMagazzino') {
+    apriPopupInvitiMagazzino();
     return;
   }
 
