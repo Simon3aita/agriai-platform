@@ -3614,6 +3614,29 @@ async def api_genera_invito_whatsapp(request: Request):
     from urllib.parse import quote
     wa_url = f"https://wa.me/{telefono_digits}?text={quote(msg_text)}" if telefono_digits else f"https://wa.me/?text={quote(msg_text)}"
 
+    # Se l'azienda ha WhatsApp collegato via QR Code sul bridge, invia direttamente senza passare da WhatsApp Web
+    send_direct = body.get("sendDirect", True)
+    sent_directly = False
+    wa_connected = False
+    direct_from_phone = None
+    direct_error = None
+
+    if send_direct and telefono_digits:
+        wa_status = await _wa_bridge_request("GET", f"/status/{azienda_id}", timeout=4.0)
+        if wa_status.get("ok") and wa_status.get("data", {}).get("connected"):
+            wa_connected = True
+            direct_from_phone = wa_status["data"].get("phone")
+            send_res = await _wa_bridge_request(
+                "POST",
+                f"/send/{azienda_id}",
+                payload={"phone": telefono_digits, "text": msg_text},
+                timeout=20.0,
+            )
+            if send_res.get("ok") and send_res.get("data", {}).get("success"):
+                sent_directly = True
+            else:
+                direct_error = send_res.get("error") or "Errore durante l'invio diretto su WhatsApp."
+
     return {
         "success": True,
         "code": inv_code,
@@ -3622,7 +3645,82 @@ async def api_genera_invito_whatsapp(request: Request):
         "inviteUrl": invite_url,
         "whatsappUrl": wa_url,
         "messageText": msg_text,
+        "waConnected": wa_connected,
+        "sentDirectly": sent_directly,
+        "directFromPhone": direct_from_phone,
+        "directError": direct_error,
     }
+
+
+# --- WHATSAPP BRIDGE MULTI-TENANT (QR CODE + INVIO DIRETTO SENZA WHATSAPP WEB) ---
+WA_BRIDGE_URL = os.environ.get("WA_BRIDGE_URL", "http://127.0.0.1:8091").rstrip("/")
+WA_BRIDGE_SECRET = os.environ.get("WA_BRIDGE_SECRET", "").strip()
+
+
+async def _wa_bridge_request(method: str, path: str, payload: dict = None, timeout: float = 15.0) -> dict:
+    headers = {"Content-Type": "application/json"}
+    if WA_BRIDGE_SECRET:
+        headers["X-WA-Secret"] = WA_BRIDGE_SECRET
+    url = f"{WA_BRIDGE_URL}{path}"
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            if method.upper() == "GET":
+                resp = await client.get(url, headers=headers)
+            else:
+                resp = await client.post(url, headers=headers, json=(payload or {}))
+        try:
+            data = resp.json()
+        except Exception:
+            data = {"raw": resp.text}
+        if 200 <= resp.status_code < 300:
+            return {"ok": True, "status": resp.status_code, "data": data}
+        return {"ok": False, "status": resp.status_code, "error": data.get("error") or f"HTTP {resp.status_code}", "data": data}
+    except Exception as e:
+        return {"ok": False, "status": 503, "error": f"Servizio WhatsApp Bridge non raggiungibile ({e})"}
+
+
+@app.get("/api/whatsapp/status")
+async def api_whatsapp_status(request: Request):
+    user = get_current_company(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Non autenticato")
+    res = await _wa_bridge_request("GET", f"/status/{user['id']}", timeout=6.0)
+    if not res["ok"]:
+        return {
+            "status": "unavailable",
+            "connected": False,
+            "qrDataUrl": None,
+            "phone": None,
+            "pushName": None,
+            "error": res.get("error") or "Bridge WhatsApp non attivo",
+        }
+    return res["data"]
+
+
+@app.post("/api/whatsapp/connect")
+async def api_whatsapp_connect(request: Request):
+    user = get_current_company(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Non autenticato")
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    res = await _wa_bridge_request("POST", f"/connect/{user['id']}", payload={"forceNew": bool(body.get("forceNew"))}, timeout=16.0)
+    if not res["ok"]:
+        raise HTTPException(status_code=res.get("status", 503), detail=res.get("error") or "Errore avvio sessione WhatsApp")
+    return res["data"]
+
+
+@app.post("/api/whatsapp/disconnect")
+async def api_whatsapp_disconnect(request: Request):
+    user = get_current_company(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Non autenticato")
+    res = await _wa_bridge_request("POST", f"/disconnect/{user['id']}", payload={}, timeout=10.0)
+    if not res["ok"]:
+        raise HTTPException(status_code=res.get("status", 503), detail=res.get("error") or "Errore disconnessione WhatsApp")
+    return res["data"]
 
 
 @app.post("/api/telegram/supervisori")

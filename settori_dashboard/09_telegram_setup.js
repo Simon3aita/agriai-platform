@@ -781,6 +781,22 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
             2. Invia Invito Personale via WhatsApp (Verifica Numero)
           </div>
 
+          <!-- Box Collegamento WhatsApp Diretto via QR Code -->
+          <div id="waQrBridgeCard" style="background:rgba(16,185,129,0.08); border:1px solid rgba(37,211,102,0.35); border-radius:10px; padding:10px 12px; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+                <span id="waBridgeStatusBadge" style="font-size:11.5px; font-weight:800; color:#94A3B8;">⏳ Verifica WhatsApp Diretto...</span>
+              </div>
+              <div id="waBridgeActionBtns" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <button type="button" onclick="avviaCollegamentoWhatsAppQR(false)"
+                  style="background:rgba(37,211,102,0.2); border:1px solid rgba(74,222,128,0.5); color:#86EFAC; font-weight:800; font-size:11.5px; padding:5px 10px; border-radius:7px; cursor:pointer; white-space:nowrap;">
+                  📷 Collega WhatsApp (QR)
+                </button>
+              </div>
+            </div>
+            <div id="waQrImagePanel" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);"></div>
+          </div>
+
           <div style="margin-bottom:10px;">
             <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
               Seleziona il Canale di Destinazione
@@ -820,10 +836,11 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
           </div>
 
           <button type="button" id="tg_wa_send_btn" onclick="generaEInviaInvitoWhatsAppDaForm()"
-            style="width:100%; background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; font-weight:900; font-size:13.5px; padding:12px 16px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(34,197,94,0.35); margin-bottom:12px;">
+            style="width:100%; background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; font-weight:900; font-size:13.5px; padding:12px 16px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(34,197,94,0.35); margin-bottom:8px;">
             <span>📲</span>
             <span>Genera Link Monouso &amp; Invia su WhatsApp</span>
           </button>
+          <div id="waDirectFeedbackBanner" style="display:none; margin-bottom:10px; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; line-height:1.4;"></div>
 
           <div style="margin-bottom:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
             <label style="font-size:11.5px; color:#94A3B8; display:block; margin-bottom:5px; font-weight:600;">
@@ -869,6 +886,8 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
     if (e.key === 'Escape') chiudiPopupInvitiTelegram();
   };
   document.addEventListener('keydown', window._tgPopupEscHandler);
+  // Controlla subito lo stato della sessione WhatsApp QR Code dell'azienda
+  aggiornaStatoWhatsAppBridge();
 }
 
 function toggleAddTelegramContactForm(forceState) {
@@ -1022,12 +1041,211 @@ async function rimuoviSupervisore(supId) {
   if (cont) cont.innerHTML = _renderSupervisoriRows();
 }
 
+window._waBridgeConnected = false;
+window._waStatusPollTimer = null;
+
+function _stopWaStatusPolling() {
+  if (window._waStatusPollTimer) {
+    clearInterval(window._waStatusPollTimer);
+    window._waStatusPollTimer = null;
+  }
+}
+
+function _startWaStatusPolling() {
+  _stopWaStatusPolling();
+  window._waStatusPollTimer = setInterval(() => {
+    if (!document.getElementById('telegramInvitesPopupModal')) {
+      _stopWaStatusPolling();
+      return;
+    }
+    aggiornaStatoWhatsAppBridge(true);
+  }, 2500);
+}
+
+function _setWaDirectFeedback(html, variant = 'info') {
+  const el = document.getElementById('waDirectFeedbackBanner');
+  if (!el) return;
+  if (!html) {
+    el.style.display = 'none';
+    el.innerHTML = '';
+    return;
+  }
+  const palette = {
+    success: 'background:rgba(16,185,129,0.18); border:1px solid rgba(52,211,153,0.5); color:#A7F3D0;',
+    error: 'background:rgba(239,68,68,0.16); border:1px solid rgba(248,113,113,0.45); color:#FECACA;',
+    info: 'background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.38); color:#BAE6FD;',
+  };
+  el.style.cssText = `display:block; margin-bottom:10px; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; line-height:1.4; ${palette[variant] || palette.info}`;
+  el.innerHTML = html;
+}
+
+function _renderWaBridgeState(data, wasConnectedBefore) {
+  const badge = document.getElementById('waBridgeStatusBadge');
+  const btns = document.getElementById('waBridgeActionBtns');
+  const panel = document.getElementById('waQrImagePanel');
+  const sendBtn = document.getElementById('tg_wa_send_btn');
+  if (!badge || !btns || !panel) return;
+
+  const st = data?.status || 'disconnected';
+  const connected = Boolean(data?.connected || st === 'connected');
+  window._waBridgeConnected = connected;
+
+  if (sendBtn && !sendBtn.disabled) {
+    sendBtn.innerHTML = connected
+      ? '<span>⚡</span><span>Genera Link &amp; Invia Direttamente su WhatsApp</span>'
+      : '<span>📲</span><span>Genera Link Monouso &amp; Invia su WhatsApp</span>';
+  }
+
+  if (connected) {
+    _stopWaStatusPolling();
+    const phoneDisplay = data.phone ? `+${data.phone}` : 'Attivo';
+    const namePart = data.pushName ? ` · ${_escapeAttrTg(data.pushName)}` : '';
+    badge.style.color = '#4ADE80';
+    badge.innerHTML = `🟢 WhatsApp Collegato (${_escapeAttrTg(phoneDisplay)}${namePart})`;
+    btns.innerHTML = `
+      <button type="button" onclick="disconnettiWhatsAppQR()"
+        style="background:rgba(239,68,68,0.14); border:1px solid rgba(248,113,113,0.42); color:#FCA5A5; font-weight:800; font-size:11px; padding:4px 9px; border-radius:7px; cursor:pointer; white-space:nowrap;">
+        🔌 Scollega
+      </button>
+    `;
+    panel.style.display = 'none';
+    panel.innerHTML = '';
+    if (wasConnectedBefore === false && typeof showToast === 'function') {
+      showToast(`✅ WhatsApp collegato (${phoneDisplay})! Ora gli inviti partono direttamente dalla dashboard.`);
+    }
+    return;
+  }
+
+  if (st === 'qr' && data.qrDataUrl) {
+    badge.style.color = '#FDE68A';
+    badge.innerHTML = '📷 Inquadra il QR Code dal tuo WhatsApp';
+    btns.innerHTML = `
+      <button type="button" onclick="avviaCollegamentoWhatsAppQR(true)"
+        style="background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.45); color:#7DD3FC; font-weight:800; font-size:11px; padding:4px 9px; border-radius:7px; cursor:pointer; white-space:nowrap;">
+        🔄 Nuovo QR
+      </button>
+      <button type="button" onclick="disconnettiWhatsAppQR(true)"
+        style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#CBD5E1; font-weight:700; font-size:11px; padding:4px 8px; border-radius:7px; cursor:pointer;">
+        ✕
+      </button>
+    `;
+    panel.style.display = 'block';
+    panel.innerHTML = `
+      <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+        <div style="background:#FFFFFF; padding:8px; border-radius:10px; flex-shrink:0; box-shadow:0 4px 14px rgba(0,0,0,0.35);">
+          <img src="${data.qrDataUrl}" alt="QR Code WhatsApp" style="width:176px; height:176px; display:block;">
+        </div>
+        <div style="flex:1; min-width:170px; font-size:11.5px; color:#E2E8F0; line-height:1.5;">
+          <div style="font-weight:800; color:#4ADE80; margin-bottom:4px;">Collega in 10 secondi:</div>
+          <ol style="margin:0 0 6px 16px; padding:0;">
+            <li>Apri <strong>WhatsApp</strong> sullo smartphone</li>
+            <li>Vai su <strong>Dispositivi collegati</strong></li>
+            <li>Tocca <strong>Collega un dispositivo</strong> e inquadra il QR</li>
+          </ol>
+          <div style="font-size:10.5px; color:#94A3B8;">In attesa di scansione... (si collega automaticamente)</div>
+        </div>
+      </div>
+    `;
+    _startWaStatusPolling();
+    return;
+  }
+
+  if (st === 'connecting') {
+    badge.style.color = '#7DD3FC';
+    badge.innerHTML = '🔄 Connessione WhatsApp in corso...';
+    btns.innerHTML = `
+      <button type="button" onclick="disconnettiWhatsAppQR(true)"
+        style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#CBD5E1; font-weight:700; font-size:11px; padding:4px 8px; border-radius:7px; cursor:pointer;">
+        Annulla
+      </button>
+    `;
+    panel.style.display = 'block';
+    panel.innerHTML = `<div style="font-size:11.5px; color:#94A3B8;">⏳ Generazione QR Code / sincronizzazione WhatsApp in corso...</div>`;
+    _startWaStatusPolling();
+    return;
+  }
+
+  // Disconnected o unavailable
+  _stopWaStatusPolling();
+  badge.style.color = st === 'unavailable' ? '#FCA5A5' : '#CBD5E1';
+  badge.innerHTML = st === 'unavailable'
+    ? '⚠️ Servizio WhatsApp Diretto in avvio'
+    : '⚪ WhatsApp Diretto: Non collegato';
+  btns.innerHTML = `
+    <button type="button" onclick="avviaCollegamentoWhatsAppQR(false)"
+      style="background:rgba(37,211,102,0.2); border:1px solid rgba(74,222,128,0.5); color:#86EFAC; font-weight:800; font-size:11.5px; padding:5px 10px; border-radius:7px; cursor:pointer; white-space:nowrap;">
+      📷 Collega WhatsApp (QR)
+    </button>
+  `;
+  if (data?.error) {
+    panel.style.display = 'block';
+    panel.innerHTML = `<div style="font-size:11px; color:#FCA5A5;">${_escapeAttrTg(data.error)}</div>`;
+  } else {
+    panel.style.display = 'none';
+    panel.innerHTML = '';
+  }
+}
+
+async function aggiornaStatoWhatsAppBridge(silent = false) {
+  const prevConnected = window._waBridgeConnected;
+  try {
+    const res = await fetch('/api/whatsapp/status');
+    const data = await res.json();
+    _renderWaBridgeState(data, silent ? prevConnected : undefined);
+  } catch (err) {
+    if (!silent) {
+      _renderWaBridgeState({ status: 'unavailable', connected: false, error: 'Impossibile verificare lo stato WhatsApp.' });
+    }
+  }
+}
+
+async function avviaCollegamentoWhatsAppQR(forceNew = false) {
+  _renderWaBridgeState({ status: 'connecting', connected: false });
+  try {
+    const res = await fetch('/api/whatsapp/connect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ forceNew: !!forceNew })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      _renderWaBridgeState({ status: 'disconnected', connected: false, error: data.detail || data.error || 'Errore avvio QR WhatsApp' });
+      return;
+    }
+    _renderWaBridgeState(data, false);
+  } catch (err) {
+    _renderWaBridgeState({ status: 'disconnected', connected: false, error: 'Errore di rete: ' + err.message });
+  }
+}
+
+async function disconnettiWhatsAppQR(skipConfirm = false) {
+  if (!skipConfirm && !confirm('Vuoi scollegare WhatsApp dalla dashboard? Dovrai riscansionare il QR Code per inviare inviti diretti.')) {
+    return;
+  }
+  _stopWaStatusPolling();
+  try {
+    const res = await fetch('/api/whatsapp/disconnect', { method: 'POST' });
+    const data = await res.json();
+    _renderWaBridgeState(data || { status: 'disconnected', connected: false });
+    if (!skipConfirm && typeof showToast === 'function') {
+      showToast('WhatsApp scollegato dalla dashboard.');
+    }
+  } catch (err) {
+    _renderWaBridgeState({ status: 'disconnected', connected: false, error: 'Errore disconnessione: ' + err.message });
+  }
+}
+
+window.aggiornaStatoWhatsAppBridge = aggiornaStatoWhatsAppBridge;
+window.avviaCollegamentoWhatsAppQR = avviaCollegamentoWhatsAppQR;
+window.disconnettiWhatsAppQR = disconnettiWhatsAppQR;
+
 async function _eseguiInvitoWhatsApp(payload) {
+  _setWaDirectFeedback('', 'info');
   try {
     const res = await fetch('/api/telegram/genera-invito-whatsapp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ ...payload, sendDirect: true })
     });
     const data = await res.json();
     if (!res.ok || !data.success) {
@@ -1039,7 +1257,37 @@ async function _eseguiInvitoWhatsApp(payload) {
     if (linkEl) linkEl.value = data.inviteUrl;
     if (msgEl) msgEl.value = data.messageText;
 
+    if (data.sentDirectly) {
+      const targetPhone = payload.telefono || '';
+      _setWaDirectFeedback(
+        `✅ <strong>Invito inviato direttamente su WhatsApp</strong> a <strong>${_escapeAttrTg(payload.nome)}</strong>${targetPhone ? ` (${_escapeAttrTg(targetPhone)})` : ''}! Nessun passaggio da WhatsApp Web necessario.`,
+        'success'
+      );
+      if (typeof showToast === 'function') {
+        showToast(`✅ Invito WhatsApp inviato direttamente a ${payload.nome}!`);
+      }
+      return;
+    }
+
+    if (data.waConnected && data.directError) {
+      _setWaDirectFeedback(
+        `⚠️ Invio diretto non riuscito: ${_escapeAttrTg(data.directError)} — Link monouso comunque generato qui sotto.`,
+        'error'
+      );
+      if (typeof showToast === 'function') {
+        showToast('⚠️ Invio diretto fallito: controlla il numero WhatsApp');
+      }
+      return;
+    }
+
+    // Fallback se WhatsApp non è ancora collegato via QR Code (o manca il numero di telefono)
     _copyTextToClipboard(data.messageText, `Link monouso creato! Apro WhatsApp per ${payload.nome}...`);
+    if (!data.waConnected) {
+      _setWaDirectFeedback(
+        `💡 Link creato e aperto su WhatsApp. Collega <strong>WhatsApp con QR Code</strong> qui sopra per inviare direttamente dalla dashboard senza aprire WhatsApp Web.`,
+        'info'
+      );
+    }
     window.open(data.whatsappUrl, '_blank', 'noopener,noreferrer');
   } catch (err) {
     alert('❌ Errore di rete durante la generazione dell\'invito: ' + err.message);
@@ -1056,10 +1304,23 @@ async function generaEInviaInvitoWhatsAppDaForm() {
     document.getElementById('tg_wa_nome')?.focus();
     return;
   }
+  if (window._waBridgeConnected && !telefono) {
+    alert('Inserisci il numero di telefono (es. +39 340...) per inviare direttamente su WhatsApp.');
+    document.getElementById('tg_wa_telefono')?.focus();
+    return;
+  }
   const btn = document.getElementById('tg_wa_send_btn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Generazione link monouso...'; }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = window._waBridgeConnected ? 'Invio diretto su WhatsApp in corso...' : 'Generazione link monouso...';
+  }
   await _eseguiInvitoWhatsApp({ nome, telefono, roleKey, campoAssegnato });
-  if (btn) { btn.disabled = false; btn.innerHTML = '<span>📲</span><span>Genera Link Monouso &amp; Invia su WhatsApp</span>'; }
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = window._waBridgeConnected
+      ? '<span>⚡</span><span>Genera Link &amp; Invia Direttamente su WhatsApp</span>'
+      : '<span>📲</span><span>Genera Link Monouso &amp; Invia su WhatsApp</span>';
+  }
 }
 
 async function invitaContattoViaWhatsApp(contactId, contactSource, nome, telefono, roleKey, campoHint) {
@@ -1398,6 +1659,7 @@ function eliminaContattoExtraRubrica(contactId) {
 }
 
 function chiudiPopupInvitiTelegram() {
+  _stopWaStatusPolling();
   const modal = document.getElementById('telegramInvitesPopupModal');
   if (modal) modal.remove();
   if (window._tgPopupEscHandler) {

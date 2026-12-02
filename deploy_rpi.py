@@ -77,6 +77,12 @@ def build_tarball(include_env: bool = False) -> bytes:
         if settori_dir.exists():
             for js in sorted(settori_dir.glob("*.js")):
                 tar.add(js, arcname=f"settori_dashboard/{js.name}")
+        wa_dir = BASE_DIR / "wa_bridge"
+        if wa_dir.exists():
+            for fname in ("package.json", "server.js"):
+                wf = wa_dir / fname
+                if wf.exists():
+                    tar.add(wf, arcname=f"wa_bridge/{fname}")
         if include_env:
             env_file = BASE_DIR / ".env"
             if env_file.exists():

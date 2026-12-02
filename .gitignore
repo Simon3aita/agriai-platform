@@ -7,3 +7,5 @@ aziende_data/
 aziende_registry.json
 *.tmp
 *.db
+wa_bridge/node_modules/
+wa_sessions/
