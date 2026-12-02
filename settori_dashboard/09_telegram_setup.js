@@ -444,12 +444,7 @@ function _renderPopupContactsRows(searchQuery = '') {
   const allContacts = _getAllUnifiedTelegramContacts();
   const q = String(searchQuery || '').trim().toLowerCase();
   const filtered = q
-    ? allContacts.filter(c =>
-        (c.nome || '').toLowerCase().includes(q) ||
-        (c.username || '').toLowerCase().includes(q) ||
-        (c.telefono || '').toLowerCase().includes(q) ||
-        (c.subtitle || '').toLowerCase().includes(q)
-      )
+    ? allContacts.filter(c => (c.nome || '').toLowerCase().includes(q))
     : allContacts;
 
   if (filtered.length === 0) {
@@ -766,7 +761,7 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
 
             <!-- Barra di ricerca contatti -->
             <div style="margin-bottom:8px;">
-              <input type="text" id="tgPopupContactSearch" oninput="_refreshPopupContactsList()" placeholder="🔍 Cerca contatto per nome, @username o campo..."
+              <input type="text" id="tgPopupContactSearch" oninput="_refreshPopupContactsList()" placeholder="🔍 Cerca per nome..."
                 style="width:100%; background:#06140D; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:7px 10px; color:#F8FAFC; font-size:12px; box-sizing:border-box;">
             </div>
 
