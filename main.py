@@ -1773,11 +1773,25 @@ def build_supervisor_four_part_summary(azienda_id: str, company_state: dict) -> 
         by_field: Dict[str, dict] = {}
         tot_by_cont: Dict[str, int] = {}
         tot_kg = 0.0
+        def _norm_cont(raw_c: str) -> str:
+            c_low = (raw_c or "casse").strip().lower()
+            if c_low.startswith("carton"):
+                return "cartoni"
+            if c_low.startswith("cassett"):
+                return "cassette"
+            if c_low.startswith("cass"):
+                return "casse"
+            if c_low.startswith("pedan") or c_low.startswith("pallet"):
+                return "pedane"
+            if c_low.startswith("bin") or c_low.startswith("casson"):
+                return "bins"
+            return c_low or "casse"
+
         for l in today_lots:
             c_name = (l.get("campo") or "Campo 1").strip()
             colt = (l.get("coltura") or "").strip()
             unita = int(l.get("unita") or 0)
-            cont = (l.get("contenitore") or "casse").strip()
+            cont = _norm_cont(l.get("contenitore") or "casse")
             kg = float(l.get("kgStimati") or l.get("kg_stimati") or 0.0)
             entry = by_field.setdefault(c_name, {"coltura": colt, "loads": 0, "kg": 0.0, "by_cont": {}})
             if colt and not entry["coltura"]:
