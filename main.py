@@ -1672,6 +1672,236 @@ def format_supervisor_daily_total(azienda_id: str, company_state: dict, campo: s
     return out
 
 
+def build_supervisor_welcome_message(mansione_label: str, nome: str) -> str:
+    """Messaggio di benvenuto pulito per il Supervisore / Titolare all'attivazione del Canale Direzione."""
+    label = (mansione_label or "Titolare").strip()
+    display_name = (nome or "").strip()
+    who = f"{label} {display_name}".strip() if display_name else label
+    return (
+        f"👋 <b>Ciao {who}!</b>\n"
+        f"✅ Utente riconosciuto e abilitato all'invio.\n\n"
+        f"📡 <b>Canale attivo:</b> Canale Titolare & Direzione\n"
+        f"🔔 Riceverai qui in tempo reale tutti i carichi dai campi, le pesature di magazzino, gli ordini in ingresso, le spedizioni in uscita ed eventuali ulteriori avvisi della giornata."
+    )
+
+
+def is_supervisor_summary_request(text: str) -> bool:
+    """Riconosce richieste di riepilogo giornaliero (scritte o trascritte da nota vocale)."""
+    if not text:
+        return False
+    low = re.sub(r"\s+", " ", text.strip().lower())
+    keywords = [
+        "riepilogo",
+        "/riepilogo",
+        "riassunto",
+        "resoconto",
+        "report",
+        "/report",
+        "situazione oggi",
+        "situazione della giornata",
+        "com'è la giornata",
+        "come va la giornata",
+        "aggiornamento giornata",
+        "aggiornamento oggi",
+        "cosa è successo oggi",
+        "cosa abbiamo raccolto oggi",
+    ]
+    return any(k in low for k in keywords)
+
+
+def _extract_hhmm(ts: str) -> str:
+    if not ts:
+        return "--:--"
+    m = re.search(r"(\d{2}:\d{2})", str(ts))
+    return m.group(1) if m else "--:--"
+
+
+def _get_today_feed_items(azienda_id: str, company_state: dict, today_prefix: str) -> List[dict]:
+    items_by_id = {}
+    try:
+        db_feed = database.get_telegram_feed_messages(azienda_id=azienda_id, limit=300)
+    except Exception:
+        db_feed = []
+    for src in (db_feed, company_state.get("telegramFeed") or []):
+        if not isinstance(src, list):
+            continue
+        for m in src:
+            if not isinstance(m, dict):
+                continue
+            ts = str(m.get("timestamp") or "")
+            if not ts.startswith(today_prefix):
+                continue
+            mid = str(m.get("id") or f"{ts}_{m.get('role')}_{m.get('text','')[:20]}")
+            if mid not in items_by_id:
+                items_by_id[mid] = m
+    return sorted(items_by_id.values(), key=lambda x: str(x.get("timestamp") or ""))
+
+
+def build_supervisor_four_part_summary(azienda_id: str, company_state: dict) -> List[str]:
+    """
+    Genera i 4 messaggi separati di riepilogo fino a quel momento per il Supervisore:
+      1. Attività di tutti i campi
+      2. Attività di magazzino
+      3. Attività di ordini e spedizioni
+      4. Eventuali ulteriori avvisi della giornata
+    """
+    now_dt = datetime.now()
+    today_prefix = now_dt.strftime("%Y-%m-%d")
+    today_human = now_dt.strftime("%d/%m/%Y")
+    ora_str = now_dt.strftime("%H:%M")
+
+    # 1) Carichi campi di oggi (priorità DB, fallback JSON)
+    try:
+        db_lots = database.get_harvest_lots(azienda_id=azienda_id, limit=500)
+    except Exception:
+        db_lots = []
+    today_lots = [l for l in db_lots if isinstance(l, dict) and str(l.get("timestamp") or "").startswith(today_prefix)]
+    if not today_lots:
+        today_lots = [
+            l for l in (company_state.get("lottiRaccolto") or [])
+            if isinstance(l, dict) and str(l.get("timestamp") or "").startswith(today_prefix)
+        ]
+
+    # Messaggio 1: ATTIVITÀ DI TUTTI I CAMPI
+    if not today_lots:
+        msg_campi = (
+            f"🌱 <b>RIEPILOGO ATTIVITÀ CAMPI</b>\n"
+            f"• Aggiornato al {today_human} alle ore {ora_str}\n\n"
+            f"Nessun carico dai campi registrato finora oggi."
+        )
+    else:
+        by_field: Dict[str, dict] = {}
+        tot_by_cont: Dict[str, int] = {}
+        tot_kg = 0.0
+        for l in today_lots:
+            c_name = (l.get("campo") or "Campo 1").strip()
+            colt = (l.get("coltura") or "").strip()
+            unita = int(l.get("unita") or 0)
+            cont = (l.get("contenitore") or "casse").strip()
+            kg = float(l.get("kgStimati") or l.get("kg_stimati") or 0.0)
+            entry = by_field.setdefault(c_name, {"coltura": colt, "loads": 0, "kg": 0.0, "by_cont": {}})
+            if colt and not entry["coltura"]:
+                entry["coltura"] = colt
+            entry["loads"] += 1
+            entry["kg"] += kg
+            entry["by_cont"][cont] = entry["by_cont"].get(cont, 0) + unita
+            tot_by_cont[cont] = tot_by_cont.get(cont, 0) + unita
+            tot_kg += kg
+
+        lines = [
+            f"🌱 <b>RIEPILOGO ATTIVITÀ CAMPI</b>",
+            f"• Aggiornato al {today_human} alle ore {ora_str}",
+            "",
+        ]
+        for f_name, info in by_field.items():
+            crop_resolved, icon = resolve_field_crop_info(f_name, company_state)
+            colt_lbl = info["coltura"] or crop_resolved
+            det_c = ", ".join(f"<b>{v} {k}</b>" for k, v in info["by_cont"].items())
+            kg_f = f"{info['kg']:.1f}".replace(".", ",")
+            car_w = "carico" if info["loads"] == 1 else "carichi"
+            lines.append(f"• <b>{f_name}</b> • {icon} {colt_lbl}: {det_c} (~{kg_f} kg • {info['loads']} {car_w})")
+
+        tot_det = ", ".join(f"<b>{v} {k}</b>" for k, v in tot_by_cont.items())
+        tot_kg_s = f"{tot_kg:.1f}".replace(".", ",")
+        tot_w = "carico" if len(today_lots) == 1 else "carichi"
+        lines.append("")
+        lines.append(f"📊 <b>Totale complessivo oggi:</b> {tot_det} (~{tot_kg_s} kg • {len(today_lots)} {tot_w})")
+        msg_campi = "\n".join(lines)
+
+    today_feed = _get_today_feed_items(azienda_id, company_state, today_prefix)
+
+    # Messaggio 2: ATTIVITÀ DI MAGAZZINO
+    mag_events = [m for m in today_feed if str(m.get("role") or "").lower() == ROLE_MAGAZZINO]
+    weighed_lots = [
+        l for l in (company_state.get("lottiRaccolto") or [])
+        if isinstance(l, dict)
+        and str(l.get("timestamp") or "").startswith(today_prefix)
+        and (l.get("pesoNettoReale") is not None or l.get("cellaStoccaggio"))
+    ]
+    in_viaggio = [
+        l for l in today_lots
+        if "viaggio" in str(l.get("stato") or "").lower() or "attesa" in str(l.get("stato") or "").lower()
+    ]
+    mag_lines = [
+        f"📦 <b>RIEPILOGO ATTIVITÀ MAGAZZINO</b>",
+        f"• Aggiornato al {today_human} alle ore {ora_str}",
+        "",
+    ]
+    if mag_events:
+        for m in mag_events[-15:]:
+            hhmm = _extract_hhmm(m.get("timestamp"))
+            summary_txt = (m.get("aiSummary") or m.get("text") or "Operazione magazzino").strip()
+            mag_lines.append(f"• [{hhmm}] {summary_txt}")
+    elif weighed_lots:
+        for l in weighed_lots[:15]:
+            hhmm = _extract_hhmm(l.get("timestamp"))
+            netto = l.get("pesoNettoReale")
+            cella = l.get("cellaStoccaggio") or "Magazzino"
+            mag_lines.append(f"• [{hhmm}] {l.get('campo', 'Campo')} ({l.get('coltura', '')}): Netto <b>{netto} kg</b> → {cella}")
+    else:
+        mag_lines.append("Nessuna pesatura o stoccaggio in magazzino registrato finora oggi.")
+    if in_viaggio:
+        inv_w = "carico in arrivo" if len(in_viaggio) == 1 else "carichi in arrivo"
+        mag_lines.append(f"\n⏳ <b>In attesa di pesatura:</b> {len(in_viaggio)} {inv_w} dai campi.")
+    msg_magazzino = "\n".join(mag_lines)
+
+    # Messaggio 3: ATTIVITÀ DI ORDINI E SPEDIZIONI
+    comm_events = [m for m in today_feed if str(m.get("role") or "").lower() == ROLE_COMMERCIALE]
+    ordini_src = company_state.get("ordiniB2B") or company_state.get("ordini") or []
+    today_ordini = []
+    if isinstance(ordini_src, list):
+        for o in ordini_src:
+            if not isinstance(o, dict):
+                continue
+            dt_cand = str(o.get("timestamp") or o.get("dataOrdine") or o.get("data") or o.get("createdAt") or "")
+            if dt_cand.startswith(today_prefix) or dt_cand.startswith(today_human):
+                today_ordini.append(o)
+
+    ord_lines = [
+        f"💼 <b>RIEPILOGO ORDINI E SPEDIZIONI</b>",
+        f"• Aggiornato al {today_human} alle ore {ora_str}",
+        "",
+    ]
+    if comm_events or today_ordini:
+        for o in today_ordini[:15]:
+            cliente = o.get("cliente") or o.get("ragioneSociale") or "Cliente"
+            stato_o = o.get("stato") or "In lavorazione"
+            prodotto_o = o.get("prodotto") or o.get("coltura") or ""
+            qta_o = o.get("quantita") or o.get("colli") or ""
+            det_o = f" — {qta_o} {prodotto_o}".strip() if (qta_o or prodotto_o) else ""
+            ord_lines.append(f"• <b>{cliente}</b>{det_o} ({stato_o})")
+        for m in comm_events[-15:]:
+            hhmm = _extract_hhmm(m.get("timestamp"))
+            summary_txt = (m.get("aiSummary") or m.get("text") or "Aggiornamento commerciale").strip()
+            ord_lines.append(f"• [{hhmm}] {summary_txt}")
+    else:
+        ord_lines.append("Nessun ordine in ingresso o spedizione in uscita registrato finora oggi.")
+    msg_ordini = "\n".join(ord_lines)
+
+    # Messaggio 4: EVENTUALI ULTERIORI AVVISI
+    avvisi_events = [
+        m for m in today_feed
+        if str(m.get("intent") or "").lower() in ("problema_campo", "avviso", "allerta", "guasto", "anomalia", "modifica_ultimo_carico")
+    ]
+    avv_lines = [
+        f"⚠️ <b>ULTERIORI AVVISI DELLA GIORNATA</b>",
+        f"• Aggiornato al {today_human} alle ore {ora_str}",
+        "",
+    ]
+    if avvisi_events:
+        for m in avvisi_events[-15:]:
+            hhmm = _extract_hhmm(m.get("timestamp"))
+            sender_a = m.get("sender") or "Operatore"
+            campo_a = f" ({m['campo']})" if m.get("campo") else ""
+            det_a = (m.get("aiSummary") or m.get("text") or "Segnalazione").strip()
+            avv_lines.append(f"• [{hhmm}] <b>{sender_a}</b>{campo_a}: {det_a}")
+    else:
+        avv_lines.append("✅ Nessun ulteriore avviso, guasto o anomalia segnalata finora oggi.")
+    msg_avvisi = "\n".join(avv_lines)
+
+    return [msg_campi, msg_magazzino, msg_ordini, msg_avvisi]
+
+
 def find_last_lot_for_operator(azienda_id: str, company_state: dict, username: str = "", nome_ufficiale: str = "", lot_id_hint: str = "") -> Optional[dict]:
     """Trova il lotto target (o l'ultimo lotto registrato dall'operatore/azienda) in company_state."""
     lotti = company_state.get("lottiRaccolto") or []
@@ -2263,15 +2493,20 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             campo_ok = inv.get("campo_assegnato") or (matched_obj.get("campoAssegnato") if matched_obj else "")
             dest_line = f"\n📍 <b>Assegnazione:</b> {campo_ok}" if campo_ok else ""
 
-            await send_telegram_message(
-                bot_token,
-                chat_id,
+            welcome_inv_text = (
+                build_supervisor_welcome_message(ruolo_ok, nome_ok)
+                if role == ROLE_TITOLARE else
                 (
                     f"✅ <b>Accesso verificato e attivato!</b>\n\n"
                     f"👋 Benvenuto <b>{nome_ok}</b> ({ruolo_ok})\n"
                     f"📡 <b>Canale:</b> {channel_name}{dest_line}\n\n"
                     f"🎙️ Da questo momento puoi inviare direttamente note vocali o messaggi su questa chat. Buon lavoro!"
-                ),
+                )
+            )
+            await send_telegram_message(
+                bot_token,
+                chat_id,
+                welcome_inv_text,
                 reply_markup={"remove_keyboard": True},
             )
             await notify_supervisors_activation(
@@ -2342,15 +2577,20 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         mans_ok = get_mansione_label(phone_match, role)
         campo_ok = phone_match.get("campoAssegnato") or phone_match.get("assegnazione") or ""
         dest_line = f"\n📍 <b>Assegnazione:</b> {campo_ok}" if campo_ok else ""
-        await send_telegram_message(
-            bot_token,
-            chat_id,
+        welcome_dir_text = (
+            build_supervisor_welcome_message(mans_ok, nome_ok)
+            if role == ROLE_TITOLARE else
             (
                 f"✅ <b>Numero verificato con successo!</b>\n\n"
                 f"👋 Benvenuto <b>{mans_ok} {nome_ok}</b>\n"
                 f"📡 <b>Canale:</b> {channel_name}{dest_line}\n\n"
                 f"🎙️ Da ora puoi inviare direttamente note vocali o messaggi su questa chat!"
-            ),
+            )
+        )
+        await send_telegram_message(
+            bot_token,
+            chat_id,
+            welcome_dir_text,
             reply_markup={"remove_keyboard": True},
         )
         await notify_supervisors_activation(
@@ -2403,14 +2643,19 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 nome_hint=inv_nome,
             )
             database.consume_telegram_invite(inv_code, user_id_str)
-            await send_telegram_message(
-                bot_token,
-                chat_id,
+            welcome_nophone = (
+                build_supervisor_welcome_message(inv.get("ruolo") or "Titolare", inv_nome)
+                if role == ROLE_TITOLARE else
                 (
                     f"✅ <b>Invito accettato! Accesso attivo.</b>\n\n"
                     f"👋 Benvenuto <b>{inv_nome}</b> su <b>{channel_name}</b>{dest_txt}.\n"
                     f"🎙️ Da ora puoi inviare note vocali o messaggi direttamente in questa chat!"
-                ),
+                )
+            )
+            await send_telegram_message(
+                bot_token,
+                chat_id,
+                welcome_nophone,
                 reply_markup={"remove_keyboard": True},
             )
             await notify_supervisors_activation(
@@ -2515,7 +2760,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     voice_obj = message.get("voice") or message.get("audio")
 
     greeting_lang = None
-    if not voice_obj and not has_digits and word_count <= 4:
+    if not voice_obj and not has_digits and word_count <= 4 and not (role == ROLE_TITOLARE and is_supervisor_summary_request(text_content)):
         if clean_txt in saluti_en or any(clean_txt.startswith(s + " ") for s in saluti_en):
             greeting_lang = "en"
         elif clean_txt in saluti_ro or any(clean_txt.startswith(s + " ") for s in saluti_ro):
@@ -2557,30 +2802,20 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 + f"\n💼 Qui puoi registrare ordini, confezionamento e spedizioni."
             )
         else:
-            # Bot Titolare / Direzione: registra automaticamente il chat_id sul botTitolare se mancante e mostra il riepilogo live di oggi
+            # Bot Titolare / Direzione: registra automaticamente il chat_id sul botTitolare se mancante e invia SOLO il benvenuto pulito
             tb_tit = company_state.setdefault("telegramBots", {}).setdefault("botTitolare", {})
             if not str(tb_tit.get("chatId") or "").strip():
                 tb_tit["chatId"] = user_id_str
                 save_company_state_file(azienda_id, company_state)
-            today_str = datetime.now().strftime("%Y-%m-%d")
-            today_human = datetime.now().strftime("%d/%m/%Y")
-            try:
-                summ = database.get_daily_harvest_summary(azienda_id, today_str)
-            except Exception:
-                summ = {"total_units": 0, "total_kg": 0.0, "total_loads": 0, "by_container": {}}
-            kg_s = f"{float(summ.get('total_kg') or 0):.1f}".replace(".", ",")
-            by_c = summ.get("by_container") or {}
-            det_c = ", ".join(f"{v} {k}" for k, v in by_c.items()) if by_c else "nessun carico ancora oggi"
-            welcome_msg = (
-                f"{greeting_header}\n\n"
-                f"📡 <b>Canale attivo:</b> {channel_name}\n"
-                f"🔔 Riceverai qui in <b>tempo reale</b> tutti i carichi dal campo, le modifiche, le pesature di magazzino e gli avvisi della giornata.\n\n"
-                f"📊 <b>Riepilogo live di oggi ({today_human}):</b>\n"
-                f"• <b>Carichi registrati:</b> {summ.get('total_loads', 0)}\n"
-                f"• <b>Totale contenitori:</b> {det_c}\n"
-                f"• <b>Peso stimato totale:</b> ~{kg_s} kg"
-            )
+            welcome_msg = build_supervisor_welcome_message(mansione_label, nome_ufficiale)
         await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup={"remove_keyboard": True})
+        return {"ok": True}
+
+    # --- RIEPILOGO SU RICHIESTA TESTUALE PER IL SUPERVISORE / TITOLARE (4 MESSAGGI SEPARATI) ---
+    if role == ROLE_TITOLARE and not voice_obj and is_supervisor_summary_request(text_content):
+        parts = build_supervisor_four_part_summary(azienda_id, company_state)
+        for p_msg in parts:
+            await send_telegram_message(bot_token, chat_id, p_msg, reply_markup={"remove_keyboard": True})
         return {"ok": True}
 
     # --- GESTIONE RAPIDA MODIFICA / DELTA ULTIMO CARICO (+10, -5, =174 oppure numero secco dopo tasto ✏️ Modifica) ---
@@ -2743,6 +2978,19 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     tr = get_i18n(lang_code)
     detected_lang = str(ai_result.get("detected_language") or "Italiano").strip().lower()
     is_non_italian = (lang_code != "it") or bool(detected_lang and not detected_lang.startswith("ital"))
+
+    # Se sul Bot Titolare/Direzione arriva una nota vocale (o messaggio) che chiede il Riepilogo, invia i 4 messaggi separati!
+    if role == ROLE_TITOLARE:
+        trasc_tit = " ".join([
+            str(text_content or ""),
+            str(ai_result.get("transcription") or ""),
+            str(ai_result.get("italian_summary") or ""),
+        ])
+        if is_supervisor_summary_request(trasc_tit):
+            parts = build_supervisor_four_part_summary(azienda_id, company_state)
+            for p_msg in parts:
+                await send_telegram_message(bot_token, chat_id, p_msg, reply_markup={"remove_keyboard": True})
+            return {"ok": True}
 
     reply_text = ai_reply_raw if (is_non_italian and ai_reply_raw) else f"{greeting_header}\n\n{ai_reply_raw or '✅ Comunicazione registrata.'}"
 
