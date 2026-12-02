@@ -194,7 +194,11 @@ async function startSession(tenantId, { forceNew = false } = {}) {
     msgRetryCounterCache: rec.msgRetryCounterCache,
     getMessage: async (key) => {
       if (!key?.id) return undefined;
-      return rec.sentMessages.get(key.id);
+      const found = rec.sentMessages.get(key.id);
+      if (found) {
+        console.log(`[WA] getMessage retry hit per ${tenantId} id=${key.id}`);
+      }
+      return found;
     },
     connectTimeoutMs: 25000,
     defaultQueryTimeoutMs: 20000,
@@ -381,6 +385,7 @@ async function sendDirectMessage(tenantId, phoneRaw, text) {
     if (sent?.key?.id && sent?.message) {
       rec.rememberSentMessage(sent.key.id, sent.message);
     }
+    console.log(`[WA] Messaggio inviato (${tenantId}) -> ${targetJid} id=${sent?.key?.id || '?'}`);
     return {
       ok: true,
       status: 200,
