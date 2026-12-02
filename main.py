@@ -1,10 +1,12 @@
+import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any
-from fastapi import FastAPI, Request, Response, HTTPException, Depends, Header
+from fastapi import FastAPI, Request, Response, HTTPException, Depends, Header, BackgroundTasks
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -28,6 +30,7 @@ if os.path.exists(_env_path):
                 os.environ[_k] = _v
 
 import database
+import email_service
 
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
@@ -88,15 +91,127 @@ def save_registry(reg: dict):
     with open(REGISTRY_PATH, "w", encoding="utf-8") as f:
         json.dump(reg, f, indent=2, ensure_ascii=False)
 
+def build_empty_company_state(company_profile: Optional[dict] = None, nome_azienda: str = "", email_azienda: str = "") -> dict:
+    """Costruisce uno stato gestionale completamente pulito/vuoto con la Ragione Sociale precompilata."""
+    cp = dict(company_profile or {})
+    rag = cp.get("ragioneSociale") or nome_azienda or "Nuova Azienda Agricola"
+    now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
+    today_str = datetime.now().strftime("%Y-%m-%d")
+
+    full_profile = {
+        "ragioneSociale": rag,
+        "formaGiuridica": cp.get("formaGiuridica", ""),
+        "partitaIva": cp.get("partitaIva", ""),
+        "codiceFiscale": cp.get("codiceFiscale", ""),
+        "codiceSdi": cp.get("codiceSdi", ""),
+        "pec": cp.get("pec", ""),
+        "indirizzo": cp.get("indirizzo", ""),
+        "cap": cp.get("cap", ""),
+        "comune": cp.get("comune", ""),
+        "provincia": cp.get("provincia", ""),
+        "telefono": cp.get("telefono", ""),
+        "email": cp.get("email") or email_azienda or "",
+        "ateco": cp.get("ateco", ""),
+        "regimeFiscale": cp.get("regimeFiscale", ""),
+        "banca": cp.get("banca", ""),
+        "iban": cp.get("iban", ""),
+        "bicSwift": cp.get("bicSwift", ""),
+        "fatturazioneIngresso": {
+            "canaleRicezione": "SDI & PEC Integrata",
+            "pagamentoPredefinito": "Bonifico Bancario 30/60 gg d.f.f.m.",
+            "splitPayment": False,
+            "centroCostoAuto": True,
+            "fornitoriPrincipali": []
+        },
+        "fatturazioneUscita": {
+            "sezionale": "1/AGRI",
+            "formatoXml": "FatturaPA B2B XML (FPR12)",
+            "aliquotaPredefinita": "4% (Tab. A, Parte II, DPR 633/72 - Ortaggi Freschi)",
+            "normativaDeperibili": "Termini ex D.Lgs. 198/2021 (30 giorni merci deperibili)",
+            "terminiPagamentoDeperibili": "30 giorni data fattura",
+            "terminiNonDeperibili": "60 giorni fine mese",
+            "allegatoDdtObbligatorio": True,
+            "clientiPrincipali": []
+        }
+    }
+
+    return {
+        "schemaVersion": 1,
+        "updatedAt": now_iso,
+        "refDate": today_str,
+        "isEmptyInitialized": True,
+        "companyProfile": full_profile,
+        "farmFields": [],
+        "harvests": [],
+        "dismissedAlerts": [],
+        "trucks": {},
+        "telegramBots": {
+            "botCampo": {"name": "", "token": "", "chatId": "", "active": False},
+            "botMagazzino": {"name": "", "token": "", "chatId": "", "active": False},
+            "botCommerciale": {"name": "", "token": "", "chatId": "", "active": False},
+            "botTitolare": {"name": "", "token": "", "chatId": "", "active": False},
+            "ownerTelegram": "",
+            "extraContacts": [],
+            "revokedContacts": []
+        },
+        "lottiRaccolto": [],
+        "telegramFeed": [],
+        "personale": [],
+        "capisquadra": []
+    }
+
+
+def init_empty_company_files(azienda_id: str, company_profile: Optional[dict] = None, nome_azienda: str = "", email_azienda: str = ""):
+    """Inizializza la cartella isolata di una nuova azienda con stato vuoto + Ragione Sociale precompilata."""
+    cdir = os.path.join(AZIENDE_DATA_DIR, azienda_id)
+    os.makedirs(cdir, exist_ok=True)
+    state_file = os.path.join(cdir, "dati_azienda_agriagent.json")
+    planting_file = os.path.join(cdir, "parametri_piantumazione.json")
+    empty_state = build_empty_company_state(company_profile, nome_azienda=nome_azienda, email_azienda=email_azienda)
+    with open(state_file, "w", encoding="utf-8") as f:
+        json.dump(empty_state, f, indent=2, ensure_ascii=False)
+    with open(planting_file, "w", encoding="utf-8") as f:
+        json.dump({"schemaVersion": 1, "updatedAt": empty_state["updatedAt"], "refDate": empty_state["refDate"], "crops": []}, f, indent=2, ensure_ascii=False)
+    return state_file, planting_file
+
+
+def generate_unique_company_id(ragione_sociale: str, reg: dict) -> str:
+    """Genera un ID azienda alfanumerico univoco a partire dalla Ragione Sociale."""
+    base = re.sub(r"[^a-z0-9]+", "", (ragione_sociale or "").lower())[:18]
+    if not base or len(base) < 3:
+        base = "azienda"
+    aziende = reg.get("aziende", {})
+    if base not in aziende:
+        return base
+    idx = 2
+    while f"{base}{idx}" in aziende:
+        idx += 1
+    return f"{base}{idx}"
+
+
 def get_company_paths(azienda_id: str):
     cdir = os.path.join(AZIENDE_DATA_DIR, azienda_id)
     os.makedirs(cdir, exist_ok=True)
     state_file = os.path.join(cdir, "dati_azienda_agriagent.json")
     planting_file = os.path.join(cdir, "parametri_piantumazione.json")
-    if not os.path.exists(state_file) and os.path.exists(TEMPLATE_STATE_PATH):
-        shutil.copy(TEMPLATE_STATE_PATH, state_file)
-    if not os.path.exists(planting_file) and os.path.exists(TEMPLATE_PLANTING_PATH):
-        shutil.copy(TEMPLATE_PLANTING_PATH, planting_file)
+    if not os.path.exists(state_file):
+        if azienda_id == "rossi" and os.path.exists(TEMPLATE_STATE_PATH):
+            shutil.copy(TEMPLATE_STATE_PATH, state_file)
+        else:
+            reg = load_registry()
+            az = reg.get("aziende", {}).get(azienda_id, {})
+            init_empty_company_files(
+                azienda_id,
+                company_profile=az.get("companyProfile"),
+                nome_azienda=az.get("nome", ""),
+                email_azienda=az.get("username", ""),
+            )
+    if not os.path.exists(planting_file):
+        if azienda_id == "rossi" and os.path.exists(TEMPLATE_PLANTING_PATH):
+            shutil.copy(TEMPLATE_PLANTING_PATH, planting_file)
+        else:
+            with open(planting_file, "w", encoding="utf-8") as f:
+                json.dump({"schemaVersion": 1, "updatedAt": datetime.now().isoformat(), "crops": []}, f, indent=2, ensure_ascii=False)
     return state_file, planting_file
 
 def create_access_token(data: dict):
@@ -120,7 +235,10 @@ def get_current_company(request: Request) -> Optional[dict]:
         if not azienda_id:
             return None
         reg = load_registry()
-        return reg.get("aziende", {}).get(azienda_id)
+        az = reg.get("aziende", {}).get(azienda_id)
+        if not az or az.get("status", "active") != "active":
+            return None
+        return az
     except JWTError:
         return None
 
@@ -151,6 +269,52 @@ class LoginRequest(BaseModel):
     username: str
     password: str
 
+class RegisterCompanyRequest(BaseModel):
+    # 1. Dati Anagrafici & Ragione Sociale
+    ragioneSociale: str
+    formaGiuridica: Optional[str] = ""
+    partitaIva: str
+    codiceFiscale: Optional[str] = ""
+    # 2. Recapiti Telematici & Fatturazione Elettronica
+    codiceSdi: str
+    pec: str
+    email: str
+    telefono: Optional[str] = ""
+    # 3. Sede Legale & Operativa
+    indirizzo: str
+    cap: Optional[str] = ""
+    comune: Optional[str] = ""
+    provincia: Optional[str] = ""
+    # 4. Inquadramento Fiscale & Coordinate Bancarie
+    ateco: Optional[str] = ""
+    regimeFiscale: Optional[str] = ""
+    banca: Optional[str] = ""
+    iban: Optional[str] = ""
+    # 5. Credenziali di Accesso
+    password: str
+    confermaPassword: Optional[str] = None
+
+class PasswordResetRequestModel(BaseModel):
+    email: str
+
+class PasswordResetConfirmModel(BaseModel):
+    token: str
+    newPassword: str
+    confirmPassword: Optional[str] = None
+
+class RejectCompanyRequest(BaseModel):
+    reason: Optional[str] = ""
+    sendEmail: Optional[bool] = True
+
+class UpdateCompanyStatusRequest(BaseModel):
+    status: str  # "active" | "suspended"
+
+class SendAdminEmailRequest(BaseModel):
+    mailbox: Optional[str] = "info"
+    toEmail: str
+    subject: str
+    body: str
+
 class CreateCompanyRequest(BaseModel):
     id: str
     nome: str
@@ -158,6 +322,10 @@ class CreateCompanyRequest(BaseModel):
     password: str
     botCampoToken: Optional[str] = ""
     botMagazzinoToken: Optional[str] = ""
+
+def require_superadmin(x_master_key: Optional[str]):
+    if not x_master_key or x_master_key != SUPERADMIN_PASSWORD:
+        raise HTTPException(status_code=401, detail="Password SuperAdmin non valida")
 
 # --- ROTTE PAGINE WEB ---
 
@@ -189,15 +357,31 @@ async def serve_login(request: Request):
         return RedirectResponse(url="/")
     login_path = os.path.join(BASE_DIR, "login.html")
     with open(login_path, "r", encoding="utf-8") as f:
-        return HTMLResponse(content=f.read())
+        return HTMLResponse(content=f.read(), headers={"Cache-Control": "no-store"})
+
+@app.get("/registrazione", response_class=HTMLResponse)
+async def serve_register(request: Request):
+    user = get_current_company(request)
+    if user:
+        return RedirectResponse(url="/")
+    reg_path = os.path.join(BASE_DIR, "register.html")
+    with open(reg_path, "r", encoding="utf-8") as f:
+        return HTMLResponse(content=f.read(), headers={"Cache-Control": "no-store"})
+
+@app.get("/recupera-password", response_class=HTMLResponse)
+@app.get("/reset-password", response_class=HTMLResponse)
+async def serve_reset_password():
+    rp_path = os.path.join(BASE_DIR, "reset_password.html")
+    with open(rp_path, "r", encoding="utf-8") as f:
+        return HTMLResponse(content=f.read(), headers={"Cache-Control": "no-store"})
 
 @app.get("/superadmin", response_class=HTMLResponse)
 async def serve_superadmin():
     sa_path = os.path.join(BASE_DIR, "superadmin.html")
     with open(sa_path, "r", encoding="utf-8") as f:
-        return HTMLResponse(content=f.read())
+        return HTMLResponse(content=f.read(), headers={"Cache-Control": "no-store"})
 
-# --- API AUTENTICAZIONE ---
+# --- API AUTENTICAZIONE, REGISTRAZIONE & RECUPERO PASSWORD ---
 
 @app.post("/api/login")
 async def api_login(data: LoginRequest, response: Response):
@@ -216,6 +400,24 @@ async def api_login(data: LoginRequest, response: Response):
     pwd_hash = found_az.get("password_hash")
     if not verify_password(data.password, pwd_hash):
         raise HTTPException(status_code=401, detail="Nome utente o password errati")
+
+    # Verifica stato di approvazione account
+    status = found_az.get("status", "active")
+    if status == "pending":
+        raise HTTPException(
+            status_code=403,
+            detail="Il tuo account è in attesa di approvazione da parte dell'amministratore AiGrario. Riceverai un'email non appena verrà attivato."
+        )
+    if status == "rejected":
+        raise HTTPException(
+            status_code=403,
+            detail="La richiesta di attivazione di questo account non è stata approvata. Contatta info@aigrario.it per assistenza."
+        )
+    if status == "suspended":
+        raise HTTPException(
+            status_code=403,
+            detail="Questo account è temporaneamente sospeso. Contatta info@aigrario.it."
+        )
     
     token = create_access_token({"sub": found_az["id"], "name": found_az["nome"]})
     res = JSONResponse(content={"success": True, "azienda": found_az["nome"], "id": found_az["id"]})
@@ -228,6 +430,153 @@ async def api_login(data: LoginRequest, response: Response):
         secure=False
     )
     return res
+
+@app.post("/api/register")
+async def api_register(data: RegisterCompanyRequest, background_tasks: BackgroundTasks):
+    rag = data.ragioneSociale.strip()
+    piva = data.partitaIva.strip().upper()
+    sdi = data.codiceSdi.strip().upper()
+    pec = data.pec.strip().lower()
+    email_addr = data.email.strip().lower()
+    indirizzo = data.indirizzo.strip()
+    password = data.password or ""
+
+    if not rag or len(rag) < 2:
+        raise HTTPException(status_code=400, detail="Inserisci la Ragione Sociale dell'azienda agricola")
+    if not piva or len(piva) < 11:
+        raise HTTPException(status_code=400, detail="Inserisci una Partita IVA valida")
+    if not sdi or len(sdi) != 7:
+        raise HTTPException(status_code=400, detail="Il Codice Destinatario SDI deve essere di 7 caratteri (es. M5UXCR1 o 0000000)")
+    if not pec or "@" not in pec:
+        raise HTTPException(status_code=400, detail="Inserisci un indirizzo PEC valido")
+    if not email_addr or "@" not in email_addr or "." not in email_addr.split("@")[-1]:
+        raise HTTPException(status_code=400, detail="Inserisci un'email aziendale valida per l'accesso")
+    if not indirizzo:
+        raise HTTPException(status_code=400, detail="Inserisci l'indirizzo della sede")
+    if len(password) < 8:
+        raise HTTPException(status_code=400, detail="La password deve contenere almeno 8 caratteri")
+    if data.confermaPassword is not None and password != data.confermaPassword:
+        raise HTTPException(status_code=400, detail="Le due password non coincidono")
+
+    reg = load_registry()
+    for existing in reg.get("aziende", {}).values():
+        if (existing.get("username") or "").strip().lower() == email_addr:
+            raise HTTPException(status_code=400, detail="Esiste già un account o una richiesta registrata con questa email")
+        ex_piva = (existing.get("companyProfile") or {}).get("partitaIva", "").strip().upper()
+        if ex_piva and ex_piva == piva:
+            raise HTTPException(status_code=400, detail="Esiste già un account o una richiesta registrata con questa Partita IVA")
+
+    cid = generate_unique_company_id(rag, reg)
+    profile = {
+        "ragioneSociale": rag,
+        "formaGiuridica": (data.formaGiuridica or "").strip(),
+        "partitaIva": piva,
+        "codiceFiscale": (data.codiceFiscale or "").strip().upper(),
+        "codiceSdi": sdi,
+        "pec": pec,
+        "email": email_addr,
+        "telefono": (data.telefono or "").strip(),
+        "indirizzo": indirizzo,
+        "cap": (data.cap or "").strip(),
+        "comune": (data.comune or "").strip(),
+        "provincia": (data.provincia or "").strip().upper()[:2],
+        "ateco": (data.ateco or "").strip(),
+        "regimeFiscale": (data.regimeFiscale or "").strip(),
+        "banca": (data.banca or "").strip(),
+        "iban": (data.iban or "").strip().upper().replace(" ", ""),
+    }
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    reg.setdefault("aziende", {})[cid] = {
+        "id": cid,
+        "nome": rag,
+        "username": email_addr,
+        "password_hash": hash_password(password),
+        "status": "pending",
+        "companyProfile": profile,
+        "botCampoToken": "",
+        "botMagazzinoToken": "",
+        "createdAt": now_str,
+        "approvedAt": None,
+    }
+    save_registry(reg)
+
+    # Invio contestuale in background: (1) conferma all'utente + (2) notifica all'amministratore
+    background_tasks.add_task(email_service.send_registration_received_to_user, profile)
+    background_tasks.add_task(email_service.send_registration_alert_to_admin, cid, profile)
+
+    return {
+        "success": True,
+        "id": cid,
+        "status": "pending",
+        "message": "Richiesta di registrazione inviata! Controlla la tua email: l'account verrà attivato dopo la verifica dell'amministratore."
+    }
+
+@app.post("/api/password-reset/request")
+async def api_password_reset_request(data: PasswordResetRequestModel, background_tasks: BackgroundTasks):
+    target_email = (data.email or "").strip().lower()
+    neutral_msg = "Se l'indirizzo email è registrato su AiGrario, riceverai entro pochi minuti un link per reimpostare la password."
+    if not target_email or "@" not in target_email:
+        return {"success": True, "message": neutral_msg}
+
+    reg = load_registry()
+    found_az = None
+    for az in reg.get("aziende", {}).values():
+        u = (az.get("username") or "").strip().lower()
+        cp_mail = ((az.get("companyProfile") or {}).get("email") or "").strip().lower()
+        if target_email in (u, cp_mail):
+            found_az = az
+            break
+
+    if found_az:
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+        expires_at = (datetime.utcnow() + timedelta(minutes=30)).isoformat()
+        database.create_password_reset_token(token_hash, found_az["id"], target_email, expires_at)
+        send_to = (found_az.get("username") or target_email).strip().lower()
+        background_tasks.add_task(
+            email_service.send_password_reset_email,
+            send_to,
+            found_az.get("nome", "Azienda Agricola"),
+            raw_token,
+        )
+
+    return {"success": True, "message": neutral_msg}
+
+@app.get("/api/password-reset/verify")
+async def api_password_reset_verify(token: str = ""):
+    raw_token = (token or "").strip()
+    if not raw_token:
+        return {"valid": False, "detail": "Token mancante"}
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    rec = database.verify_password_reset_token(token_hash)
+    if not rec:
+        return {"valid": False, "detail": "Il link di recupero è scaduto o già stato utilizzato."}
+    return {"valid": True, "email": rec["email"]}
+
+@app.post("/api/password-reset/confirm")
+async def api_password_reset_confirm(data: PasswordResetConfirmModel):
+    raw_token = (data.token or "").strip()
+    new_pwd = data.newPassword or ""
+    if len(new_pwd) < 8:
+        raise HTTPException(status_code=400, detail="La nuova password deve contenere almeno 8 caratteri")
+    if data.confirmPassword is not None and new_pwd != data.confirmPassword:
+        raise HTTPException(status_code=400, detail="Le due password non coincidono")
+
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    rec = database.verify_password_reset_token(token_hash)
+    if not rec:
+        raise HTTPException(status_code=400, detail="Link non valido, scaduto o già utilizzato. Richiedi un nuovo recupero password.")
+
+    reg = load_registry()
+    az = reg.get("aziende", {}).get(rec["azienda_id"])
+    if not az:
+        raise HTTPException(status_code=404, detail="Account non trovato")
+
+    az["password_hash"] = hash_password(new_pwd)
+    save_registry(reg)
+    database.consume_password_reset_token(token_hash)
+    return {"success": True, "message": "Password aggiornata con successo! Ora puoi accedere con la nuova password."}
 
 @app.post("/api/logout")
 async def api_logout(response: Response):
@@ -246,8 +595,7 @@ async def api_current_user(request: Request):
 
 @app.get("/api/superadmin/aziende")
 async def api_superadmin_list(x_master_key: Optional[str] = Header(None)):
-    if not x_master_key or x_master_key != SUPERADMIN_PASSWORD:
-        raise HTTPException(status_code=401, detail="Password SuperAdmin non valida")
+    require_superadmin(x_master_key)
     reg = load_registry()
     aziende_list = []
     for az_id, az in reg.get("aziende", {}).items():
@@ -255,39 +603,170 @@ async def api_superadmin_list(x_master_key: Optional[str] = Header(None)):
             "id": az["id"],
             "nome": az["nome"],
             "username": az["username"],
-            "createdAt": az.get("createdAt", "-")
+            "status": az.get("status", "active"),
+            "companyProfile": az.get("companyProfile") or {},
+            "createdAt": az.get("createdAt", "-"),
+            "approvedAt": az.get("approvedAt"),
+            "rejectedReason": az.get("rejectedReason", ""),
         })
+    # Ordina: prima pending, poi active, poi resto
+    order = {"pending": 0, "active": 1, "suspended": 2, "rejected": 3}
+    aziende_list.sort(key=lambda x: (order.get(x["status"], 9), x["createdAt"]), reverse=False)
     return {"aziende": aziende_list}
 
 @app.post("/api/superadmin/crea-azienda")
 async def api_superadmin_create(data: CreateCompanyRequest, x_master_key: Optional[str] = Header(None)):
-    if not x_master_key or x_master_key != SUPERADMIN_PASSWORD:
-        raise HTTPException(status_code=401, detail="Password SuperAdmin non valida")
-    
+    require_superadmin(x_master_key)
     reg = load_registry()
     cid = data.id.strip().lower()
     if not cid or not cid.isalnum():
         raise HTTPException(status_code=400, detail="L'ID azienda deve contenere solo caratteri alfanumerici senza spazi")
-    
     if cid in reg.get("aziende", {}):
         raise HTTPException(status_code=400, detail=f"L'azienda con ID '{cid}' esiste già")
-    
-    # Inizializza i file isolati per la nuova azienda
-    c_state, c_plant = get_company_paths(cid)
-    
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
     new_az = {
         "id": cid,
         "nome": data.nome.strip(),
-        "username": data.username.strip(),
+        "username": data.username.strip().lower(),
         "password_hash": hash_password(data.password),
+        "status": "active",
+        "companyProfile": {
+            "ragioneSociale": data.nome.strip(),
+            "email": data.username.strip().lower(),
+        },
         "botCampoToken": data.botCampoToken.strip() if data.botCampoToken else "",
         "botMagazzinoToken": data.botMagazzinoToken.strip() if data.botMagazzinoToken else "",
-        "createdAt": datetime.now().strftime("%Y-%m-%d %H:%M")
+        "createdAt": now_str,
+        "approvedAt": now_str,
     }
-    
     reg["aziende"][cid] = new_az
     save_registry(reg)
+    # Inizializza pannello vuoto isolato con Ragione Sociale precompilata
+    init_empty_company_files(cid, company_profile=new_az["companyProfile"], nome_azienda=new_az["nome"], email_azienda=new_az["username"])
     return {"success": True, "azienda": new_az["nome"], "id": cid}
+
+@app.post("/api/superadmin/aziende/{azienda_id}/approva")
+async def api_superadmin_approve(azienda_id: str, background_tasks: BackgroundTasks, x_master_key: Optional[str] = Header(None)):
+    require_superadmin(x_master_key)
+    reg = load_registry()
+    az = reg.get("aziende", {}).get(azienda_id)
+    if not az:
+        raise HTTPException(status_code=404, detail="Azienda non trovata")
+
+    az["status"] = "active"
+    az["approvedAt"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+    az.pop("rejectedReason", None)
+    save_registry(reg)
+
+    # Crea/inizializza lo spazio isolato VUOTO con i 16 campi Ragione Sociale già precompilati
+    state_file = os.path.join(AZIENDE_DATA_DIR, azienda_id, "dati_azienda_agriagent.json")
+    if not os.path.exists(state_file):
+        init_empty_company_files(
+            azienda_id,
+            company_profile=az.get("companyProfile"),
+            nome_azienda=az.get("nome", ""),
+            email_azienda=az.get("username", ""),
+        )
+
+    background_tasks.add_task(
+        email_service.send_account_approved_to_user,
+        az["username"],
+        az.get("nome", azienda_id),
+    )
+    return {"success": True, "id": azienda_id, "status": "active", "message": f"Account '{az['nome']}' approvato e attivato! Email di conferma inviata."}
+
+@app.post("/api/superadmin/aziende/{azienda_id}/rifiuta")
+async def api_superadmin_reject(azienda_id: str, body: RejectCompanyRequest, background_tasks: BackgroundTasks, x_master_key: Optional[str] = Header(None)):
+    require_superadmin(x_master_key)
+    reg = load_registry()
+    az = reg.get("aziende", {}).get(azienda_id)
+    if not az:
+        raise HTTPException(status_code=404, detail="Azienda non trovata")
+
+    az["status"] = "rejected"
+    az["rejectedReason"] = (body.reason or "").strip()
+    save_registry(reg)
+
+    if body.sendEmail:
+        background_tasks.add_task(
+            email_service.send_account_rejected_to_user,
+            az["username"],
+            az.get("nome", azienda_id),
+            az["rejectedReason"],
+        )
+    return {"success": True, "id": azienda_id, "status": "rejected", "message": f"Richiesta di '{az['nome']}' rifiutata."}
+
+@app.post("/api/superadmin/aziende/{azienda_id}/stato")
+async def api_superadmin_set_status(azienda_id: str, body: UpdateCompanyStatusRequest, x_master_key: Optional[str] = Header(None)):
+    require_superadmin(x_master_key)
+    if body.status not in ("active", "suspended"):
+        raise HTTPException(status_code=400, detail="Stato non valido (usa 'active' o 'suspended')")
+    reg = load_registry()
+    az = reg.get("aziende", {}).get(azienda_id)
+    if not az:
+        raise HTTPException(status_code=404, detail="Azienda non trovata")
+    az["status"] = body.status
+    save_registry(reg)
+    return {"success": True, "id": azienda_id, "status": body.status}
+
+@app.post("/api/superadmin/test-email")
+async def api_superadmin_test_email(x_master_key: Optional[str] = Header(None)):
+    require_superadmin(x_master_key)
+    ok, msg = email_service.send_test_email()
+    if not ok:
+        raise HTTPException(status_code=500, detail=msg)
+    return {"success": True, "message": f"Email di test inviata con successo a {email_service.get_admin_email()}!"}
+
+# --- API SUPERADMIN: ACCESSO CASELLE EMAIL @aigrario.it ---
+
+@app.get("/api/superadmin/emails/mailboxes")
+async def api_superadmin_mailboxes(x_master_key: Optional[str] = Header(None)):
+    require_superadmin(x_master_key)
+    return {
+        "mailboxes": email_service.get_configured_mailboxes(),
+        "webmailUrl": "https://mailserver13.vhosting-it.com:2222/evo/roundcube",
+        "directAdminUrl": "https://mailserver13.vhosting-it.com:2222/evo/email/accounts",
+        "adminNotificationEmail": email_service.get_admin_email(),
+    }
+
+@app.get("/api/superadmin/emails/inbox")
+async def api_superadmin_inbox(mailbox: str = "info", limit: int = 20, x_master_key: Optional[str] = Header(None)):
+    require_superadmin(x_master_key)
+    if mailbox not in ("info", "noreply"):
+        raise HTTPException(status_code=400, detail="Casella non valida")
+    return email_service.fetch_mailbox_messages(mailbox=mailbox, limit=min(max(limit, 1), 50))
+
+@app.get("/api/superadmin/emails/message")
+async def api_superadmin_email_detail(mailbox: str = "info", uid: str = "", x_master_key: Optional[str] = Header(None)):
+    require_superadmin(x_master_key)
+    if mailbox not in ("info", "noreply") or not uid.strip().isdigit():
+        raise HTTPException(status_code=400, detail="Parametri messaggio non validi")
+    return email_service.fetch_mailbox_message_detail(mailbox=mailbox, uid=uid.strip())
+
+@app.post("/api/superadmin/emails/send")
+async def api_superadmin_send_email(data: SendAdminEmailRequest, x_master_key: Optional[str] = Header(None)):
+    require_superadmin(x_master_key)
+    mb = data.mailbox if data.mailbox in ("info", "noreply") else "info"
+    to_e = data.toEmail.strip()
+    if not to_e or "@" not in to_e:
+        raise HTTPException(status_code=400, detail="Destinatario email non valido")
+    if not data.subject.strip() or not data.body.strip():
+        raise HTTPException(status_code=400, detail="Oggetto e messaggio sono obbligatori")
+    import html as _html
+    body_html = "<p>" + _html.escape(data.body.strip()).replace("\n", "<br>") + "</p>"
+    wrapped = email_service._wrap_html_template(data.subject.strip(), data.subject.strip(), body_html)
+    ok, msg = email_service.send_email(
+        to_email=to_e,
+        subject=data.subject.strip(),
+        html_body=wrapped,
+        text_body=data.body.strip(),
+        mailbox=mb,
+        reply_to="info@aigrario.it",
+    )
+    if not ok:
+        raise HTTPException(status_code=500, detail=msg)
+    return {"success": True, "message": f"Email inviata da {mb}@aigrario.it a {to_e}!"}
 
 # --- API STATO GESTIONALE ISOLATO PER AZIENDA ---
 
@@ -299,8 +778,10 @@ async def get_state(request: Request):
     state_file, _ = get_company_paths(user["id"])
     if os.path.exists(state_file):
         with open(state_file, "r", encoding="utf-8") as f:
-            return JSONResponse(content=json.load(f))
-    return JSONResponse(content={})
+            st = json.load(f)
+        st["aziendaId"] = user["id"]
+        return JSONResponse(content=st)
+    return JSONResponse(content={"aziendaId": user["id"]})
 
 @app.post("/api/state")
 async def update_state(request: Request):

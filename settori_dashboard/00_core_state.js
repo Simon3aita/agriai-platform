@@ -587,25 +587,45 @@ function downloadJsonSnapshot() {
 
 function applyLoadedState(data) {
   if (!data || typeof data !== 'object') return false;
+
+  // Isolamento multi-azienda: se cambia aziendaId, svuota cache localStorage dell'azienda precedente
+  if (data.aziendaId) {
+    try {
+      const prevAz = localStorage.getItem('aigrario_active_azienda_id');
+      if (prevAz && prevAz !== data.aziendaId) {
+        localStorage.removeItem(STORAGE_FIELDS_KEY);
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem('agriagent_company_profile_v1');
+        localStorage.removeItem('agri_personale');
+        localStorage.removeItem('agri_lotti_raccolto');
+      }
+      localStorage.setItem('aigrario_active_azienda_id', data.aziendaId);
+    } catch (e) {}
+  }
+
   if (data.companyProfile && typeof data.companyProfile === 'object') {
     try {
       localStorage.setItem('agriagent_company_profile_v1', JSON.stringify(data.companyProfile));
       if (typeof companyProfile !== 'undefined') companyProfile = data.companyProfile;
     } catch (e) {}
+    if (typeof updateSidebarCompanyName === 'function') updateSidebarCompanyName();
   }
-  if (Array.isArray(data.farmFields) && data.farmFields.length > 0) {
+  if (Array.isArray(data.farmFields)) {
     farmFields = data.farmFields;
     farmFields.forEach(ff => {
       ensureFieldDimensions(ff);
       ensureFieldHarvestCycles(ff);
     });
   }
-  if (Array.isArray(data.harvests) && data.harvests.length > 0) {
+  if (Array.isArray(data.harvests)) {
     harvests = data.harvests;
     harvests.forEach(ensureCropPackagingParams);
   }
   if (Array.isArray(data.lottiRaccolto)) {
     window.lottiRaccolto = data.lottiRaccolto;
+    try {
+      localStorage.setItem('agri_lotti_raccolto', JSON.stringify(data.lottiRaccolto));
+    } catch (e) {}
   }
   if (Array.isArray(data.telegramFeed)) {
     window.telegramFeed = data.telegramFeed;
@@ -644,7 +664,9 @@ function applyLoadedState(data) {
     localStorage.setItem(STORAGE_FIELDS_KEY, JSON.stringify(farmFields));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(harvests));
   } catch (e) {}
+  if (typeof updateSidebarCompanyName === 'function') updateSidebarCompanyName();
   renderAll();
+  if (typeof renderAziendaFatturazioneSection === 'function') renderAziendaFatturazioneSection();
   return true;
 }
 
@@ -674,8 +696,8 @@ async function initFromJsonServer() {
       const data = await res.json();
       serverSyncAvailable = true;
 
-      // Se il server locale restituisce dati salvati su file, li carica come fonte di verità
-      if (data && Array.isArray(data.harvests) && data.harvests.length > 0) {
+      // Il server restituisce sempre lo stato isolato dell'azienda autenticata (anche se vuoto/nuovo)
+      if (data && (Array.isArray(data.farmFields) || Array.isArray(data.harvests) || data.companyProfile || data.isEmptyInitialized)) {
         applyLoadedState(data);
       }
       const t = data.updatedAt ? new Date(data.updatedAt).toLocaleTimeString('it-IT') : new Date().toLocaleTimeString('it-IT');
@@ -1041,6 +1063,12 @@ async function handleLogout() {
   localStorage.removeItem('agriai_token');
   localStorage.removeItem('agriai_master_token');
   localStorage.removeItem('agriai_session');
+  localStorage.removeItem('aigrario_active_azienda_id');
+  localStorage.removeItem(STORAGE_FIELDS_KEY);
+  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem('agriagent_company_profile_v1');
+  localStorage.removeItem('agri_personale');
+  localStorage.removeItem('agri_lotti_raccolto');
   document.cookie = "agriai_session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
   window.location.href = '/login';
 }

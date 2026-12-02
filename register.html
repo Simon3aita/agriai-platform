@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AiGrario — Registrazione Azienda Agricola</title>
+  <style>
+    :root {
+      --bg: #05110B;
+      --surface: #0E261B;
+      --surface-2: #081A12;
+      --border: #1E4E38;
+      --green: #10B981;
+      --green-bright: #34D399;
+      --green-hover: #059669;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --red: #FB7185;
+      --red-bg: rgba(251, 113, 133, 0.14);
+      --amber: #FBBF24;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 18px 56px;
+    }
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 22px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .brand-icon {
+      font-size: 26px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      width: 46px;
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .brand h1 { font-size: 21px; font-weight: 800; line-height: 1.15; }
+    .brand h1 span { color: var(--green); }
+    .brand p { font-size: 12.5px; color: var(--muted); }
+    .top-link {
+      color: var(--green-bright);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.08);
+    }
+    .top-link:hover { border-color: var(--green); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.45);
+    }
+    .card-intro {
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid rgba(30, 78, 56, 0.7);
+    }
+    .card-intro h2 { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+    .card-intro p { font-size: 14px; color: var(--muted); line-height: 1.5; }
+
+    .sec-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--green-bright);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin: 24px 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sec-title:first-of-type { margin-top: 0; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .grid-sede {
+      display: grid;
+      grid-template-columns: 2fr 0.9fr 1.2fr 0.7fr;
+      gap: 14px;
+    }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .field label .req { color: var(--green-bright); }
+    .field input {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .field input:focus { border-color: var(--green); }
+    .field small {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .alert {
+      display: none;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      margin-bottom: 18px;
+      line-height: 1.45;
+    }
+    .alert-error {
+      background: var(--red-bg);
+      border: 1px solid rgba(251, 113, 133, 0.45);
+      color: var(--red);
+    }
+
+    .submit-bar {
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid rgba(30, 78, 56, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .note-approval {
+      font-size: 12.5px;
+      color: var(--muted);
+      max-width: 470px;
+      line-height: 1.45;
+    }
+    .btn-submit {
+      background: var(--green);
+      color: #05110B;
+      font-weight: 800;
+      font-size: 15px;
+      border: none;
+      border-radius: 10px;
+      padding: 13px 26px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-submit:hover { background: var(--green-bright); }
+    .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .success-box {
+      display: none;
+      text-align: center;
+      padding: 26px 14px;
+    }
+    .success-icon { font-size: 48px; margin-bottom: 14px; }
+    .success-box h2 { font-size: 24px; color: var(--green-bright); margin-bottom: 12px; }
+    .success-box p { color: var(--muted); font-size: 15px; max-width: 560px; margin: 0 auto 14px; line-height: 1.6; }
+    .pending-pill {
+      display: inline-block;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      color: #FDE68A;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      margin: 10px 0 22px;
+    }
+    .btn-back {
+      display: inline-block;
+      background: var(--green);
+      color: #05110B;
+      font-weight: 800;
+      text-decoration: none;
+      padding: 12px 24px;
+      border-radius: 10px;
+      font-size: 14.5px;
+    }
+
+    @media (max-width: 720px) {
+      .grid-2, .grid-sede { grid-template-columns: 1fr; }
+      .card { padding: 20px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-bar">
+      <a href="https://aigrario.it" class="brand">
+        <div class="brand-icon">🌾</div>
+        <div>
+          <h1><span>Ai</span>Grario</h1>
+          <p>aigrario.it • Registrazione Nuova Azienda Agricola</p>
+        </div>
+      </a>
+      <a href="/login" class="top-link">← Hai già un account? Accedi</a>
+    </div>
+
+    <div class="card">
+      <div id="formContainer">
+        <div class="card-intro">
+          <h2>Registra la tua Azienda Agricola</h2>
+          <p>Compila i dati anagrafici e fiscali della tua azienda. Alla conferma dell'amministratore troverai la tua scheda <strong>Ragione Sociale</strong> già precompilata e pronta all'uso.</p>
+        </div>
+
+        <div id="errorAlert" class="alert alert-error"></div>
+
+        <form id="registerForm">
+          <!-- 1. DATI ANAGRAFICI & RAGIONE SOCIALE -->
+          <div class="sec-title"><span>🏛️</span> Dati Anagrafici &amp; Ragione Sociale</div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="ragioneSociale">Ragione Sociale / Denominazione <span class="req">*</span></label>
+              <input type="text" id="ragioneSociale" placeholder="es. Azienda Agricola Verdi S.r.l." required>
+            </div>
+            <div class="field">
+              <label for="formaGiuridica">Forma Giuridica</label>
+              <input type="text" id="formaGiuridica" placeholder="es. Società Agricola S.r.l. / Ditta Individuale">
+            </div>
+            <div class="field">
+              <label for="partitaIva">Partita IVA <span class="req">*</span></label>
+              <input type="text" id="partitaIva" placeholder="es. IT01482930771" required>
+            </div>
+            <div class="field">
+              <label for="codiceFiscale">Codice Fiscale</label>
+              <input type="text" id="codiceFiscale" placeholder="es. 01482930771">
+            </div>
+          </div>
+
+          <!-- 2. RECAPITI TELEMATICI & FATTURAZIONE -->
+          <div class="sec-title"><span>📬</span> Recapiti Telematici per Fatturazione Elettronica</div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="codiceSdi">Codice Destinatario SDI (7 caratteri) <span class="req">*</span></label>
+              <input type="text" id="codiceSdi" maxlength="7" placeholder="es. M5UXCR1 oppure 0000000" style="text-transform:uppercase; letter-spacing:1px;" required>
+            </div>
+            <div class="field">
+              <label for="pec">Indirizzo PEC Istituzionale <span class="req">*</span></label>
+              <input type="email" id="pec" placeholder="es. amministrazione@pec.azienda.it" required>
+            </div>
+            <div class="field">
+              <label for="email">Email Ufficio Amministrazione (Email di Accesso) <span class="req">*</span></label>
+              <input type="email" id="email" placeholder="es. titolare@azienda.it" required>
+              <small>Usata per il login, l'attivazione e l'eventuale recupero password.</small>
+            </div>
+            <div class="field">
+              <label for="telefono">Telefono Sede Aziendale</label>
+              <input type="tel" id="telefono" placeholder="es. +39 0835 982144">
+            </div>
+          </div>
+
+          <!-- 3. SEDE LEGALE & OPERATIVA -->
+          <div class="sec-title"><span>📍</span> Sede Legale &amp; Operativa dei Campi</div>
+          <div class="grid-sede">
+            <div class="field">
+              <label for="indirizzo">Indirizzo Sede <span class="req">*</span></label>
+              <input type="text" id="indirizzo" placeholder="es. Strada Provinciale 12, km 4.5" required>
+            </div>
+            <div class="field">
+              <label for="cap">CAP</label>
+              <input type="text" id="cap" maxlength="5" placeholder="es. 75025">
+            </div>
+            <div class="field">
+              <label for="comune">Comune</label>
+              <input type="text" id="comune" placeholder="es. Policoro">
+            </div>
+            <div class="field">
+              <label for="provincia">Prov.</label>
+              <input type="text" id="provincia" maxlength="2" placeholder="MT" style="text-transform:uppercase;">
+            </div>
+          </div>
+
+          <!-- 4. INQUADRAMENTO FISCALE & BANCA -->
+          <div class="sec-title"><span>🏦</span> Inquadramento Fiscale &amp; Coordinate Bancarie</div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="ateco">Codice ATECO Agricolo</label>
+              <input type="text" id="ateco" placeholder="es. 01.13.10 - Coltivazione di ortaggi">
+            </div>
+            <div class="field">
+              <label for="regimeFiscale">Regime Fiscale IVA</label>
+              <input type="text" id="regimeFiscale" placeholder="es. Regime Speciale Agricolo (Art. 34 DPR 633/72)">
+            </div>
+            <div class="field">
+              <label for="banca">Istituto Bancario</label>
+              <input type="text" id="banca" placeholder="es. Banca Popolare Agricola">
+            </div>
+            <div class="field">
+              <label for="iban">IBAN Aziendale Ufficiale</label>
+              <input type="text" id="iban" placeholder="IT60X0542811101000000123456" style="font-family:monospace; text-transform:uppercase;">
+            </div>
+          </div>
+
+          <!-- 5. CREDENZIALI DI ACCESSO -->
+          <div class="sec-title"><span>🔐</span> Credenziali di Accesso alla Piattaforma</div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="password">Password (minimo 8 caratteri) <span class="req">*</span></label>
+              <input type="password" id="password" minlength="8" placeholder="Scegli una password sicura" required>
+            </div>
+            <div class="field">
+              <label for="confermaPassword">Conferma Password <span class="req">*</span></label>
+              <input type="password" id="confermaPassword" minlength="8" placeholder="Ripeti la password" required>
+            </div>
+          </div>
+
+          <div class="submit-bar">
+            <div class="note-approval">
+              ⏳ Dopo l'invio riceverai un'email di conferma. L'account sarà attivato dall'amministratore AiGrario dopo verifica dei dati.
+            </div>
+            <button type="submit" class="btn-submit" id="submitBtn">Invia Richiesta di Registrazione</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="successBox" class="success-box">
+        <div class="success-icon">✅</div>
+        <h2>Richiesta di Registrazione Inviata!</h2>
+        <div class="pending-pill">⏳ Account in attesa di approvazione dall'amministratore</div>
+        <p id="successDetail">
+          Abbiamo inviato un'email di conferma al tuo indirizzo e avvisato l'amministratore di AiGrario.
+          Appena il tuo account verrà approvato riceverai un'email con il link diretto per accedere alla dashboard.
+        </p>
+        <a href="/login" class="btn-back">Torna alla pagina di Accesso</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('registerForm');
+    const errorAlert = document.getElementById('errorAlert');
+    const submitBtn = document.getElementById('submitBtn');
+    const formContainer = document.getElementById('formContainer');
+    const successBox = document.getElementById('successBox');
+
+    function showError(msg) {
+      errorAlert.textContent = msg;
+      errorAlert.style.display = 'block';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorAlert.style.display = 'none';
+
+      const password = document.getElementById('password').value;
+      const confermaPassword = document.getElementById('confermaPassword').value;
+      if (password.length < 8) {
+        return showError('La password deve contenere almeno 8 caratteri.');
+      }
+      if (password !== confermaPassword) {
+        return showError('Le due password non coincidono.');
+      }
+
+      const payload = {
+        ragioneSociale: document.getElementById('ragioneSociale').value.trim(),
+        formaGiuridica: document.getElementById('formaGiuridica').value.trim(),
+        partitaIva: document.getElementById('partitaIva').value.trim(),
+        codiceFiscale: document.getElementById('codiceFiscale').value.trim(),
+        codiceSdi: document.getElementById('codiceSdi').value.trim().toUpperCase(),
+        pec: document.getElementById('pec').value.trim(),
+        email: document.getElementById('email').value.trim(),
+        telefono: document.getElementById('telefono').value.trim(),
+        indirizzo: document.getElementById('indirizzo').value.trim(),
+        cap: document.getElementById('cap').value.trim(),
+        comune: document.getElementById('comune').value.trim(),
+        provincia: document.getElementById('provincia').value.trim().toUpperCase(),
+        ateco: document.getElementById('ateco').value.trim(),
+        regimeFiscale: document.getElementById('regimeFiscale').value.trim(),
+        banca: document.getElementById('banca').value.trim(),
+        iban: document.getElementById('iban').value.trim().toUpperCase(),
+        password,
+        confermaPassword
+      };
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Invio richiesta in corso...';
+
+      try {
+        const res = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || 'Errore durante la registrazione');
+        }
+        formContainer.style.display = 'none';
+        document.getElementById('successDetail').textContent =
+          `Abbiamo inviato un'email di conferma a ${payload.email} e notificato l'amministratore di AiGrario. ` +
+          `Appena il tuo account verrà approvato potrai accedere con la tua email e la password scelta.`;
+        successBox.style.display = 'block';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (err) {
+        showError(err.message);
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Invia Richiesta di Registrazione';
+      }
+    });
+  </script>
+</body>
+</html>

@@ -138,11 +138,21 @@
         <input type="text" id="username" name="username" placeholder="es. rossi@agricola.it" required autofocus>
       </div>
       <div class="form-group">
-        <label for="password">Password</label>
+        <label for="password" style="display:flex; justify-content:space-between; align-items:center;">
+          <span>Password</span>
+          <a href="/recupera-password" style="color:var(--green); text-decoration:none; font-size:12px; font-weight:600;">Password dimenticata?</a>
+        </label>
         <input type="password" id="password" name="password" placeholder="••••••••" required>
       </div>
       <button type="submit" class="btn-login" id="submitBtn">Accedi al Dashboard</button>
     </form>
+
+    <div style="margin-top:20px; padding-top:18px; border-top:1px solid var(--border); text-align:center;">
+      <p style="font-size:13px; color:var(--muted); margin-bottom:10px;">Nuova azienda agricola?</p>
+      <a href="/registrazione" style="display:block; width:100%; text-align:center; padding:11px 14px; border-radius:8px; border:1px solid var(--border); background:rgba(16,185,129,0.08); color:#34D399; font-weight:700; font-size:13.5px; text-decoration:none;">
+        🌱 Registra la tua Azienda Agricola
+      </a>
+    </div>
 
     <div class="footer-note">
       Sistema Protetto e Crittografato • Database Isolato

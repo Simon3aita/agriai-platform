@@ -77,6 +77,14 @@ def init_db():
                 lotto_id VARCHAR(64),
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
+            CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                token_hash VARCHAR(128) PRIMARY KEY,
+                azienda_id VARCHAR(64) NOT NULL,
+                email VARCHAR(255) NOT NULL,
+                expires_at VARCHAR(64) NOT NULL,
+                used INTEGER DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
         """)
     else:
         cursor.execute("""
@@ -116,6 +124,16 @@ def init_db():
                 quantita TEXT,
                 kg REAL DEFAULT 0,
                 lotto_id TEXT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                token_hash TEXT PRIMARY KEY,
+                azienda_id TEXT NOT NULL,
+                email TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                used INTEGER DEFAULT 0,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
         """)
@@ -316,3 +334,58 @@ def get_telegram_feed_messages(azienda_id: str = "rossi", limit: int = 150) -> L
         })
     conn.close()
     return feed
+
+
+def create_password_reset_token(token_hash: str, azienda_id: str, email: str, expires_at_iso: str) -> bool:
+    """Salva l'hash SHA-256 di un token di reset password monouso."""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    # Invalida eventuali token precedenti non usati della stessa azienda
+    cursor.execute(f"UPDATE password_reset_tokens SET used = 1 WHERE azienda_id = {ph} AND used = 0", (azienda_id,))
+    cursor.execute(
+        f"INSERT INTO password_reset_tokens (token_hash, azienda_id, email, expires_at, used) VALUES ({ph}, {ph}, {ph}, {ph}, 0)",
+        (token_hash, azienda_id, email.lower().strip(), expires_at_iso),
+    )
+    conn.commit()
+    conn.close()
+    return True
+
+
+def verify_password_reset_token(token_hash: str) -> Optional[Dict[str, Any]]:
+    """Verifica se il token di reset esiste, non è usato e non è scaduto."""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    if db_type == "postgres":
+        from psycopg2.extras import RealDictCursor
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+    cursor.execute(
+        f"SELECT token_hash, azienda_id, email, expires_at, used FROM password_reset_tokens WHERE token_hash = {ph}",
+        (token_hash,),
+    )
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        return None
+    rec = dict(row)
+    if int(rec.get("used") or 0) != 0:
+        return None
+    try:
+        exp = datetime.fromisoformat(rec["expires_at"])
+        if datetime.utcnow() > exp:
+            return None
+    except Exception:
+        return None
+    return rec
+
+
+def consume_password_reset_token(token_hash: str) -> bool:
+    """Marca il token come utilizzato."""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    cursor.execute(f"UPDATE password_reset_tokens SET used = 1 WHERE token_hash = {ph}", (token_hash,))
+    conn.commit()
+    conn.close()
+    return True
