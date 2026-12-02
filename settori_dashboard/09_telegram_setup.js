@@ -259,15 +259,9 @@ function renderTelegramSetupSection() {
           <input type="password" id="tg_token_botCampo" value="${_escapeAttrTg(tb.botCampo?.token || '')}" placeholder="123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ..." style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
         </div>
 
-        <div class="form-group" style="margin-bottom:6px;">
-          <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Chat ID o Gruppo Telegram Autorizzato (Opzionale)</label>
-          <input type="text" id="tg_chat_botCampo" value="${_escapeAttrTg(tb.botCampo?.chatId || '')}" placeholder="es. -100123456789 oppure ID utente" style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
-        </div>
-
-        <button type="button" onclick="attivaWebhookBot('botCampo')" style="margin-top:12px; width:100%; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#34D399; font-weight:700; font-size:12.5px; padding:8px 12px; border-radius:8px; cursor:pointer;">
+        <button type="button" onclick="attivaWebhookBot('botCampo')" style="margin-top:6px; width:100%; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#34D399; font-weight:700; font-size:12.5px; padding:8px 12px; border-radius:8px; cursor:pointer;">
           🔗 Attiva Webhook Telegram (Ascolto Vocale)
         </button>
-        ${_renderBotInviteBar('botCampo')}
       </div>
 
       <!-- CANALE 2: MAGAZZINO, BILANCIA & CELLE FRIGO -->
@@ -293,15 +287,9 @@ function renderTelegramSetupSection() {
           <input type="password" id="tg_token_botMagazzino" value="${_escapeAttrTg(tb.botMagazzino?.token || '')}" placeholder="123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ..." style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
         </div>
 
-        <div class="form-group" style="margin-bottom:6px;">
-          <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Chat ID o Gruppo Magazzino Autorizzato</label>
-          <input type="text" id="tg_chat_botMagazzino" value="${_escapeAttrTg(tb.botMagazzino?.chatId || '')}" placeholder="es. -100987654321" style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
-        </div>
-
-        <button type="button" onclick="attivaWebhookBot('botMagazzino')" style="margin-top:12px; width:100%; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.4); color:#FBBF24; font-weight:700; font-size:12.5px; padding:8px 12px; border-radius:8px; cursor:pointer;">
+        <button type="button" onclick="attivaWebhookBot('botMagazzino')" style="margin-top:6px; width:100%; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.4); color:#FBBF24; font-weight:700; font-size:12.5px; padding:8px 12px; border-radius:8px; cursor:pointer;">
           🔗 Attiva Webhook Telegram (Ascolto Magazzino)
         </button>
-        ${_renderBotInviteBar('botMagazzino')}
       </div>
 
       <!-- CANALE 3: REPARTO COMMERCIALE & ORDINI -->
@@ -327,15 +315,9 @@ function renderTelegramSetupSection() {
           <input type="password" id="tg_token_botCommerciale" value="${_escapeAttrTg(tb.botCommerciale?.token || '')}" placeholder="123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ..." style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
         </div>
 
-        <div class="form-group" style="margin-bottom:6px;">
-          <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Chat ID Canale / Gruppo Ordini B2B</label>
-          <input type="text" id="tg_chat_botCommerciale" value="${_escapeAttrTg(tb.botCommerciale?.chatId || '')}" placeholder="es. -100555666777" style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
-        </div>
-
-        <button type="button" onclick="attivaWebhookBot('botCommerciale')" style="margin-top:12px; width:100%; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.4); color:#38BDF8; font-weight:700; font-size:12.5px; padding:8px 12px; border-radius:8px; cursor:pointer;">
+        <button type="button" onclick="attivaWebhookBot('botCommerciale')" style="margin-top:6px; width:100%; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.4); color:#38BDF8; font-weight:700; font-size:12.5px; padding:8px 12px; border-radius:8px; cursor:pointer;">
           🔗 Attiva Webhook Telegram (Ascolto Commerciale)
         </button>
-        ${_renderBotInviteBar('botCommerciale')}
       </div>
 
       <!-- CANALE 4: TITOLARE & DIREZIONE -->
@@ -361,15 +343,9 @@ function renderTelegramSetupSection() {
           <input type="password" id="tg_token_botTitolare" value="${_escapeAttrTg(tb.botTitolare?.token || '')}" placeholder="123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ..." style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
         </div>
 
-        <div class="form-group" style="margin-bottom:6px;">
-          <label style="font-size:12px; color:#94A3B8; display:block; margin-bottom:5px;">Chat ID Personale del Titolare (per ricevere report e alert)</label>
-          <input type="text" id="tg_chat_botTitolare" value="${_escapeAttrTg(tb.botTitolare?.chatId || '')}" placeholder="es. 123456789 (il tuo ID utente Telegram)" style="width:100%; background:#143526; border:1px solid #1E4E38; border-radius:8px; padding:10px 12px; color:#F8FAFC; font-size:13px;">
-        </div>
-
-        <button type="button" onclick="attivaWebhookBot('botTitolare')" style="margin-top:12px; width:100%; background:rgba(167,139,250,0.15); border:1px solid rgba(167,139,250,0.4); color:#C084FC; font-weight:700; font-size:12.5px; padding:8px 12px; border-radius:8px; cursor:pointer;">
+        <button type="button" onclick="attivaWebhookBot('botTitolare')" style="margin-top:6px; width:100%; background:rgba(167,139,250,0.15); border:1px solid rgba(167,139,250,0.4); color:#C084FC; font-weight:700; font-size:12.5px; padding:8px 12px; border-radius:8px; cursor:pointer;">
           🔗 Attiva Webhook Telegram (Ascolto Direzione)
         </button>
-        ${_renderBotInviteBar('botTitolare')}
       </div>
 
     </div>
@@ -383,7 +359,7 @@ function renderTelegramSetupSection() {
         <li>Apri Telegram e cerca l'utente ufficiale <code>@BotFather</code>.</li>
         <li>Invia il comando <code>/newbot</code> e segui le istruzioni scegliendo il nome (es. <em>Rossi Campo Bot</em>) e lo username che termina con <em>_bot</em>.</li>
         <li>Copia la stringa del <strong>Token HTTP API</strong> generata da BotFather e incollala nella casella corrispondente qui sopra.</li>
-        <li>Clicca sul pulsante <strong>💾 Salva Configurazione Canali</strong> in alto a destra e poi usa <strong>✈️ Invita Contatti Telegram</strong> per invitare subito i tuoi collaboratori!</li>
+        <li>Clicca sul pulsante <strong>💾 Salva Configurazione Canali</strong> in alto a destra e poi usa <strong>✈️ Il tuo Telegram &amp; Inviti</strong> in alto per invitare i tuoi collaboratori!</li>
       </ol>
     </div>
   `;
@@ -1624,32 +1600,43 @@ function saveTelegramBotsConfig() {
     ''
   );
 
+  const getChatIdPreserved = (key) => {
+    const el = document.getElementById('tg_chat_' + key);
+    if (el) return (el.value || '').trim();
+    return (existingStore[key]?.chatId || '').trim();
+  };
+
   const tb = {
+    ...existingStore,
     ownerTelegram: existingOwner,
     extraContacts: existingStore.extraContacts || [],
     revokedContacts: existingStore.revokedContacts || [],
     botCampo: {
+      ...(existingStore.botCampo || {}),
       name: (document.getElementById('tg_name_botCampo')?.value || '').trim(),
       token: (document.getElementById('tg_token_botCampo')?.value || '').trim(),
-      chatId: (document.getElementById('tg_chat_botCampo')?.value || '').trim(),
+      chatId: getChatIdPreserved('botCampo'),
       active: !!(document.getElementById('tg_token_botCampo')?.value || '').trim()
     },
     botMagazzino: {
+      ...(existingStore.botMagazzino || {}),
       name: (document.getElementById('tg_name_botMagazzino')?.value || '').trim(),
       token: (document.getElementById('tg_token_botMagazzino')?.value || '').trim(),
-      chatId: (document.getElementById('tg_chat_botMagazzino')?.value || '').trim(),
+      chatId: getChatIdPreserved('botMagazzino'),
       active: !!(document.getElementById('tg_token_botMagazzino')?.value || '').trim()
     },
     botCommerciale: {
+      ...(existingStore.botCommerciale || {}),
       name: (document.getElementById('tg_name_botCommerciale')?.value || '').trim(),
       token: (document.getElementById('tg_token_botCommerciale')?.value || '').trim(),
-      chatId: (document.getElementById('tg_chat_botCommerciale')?.value || '').trim(),
+      chatId: getChatIdPreserved('botCommerciale'),
       active: !!(document.getElementById('tg_token_botCommerciale')?.value || '').trim()
     },
     botTitolare: {
+      ...(existingStore.botTitolare || {}),
       name: (document.getElementById('tg_name_botTitolare')?.value || '').trim(),
       token: (document.getElementById('tg_token_botTitolare')?.value || '').trim(),
-      chatId: (document.getElementById('tg_chat_botTitolare')?.value || '').trim(),
+      chatId: getChatIdPreserved('botTitolare'),
       active: !!(document.getElementById('tg_token_botTitolare')?.value || '').trim()
     }
   };
