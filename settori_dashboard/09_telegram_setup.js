@@ -266,8 +266,8 @@ function renderTelegramSetupSection() {
     const botData = tb[roleKey] || {};
     const handle = _cleanTgHandle(botData.name || '');
     return `
-      <div class="card" role="button" tabindex="0" onclick="apriPopupConfigBot('${roleKey}')"
-        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriPopupConfigBot('${roleKey}');}"
+      <div class="card" role="button" tabindex="0" onclick="apriHubCanaleBot('${roleKey}')"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriHubCanaleBot('${roleKey}');}"
         style="border:1.5px solid ${cfg.border}; background:#0E261B; border-radius:14px; padding:20px 22px; cursor:pointer; transition:all 0.2s ease; display:flex; flex-direction:column; gap:14px;"
         onmouseenter="this.style.borderColor='${cfg.borderHover}'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 10px 28px rgba(0,0,0,0.35)';"
         onmouseleave="this.style.borderColor='${cfg.border}'; this.style.transform='translateY(0)'; this.style.boxShadow='none';"
@@ -288,7 +288,7 @@ function renderTelegramSetupSection() {
             ${handle ? '@' + _escapeAttrTg(handle) : 'Nessun bot configurato'}
           </span>
           <span style="font-size:11.5px; font-weight:800; color:#CBD5E1; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); padding:4px 10px; border-radius:7px; white-space:nowrap;">
-            ⚙️ Modifica Bot
+            Apri Gestione →
           </span>
         </div>
       </div>
@@ -304,7 +304,7 @@ function renderTelegramSetupSection() {
             🤖 Configurazione 4 Canali Telegram per Ruolo
           </h3>
           <p style="font-size:13px; color:#94A3B8; line-height:1.5; max-width:750px; margin:0;">
-            Ogni reparto dispone di un canale bot dedicato. Clicca su uno dei <strong>4 badge qui sotto</strong> per modificare username, token <strong>@BotFather</strong> e attivare il webhook.
+            Ogni reparto dispone di un canale bot dedicato. Clicca su uno dei <strong>4 badge qui sotto</strong> per configurare il bot o gestire gli inviti WhatsApp di quel reparto.
           </p>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
@@ -320,8 +320,8 @@ function renderTelegramSetupSection() {
       </div>
     </div>
 
-    <!-- Griglia dei 4 Badge Canali (clicca per aprire popup modifica) -->
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:18px; margin-bottom:24px;">
+    <!-- Griglia 2x2 dei 4 Badge Canali (clicca per aprire i 2 badge di gestione) -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(430px, 1fr)); gap:18px; margin-bottom:24px;">
       ${renderBadgeCard('botCampo')}
       ${renderBadgeCard('botMagazzino')}
       ${renderBadgeCard('botCommerciale')}
@@ -336,8 +336,8 @@ function renderTelegramSetupSection() {
       <ol style="margin-left:20px; font-size:12.5px; color:#94A3B8; line-height:1.6;">
         <li>Apri Telegram e cerca l'utente ufficiale <code>@BotFather</code>.</li>
         <li>Invia il comando <code>/newbot</code> e segui le istruzioni scegliendo il nome (es. <em>Rossi Campo Bot</em>) e lo username che termina con <em>_bot</em>.</li>
-        <li>Clicca sul <strong>badge del canale</strong> qui sopra, inserisci Username e <strong>Token HTTP API</strong>, salva e attiva il webhook.</li>
-        <li>Usa il pulsante <strong>📲 Contatti &amp; Inviti WhatsApp</strong> in alto per invitare i tuoi collaboratori!</li>
+        <li>Clicca sul <strong>badge del canale</strong> qui sopra e scegli <strong>⚙️ Configurazione Canale</strong> per inserire Username, Token e attivare il webhook.</li>
+        <li>Scegli <strong>📲 Inviti WhatsApp</strong> dentro lo stesso canale per invitare subito i collaboratori di quel reparto!</li>
       </ol>
     </div>
   `;
@@ -345,7 +345,109 @@ function renderTelegramSetupSection() {
   updateTelegramBadge();
 }
 
-function apriPopupConfigBot(roleKey) {
+function apriHubCanaleBot(roleKey) {
+  const cfg = BOT_CARD_CONFIG[roleKey];
+  if (!cfg) return;
+  chiudiHubCanaleBot();
+
+  const tb = _ensureTelegramContactsStore();
+  const botData = tb[roleKey] || {};
+  const handle = _cleanTgHandle(botData.name || '');
+
+  const overlay = document.createElement('div');
+  overlay.id = 'botChannelHubModal';
+  overlay.style.cssText = 'position:fixed; inset:0; z-index:9999; background:rgba(2, 12, 8, 0.78); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:18px; animation:fadeIn 0.16s ease;';
+  overlay.onclick = (e) => {
+    if (e.target === overlay) chiudiHubCanaleBot();
+  };
+
+  overlay.innerHTML = `
+    <div style="width:100%; max-width:620px; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid ${cfg.borderHover}; border-radius:16px; padding:22px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08);">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="font-size:28px; width:48px; height:48px; flex-shrink:0; background:${cfg.bgIcon}; border-radius:12px; display:flex; align-items:center; justify-content:center;">${cfg.icon}</div>
+          <div>
+            <h3 style="font-size:17px; color:#F8FAFC; margin:0 0 3px 0; font-weight:850; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span>${cfg.title}</span>
+              ${_getBotStatusBadgeHtml(botData)}
+            </h3>
+            <span style="font-size:12px; color:#94A3B8; display:block;">
+              ${cfg.subtitle}${handle ? ` • <strong style="color:${cfg.accent}; font-family:monospace;">@${_escapeAttrTg(handle)}</strong>` : ''}
+            </span>
+          </div>
+        </div>
+        <button type="button" onclick="chiudiHubCanaleBot()" title="Chiudi"
+          style="flex-shrink:0; width:32px; height:32px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); color:#E2E8F0; font-size:15px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">
+          ✕
+        </button>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(235px, 1fr)); gap:14px;">
+        <!-- Badge 1: Configurazione Canale -->
+        <div role="button" tabindex="0" onclick="chiudiHubCanaleBot(); apriPopupConfigBot('${roleKey}', true);"
+          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();chiudiHubCanaleBot();apriPopupConfigBot('${roleKey}', true);}"
+          style="background:rgba(255,255,255,0.03); border:1.5px solid ${cfg.border}; border-radius:13px; padding:18px; cursor:pointer; transition:all 0.2s ease; display:flex; flex-direction:column; justify-content:space-between; gap:12px;"
+          onmouseenter="this.style.borderColor='${cfg.borderHover}'; this.style.background='rgba(255,255,255,0.06)'; this.style.transform='translateY(-2px)';"
+          onmouseleave="this.style.borderColor='${cfg.border}'; this.style.background='rgba(255,255,255,0.03)'; this.style.transform='translateY(0)';"
+        >
+          <div>
+            <div style="width:42px; height:42px; border-radius:10px; background:${cfg.bgIcon}; display:flex; align-items:center; justify-content:center; font-size:21px; margin-bottom:12px;">
+              ⚙️
+            </div>
+            <h4 style="font-size:15px; font-weight:850; color:#F8FAFC; margin:0 0 5px 0;">Configurazione Canale</h4>
+            <p style="font-size:12px; color:#94A3B8; margin:0; line-height:1.45;">
+              Modifica nome bot, inserisci il Token HTTP API da @BotFather e attiva il webhook Telegram.
+            </p>
+          </div>
+          <div style="font-size:12px; font-weight:800; color:${cfg.accent};">
+            Apri Configurazione →
+          </div>
+        </div>
+
+        <!-- Badge 2: Inviti WhatsApp dedicati a questa sezione -->
+        <div role="button" tabindex="0" onclick="chiudiHubCanaleBot(); apriPopupInvitiTelegram('${roleKey}', true);"
+          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();chiudiHubCanaleBot();apriPopupInvitiTelegram('${roleKey}', true);}"
+          style="background:rgba(37,211,102,0.06); border:1.5px solid rgba(37,211,102,0.42); border-radius:13px; padding:18px; cursor:pointer; transition:all 0.2s ease; display:flex; flex-direction:column; justify-content:space-between; gap:12px;"
+          onmouseenter="this.style.borderColor='#4ADE80'; this.style.background='rgba(37,211,102,0.12)'; this.style.transform='translateY(-2px)';"
+          onmouseleave="this.style.borderColor='rgba(37,211,102,0.42)'; this.style.background='rgba(37,211,102,0.06)'; this.style.transform='translateY(0)';"
+        >
+          <div>
+            <div style="width:42px; height:42px; border-radius:10px; background:rgba(37,211,102,0.2); display:flex; align-items:center; justify-content:center; font-size:21px; margin-bottom:12px;">
+              📲
+            </div>
+            <h4 style="font-size:15px; font-weight:850; color:#F8FAFC; margin:0 0 5px 0;">Inviti WhatsApp</h4>
+            <p style="font-size:12px; color:#94A3B8; margin:0; line-height:1.45;">
+              Sezione dedicata agli inviti WhatsApp e agli accessi esclusivamente per <strong>${cfg.title}</strong>.
+            </p>
+          </div>
+          <div style="font-size:12px; font-weight:800; color:#4ADE80;">
+            Apri Inviti WhatsApp →
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+  window._botHubEscHandler = (e) => {
+    if (e.key === 'Escape') chiudiHubCanaleBot();
+  };
+  document.addEventListener('keydown', window._botHubEscHandler);
+}
+
+function chiudiHubCanaleBot() {
+  const modal = document.getElementById('botChannelHubModal');
+  if (modal) modal.remove();
+  if (window._botHubEscHandler) {
+    document.removeEventListener('keydown', window._botHubEscHandler);
+    window._botHubEscHandler = null;
+  }
+}
+
+window.apriHubCanaleBot = apriHubCanaleBot;
+window.chiudiHubCanaleBot = chiudiHubCanaleBot;
+
+function apriPopupConfigBot(roleKey, fromHub = false) {
   const cfg = BOT_CARD_CONFIG[roleKey];
   if (!cfg) return;
   chiudiPopupConfigBot();
@@ -370,10 +472,16 @@ function apriPopupConfigBot(roleKey) {
             <span style="font-size:12px; color:#94A3B8; display:block;">${cfg.subtitle}</span>
           </div>
         </div>
-        <button type="button" onclick="chiudiPopupConfigBot()" title="Chiudi"
-          style="flex-shrink:0; width:32px; height:32px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); color:#E2E8F0; font-size:15px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">
-          ✕
-        </button>
+        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+          ${fromHub ? `<button type="button" onclick="chiudiPopupConfigBot(); apriHubCanaleBot('${roleKey}');" title="Torna ai 2 badge del canale"
+            style="height:32px; padding:0 10px; border-radius:8px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.16); color:#CBD5E1; font-size:11.5px; font-weight:750; cursor:pointer;">
+            ← Indietro
+          </button>` : ''}
+          <button type="button" onclick="chiudiPopupConfigBot()" title="Chiudi"
+            style="width:32px; height:32px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); color:#E2E8F0; font-size:15px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">
+            ✕
+          </button>
+        </div>
       </div>
 
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
@@ -667,21 +775,25 @@ function _refreshPopupContactsList() {
   }
 }
 
-function apriPopupInvitiTelegram(preselectRoleKey) {
+function apriPopupInvitiTelegram(preselectRoleKey, lockChannel = false) {
   // Rimuove eventuale modale precedente
   const existing = document.getElementById('telegramInvitesPopupModal');
   if (existing) existing.remove();
   window._selectedWaContactId = '';
 
   const tb = _ensureTelegramContactsStore();
-  const ownerHandle = _cleanTgHandle(tb.ownerTelegram || '');
-  const companyName = _getCompanyDisplayName();
   const roleKeys = ['botCampo', 'botMagazzino', 'botCommerciale', 'botTitolare'];
   const defaultRoleKey = (preselectRoleKey && BOT_ROLE_META[preselectRoleKey])
     ? preselectRoleKey
     : (roleKeys.find(k => _getBotHandleForRole(k)) || 'botCampo');
+  const isLocked = Boolean(lockChannel && preselectRoleKey && BOT_ROLE_META[preselectRoleKey]);
+  window._lockedInviteRoleKey = isLocked ? defaultRoleKey : '';
+
+  const lockedMeta = BOT_ROLE_META[defaultRoleKey] || BOT_ROLE_META.botCampo;
+  const lockedCardCfg = BOT_CARD_CONFIG[defaultRoleKey] || BOT_CARD_CONFIG.botCampo;
   const defaultHandle = _getBotHandleForRole(defaultRoleKey);
   const defaultMsg = _getInviteTextForRole(defaultRoleKey);
+  const showSupervisoriBox = !isLocked || defaultRoleKey === 'botTitolare';
 
   const allContacts = _getAllUnifiedTelegramContacts();
   const activeCount = allContacts.filter(c => c.isConnected).length;
@@ -695,34 +807,43 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
   };
 
   overlay.innerHTML = `
-    <div style="width:100%; max-width:1060px; max-height:92vh; overflow-y:auto; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid rgba(37,211,102,0.45); border-radius:16px; padding:22px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
+    <div style="width:100%; max-width:1060px; max-height:92vh; overflow-y:auto; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid ${isLocked ? lockedCardCfg.borderHover : 'rgba(37,211,102,0.45)'}; border-radius:16px; padding:22px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
       <!-- Header Pop-up -->
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:16px; border-bottom:1px solid rgba(37,211,102,0.2); padding-bottom:14px;">
         <div style="display:flex; align-items:center; gap:12px;">
-          <div style="width:44px; height:44px; flex-shrink:0; border-radius:12px; background:linear-gradient(135deg, #22C55E 0%, #16A34A 100%); display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 4px 12px rgba(34,197,94,0.35);">
-            📲
+          <div style="width:44px; height:44px; flex-shrink:0; border-radius:12px; background:${isLocked ? lockedCardCfg.bgIcon : 'linear-gradient(135deg, #22C55E 0%, #16A34A 100%)'}; display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 4px 12px rgba(34,197,94,0.28);">
+            ${isLocked ? lockedMeta.icon : '📲'}
           </div>
           <div>
             <h3 style="color:#F8FAFC; font-size:17px; font-weight:850; margin:0 0 3px 0; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span>Gestione Contatti &amp; Invio Inviti WhatsApp</span>
+              <span>${isLocked ? `Inviti WhatsApp — ${lockedMeta.label}` : 'Gestione Contatti &amp; Invio Inviti WhatsApp'}</span>
             </h3>
             <p style="font-size:12.5px; color:#94A3B8; margin:0; line-height:1.45;">
-              Gestisci supervisori e rubrica aziendale, invia gli inviti ai canali bot tramite WhatsApp oppure rimuovi l'accesso a un contatto con un clic.
+              ${isLocked
+                ? `Sezione dedicata esclusivamente a <strong style="color:${lockedCardCfg.accent};">${lockedMeta.shortLabel}</strong>${defaultHandle ? ` (@${_escapeAttrTg(defaultHandle)})` : ''}. Seleziona un contatto e invia l'invito su WhatsApp.`
+                : 'Gestisci supervisori e rubrica aziendale, invia gli inviti ai canali bot tramite WhatsApp oppure rimuovi l\'accesso a un contatto con un clic.'}
             </p>
           </div>
         </div>
-        <button type="button" onclick="chiudiPopupInvitiTelegram()" title="Chiudi finestra"
-          style="flex-shrink:0; width:34px; height:34px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; font-size:16px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; transition:all 0.2s ease;"
-          onmouseenter="this.style.background='rgba(239,68,68,0.22)'; this.style.borderColor='rgba(239,68,68,0.5)'; this.style.color='#FCA5A5';"
-          onmouseleave="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgba(255,255,255,0.18)'; this.style.color='#E2E8F0';"
-        >
-          ✕
-        </button>
+        <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+          ${isLocked ? `<button type="button" onclick="chiudiPopupInvitiTelegram(); apriHubCanaleBot('${defaultRoleKey}');" title="Torna ai 2 badge del canale"
+            style="height:34px; padding:0 12px; border-radius:8px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.18); color:#CBD5E1; font-size:12px; font-weight:750; cursor:pointer;">
+            ← Indietro
+          </button>` : ''}
+          <button type="button" onclick="chiudiPopupInvitiTelegram()" title="Chiudi finestra"
+            style="width:34px; height:34px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; font-size:16px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; transition:all 0.2s ease;"
+            onmouseenter="this.style.background='rgba(239,68,68,0.22)'; this.style.borderColor='rgba(239,68,68,0.5)'; this.style.color='#FCA5A5';"
+            onmouseleave="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgba(255,255,255,0.18)'; this.style.color='#E2E8F0';"
+          >
+            ✕
+          </button>
+        </div>
       </div>
 
       <div style="display:grid; grid-template-columns: minmax(360px, 1.25fr) minmax(320px, 1fr); gap:18px; align-items:start;">
-        <!-- Colonna Sinistra: Supervisori + Rubrica Contatti & Gestione Accessi -->
+        <!-- Colonna Sinistra: Supervisori (se Direzione o vista globale) + Rubrica Contatti -->
         <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:16px;">
+          ${showSupervisoriBox ? `
           <!-- Supervisori Autorizzati (Titolare, Ragioniere, Responsabili) -->
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
@@ -755,9 +876,10 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
               ${_renderSupervisoriRows()}
             </div>
           </div>
+          ` : ''}
 
           <!-- Rubrica Contatti & Gestione Accessi -->
-          <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.08);">
+          <div style="${showSupervisoriBox ? 'margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.08);' : ''}">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
               <span id="tgPopupContactsCounter" style="font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.4px;">
                 I tuoi Contatti &amp; Accesso Canali (${activeCount}/${allContacts.length} attivi${revokedCount > 0 ? ` • ${revokedCount} rimossi` : ''})
@@ -823,7 +945,7 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
                 <input type="text" id="tgNewContactUser" placeholder="@username Telegram (opzionale)"
                   style="background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:7px 9px; color:#38BDF8; font-size:12px;">
                 <select id="tgNewContactRole" style="background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:6px 8px; color:#F8FAFC; font-size:11.5px;">
-                  ${roleKeys.map(k => `<option value="${k}">${BOT_ROLE_META[k].icon} ${BOT_ROLE_META[k].shortLabel}</option>`).join('')}
+                  ${roleKeys.map(k => `<option value="${k}" ${k === defaultRoleKey ? 'selected' : ''}>${BOT_ROLE_META[k].icon} ${BOT_ROLE_META[k].shortLabel}</option>`).join('')}
                 </select>
               </div>
               <div style="display:flex; gap:6px; justify-content:flex-end;">
@@ -874,16 +996,24 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
 
           <div style="margin-bottom:10px;">
             <label style="font-size:12px; color:#CBD5E1; display:block; margin-bottom:5px; font-weight:600;">
-              Seleziona il Canale di Destinazione
+              ${isLocked ? 'Canale di Destinazione (Sezione Attiva)' : 'Seleziona il Canale di Destinazione'}
             </label>
-            <select id="tg_invite_role_select" onchange="aggiornaAnteprimaInvitoTelegram()"
-              style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:9px 12px; color:#F8FAFC; font-size:13px; font-weight:700;">
-              ${roleKeys.map(k => {
-                const h = _getBotHandleForRole(k);
-                const meta = BOT_ROLE_META[k];
-                return `<option value="${k}" ${k === defaultRoleKey ? 'selected' : ''}>${meta.icon} ${meta.label}${h ? ` (@${_escapeAttrTg(h)})` : ' (da configurare)'}</option>`;
-              }).join('')}
-            </select>
+            ${isLocked ? `
+              <div style="width:100%; background:#081A12; border:1px solid ${lockedCardCfg.border}; border-radius:8px; padding:9px 12px; color:#F8FAFC; font-size:13px; font-weight:800; box-sizing:border-box; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span>${lockedMeta.icon} ${lockedMeta.label}</span>
+                <span style="font-size:11.5px; color:${lockedCardCfg.accent}; font-family:monospace;">${defaultHandle ? '@' + _escapeAttrTg(defaultHandle) : 'da configurare'}</span>
+              </div>
+              <input type="hidden" id="tg_invite_role_select" value="${defaultRoleKey}">
+            ` : `
+              <select id="tg_invite_role_select" onchange="aggiornaAnteprimaInvitoTelegram()"
+                style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:9px 12px; color:#F8FAFC; font-size:13px; font-weight:700;">
+                ${roleKeys.map(k => {
+                  const h = _getBotHandleForRole(k);
+                  const meta = BOT_ROLE_META[k];
+                  return `<option value="${k}" ${k === defaultRoleKey ? 'selected' : ''}>${meta.icon} ${meta.label}${h ? ` (@${_escapeAttrTg(h)})` : ' (da configurare)'}</option>`;
+                }).join('')}
+              </select>
+            `}
           </div>
 
           <div id="tg_invite_campo_wrap" style="margin-bottom:10px; display:${defaultRoleKey === 'botCampo' ? 'block' : 'none'};">
@@ -1490,7 +1620,7 @@ function invitaContattoViaWhatsApp(contactId, contactSource, nome, telefono, rol
   if (idIn) idIn.value = contactId || '';
   if (srcIn) srcIn.value = contactSource || 'personale';
 
-  if (roleKey && BOT_ROLE_META[roleKey]) {
+  if (!window._lockedInviteRoleKey && roleKey && BOT_ROLE_META[roleKey]) {
     const roleSel = document.getElementById('tg_invite_role_select');
     if (roleSel && (contactSource === 'supervisori' || !roleSel.value)) {
       roleSel.value = roleKey;
@@ -1846,6 +1976,7 @@ function eliminaContattoExtraRubrica(contactId) {
 
 function chiudiPopupInvitiTelegram() {
   _stopWaStatusPolling();
+  window._lockedInviteRoleKey = '';
   const modal = document.getElementById('telegramInvitesPopupModal');
   if (modal) modal.remove();
   if (window._tgPopupEscHandler) {
@@ -1961,14 +2092,16 @@ function aggiornaAnteprimaInvitoTelegram() {
   const msgArea = document.getElementById('tg_invite_message_text');
   if (!sel) return;
 
-  // Aggiorna le etichette del dropdown in base agli username digitati
-  Array.from(sel.options).forEach(opt => {
-    const rk = opt.value;
-    const meta = BOT_ROLE_META[rk];
-    if (!meta) return;
-    const h = _getBotHandleForRole(rk);
-    opt.textContent = `${meta.icon} ${meta.label}${h ? ` (@${h})` : ' (da configurare)'}`;
-  });
+  // Aggiorna le etichette del dropdown in base agli username digitati (se presente come <select>)
+  if (sel.options) {
+    Array.from(sel.options).forEach(opt => {
+      const rk = opt.value;
+      const meta = BOT_ROLE_META[rk];
+      if (!meta) return;
+      const h = _getBotHandleForRole(rk);
+      opt.textContent = `${meta.icon} ${meta.label}${h ? ` (@${h})` : ' (da configurare)'}`;
+    });
+  }
 
   const roleKey = sel.value;
   const campoWrap = document.getElementById('tg_invite_campo_wrap');
