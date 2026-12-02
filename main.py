@@ -3570,9 +3570,9 @@ async def api_genera_invito_whatsapp(request: Request):
 
     save_company_state_file(azienda_id, state)
 
-    # Genera codice invito monouso (valido 7 giorni)
+    # Genera codice invito monouso (valido 24 ore)
     inv_code = "inv_" + secrets.token_hex(5)
-    expires_iso = (datetime.utcnow() + timedelta(days=7)).isoformat()
+    expires_iso = (datetime.utcnow() + timedelta(hours=24)).isoformat()
     database.create_telegram_invite(
         code=inv_code,
         azienda_id=azienda_id,
@@ -3626,7 +3626,7 @@ async def api_genera_invito_whatsapp(request: Request):
             f"Per collegarti subito:\n"
             f"1) Apri questo link su Telegram: {invite_url}\n"
             f"{verify_step}\n\n"
-            f"(Link personale monouso valido 7 giorni)"
+            f"(Link personale monouso valido 24 ore)"
         )
 
     from urllib.parse import quote
