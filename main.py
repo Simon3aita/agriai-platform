@@ -1825,31 +1825,55 @@ def _link_telegram_identity_to_company_state(
     return matched_obj
 
 
-async def notify_supervisors_activation(company_state: dict, fallback_bot_token: str, text_msg: str):
-    """Notifica via Telegram i Supervisori collegati quando un dipendente attiva il proprio accesso."""
+async def notify_supervisors_realtime(
+    company_state: dict,
+    fallback_bot_token: str,
+    text_msg: str,
+    exclude_chat_id: Optional[str] = None,
+):
+    """
+    Inoltra in tempo reale tutti gli aggiornamenti della giornata al Bot Titolare (Canale Direzione)
+    e a tutti gli account registrati come Supervisori (Titolare, Ragioniere, Responsabili).
+    Se il Bot Titolare non è ancora configurato, usa il bot sorgente evitando duplicati verso chi ha inviato il messaggio.
+    """
     tb = company_state.get("telegramBots") or {}
-    bot_tok = (tb.get("botTitolare") or {}).get("token") or fallback_bot_token
+    tit_cfg = tb.get("botTitolare") if isinstance(tb.get("botTitolare"), dict) else {}
+    tit_tok = (tit_cfg.get("token") or "").strip()
+    using_dedicated_director_bot = bool(tit_tok)
+    bot_tok = tit_tok or fallback_bot_token
     if not bot_tok:
         return
+
     chat_ids = set()
-    tit_cid = str((tb.get("botTitolare") or {}).get("chatId") or "").strip()
+    tit_cid = str(tit_cfg.get("chatId") or "").strip()
     if tit_cid:
         chat_ids.add(tit_cid)
     for sup in (tb.get("supervisori") or []):
-        if isinstance(sup, dict):
+        if isinstance(sup, dict) and sup.get("attivo", True) is not False:
             cid = str(sup.get("telegramChatId") or sup.get("chatId") or "").strip()
             if cid:
                 chat_ids.add(cid)
     for p in (company_state.get("personale") or []):
-        if isinstance(p, dict) and str(p.get("reparto") or "").lower() in ("supervisore", "titolare", "direzione"):
-            cid = str(p.get("telegramChatId") or p.get("chatId") or "").strip()
-            if cid:
-                chat_ids.add(cid)
+        if isinstance(p, dict) and p.get("attivo", True) is not False:
+            if str(p.get("reparto") or "").strip().lower() in ("supervisore", "titolare", "direzione"):
+                cid = str(p.get("telegramChatId") or p.get("chatId") or "").strip()
+                if cid:
+                    chat_ids.add(cid)
+
+    excl = str(exclude_chat_id or "").strip()
     for cid in chat_ids:
+        # Se stiamo usando lo stesso bot da cui ha scritto l'operatore (no botTitolare dedicato), evita doppio messaggio a sé stesso
+        if not using_dedicated_director_bot and excl and cid == excl:
+            continue
         try:
             await send_telegram_message(bot_tok, cid, text_msg)
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"[SUPERVISOR NOTIFY] Errore invio a chat_id={cid}: {e}")
+
+
+async def notify_supervisors_activation(company_state: dict, fallback_bot_token: str, text_msg: str):
+    """Alias retrocompatibile per notifiche attivazione dipendenti ai Supervisori."""
+    await notify_supervisors_realtime(company_state, fallback_bot_token, text_msg)
 
 
 def resolve_authorized_sender(company_state: dict, role: str, user_id_str: str, username: str, sender_name: str):
@@ -2078,6 +2102,18 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 f"{daily_block}"
             )
             await send_telegram_message(bot_token, cq_chat_id, msg)
+            daily_it = format_daily_totals_block(azienda_id, company_state, res_mod["campo"], res_mod["contenitore"], "it")
+            await notify_supervisors_realtime(
+                company_state,
+                bot_token,
+                (
+                    f"🗑️ <b>CARICO ANNULLATO DAL CAMPO</b>\n"
+                    f"• <b>Operatore:</b> {mansione_label} {matched_cs.get('nome', cq_sender)}\n"
+                    f"• <b>Lotto rimosso:</b> <code>{res_mod['lot_id']}</code> ({res_mod['old_units']} {res_mod['contenitore']} su <b>{res_mod['campo']}</b>)\n\n"
+                    f"{daily_it}"
+                ),
+                exclude_chat_id=str(cq_chat_id),
+            )
             return {"ok": True}
 
         if cq_data.startswith("sel_field:"):
@@ -2438,10 +2474,28 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 + f"\n💼 Qui puoi registrare ordini, confezionamento e spedizioni."
             )
         else:
+            # Bot Titolare / Direzione: registra automaticamente il chat_id sul botTitolare se mancante e mostra il riepilogo live di oggi
+            tb_tit = company_state.setdefault("telegramBots", {}).setdefault("botTitolare", {})
+            if not str(tb_tit.get("chatId") or "").strip():
+                tb_tit["chatId"] = user_id_str
+                save_company_state_file(azienda_id, company_state)
+            today_str = datetime.now().strftime("%Y-%m-%d")
+            today_human = datetime.now().strftime("%d/%m/%Y")
+            try:
+                summ = database.get_daily_harvest_summary(azienda_id, today_str)
+            except Exception:
+                summ = {"total_units": 0, "total_kg": 0.0, "total_loads": 0, "by_container": {}}
+            kg_s = f"{float(summ.get('total_kg') or 0):.1f}".replace(".", ",")
+            by_c = summ.get("by_container") or {}
+            det_c = ", ".join(f"{v} {k}" for k, v in by_c.items()) if by_c else "nessun carico ancora oggi"
             welcome_msg = (
                 f"{greeting_header}\n\n"
-                f"📡 <b>Canale attivo:</b> {channel_name}\n\n"
-                f"👑 Puoi richiedere report direzionali e supervisionare le attività aziendali."
+                f"📡 <b>Canale attivo:</b> {channel_name}\n"
+                f"🔔 Riceverai qui in <b>tempo reale</b> tutti i carichi dal campo, le modifiche, le pesature di magazzino e gli avvisi della giornata.\n\n"
+                f"📊 <b>Riepilogo live di oggi ({today_human}):</b>\n"
+                f"• <b>Carichi registrati:</b> {summ.get('total_loads', 0)}\n"
+                f"• <b>Totale contenitori:</b> {det_c}\n"
+                f"• <b>Peso stimato totale:</b> ~{kg_s} kg"
             )
         await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup={"remove_keyboard": True})
         return {"ok": True}
@@ -2486,6 +2540,27 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     f"{daily_block}"
                 )
                 await send_telegram_message(bot_token, chat_id, reply_mod, reply_markup=build_lot_action_keyboard(res_mod["lot_id"], lang_c))
+
+            # Notifica in tempo reale ai Supervisori / Bot Titolare
+            daily_it = format_daily_totals_block(azienda_id, company_state, res_mod["campo"], res_mod["contenitore"], "it")
+            if res_mod["action"] == "cancel":
+                sup_mod_msg = (
+                    f"🗑️ <b>CARICO ANNULLATO DAL CAMPO</b>\n"
+                    f"• <b>Operatore:</b> {mansione_label} {nome_ufficiale}\n"
+                    f"• <b>Lotto rimosso:</b> <code>{res_mod['lot_id']}</code> ({res_mod['old_units']} {res_mod['contenitore']} su <b>{res_mod['campo']}</b>)\n\n"
+                    f"{daily_it}"
+                )
+            else:
+                kg_it = f"{res_mod['new_kg']:.1f}".replace(".", ",")
+                sup_mod_msg = (
+                    f"✏️ <b>CARICO MODIFICATO DAL CAMPO</b>\n"
+                    f"• <b>Operatore:</b> {mansione_label} {nome_ufficiale}\n"
+                    f"• <b>Campo:</b> <b>{res_mod['campo']}</b> ({res_mod['coltura']})\n"
+                    f"• <b>Variazione:</b> <s>{res_mod['old_units']}</s> → <b>{res_mod['new_units']} {res_mod['contenitore']}</b> (~{kg_it} kg)\n"
+                    f"• <b>Lotto:</b> <code>{res_mod['lot_id']}</code>\n\n"
+                    f"{daily_it}"
+                )
+            await notify_supervisors_realtime(company_state, bot_token, sup_mod_msg, exclude_chat_id=user_id_str)
             return {"ok": True}
     
     audio_bytes = None
@@ -2640,6 +2715,27 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     )
                     reply_markup_to_send = build_lot_action_keyboard(res_mod["lot_id"], lang_code)
 
+                # Notifica in tempo reale al Bot Titolare / Supervisori
+                daily_it = format_daily_totals_block(azienda_id, company_state, res_mod["campo"], res_mod["contenitore"], "it")
+                if res_mod["action"] == "cancel":
+                    sup_msg = (
+                        f"🗑️ <b>CARICO ANNULLATO DAL CAMPO</b>\n"
+                        f"• <b>Operatore:</b> {mansione_label} {nome_ufficiale}\n"
+                        f"• <b>Lotto rimosso:</b> <code>{res_mod['lot_id']}</code> ({res_mod['old_units']} {res_mod['contenitore']} su <b>{res_mod['campo']}</b>)\n\n"
+                        f"{daily_it}"
+                    )
+                else:
+                    kg_it = f"{res_mod['new_kg']:.1f}".replace(".", ",")
+                    sup_msg = (
+                        f"✏️ <b>CARICO MODIFICATO DAL CAMPO</b>\n"
+                        f"• <b>Operatore:</b> {mansione_label} {nome_ufficiale}\n"
+                        f"• <b>Campo:</b> <b>{res_mod['campo']}</b> ({res_mod['coltura']})\n"
+                        f"• <b>Variazione:</b> <s>{res_mod['old_units']}</s> → <b>{res_mod['new_units']} {res_mod['contenitore']}</b> (~{kg_it} kg)\n"
+                        f"• <b>Lotto:</b> <code>{res_mod['lot_id']}</code>\n\n"
+                        f"{daily_it}"
+                    )
+                await notify_supervisors_realtime(company_state, bot_token, sup_msg, exclude_chat_id=user_id_str)
+
         elif intent_ai == "raccolto" and ai_result.get("raccolto"):
             r_info = ai_result["raccolto"]
             lot_code = f"LOT-{datetime.now().strftime('%y%m%d%H%M%S')}"
@@ -2722,6 +2818,23 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 )
                 await send_telegram_message(mag_token, mag_chat, notif_magazzino)
 
+            # Notifica in tempo reale al Bot Titolare / Supervisori (sempre in italiano pulito + totale giornaliero!)
+            ora_str = datetime.now().strftime("%H:%M")
+            kg_it = f"{kg_val:.1f}".replace(".", ",")
+            daily_it = format_daily_totals_block(azienda_id, company_state, c_nome, cont_val, "it")
+            lingua_orig = ai_result.get("detected_language", "Italiano")
+            trasc_orig = nuovo_lotto.get("testoTrascritto") or ""
+            notif_titolare = (
+                f"🌱 <b>NUOVO CARICO REGISTRATO ({ora_str})</b>\n"
+                f"• <b>Operatore:</b> {mansione_label} {nome_ufficiale}\n"
+                f"• <b>Campo:</b> <b>{c_nome}</b> • {c_icon} <b>{colt_nome}</b>\n"
+                f"• <b>Quantità:</b> <b>{unita_val} {cont_val}</b> (~{kg_it} kg)\n"
+                f"• <b>Lotto:</b> <code>{lot_code}</code>"
+                + (f"\n• <b>Messaggio ({lingua_orig}):</b> <i>\"{trasc_orig}\"</i>" if trasc_orig else "")
+                + f"\n\n{daily_it}"
+            )
+            await notify_supervisors_realtime(company_state, bot_token, notif_titolare, exclude_chat_id=user_id_str)
+
         elif ai_result.get("intent") == "problema_campo":
             prob = ai_result.get("problema_campo", {})
             c_prob = active_field_ctx.get("campo") if active_field_ctx else (assigned_dest or "Campo aziendale")
@@ -2735,19 +2848,16 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             if is_non_italian and ai_reply_raw:
                 reply_text += f"\n\n💬 {ai_reply_raw}"
 
-            # Alert urgente al Titolare (Canale 4)!
-            tit_token = tb_config.get("botTitolare", {}).get("token")
-            tit_chat = tb_config.get("botTitolare", {}).get("chatId")
-            if tit_token and tit_chat:
-                alert_msg = (
-                    f"⚠️ <b>SEGNALAZIONE GUASTO / PROBLEMA DAL CAMPO</b>\n"
-                    f"• <b>Segnalato da:</b> {mansione_label} {nome_ufficiale}\n"
-                    f"• <b>Campo:</b> {c_prob}\n"
-                    f"• <b>Descrizione:</b> {desc_prob}\n"
-                    f"• <b>Urgenza:</b> {prob.get('urgenza', 'alta').upper()}\n"
-                    f"• <b>Lingua operatore:</b> {ai_result.get('detected_language')}"
-                )
-                await send_telegram_message(tit_token, tit_chat, alert_msg)
+            # Alert urgente a TUTTI i Supervisori / Bot Titolare!
+            alert_msg = (
+                f"⚠️ <b>SEGNALAZIONE GUASTO / PROBLEMA DAL CAMPO</b>\n"
+                f"• <b>Segnalato da:</b> {mansione_label} {nome_ufficiale}\n"
+                f"• <b>Campo:</b> <b>{c_prob}</b>\n"
+                f"• <b>Descrizione:</b> {desc_prob}\n"
+                f"• <b>Urgenza:</b> {prob.get('urgenza', 'alta').upper()}\n"
+                f"• <b>Lingua operatore:</b> {ai_result.get('detected_language')}"
+            )
+            await notify_supervisors_realtime(company_state, bot_token, alert_msg, exclude_chat_id=user_id_str)
 
     elif role == ROLE_MAGAZZINO:
         if ai_result.get("intent") == "pesatura_stoccaggio" and ai_result.get("pesatura"):
@@ -2775,6 +2885,29 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             )
             if is_non_italian and ai_reply_raw:
                 reply_text += f"\n\n💬 {ai_reply_raw}"
+
+            # Notifica in tempo reale al Bot Titolare / Supervisori
+            ora_str = datetime.now().strftime("%H:%M")
+            notif_mag_sup = (
+                f"📦 <b>PESATURA MAGAZZINO REGISTRATA ({ora_str})</b>\n"
+                f"• <b>Operatore:</b> {mansione_label} {nome_ufficiale}\n"
+                f"• <b>Peso Netto:</b> <b>{p_netto} kg</b>"
+                + (f" (Lordo {p_lordo} kg, Tara {p_tara} kg)" if p_lordo is not None else "")
+                + f"\n• <b>Campo provenienza:</b> <b>{campo_prov}</b>\n"
+                f"• <b>Stoccaggio:</b> <b>{dest_stocc}</b>"
+            )
+            await notify_supervisors_realtime(company_state, bot_token, notif_mag_sup, exclude_chat_id=user_id_str)
+
+    elif role == ROLE_COMMERCIALE:
+        ora_str = datetime.now().strftime("%H:%M")
+        sint_comm = ai_result.get("italian_summary") or text_content
+        if sint_comm:
+            notif_comm_sup = (
+                f"🚚 <b>AGGIORNAMENTO COMMERCIALE / SPEDIZIONI ({ora_str})</b>\n"
+                f"• <b>Operatore:</b> {mansione_label} {nome_ufficiale}\n"
+                f"• <b>Dettaglio:</b> {sint_comm}"
+            )
+            await notify_supervisors_realtime(company_state, bot_token, notif_comm_sup, exclude_chat_id=user_id_str)
 
     # 2. Invia risposta su Telegram all'utente abilitato (con eventuali pulsanti rapidi Modifica / Annulla)
     await send_telegram_message(bot_token, chat_id, reply_text, reply_markup=reply_markup_to_send)
