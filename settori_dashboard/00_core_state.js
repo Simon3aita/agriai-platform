@@ -922,7 +922,7 @@ function openSetupDedicated(tabId) {
   } else if (tabId === 'personale') {
     if (title) title.textContent = '👥 Personale & Ruoli Operativi';
   } else if (tabId === 'telegram') {
-    if (title) title.textContent = '🤖 Configurazione Canali Telegram Aziendali (4 Ruoli)';
+    if (title) title.textContent = 'Configurazione Canali di Comunicazione';
   }
 
   ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram'].forEach(id => {
