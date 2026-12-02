@@ -186,6 +186,15 @@ function _renderBotInviteBar(roleKey) {
   `;
 }
 
+const UNIFIED_BOT_STYLE = {
+  border: 'rgba(16,185,129,0.38)',
+  borderHover: 'rgba(52,211,153,0.8)',
+  bgIcon: 'rgba(16,185,129,0.16)',
+  accent: '#34D399',
+  btnBg: 'rgba(16,185,129,0.15)',
+  btnBorder: 'rgba(16,185,129,0.45)'
+};
+
 const BOT_CARD_CONFIG = {
   botCampo: {
     icon: '🌾',
@@ -193,12 +202,7 @@ const BOT_CARD_CONFIG = {
     subtitle: 'Capisquadra e braccianti nei filari',
     placeholder: '@NomeAzienda_Campo_Bot',
     webhookLabel: 'Ascolto Vocale',
-    border: 'rgba(16,185,129,0.38)',
-    borderHover: 'rgba(52,211,153,0.8)',
-    bgIcon: 'rgba(16,185,129,0.16)',
-    accent: '#34D399',
-    btnBg: 'rgba(16,185,129,0.15)',
-    btnBorder: 'rgba(16,185,129,0.45)'
+    ...UNIFIED_BOT_STYLE
   },
   botMagazzino: {
     icon: '📦',
@@ -206,12 +210,7 @@ const BOT_CARD_CONFIG = {
     subtitle: 'Magazziniere, bilancia pesatura e carrellisti',
     placeholder: '@NomeAzienda_Magazzino_Bot',
     webhookLabel: 'Ascolto Magazzino',
-    border: 'rgba(245,158,11,0.38)',
-    borderHover: 'rgba(251,191,36,0.8)',
-    bgIcon: 'rgba(245,158,11,0.16)',
-    accent: '#FBBF24',
-    btnBg: 'rgba(245,158,11,0.15)',
-    btnBorder: 'rgba(245,158,11,0.45)'
+    ...UNIFIED_BOT_STYLE
   },
   botCommerciale: {
     icon: '💼',
@@ -219,12 +218,7 @@ const BOT_CARD_CONFIG = {
     subtitle: 'Ufficio vendite, commerciali e ordini clienti B2B',
     placeholder: '@NomeAzienda_Commerciale_Bot',
     webhookLabel: 'Ascolto Commerciale',
-    border: 'rgba(56,189,248,0.38)',
-    borderHover: 'rgba(56,189,248,0.8)',
-    bgIcon: 'rgba(56,189,248,0.16)',
-    accent: '#38BDF8',
-    btnBg: 'rgba(56,189,248,0.15)',
-    btnBorder: 'rgba(56,189,248,0.45)'
+    ...UNIFIED_BOT_STYLE
   },
   botTitolare: {
     icon: '👑',
@@ -232,12 +226,7 @@ const BOT_CARD_CONFIG = {
     subtitle: 'Supervisione, alert anomalie e report serale ore 20:00',
     placeholder: '@NomeAzienda_Direzione_Bot',
     webhookLabel: 'Ascolto Direzione',
-    border: 'rgba(167,139,250,0.38)',
-    borderHover: 'rgba(192,132,252,0.8)',
-    bgIcon: 'rgba(167,139,250,0.16)',
-    accent: '#C084FC',
-    btnBg: 'rgba(167,139,250,0.15)',
-    btnBorder: 'rgba(167,139,250,0.45)'
+    ...UNIFIED_BOT_STYLE
   }
 };
 
@@ -1672,11 +1661,11 @@ function _renderMagazzinoBadgesGridHtml() {
         }).join('');
 
     return `
-      <div style="background:#141E14; border:1.5px solid rgba(245,158,11,0.38); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:12px;">
+      <div style="background:#0B2117; border:1.5px solid rgba(16,185,129,0.35); border-radius:12px; padding:14px 15px; display:flex; flex-direction:column; gap:11px;">
         <!-- Header Badge Magazzino -->
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08);">
           <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-            <div style="width:40px; height:40px; flex-shrink:0; border-radius:10px; background:rgba(245,158,11,0.16); display:flex; align-items:center; justify-content:center; font-size:21px;">
+            <div style="width:40px; height:40px; flex-shrink:0; border-radius:10px; background:rgba(16,185,129,0.16); display:flex; align-items:center; justify-content:center; font-size:21px;">
               ${g.icon}
             </div>
             <div style="min-width:0;">
@@ -1684,7 +1673,7 @@ function _renderMagazzinoBadgesGridHtml() {
               <span style="font-size:11.5px; color:#94A3B8; display:block;">${g.subtitle}</span>
             </div>
           </div>
-          <span style="font-size:10.5px; font-weight:800; color:#FBBF24; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.38); padding:3px 8px; border-radius:6px; white-space:nowrap;">
+          <span style="font-size:10.5px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:3px 8px; border-radius:6px; white-space:nowrap;">
             ${activeOps}/${ops.length} attivi
           </span>
         </div>
@@ -1695,10 +1684,10 @@ function _renderMagazzinoBadgesGridHtml() {
         </div>
 
         <!-- Azioni: Aggiungi dalla rubrica + Invia a tutti -->
-        <div style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); display:flex; flex-direction:column; gap:8px;">
+        <div style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); display:flex; flex-direction:column; gap:8px; margin-top:auto;">
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button type="button" onclick="togglePickerMagazzino(${gIdx})"
-              style="flex:1; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.42); color:#FDE68A; font-size:11.5px; font-weight:800; padding:7px 10px; border-radius:8px; cursor:pointer; white-space:nowrap;">
+              style="flex:1; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.4); color:#7DD3FC; font-size:11.5px; font-weight:800; padding:7px 10px; border-radius:8px; cursor:pointer; white-space:nowrap;">
               ${g.addBtnLabel}
             </button>
             ${invitableOps.length >= 2 ? `
@@ -1708,7 +1697,7 @@ function _renderMagazzinoBadgesGridHtml() {
               </button>
             ` : ''}
           </div>
-          <div id="magPickerBox_${gIdx}" style="display:none; background:rgba(0,0,0,0.3); border:1px solid rgba(245,158,11,0.38); border-radius:8px; padding:8px;">
+          <div id="magPickerBox_${gIdx}" style="display:none; background:rgba(0,0,0,0.3); border:1px solid rgba(56,189,248,0.35); border-radius:8px; padding:8px;">
             <input type="text" id="magPickerInput_${gIdx}" oninput="filtraRubricaPerMagazzino(${gIdx})"
               placeholder="🔍 Cerca nome in rubrica..."
               style="width:100%; background:#06140D; border:1px solid rgba(255,255,255,0.16); border-radius:6px; padding:6px 9px; color:#F8FAFC; font-size:12px; box-sizing:border-box;">
@@ -1719,7 +1708,7 @@ function _renderMagazzinoBadgesGridHtml() {
                 placeholder="📞 Oppure solo numero (+39...)"
                 style="flex:1; min-width:0; background:#06140D; border:1px solid rgba(255,255,255,0.16); border-radius:6px; padding:6px 9px; color:#F8FAFC; font-size:12px; box-sizing:border-box;">
               <button type="button" onclick="aggiungiNumeroAMagazzino(${gIdx})"
-                style="background:rgba(245,158,11,0.2); border:1px solid rgba(245,158,11,0.48); color:#FDE68A; font-size:11.5px; font-weight:800; padding:6px 10px; border-radius:6px; cursor:pointer; white-space:nowrap; flex-shrink:0;">
+                style="background:rgba(16,185,129,0.2); border:1px solid rgba(52,211,153,0.48); color:#6EE7B7; font-size:11.5px; font-weight:800; padding:6px 10px; border-radius:6px; cursor:pointer; white-space:nowrap; flex-shrink:0;">
                 + Aggiungi
               </button>
             </div>
@@ -1774,11 +1763,11 @@ function filtraRubricaPerMagazzino(gIdx) {
 
   const directRow = directPhone ? `
     <div onclick="aggiungiNumeroDirettoAMagazzino(${gIdx}, '${_escapeAttrTg(directPhone)}')"
-      style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.45); font-size:12px; color:#FDE68A;">
+      style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.4); font-size:12px; color:#A7F3D0;">
       <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
         📞 <strong>${_escapeAttrTg(directPhone)}</strong>
       </div>
-      <span style="font-size:10px; font-weight:800; color:#FBBF24; background:rgba(245,158,11,0.22); border:1px solid rgba(245,158,11,0.5); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Aggiungi numero</span>
+      <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.22); border:1px solid rgba(52,211,153,0.5); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Aggiungi numero</span>
     </div>
   ` : '';
 
@@ -1788,13 +1777,13 @@ function filtraRubricaPerMagazzino(gIdx) {
     return `
       <div onclick="assegnaContattoAMagazzino(${gIdx}, ${mIdx})"
         style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(255,255,255,0.03); font-size:12px; color:#F8FAFC;"
-        onmouseenter="this.style.background='rgba(245,158,11,0.18)';"
+        onmouseenter="this.style.background='rgba(16,185,129,0.18)';"
         onmouseleave="this.style.background='rgba(255,255,255,0.03)';">
         <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
           <strong>${_escapeAttrTg(c.nome)}</strong>
           ${!hasPhone ? `<span style="color:#FCA5A5; font-size:10px; margin-left:6px;">(senza tel.)</span>` : ''}
         </div>
-        <span style="font-size:10px; font-weight:800; color:#FBBF24; background:rgba(245,158,11,0.18); border:1px solid rgba(245,158,11,0.45); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Assegna</span>
+        <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.18); border:1px solid rgba(52,211,153,0.45); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Assegna</span>
       </div>
     `;
   }).join('');
@@ -1990,11 +1979,11 @@ function apriPopupInvitiMagazzino() {
   };
 
   overlay.innerHTML = `
-    <div style="width:100%; max-width:980px; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid rgba(251,191,36,0.55); border-radius:16px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
+    <div style="width:100%; max-width:980px; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid rgba(52,211,153,0.55); border-radius:16px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
       <!-- Header bloccato -->
-      <div style="flex-shrink:0; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:16px 20px; border-bottom:1px solid rgba(245,158,11,0.22); background:rgba(7,25,35,0.92);">
+      <div style="flex-shrink:0; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:16px 20px; border-bottom:1px solid rgba(52,211,153,0.2); background:rgba(7,25,35,0.92);">
         <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-          <div style="width:42px; height:42px; flex-shrink:0; border-radius:11px; background:rgba(245,158,11,0.18); display:flex; align-items:center; justify-content:center; font-size:21px;">
+          <div style="width:42px; height:42px; flex-shrink:0; border-radius:11px; background:rgba(16,185,129,0.18); display:flex; align-items:center; justify-content:center; font-size:21px;">
             📦
           </div>
           <div style="min-width:0;">
@@ -2002,7 +1991,7 @@ function apriPopupInvitiMagazzino() {
               Inviti WhatsApp — Magazzinieri &amp; Mulettisti
             </h3>
             <p style="font-size:12px; color:#94A3B8; margin:0; line-height:1.35;">
-              Assegna i magazzinieri e mulettisti addetti al peso e scarico merce dai campi e invia l'invito su WhatsApp${handle ? ` per <strong style="color:#FBBF24; font-family:monospace;">@${_escapeAttrTg(handle)}</strong>` : ''}.
+              Assegna i magazzinieri e mulettisti addetti al peso e scarico merce dai campi e invia l'invito su WhatsApp${handle ? ` per <strong style="color:#34D399; font-family:monospace;">@${_escapeAttrTg(handle)}</strong>` : ''}.
             </p>
           </div>
         </div>
@@ -2183,11 +2172,11 @@ function _renderCommercialeBadgesGridHtml() {
         }).join('');
 
     return `
-      <div style="background:#0A1F29; border:1.5px solid rgba(56,189,248,0.38); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:12px;">
+      <div style="background:#0B2117; border:1.5px solid rgba(16,185,129,0.35); border-radius:12px; padding:14px 15px; display:flex; flex-direction:column; gap:11px;">
         <!-- Header Badge Commerciale / Spedizioni -->
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08);">
           <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-            <div style="width:40px; height:40px; flex-shrink:0; border-radius:10px; background:rgba(56,189,248,0.16); display:flex; align-items:center; justify-content:center; font-size:21px;">
+            <div style="width:40px; height:40px; flex-shrink:0; border-radius:10px; background:rgba(16,185,129,0.16); display:flex; align-items:center; justify-content:center; font-size:21px;">
               ${g.icon}
             </div>
             <div style="min-width:0;">
@@ -2195,7 +2184,7 @@ function _renderCommercialeBadgesGridHtml() {
               <span style="font-size:11.5px; color:#94A3B8; display:block;">${g.subtitle}</span>
             </div>
           </div>
-          <span style="font-size:10.5px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.38); padding:3px 8px; border-radius:6px; white-space:nowrap;">
+          <span style="font-size:10.5px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:3px 8px; border-radius:6px; white-space:nowrap;">
             ${activeOps}/${ops.length} attivi
           </span>
         </div>
@@ -2206,10 +2195,10 @@ function _renderCommercialeBadgesGridHtml() {
         </div>
 
         <!-- Azioni: Aggiungi dalla rubrica + Invia a tutti -->
-        <div style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); display:flex; flex-direction:column; gap:8px;">
+        <div style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); display:flex; flex-direction:column; gap:8px; margin-top:auto;">
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button type="button" onclick="togglePickerCommerciale(${gIdx})"
-              style="flex:1; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.42); color:#7DD3FC; font-size:11.5px; font-weight:800; padding:7px 10px; border-radius:8px; cursor:pointer; white-space:nowrap;">
+              style="flex:1; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.4); color:#7DD3FC; font-size:11.5px; font-weight:800; padding:7px 10px; border-radius:8px; cursor:pointer; white-space:nowrap;">
               ${g.addBtnLabel}
             </button>
             ${invitableOps.length >= 2 ? `
@@ -2219,7 +2208,7 @@ function _renderCommercialeBadgesGridHtml() {
               </button>
             ` : ''}
           </div>
-          <div id="commPickerBox_${gIdx}" style="display:none; background:rgba(0,0,0,0.3); border:1px solid rgba(56,189,248,0.38); border-radius:8px; padding:8px;">
+          <div id="commPickerBox_${gIdx}" style="display:none; background:rgba(0,0,0,0.3); border:1px solid rgba(56,189,248,0.35); border-radius:8px; padding:8px;">
             <input type="text" id="commPickerInput_${gIdx}" oninput="filtraRubricaPerCommerciale(${gIdx})"
               placeholder="🔍 Cerca nome in rubrica..."
               style="width:100%; background:#06140D; border:1px solid rgba(255,255,255,0.16); border-radius:6px; padding:6px 9px; color:#F8FAFC; font-size:12px; box-sizing:border-box;">
@@ -2230,7 +2219,7 @@ function _renderCommercialeBadgesGridHtml() {
                 placeholder="📞 Oppure solo numero (+39...)"
                 style="flex:1; min-width:0; background:#06140D; border:1px solid rgba(255,255,255,0.16); border-radius:6px; padding:6px 9px; color:#F8FAFC; font-size:12px; box-sizing:border-box;">
               <button type="button" onclick="aggiungiNumeroACommerciale(${gIdx})"
-                style="background:rgba(56,189,248,0.2); border:1px solid rgba(56,189,248,0.48); color:#7DD3FC; font-size:11.5px; font-weight:800; padding:6px 10px; border-radius:6px; cursor:pointer; white-space:nowrap; flex-shrink:0;">
+                style="background:rgba(16,185,129,0.2); border:1px solid rgba(52,211,153,0.48); color:#6EE7B7; font-size:11.5px; font-weight:800; padding:6px 10px; border-radius:6px; cursor:pointer; white-space:nowrap; flex-shrink:0;">
                 + Aggiungi
               </button>
             </div>
@@ -2285,11 +2274,11 @@ function filtraRubricaPerCommerciale(gIdx) {
 
   const directRow = directPhone ? `
     <div onclick="aggiungiNumeroDirettoACommerciale(${gIdx}, '${_escapeAttrTg(directPhone)}')"
-      style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.45); font-size:12px; color:#BAE6FD;">
+      style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.4); font-size:12px; color:#A7F3D0;">
       <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
         📞 <strong>${_escapeAttrTg(directPhone)}</strong>
       </div>
-      <span style="font-size:10px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.22); border:1px solid rgba(56,189,248,0.5); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Aggiungi numero</span>
+      <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.22); border:1px solid rgba(52,211,153,0.5); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Aggiungi numero</span>
     </div>
   ` : '';
 
@@ -2299,13 +2288,13 @@ function filtraRubricaPerCommerciale(gIdx) {
     return `
       <div onclick="assegnaContattoACommerciale(${gIdx}, ${mIdx})"
         style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(255,255,255,0.03); font-size:12px; color:#F8FAFC;"
-        onmouseenter="this.style.background='rgba(56,189,248,0.18)';"
+        onmouseenter="this.style.background='rgba(16,185,129,0.18)';"
         onmouseleave="this.style.background='rgba(255,255,255,0.03)';">
         <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
           <strong>${_escapeAttrTg(c.nome)}</strong>
           ${!hasPhone ? `<span style="color:#FCA5A5; font-size:10px; margin-left:6px;">(senza tel.)</span>` : ''}
         </div>
-        <span style="font-size:10px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.18); border:1px solid rgba(56,189,248,0.45); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Assegna</span>
+        <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.18); border:1px solid rgba(52,211,153,0.45); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Assegna</span>
       </div>
     `;
   }).join('');
@@ -2501,11 +2490,11 @@ function apriPopupInvitiCommerciale() {
   };
 
   overlay.innerHTML = `
-    <div style="width:100%; max-width:980px; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid rgba(56,189,248,0.55); border-radius:16px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
+    <div style="width:100%; max-width:980px; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; background:linear-gradient(145deg, #071923 0%, #0A2229 55%, #0B251B 100%); border:1.5px solid rgba(52,211,153,0.55); border-radius:16px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
       <!-- Header bloccato -->
-      <div style="flex-shrink:0; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:16px 20px; border-bottom:1px solid rgba(56,189,248,0.22); background:rgba(7,25,35,0.92);">
+      <div style="flex-shrink:0; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:16px 20px; border-bottom:1px solid rgba(52,211,153,0.2); background:rgba(7,25,35,0.92);">
         <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-          <div style="width:42px; height:42px; flex-shrink:0; border-radius:11px; background:rgba(56,189,248,0.18); display:flex; align-items:center; justify-content:center; font-size:21px;">
+          <div style="width:42px; height:42px; flex-shrink:0; border-radius:11px; background:rgba(16,185,129,0.18); display:flex; align-items:center; justify-content:center; font-size:21px;">
             💼
           </div>
           <div style="min-width:0;">
@@ -2513,7 +2502,7 @@ function apriPopupInvitiCommerciale() {
               Inviti WhatsApp — Commerciale &amp; Spedizioni
             </h3>
             <p style="font-size:12px; color:#94A3B8; margin:0; line-height:1.35;">
-              Invia gli inviti solo al personale incaricato di ordini commerciali e organizzazione spedizioni${handle ? ` per <strong style="color:#38BDF8; font-family:monospace;">@${_escapeAttrTg(handle)}</strong>` : ''}.
+              Invia gli inviti solo al personale incaricato di ordini commerciali e organizzazione spedizioni${handle ? ` per <strong style="color:#34D399; font-family:monospace;">@${_escapeAttrTg(handle)}</strong>` : ''}.
             </p>
           </div>
         </div>
@@ -2659,20 +2648,20 @@ function apriPopupInvitiTelegram(preselectRoleKey, lockChannel = false) {
           <!-- Supervisori Autorizzati (Titolare, Ragioniere, Responsabili) -->
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-              <span style="font-size:11px; font-weight:800; color:#FBBF24; text-transform:uppercase; letter-spacing:0.4px;">
+              <span style="font-size:11px; font-weight:800; color:#34D399; text-transform:uppercase; letter-spacing:0.4px;">
                 👑 Supervisori Autorizzati (Titolare, Ragioniere, Gestione)
               </span>
               <button type="button" onclick="toggleAddSupervisoreForm()"
-                style="background:rgba(251,191,36,0.15); border:1px solid rgba(251,191,36,0.4); color:#FDE68A; font-size:10.5px; font-weight:800; padding:3px 8px; border-radius:6px; cursor:pointer;">
+                style="background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.42); color:#6EE7B7; font-size:10.5px; font-weight:800; padding:3px 8px; border-radius:6px; cursor:pointer;">
                 ➕ Aggiungi Supervisore
               </button>
             </div>
-            <div id="tgAddSupForm" style="display:none; background:rgba(251,191,36,0.08); border:1px solid rgba(251,191,36,0.3); border-radius:8px; padding:8px; margin-bottom:8px;">
+            <div id="tgAddSupForm" style="display:none; background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.32); border-radius:8px; padding:8px; margin-bottom:8px;">
               <div style="position:relative; margin-bottom:7px;">
                 <input type="text" id="tgSupContactSearch" oninput="filtraContattiPerSupervisore()"
                   placeholder="🔍 Scegli dai tuoi contatti (cerca per nome)..."
-                  style="width:100%; background:#06140D; border:1px solid rgba(251,191,36,0.4); border-radius:6px; padding:6px 9px; color:#FEF3C7; font-size:12px; box-sizing:border-box;">
-                <div id="tgSupContactResults" style="display:none; margin-top:4px; max-height:150px; overflow-y:auto; background:#071913; border:1px solid rgba(251,191,36,0.35); border-radius:7px; padding:4px;"></div>
+                  style="width:100%; background:#06140D; border:1px solid rgba(52,211,153,0.38); border-radius:6px; padding:6px 9px; color:#F8FAFC; font-size:12px; box-sizing:border-box;">
+                <div id="tgSupContactResults" style="display:none; margin-top:4px; max-height:150px; overflow-y:auto; background:#071913; border:1px solid rgba(52,211,153,0.35); border-radius:7px; padding:4px;"></div>
               </div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
                 <input type="text" id="tgSupNome" placeholder="Nome (es. Rag. Rossi)" style="background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:6px 8px; color:#F8FAFC; font-size:12px;">
@@ -2680,8 +2669,8 @@ function apriPopupInvitiTelegram(preselectRoleKey, lockChannel = false) {
               </div>
               <div style="display:flex; gap:6px;">
                 <input type="tel" id="tgSupTel" placeholder="Telefono (+39 340...)" style="flex:1; background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:6px 8px; color:#F8FAFC; font-size:12px;">
-                <input type="text" id="tgSupUser" placeholder="@telegram (opz.)" style="flex:1; background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:6px 8px; color:#38BDF8; font-size:12px;">
-                <button type="button" onclick="salvaNuovoSupervisore()" style="background:#F59E0B; border:none; color:#05110B; font-weight:850; font-size:11.5px; padding:6px 10px; border-radius:6px; cursor:pointer;">Salva</button>
+                <input type="text" id="tgSupUser" placeholder="@telegram (opz.)" style="flex:1; background:#0E261B; border:1px solid #1E4E38; border-radius:6px; padding:6px 8px; color:#34D399; font-size:12px;">
+                <button type="button" onclick="salvaNuovoSupervisore()" style="background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; font-weight:850; font-size:11.5px; padding:6px 10px; border-radius:6px; cursor:pointer;">Salva</button>
               </div>
             </div>
             <div id="tgSupervisoriListContainer" style="display:flex; flex-direction:column; gap:5px;">
@@ -2931,9 +2920,9 @@ function _renderSupervisoriRows() {
   return tb.supervisori.map(s => {
     const isLinked = !!(s.telegramChatId || s.chatId);
     return `
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; background:rgba(251,191,36,0.06); border:1px solid rgba(251,191,36,0.22); border-radius:7px; padding:6px 8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; background:rgba(16,185,129,0.06); border:1px solid rgba(52,211,153,0.24); border-radius:7px; padding:6px 8px;">
         <div style="min-width:0; flex:1;">
-          <div style="font-size:12px; font-weight:800; color:#FEF3C7;">
+          <div style="font-size:12px; font-weight:800; color:#F8FAFC;">
             👑 ${_escapeAttrTg(s.nome)} <span style="font-weight:600; color:#94A3B8; font-size:11px;">(${_escapeAttrTg(s.ruolo || 'Supervisore')})</span>
           </div>
           <div style="font-size:10.5px; color:#94A3B8;">
@@ -2988,14 +2977,14 @@ function filtraContattiPerSupervisore() {
   box.innerHTML = matches.map((c, idx) => `
     <div onclick="selezionaContattoComeSupervisore(${idx})"
       style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:11.5px; color:#F8FAFC; transition:background 0.15s;"
-      onmouseenter="this.style.background='rgba(251,191,36,0.16)';"
+      onmouseenter="this.style.background='rgba(16,185,129,0.18)';"
       onmouseleave="this.style.background='transparent';">
       <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
         <strong>${_escapeAttrTg(c.nome)}</strong>
         ${c.telefono ? `<span style="color:#94A3B8; margin-left:6px; font-size:11px;">${_escapeAttrTg(c.telefono)}</span>` : ''}
-        ${c.username ? `<span style="color:#38BDF8; margin-left:6px; font-size:11px;">@${_escapeAttrTg(c.username)}</span>` : ''}
+        ${c.username ? `<span style="color:#34D399; margin-left:6px; font-size:11px;">@${_escapeAttrTg(c.username)}</span>` : ''}
       </div>
-      <span style="font-size:10px; font-weight:800; color:#FDE68A; background:rgba(251,191,36,0.18); border:1px solid rgba(251,191,36,0.4); padding:2px 7px; border-radius:5px; flex-shrink:0;">Seleziona</span>
+      <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.18); border:1px solid rgba(52,211,153,0.45); padding:2px 7px; border-radius:5px; flex-shrink:0;">Seleziona</span>
     </div>
   `).join('');
 }
