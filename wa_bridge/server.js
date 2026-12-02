@@ -17,9 +17,23 @@ const makeWASocket =
   (typeof baileys.default === 'function' && baileys.default);
 
 const useMultiFileAuthState = baileysMod.useMultiFileAuthState || baileys.useMultiFileAuthState;
+const makeCacheableSignalKeyStore = baileysMod.makeCacheableSignalKeyStore || baileys.makeCacheableSignalKeyStore;
 const DisconnectReason = baileysMod.DisconnectReason || baileys.DisconnectReason || { loggedOut: 401, restartRequired: 515 };
 const fetchLatestBaileysVersion = baileysMod.fetchLatestBaileysVersion || baileys.fetchLatestBaileysVersion;
 const Browsers = baileysMod.Browsers || baileys.Browsers;
+
+function createSimpleCache(maxSize = 500) {
+  const map = new Map();
+  return {
+    get: (k) => map.get(k),
+    set: (k, v) => {
+      map.set(k, v);
+      if (map.size > maxSize) map.delete(map.keys().next().value);
+    },
+    del: (k) => map.delete(k),
+    flushAll: () => map.clear(),
+  };
+}
 
 const PORT = parseInt(process.env.WA_BRIDGE_PORT || '8091', 10);
 const HOST = process.env.WA_BRIDGE_HOST || '127.0.0.1';
@@ -50,6 +64,7 @@ function normalizePhoneForWhatsApp(raw) {
 function getOrCreateRecord(tenantId) {
   let rec = sessions.get(tenantId);
   if (!rec) {
+    const sentMessages = new Map();
     rec = {
       tenantId,
       status: 'disconnected', // disconnected | connecting | qr | connected
@@ -63,6 +78,15 @@ function getOrCreateRecord(tenantId) {
       reconnectAttempts: 0,
       reconnectTimer: null,
       updatedAt: Date.now(),
+      sentMessages,
+      msgRetryCounterCache: createSimpleCache(500),
+      rememberSentMessage(msgId, messageContent) {
+        if (!msgId || !messageContent) return;
+        sentMessages.set(msgId, messageContent);
+        if (sentMessages.size > 300) {
+          sentMessages.delete(sentMessages.keys().next().value);
+        }
+      },
     };
     sessions.set(tenantId, rec);
   }
@@ -93,6 +117,7 @@ function safeCloseSocket(sock) {
   try {
     sock.ev.removeAllListeners('connection.update');
     sock.ev.removeAllListeners('creds.update');
+    sock.ev.removeAllListeners('messages.upsert');
   } catch (_) {}
   try {
     sock.ws?.close?.();
@@ -150,22 +175,41 @@ async function startSession(tenantId, { forceNew = false } = {}) {
 
   const { state, saveCreds } = await useMultiFileAuthState(authDir);
   const version = await resolveBaileysVersion();
+  const logger = pino({ level: 'silent' });
+  const authState =
+    typeof makeCacheableSignalKeyStore === 'function'
+      ? { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) }
+      : state;
 
   const sock = makeWASocket({
     version,
-    auth: state,
-    logger: pino({ level: 'silent' }),
+    auth: authState,
+    logger,
     browser: Browsers?.macOS ? Browsers.macOS('AiGrario') : ['AiGrario', 'Chrome', '1.0.0'],
     printQRInTerminal: false,
     syncFullHistory: false,
     markOnlineOnConnect: false,
     generateHighQualityLinkPreview: false,
     shouldSyncHistoryMessage: () => false,
+    msgRetryCounterCache: rec.msgRetryCounterCache,
+    getMessage: async (key) => {
+      if (!key?.id) return undefined;
+      return rec.sentMessages.get(key.id);
+    },
     connectTimeoutMs: 25000,
     defaultQueryTimeoutMs: 20000,
   });
 
   rec.sock = sock;
+
+  sock.ev.on('messages.upsert', ({ messages }) => {
+    if (!Array.isArray(messages)) return;
+    for (const m of messages) {
+      if (m?.key?.fromMe && m?.key?.id && m?.message) {
+        rec.rememberSentMessage(m.key.id, m.message);
+      }
+    }
+  });
 
   sock.ev.on('creds.update', async () => {
     try {
@@ -334,6 +378,9 @@ async function sendDirectMessage(tenantId, phoneRaw, text) {
 
   try {
     const sent = await rec.sock.sendMessage(targetJid, { text: cleanText });
+    if (sent?.key?.id && sent?.message) {
+      rec.rememberSentMessage(sent.key.id, sent.message);
+    }
     return {
       ok: true,
       status: 200,
