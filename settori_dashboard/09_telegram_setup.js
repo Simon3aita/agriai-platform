@@ -490,7 +490,7 @@ function _renderPopupContactsRows(searchQuery = '') {
           🟢 Attivo
         </span>
         <button type="button" onclick="invitaContattoViaWhatsApp('${safeId}', '${safeSource}', '${safeName}', '${safeTel}', '${safeRole}', '${safeCampo}')"
-          title="Invia nuovo link di accesso via WhatsApp a ${safeName}"
+          title="Seleziona ${safeName} per inviare l'invito su WhatsApp"
           style="background:rgba(37,211,102,0.18); border:1px solid rgba(37,211,102,0.5); color:#4ADE80; font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
           📲 WhatsApp
         </button>
@@ -503,7 +503,7 @@ function _renderPopupContactsRows(searchQuery = '') {
     } else {
       actionsHtml = `
         <button type="button" onclick="invitaContattoViaWhatsApp('${safeId}', '${safeSource}', '${safeName}', '${safeTel}', '${safeRole}', '${safeCampo}')"
-          title="Genera link personale monouso e invia invito su WhatsApp a ${safeName}"
+          title="Seleziona ${safeName} per inviare l'invito su WhatsApp"
           style="background:rgba(37,211,102,0.22); border:1px solid rgba(37,211,102,0.55); color:#4ADE80; font-size:10.5px; font-weight:850; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
           📲 WhatsApp
         </button>
@@ -524,9 +524,13 @@ function _renderPopupContactsRows(searchQuery = '') {
       ? `<button type="button" onclick="eliminaContattoExtraRubrica('${safeId}')" title="Elimina contatto dalla rubrica" style="background:transparent; border:none; color:#64748B; font-size:12px; font-weight:800; cursor:pointer; padding:2px 4px;">✕</button>`
       : '';
 
+    const isSelected = window._selectedWaContactId && String(window._selectedWaContactId) === String(c.id);
+
     return `
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:${c.isRevoked ? 'rgba(239,68,68,0.06)' : 'rgba(255,255,255,0.03)'}; border:1px solid ${c.isRevoked ? 'rgba(239,68,68,0.22)' : 'rgba(255,255,255,0.07)'}; border-radius:8px; padding:7px 9px;">
-        <div style="min-width:0; flex:1;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:${isSelected ? 'rgba(37,211,102,0.14)' : (c.isRevoked ? 'rgba(239,68,68,0.06)' : 'rgba(255,255,255,0.03)')}; border:1px solid ${isSelected ? 'rgba(74,222,128,0.6)' : (c.isRevoked ? 'rgba(239,68,68,0.22)' : 'rgba(255,255,255,0.07)')}; border-radius:8px; padding:7px 9px;">
+        <div onclick="${c.isRevoked ? '' : `invitaContattoViaWhatsApp('${safeId}', '${safeSource}', '${safeName}', '${safeTel}', '${safeRole}', '${safeCampo}')`}"
+          title="${c.isRevoked ? '' : `Clicca per selezionare ${safeName}`}"
+          style="min-width:0; flex:1; ${c.isRevoked ? '' : 'cursor:pointer;'}">
           <div style="font-size:12px; font-weight:800; color:${c.isRevoked ? '#94A3B8' : '#F8FAFC'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; ${c.isRevoked ? 'text-decoration:line-through;' : ''}">
             ${safeName}
             ${safeUser ? `<span style="color:#38BDF8; font-weight:600; text-decoration:none;">@${safeUser}</span>` : (c.telefono ? `<span style="color:#94A3B8; font-weight:600; font-size:11px;">${_escapeAttrTg(c.telefono)}</span>` : '')}
@@ -564,6 +568,7 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
   // Rimuove eventuale modale precedente
   const existing = document.getElementById('telegramInvitesPopupModal');
   if (existing) existing.remove();
+  window._selectedWaContactId = '';
 
   const tb = _ensureTelegramContactsStore();
   const ownerHandle = _cleanTgHandle(tb.ownerTelegram || '');
@@ -822,23 +827,19 @@ function apriPopupInvitiTelegram(preselectRoleKey) {
             </select>
           </div>
 
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
-            <div>
-              <label style="font-size:11.5px; color:#CBD5E1; display:block; margin-bottom:4px; font-weight:600;">Nome Collaboratore *</label>
-              <input type="text" id="tg_wa_nome" placeholder="es. Mario Rossi"
-                style="width:100%; background:#0E261B; border:1px solid #1E4E38; border-radius:8px; padding:8px 10px; color:#F8FAFC; font-size:12.5px; box-sizing:border-box;">
-            </div>
-            <div>
-              <label style="font-size:11.5px; color:#CBD5E1; display:block; margin-bottom:4px; font-weight:600;">Numero Telefono (da rubrica) *</label>
-              <input type="tel" id="tg_wa_telefono" placeholder="es. +39 340 1234567"
-                style="width:100%; background:#0E261B; border:1px solid rgba(37,211,102,0.4); border-radius:8px; padding:8px 10px; color:#4ADE80; font-size:12.5px; font-weight:700; box-sizing:border-box;">
-            </div>
+          <div style="margin-bottom:10px;">
+            <label style="font-size:11.5px; color:#CBD5E1; display:block; margin-bottom:4px; font-weight:600;">Collaboratore Selezionato (dalla rubrica contatti)</label>
+            <input type="text" id="tg_wa_nome" readonly placeholder="Seleziona un collaboratore dalla rubrica a sinistra..."
+              style="width:100%; background:#081A12; border:1px solid rgba(52,211,153,0.35); border-radius:8px; padding:9px 11px; color:#F8FAFC; font-size:13px; font-weight:800; box-sizing:border-box; cursor:default; outline:none;">
+            <input type="hidden" id="tg_wa_telefono" value="">
+            <input type="hidden" id="tg_wa_contact_id" value="">
+            <input type="hidden" id="tg_wa_contact_source" value="">
           </div>
 
           <button type="button" id="tg_wa_send_btn" onclick="generaEInviaInvitoWhatsAppDaForm()"
             style="width:100%; background:linear-gradient(135deg, #16A34A 0%, #22C55E 100%); border:1px solid #4ADE80; color:#042014; font-weight:900; font-size:13.5px; padding:12px 16px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(34,197,94,0.35); margin-bottom:8px;">
             <span>📲</span>
-            <span>Genera Link Monouso &amp; Invia su WhatsApp</span>
+            <span>Invia su WhatsApp</span>
           </button>
           <div id="waDirectFeedbackBanner" style="display:none; margin-bottom:10px; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; line-height:1.4;"></div>
 
@@ -1092,8 +1093,8 @@ function _renderWaBridgeState(data, wasConnectedBefore) {
 
   if (sendBtn && !sendBtn.disabled) {
     sendBtn.innerHTML = connected
-      ? '<span>⚡</span><span>Genera Link &amp; Invia Direttamente su WhatsApp</span>'
-      : '<span>📲</span><span>Genera Link Monouso &amp; Invia su WhatsApp</span>';
+      ? '<span>⚡</span><span>Invia su WhatsApp</span>'
+      : '<span>📲</span><span>Invia su WhatsApp</span>';
   }
 
   if (connected) {
@@ -1258,9 +1259,8 @@ async function _eseguiInvitoWhatsApp(payload) {
     if (msgEl) msgEl.value = data.messageText;
 
     if (data.sentDirectly) {
-      const targetPhone = payload.telefono || '';
       _setWaDirectFeedback(
-        `✅ <strong>Invito inviato direttamente su WhatsApp</strong> a <strong>${_escapeAttrTg(payload.nome)}</strong>${targetPhone ? ` (${_escapeAttrTg(targetPhone)})` : ''}! Nessun passaggio da WhatsApp Web necessario.`,
+        `✅ <strong>Invito inviato direttamente su WhatsApp</strong> a <strong>${_escapeAttrTg(payload.nome)}</strong>!`,
         'success'
       );
       if (typeof showToast === 'function') {
@@ -1297,16 +1297,17 @@ async function _eseguiInvitoWhatsApp(payload) {
 async function generaEInviaInvitoWhatsAppDaForm() {
   const nome = (document.getElementById('tg_wa_nome')?.value || '').trim();
   const telefono = (document.getElementById('tg_wa_telefono')?.value || '').trim();
+  const contactId = (document.getElementById('tg_wa_contact_id')?.value || '').trim();
+  const contactSource = (document.getElementById('tg_wa_contact_source')?.value || 'personale').trim();
   const roleKey = document.getElementById('tg_invite_role_select')?.value || 'botCampo';
   const campoAssegnato = roleKey === 'botCampo' ? (document.getElementById('tg_invite_campo_select')?.value || '') : '';
   if (!nome) {
-    alert('Inserisci il nome del collaboratore da invitare.');
-    document.getElementById('tg_wa_nome')?.focus();
+    alert('Seleziona prima un collaboratore dalla rubrica contatti a sinistra.');
+    document.getElementById('tgPopupContactSearch')?.focus();
     return;
   }
   if (window._waBridgeConnected && !telefono) {
-    alert('Inserisci il numero di telefono (es. +39 340...) per inviare direttamente su WhatsApp.');
-    document.getElementById('tg_wa_telefono')?.focus();
+    alert(`Il contatto "${nome}" non ha un numero di telefono salvato in rubrica.`);
     return;
   }
   const btn = document.getElementById('tg_wa_send_btn');
@@ -1314,37 +1315,46 @@ async function generaEInviaInvitoWhatsAppDaForm() {
     btn.disabled = true;
     btn.textContent = window._waBridgeConnected ? 'Invio diretto su WhatsApp in corso...' : 'Generazione link monouso...';
   }
-  await _eseguiInvitoWhatsApp({ nome, telefono, roleKey, campoAssegnato });
+  await _eseguiInvitoWhatsApp({ contactId, contactSource, nome, telefono, roleKey, campoAssegnato });
   if (btn) {
     btn.disabled = false;
     btn.innerHTML = window._waBridgeConnected
-      ? '<span>⚡</span><span>Genera Link &amp; Invia Direttamente su WhatsApp</span>'
-      : '<span>📲</span><span>Genera Link Monouso &amp; Invia su WhatsApp</span>';
+      ? '<span>⚡</span><span>Invia su WhatsApp</span>'
+      : '<span>📲</span><span>Invia su WhatsApp</span>';
   }
 }
 
-async function invitaContattoViaWhatsApp(contactId, contactSource, nome, telefono, roleKey, campoHint) {
-  const selectedRole = document.getElementById('tg_invite_role_select')?.value || roleKey || 'botCampo';
-  const finalRole = roleKey || selectedRole;
-  let campoAssegnato = '';
-  if (finalRole === 'botCampo') {
-    const selCampo = document.getElementById('tg_invite_campo_select')?.value || '';
-    campoAssegnato = selCampo || (campoHint && campoHint.toLowerCase().includes('campo') ? campoHint.split('•')[0].trim() : '');
-  }
-  // Precompila anche i campi sulla destra per comodità visiva
+function invitaContattoViaWhatsApp(contactId, contactSource, nome, telefono, roleKey, campoHint) {
+  window._selectedWaContactId = contactId || '';
   const nIn = document.getElementById('tg_wa_nome');
   const tIn = document.getElementById('tg_wa_telefono');
+  const idIn = document.getElementById('tg_wa_contact_id');
+  const srcIn = document.getElementById('tg_wa_contact_source');
   if (nIn) nIn.value = nome || '';
   if (tIn) tIn.value = telefono || '';
+  if (idIn) idIn.value = contactId || '';
+  if (srcIn) srcIn.value = contactSource || 'personale';
 
-  await _eseguiInvitoWhatsApp({
-    contactId,
-    contactSource,
-    nome,
-    telefono,
-    roleKey: finalRole,
-    campoAssegnato
-  });
+  if (roleKey && BOT_ROLE_META[roleKey]) {
+    const roleSel = document.getElementById('tg_invite_role_select');
+    if (roleSel && !roleSel.value) {
+      roleSel.value = roleKey;
+      aggiornaAnteprimaInvitoTelegram();
+    }
+  }
+  if (campoHint && campoHint.toLowerCase().includes('campo')) {
+    const campoSel = document.getElementById('tg_invite_campo_select');
+    const cleanCampo = campoHint.split('•')[0].trim();
+    if (campoSel && Array.from(campoSel.options).some(o => o.value === cleanCampo)) {
+      campoSel.value = cleanCampo;
+    }
+  }
+
+  _refreshPopupContactsList();
+  _setWaDirectFeedback(
+    `👤 Collaboratore selezionato: <strong>${_escapeAttrTg(nome || '')}</strong>. Scegli il canale e clicca su <strong>Invia su WhatsApp</strong> per spedire l'invito.`,
+    'info'
+  );
 }
 
 window.toggleAddSupervisoreForm = toggleAddSupervisoreForm;
