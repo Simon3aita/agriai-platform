@@ -296,20 +296,20 @@ function renderTelegramSetupSection() {
   };
 
   container.innerHTML = `
-    <!-- Header informativo e pulsante Inviti WhatsApp -->
+    <!-- Header informativo e pulsanti principali -->
     <div class="card" style="margin-bottom:20px; background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1px solid var(--border);">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
-        <div>
+        <div style="flex:1; min-width:260px;">
           <h3 style="color:#38BDF8; display:flex; align-items:center; gap:10px; margin-bottom:6px; font-size:18px;">
-            🤖 Configurazione 4 Canali Telegram per Ruolo
+            Configurazione Canali Telegram per Ruolo.
           </h3>
-          <p style="font-size:13px; color:#94A3B8; line-height:1.5; max-width:750px; margin:0;">
-            Ogni reparto dispone di un canale bot dedicato. Clicca su uno dei <strong>4 badge qui sotto</strong> per configurare il bot o gestire gli inviti WhatsApp di quel reparto.
+          <p style="font-size:13px; color:#94A3B8; line-height:1.5; max-width:650px; margin:0;">
+            Clicca su uno dei <strong>4 badge qui sotto</strong> per configurare il bot o gestire gli inviti WhatsApp di quel reparto.
           </p>
         </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <div style="display:flex; flex-direction:column; gap:8px; align-items:stretch; flex-shrink:0; margin-left:auto; min-width:230px;">
           <button type="button" id="btnOpenWaConnectPopup" onclick="apriPopupCollegaWhatsApp()"
-            style="padding:10px 18px; font-size:13.5px; font-weight:800; color:#042014; background:linear-gradient(135deg, #22C55E 0%, #16A34A 100%); border:1px solid #4ADE80; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; box-shadow:0 4px 14px rgba(34,197,94,0.32); transition:all 0.2s ease;"
+            style="padding:9px 16px; font-size:13px; font-weight:800; color:#042014; background:linear-gradient(135deg, #22C55E 0%, #16A34A 100%); border:1px solid #4ADE80; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(34,197,94,0.32); transition:all 0.2s ease; white-space:nowrap;"
             onmouseenter="this.style.filter='brightness(1.08)'; this.style.transform='translateY(-1px)';"
             onmouseleave="this.style.filter='none'; this.style.transform='translateY(0)';"
           >
@@ -318,7 +318,7 @@ function renderTelegramSetupSection() {
           </button>
           <button type="button" id="btnTopImportContacts" onclick="document.getElementById('tgTopImportContactsInput').click()"
             title="Importa contatti dalla rubrica (.vcf, .csv o Telegram .json)"
-            style="padding:10px 16px; font-size:13.5px; font-weight:800; color:#E0F2FE; background:rgba(14,165,233,0.18); border:1px solid rgba(56,189,248,0.5); border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; transition:all 0.2s ease;"
+            style="padding:9px 16px; font-size:13px; font-weight:800; color:#E0F2FE; background:rgba(14,165,233,0.18); border:1px solid rgba(56,189,248,0.5); border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; transition:all 0.2s ease; white-space:nowrap;"
             onmouseenter="this.style.background='rgba(14,165,233,0.3)'; this.style.transform='translateY(-1px)';"
             onmouseleave="this.style.background='rgba(14,165,233,0.18)'; this.style.transform='translateY(0)';"
           >
