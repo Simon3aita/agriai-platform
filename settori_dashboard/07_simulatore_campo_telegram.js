@@ -319,8 +319,9 @@ function renderHarvestFieldsOverview() {
               <!-- 1. Header Scheda: Nome Campo + Tipologia -->
               <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
                 <div style="display:flex; align-items:center; gap:10px;">
-                  <div style="width:42px; height:42px; border-radius:12px; background:rgba(52,211,153,0.12); border:1.5px solid rgba(52,211,153,0.3); display:flex; align-items:center; justify-content:center; font-size:20px;">
-                    🌱
+                  <div style="width:42px; height:42px; flex-shrink:0; border-radius:12px; overflow:hidden; background:rgba(52,211,153,0.12); border:1.5px solid rgba(52,211,153,0.35); display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,0.28);">
+                    <img src="/bot_avatars/icon_campo.jpg" alt="Campo" style="width:100%; height:100%; object-fit:cover; display:block;"
+                      onerror="this.style.display='none'; this.parentElement.textContent='🌾';">
                   </div>
                   <div>
                     <h3 style="font-size:17.5px; font-weight:850; color:white; margin:0;">
