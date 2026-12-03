@@ -984,6 +984,17 @@ function openSector(sectorId, btn) {
     } else {
       openSetupHub();
     }
+  } else if (sectorId === 'magazzino') {
+    if (typeof openMagazzinoHub === 'function') {
+      openMagazzinoHub();
+    }
+    if (typeof fetchLiveTelegramUpdates === 'function') {
+      fetchLiveTelegramUpdates().then(() => {
+        if (typeof refreshMagazzinoUI === 'function') {
+          refreshMagazzinoUI();
+        }
+      });
+    }
   } else if (sectorId === 'simulatore-campo') {
     if (typeof resetHarvestFieldsOverview === 'function') {
       resetHarvestFieldsOverview();

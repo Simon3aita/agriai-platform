@@ -1274,137 +1274,330 @@
          ======================================================== -->
     <section class="sector-page" id="sector-magazzino">
       <div class="page-header">
-        <div>
-          <h2>📦 Settore Magazzino &amp; Bilancia</h2>
-          <p>Controllo giacenze per cella, riscontro pesate (1. Conta ➔ 2. Pesa pedane o 1–3 cassoni) e freschezza FEFO.</p>
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+          <div>
+            <h2 id="magazzinoHeaderTitle">📦 Settore Magazzino</h2>
+            <p id="magazzinoHeaderSubtitle">Scegli una delle due sezioni per gestire le pesature in ingresso dai campi oppure lo stoccaggio nelle celle frigorifere.</p>
+          </div>
         </div>
-        <a href="report_aziendale.html" class="action-btn">📊 Esporta Inventario Excel</a>
-      </div>
-
-      <div class="sector-alert" id="mag-alert-1">
-        <div class="sector-alert-text"><strong>⚠️ Anomalia Bilancia Melanzane:</strong> 5 cassoni dichiarati dai campi destinati (300 kg attesi), peso reale in bilancia <strong>274 kg (-8,7%)</strong>.</div>
-        <button class="action-btn" onclick="dismissEl('mag-alert-1', 'Richiesta di verifica inviata al Responsabile di Raccolto!')">Invia Verifica</button>
-      </div>
-
-      <div class="kpi-grid">
-        <div class="kpi amber">
-          <div class="kpi-lbl">Merce Totale in Cella</div>
-          <div class="kpi-num">3.625 kg</div>
-          <div class="kpi-sub">Allineato a GIACENZE_LIVE Excel</div>
-        </div>
-        <div class="kpi amber">
-          <div class="kpi-lbl">Ingombro Fisico</div>
-          <div class="kpi-num">23 Ped. + 19 Bins</div>
-          <div class="kpi-sub">Pedane EPAL/LEGG • Bins a muletto</div>
-        </div>
-        <div class="kpi green">
-          <div class="kpi-lbl">Valore Merce a Terra</div>
-          <div class="kpi-num">€ 4.538</div>
-          <div class="kpi-sub">Calcolato a listino B2B</div>
-        </div>
-        <div class="kpi red">
-          <div class="kpi-lbl">Priorità Freschezza (&gt;48h)</div>
-          <div class="kpi-num">2 Lotti</div>
-          <div class="kpi-sub">Pom. Tavola (52h) e Zucchine (50h)</div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn-back-setup" id="magazzinoHeaderBackBtn" onclick="openMagazzinoHub()" style="display:none;">
+            ◀ Torna al Magazzino
+          </button>
+          <a href="report_aziendale.html" class="action-btn">📊 Esporta Inventario Excel</a>
         </div>
       </div>
 
-      <div class="card">
-        <h3>❄️ Situazione Magazzino Suddivisa per Singolo Prodotto (da GIACENZE_LIVE)</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Prodotto</th>
-              <th>Cella / Area</th>
-              <th>Formato Contenitore</th>
-              <th>Giacenza Live</th>
-              <th>Riscontro Bilancia</th>
-              <th>Freschezza Lotto</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>🍓 Fragole</strong></td>
-              <td>Cella 1 Frigo</td>
-              <td>Platoncino 1,5 kg (Cartone 2-5 kg)</td>
-              <td><strong>80 Plat.</strong> (119 kg)</td>
-              <td><span class="badge b-green">✅ 2/2 Pedane (-0,5%)</span></td>
-              <td><span class="badge b-green">🟢 6h (Fresco)</span></td>
-            </tr>
-            <tr>
-              <td><strong>🍅 Pomodoro Datterino</strong></td>
-              <td>Cella 2</td>
-              <td>Cassetta 5 kg</td>
-              <td><strong>60 Cassette</strong> (296 kg)</td>
-              <td><span class="badge b-green">✅ 4/4 Pedane (-1,0%)</span></td>
-              <td><span class="badge b-green">🟢 14h (Fresco)</span></td>
-            </tr>
-            <tr>
-              <td><strong>🍅 Pomodoro Normale / Tavola</strong></td>
-              <td>Cella 2</td>
-              <td>Cassetta 18-20 kg</td>
-              <td><strong>20 Cassette</strong> (362 kg)</td>
-              <td><span class="badge b-green">✅ 3/3 Pedane (+0,6%)</span></td>
-              <td><span class="badge b-red">🔴 52h — Priorità!</span></td>
-            </tr>
-            <tr>
-              <td><strong>🥫 Pomodoro da Industria</strong></td>
-              <td>Pedana Esterna A</td>
-              <td>Cassetta 25 kg</td>
-              <td><strong>40 Cassette</strong> (995 kg)</td>
-              <td><span class="badge b-green">✅ 9/9 Pedane (-0,5%)</span></td>
-              <td><span class="badge b-green">🟢 18h</span></td>
-            </tr>
-            <tr>
-              <td><strong>🌱 Fagiolini</strong></td>
-              <td>Cella 3</td>
-              <td>Cassetta 18 kg (Cassa 3-5 kg)</td>
-              <td><strong>12 Cassette</strong> (215 kg)</td>
-              <td><span class="badge b-green">✅ 2/2 Pedane (-0,5%)</span></td>
-              <td><span class="badge b-green">🟢 12h (Fresco)</span></td>
-            </tr>
-            <tr>
-              <td><strong>🌱 Piselli</strong></td>
-              <td>Cella 3</td>
-              <td>Cassetta 18 kg</td>
-              <td><strong style="color:var(--red);">0 Cassette (Esaurito)</strong></td>
-              <td><span class="badge b-amber">🗓️ Raccolta programmata</span></td>
-              <td><span class="badge b-blue">15 u prenotate</span></td>
-            </tr>
-            <tr>
-              <td><strong>🥒 Zucchine</strong></td>
-              <td>Cella 3</td>
-              <td>Cassetta 22 kg (Cassa 8-10 kg)</td>
-              <td><strong>18 Cassette</strong> (398 kg)</td>
-              <td><span class="badge b-green">✅ 4/4 Pedane (+0,5%)</span></td>
-              <td><span class="badge b-red">🔴 50h — Priorità!</span></td>
-            </tr>
-            <tr>
-              <td><strong>🥬 Finocchi</strong></td>
-              <td>Area Bins B</td>
-              <td>Cassone (Bins) 80 kg</td>
-              <td><strong>6 Cassoni</strong> (484 kg)</td>
-              <td><span class="badge b-green">✅ 8/8 Bins (+0,6%)</span></td>
-              <td><span class="badge b-green">🟢 8h (Fresco)</span></td>
-            </tr>
-            <tr>
-              <td><strong>🍆 Melanzane</strong></td>
-              <td>Area Bins B</td>
-              <td>Cassone 60 kg (Cassa 15-20 kg)</td>
-              <td><strong>8 Cassoni</strong> (454 kg)</td>
-              <td><span class="badge b-red">⚠️ Scostamento -8,7%</span></td>
-              <td><span class="badge b-green">🟢 22h</span></td>
-            </tr>
-            <tr>
-              <td><strong>🫑 Peperoni</strong></td>
-              <td>Area Bins B</td>
-              <td>Cassone 60 kg (Cassa 15-20 kg)</td>
-              <td><strong style="color:var(--amber);">5 Cassoni (302 kg • Sottoscorta)</strong></td>
-              <td><span class="badge b-green">✅ 5/5 Bins (+0,7%)</span></td>
-              <td><span class="badge b-green">🟢 26h</span></td>
-            </tr>
-          </tbody>
-        </table>
+      <!-- VISTA PRINCIPALE HUB MAGAZZINO: 2 GRANDI BADGE -->
+      <div id="magazzinoHubView" style="display:block;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:22px; margin-top:8px;">
+          <!-- Grande Badge 1: Pesate -->
+          <button type="button" onclick="openMagazzinoSection('pesate')"
+            style="text-align:left; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(16,185,129,0.42); border-radius:18px; padding:28px 26px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:22px; min-height:240px; transition:all 0.22s ease; box-shadow:0 12px 32px rgba(0,0,0,0.38);"
+            onmouseenter="this.style.borderColor='#34D399'; this.style.transform='translateY(-3px)'; this.style.boxShadow='0 18px 40px rgba(16,185,129,0.22)';"
+            onmouseleave="this.style.borderColor='rgba(16,185,129,0.42)'; this.style.transform='translateY(0)'; this.style.boxShadow='0 12px 32px rgba(0,0,0,0.38)';"
+          >
+            <div style="display:flex; align-items:flex-start; gap:18px;">
+              <div style="width:64px; height:64px; flex-shrink:0; border-radius:16px; overflow:hidden; background:rgba(16,185,129,0.16); border:1.5px solid rgba(52,211,153,0.45); display:flex; align-items:center; justify-content:center; box-shadow:0 6px 18px rgba(0,0,0,0.3);">
+                <img src="/bot_avatars/bot_magazzino.jpg" alt="Pesate" style="width:100%; height:100%; object-fit:cover; display:block;"
+                  onerror="this.style.display='none'; this.parentElement.innerHTML='<span style=&quot;font-size:30px;&quot;>⚖️</span>';">
+              </div>
+              <div style="min-width:0; flex:1;">
+                <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.35); padding:3px 9px; border-radius:6px; margin-bottom:8px;">
+                  Sezione 1 • Bilancia &amp; Ingresso Merci
+                </span>
+                <h3 style="margin:0 0 8px 0; font-size:22px; font-weight:900; color:#F8FAFC; letter-spacing:-0.3px;">
+                  ⚖️ Pesate
+                </h3>
+                <p style="margin:0; font-size:13.5px; color:#94A3B8; line-height:1.55;">
+                  Controlla i carichi arrivati dai campi con il camion, verifica il peso reale in bilancia rispetto al dichiarato e gestisci eventuali anomalie.
+                </p>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding-top:16px; border-top:1px solid rgba(255,255,255,0.08); flex-wrap:wrap;">
+              <span id="magHubBadge_pesate" style="font-size:12px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:5px 11px; border-radius:8px;">
+                ⚖️ Riscontro Bilancia Live
+              </span>
+              <span style="font-size:13.5px; font-weight:850; color:#34D399;">
+                Apri Pannello Pesate ➔
+              </span>
+            </div>
+          </button>
+
+          <!-- Grande Badge 2: Stoccaggio in Frigorifero -->
+          <button type="button" onclick="openMagazzinoSection('frigo')"
+            style="text-align:left; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(16,185,129,0.42); border-radius:18px; padding:28px 26px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:22px; min-height:240px; transition:all 0.22s ease; box-shadow:0 12px 32px rgba(0,0,0,0.38);"
+            onmouseenter="this.style.borderColor='#34D399'; this.style.transform='translateY(-3px)'; this.style.boxShadow='0 18px 40px rgba(16,185,129,0.22)';"
+            onmouseleave="this.style.borderColor='rgba(16,185,129,0.42)'; this.style.transform='translateY(0)'; this.style.boxShadow='0 12px 32px rgba(0,0,0,0.38)';"
+          >
+            <div style="display:flex; align-items:flex-start; gap:18px;">
+              <div style="width:64px; height:64px; flex-shrink:0; border-radius:16px; background:rgba(16,185,129,0.16); border:1.5px solid rgba(52,211,153,0.45); display:flex; align-items:center; justify-content:center; font-size:32px; box-shadow:0 6px 18px rgba(0,0,0,0.3);">
+                ❄️
+              </div>
+              <div style="min-width:0; flex:1;">
+                <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.35); padding:3px 9px; border-radius:6px; margin-bottom:8px;">
+                  Sezione 2 • Celle Frigo &amp; Giacenze
+                </span>
+                <h3 style="margin:0 0 8px 0; font-size:22px; font-weight:900; color:#F8FAFC; letter-spacing:-0.3px;">
+                  ❄️ Stoccaggio in Frigorifero
+                </h3>
+                <p style="margin:0; font-size:13.5px; color:#94A3B8; line-height:1.55;">
+                  Monitora le giacenze suddivise per cella frigorifera e prodotto, controlla pedane e bins stoccati, valore a terra e freschezza FEFO.
+                </p>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding-top:16px; border-top:1px solid rgba(255,255,255,0.08); flex-wrap:wrap;">
+              <span id="magHubBadge_frigo" style="font-size:12px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:5px 11px; border-radius:8px;">
+                ❄️ 3.625 kg • 23 Ped. + 19 Bins
+              </span>
+              <span style="font-size:13.5px; font-weight:850; color:#34D399;">
+                Apri Pannello Frigorifero ➔
+              </span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- VISTA PANNELLO DEDICATO MAGAZZINO -->
+      <div id="magazzinoDetailView" style="display:none;">
+
+        <!-- SOTTO-PANNELLO 1: PESATE & BILANCIA -->
+        <div id="magSub_pesate" style="display:none;">
+          <div class="sector-alert" id="mag-alert-1">
+            <div class="sector-alert-text"><strong>⚠️ Anomalia Bilancia Melanzane:</strong> 5 cassoni dichiarati dai campi destinati (300 kg attesi), peso reale in bilancia <strong>274 kg (-8,7%)</strong>.</div>
+            <button class="action-btn" onclick="dismissEl('mag-alert-1', 'Richiesta di verifica inviata al Responsabile di Raccolto!')">Invia Verifica</button>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi green">
+              <div class="kpi-lbl">Carichi dai Campi Oggi</div>
+              <div class="kpi-num" id="kpiMagCarichiOggi">0</div>
+              <div class="kpi-sub" id="kpiMagCarichiOggiSub">Carichi registrati dai capisquadra</div>
+            </div>
+            <div class="kpi green">
+              <div class="kpi-lbl">Pesate Bilancia Oggi</div>
+              <div class="kpi-num" id="kpiMagPesateOggi">0</div>
+              <div class="kpi-sub">Confermate da Bot Magazzino</div>
+            </div>
+            <div class="kpi amber">
+              <div class="kpi-lbl">Unità Pesate in Controllo</div>
+              <div class="kpi-num">24 Ped. + 13 Bins</div>
+              <div class="kpi-sub">Riscontro 1. Conta ➔ 2. Pesa</div>
+            </div>
+            <div class="kpi red">
+              <div class="kpi-lbl">Scostamenti da Verificare</div>
+              <div class="kpi-num">1 Anomalia</div>
+              <div class="kpi-sub">Melanzane (-8,7% vs atteso)</div>
+            </div>
+          </div>
+
+          <!-- Feed Live Carichi dai Campi / Pesate di Oggi -->
+          <div class="card" style="margin-bottom:20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+              <h3 style="margin:0;">🚚 Carichi in Arrivo dai Campi &amp; Pesature Live di Oggi</h3>
+              <span style="font-size:11.5px; color:#34D399; font-weight:750;">Aggiornato in tempo reale da Telegram</span>
+            </div>
+            <div id="magPesateLiveContainer"></div>
+          </div>
+
+          <!-- Tabella Riscontro Bilancia per Prodotto -->
+          <div class="card">
+            <h3>⚖️ Riscontro Pesate in Bilancia per Prodotto</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Prodotto</th>
+                  <th>Formato Contenitore</th>
+                  <th>Quantità Pesata</th>
+                  <th>Riscontro Bilancia</th>
+                  <th>Esito Controllo</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>🍓 Fragole</strong></td>
+                  <td>Platoncino 1,5 kg (Cartone 2-5 kg)</td>
+                  <td><strong>80 Plat.</strong> (119 kg)</td>
+                  <td><span class="badge b-green">✅ 2/2 Pedane (-0,5%)</span></td>
+                  <td><span class="badge b-green">Conforme</span></td>
+                </tr>
+                <tr>
+                  <td><strong>🍅 Pomodoro Datterino</strong></td>
+                  <td>Cassetta 5 kg</td>
+                  <td><strong>60 Cassette</strong> (296 kg)</td>
+                  <td><span class="badge b-green">✅ 4/4 Pedane (-1,0%)</span></td>
+                  <td><span class="badge b-green">Conforme</span></td>
+                </tr>
+                <tr>
+                  <td><strong>🍅 Pomodoro Normale / Tavola</strong></td>
+                  <td>Cassetta 18-20 kg</td>
+                  <td><strong>20 Cassette</strong> (362 kg)</td>
+                  <td><span class="badge b-green">✅ 3/3 Pedane (+0,6%)</span></td>
+                  <td><span class="badge b-green">Conforme</span></td>
+                </tr>
+                <tr>
+                  <td><strong>🥫 Pomodoro da Industria</strong></td>
+                  <td>Cassetta 25 kg</td>
+                  <td><strong>40 Cassette</strong> (995 kg)</td>
+                  <td><span class="badge b-green">✅ 9/9 Pedane (-0,5%)</span></td>
+                  <td><span class="badge b-green">Conforme</span></td>
+                </tr>
+                <tr>
+                  <td><strong>🌱 Fagiolini</strong></td>
+                  <td>Cassetta 18 kg (Cassa 3-5 kg)</td>
+                  <td><strong>12 Cassette</strong> (215 kg)</td>
+                  <td><span class="badge b-green">✅ 2/2 Pedane (-0,5%)</span></td>
+                  <td><span class="badge b-green">Conforme</span></td>
+                </tr>
+                <tr>
+                  <td><strong>🥒 Zucchine</strong></td>
+                  <td>Cassetta 22 kg (Cassa 8-10 kg)</td>
+                  <td><strong>18 Cassette</strong> (398 kg)</td>
+                  <td><span class="badge b-green">✅ 4/4 Pedane (+0,5%)</span></td>
+                  <td><span class="badge b-green">Conforme</span></td>
+                </tr>
+                <tr>
+                  <td><strong>🥬 Finocchi</strong></td>
+                  <td>Cassone (Bins) 80 kg</td>
+                  <td><strong>6 Cassoni</strong> (484 kg)</td>
+                  <td><span class="badge b-green">✅ 8/8 Bins (+0,6%)</span></td>
+                  <td><span class="badge b-green">Conforme</span></td>
+                </tr>
+                <tr>
+                  <td><strong>🍆 Melanzane</strong></td>
+                  <td>Cassone 60 kg (Cassa 15-20 kg)</td>
+                  <td><strong>8 Cassoni</strong> (454 kg)</td>
+                  <td><span class="badge b-red">⚠️ Scostamento -8,7%</span></td>
+                  <td><span class="badge b-red">Verifica richiesta</span></td>
+                </tr>
+                <tr>
+                  <td><strong>🫑 Peperoni</strong></td>
+                  <td>Cassone 60 kg (Cassa 15-20 kg)</td>
+                  <td><strong>5 Cassoni</strong> (302 kg)</td>
+                  <td><span class="badge b-green">✅ 5/5 Bins (+0,7%)</span></td>
+                  <td><span class="badge b-green">Conforme</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SOTTO-PANNELLO 2: STOCCAGGIO IN FRIGORIFERO -->
+        <div id="magSub_frigo" style="display:none;">
+          <div class="kpi-grid">
+            <div class="kpi amber">
+              <div class="kpi-lbl">Merce Totale in Cella</div>
+              <div class="kpi-num">3.625 kg</div>
+              <div class="kpi-sub">Allineato a GIACENZE_LIVE Excel</div>
+            </div>
+            <div class="kpi amber">
+              <div class="kpi-lbl">Ingombro Fisico</div>
+              <div class="kpi-num">23 Ped. + 19 Bins</div>
+              <div class="kpi-sub">Pedane EPAL/LEGG • Bins a muletto</div>
+            </div>
+            <div class="kpi green">
+              <div class="kpi-lbl">Valore Merce a Terra</div>
+              <div class="kpi-num">€ 4.538</div>
+              <div class="kpi-sub">Calcolato a listino B2B</div>
+            </div>
+            <div class="kpi red">
+              <div class="kpi-lbl">Priorità Freschezza (&gt;48h)</div>
+              <div class="kpi-num">2 Lotti</div>
+              <div class="kpi-sub">Pom. Tavola (52h) e Zucchine (50h)</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+              <h3 style="margin:0;">❄️ Giacenze in Frigorifero per Cella &amp; Prodotto</h3>
+              <div id="magFrigoCellFilters" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Prodotto</th>
+                  <th>Cella / Area</th>
+                  <th>Formato Contenitore</th>
+                  <th>Giacenza Live</th>
+                  <th>Freschezza Lotto (FEFO)</th>
+                </tr>
+              </thead>
+              <tbody id="magFrigoTableBody">
+                <tr data-cella="Cella 1 Frigo">
+                  <td><strong>🍓 Fragole</strong></td>
+                  <td>Cella 1 Frigo</td>
+                  <td>Platoncino 1,5 kg (Cartone 2-5 kg)</td>
+                  <td><strong>80 Plat.</strong> (119 kg)</td>
+                  <td><span class="badge b-green">🟢 6h (Fresco)</span></td>
+                </tr>
+                <tr data-cella="Cella 2">
+                  <td><strong>🍅 Pomodoro Datterino</strong></td>
+                  <td>Cella 2</td>
+                  <td>Cassetta 5 kg</td>
+                  <td><strong>60 Cassette</strong> (296 kg)</td>
+                  <td><span class="badge b-green">🟢 14h (Fresco)</span></td>
+                </tr>
+                <tr data-cella="Cella 2">
+                  <td><strong>🍅 Pomodoro Normale / Tavola</strong></td>
+                  <td>Cella 2</td>
+                  <td>Cassetta 18-20 kg</td>
+                  <td><strong>20 Cassette</strong> (362 kg)</td>
+                  <td><span class="badge b-red">🔴 52h — Priorità!</span></td>
+                </tr>
+                <tr data-cella="Pedana Esterna A">
+                  <td><strong>🥫 Pomodoro da Industria</strong></td>
+                  <td>Pedana Esterna A</td>
+                  <td>Cassetta 25 kg</td>
+                  <td><strong>40 Cassette</strong> (995 kg)</td>
+                  <td><span class="badge b-green">🟢 18h</span></td>
+                </tr>
+                <tr data-cella="Cella 3">
+                  <td><strong>🌱 Fagiolini</strong></td>
+                  <td>Cella 3</td>
+                  <td>Cassetta 18 kg (Cassa 3-5 kg)</td>
+                  <td><strong>12 Cassette</strong> (215 kg)</td>
+                  <td><span class="badge b-green">🟢 12h (Fresco)</span></td>
+                </tr>
+                <tr data-cella="Cella 3">
+                  <td><strong>🌱 Piselli</strong></td>
+                  <td>Cella 3</td>
+                  <td>Cassetta 18 kg</td>
+                  <td><strong style="color:var(--red);">0 Cassette (Esaurito)</strong></td>
+                  <td><span class="badge b-blue">15 u prenotate</span></td>
+                </tr>
+                <tr data-cella="Cella 3">
+                  <td><strong>🥒 Zucchine</strong></td>
+                  <td>Cella 3</td>
+                  <td>Cassetta 22 kg (Cassa 8-10 kg)</td>
+                  <td><strong>18 Cassette</strong> (398 kg)</td>
+                  <td><span class="badge b-red">🔴 50h — Priorità!</span></td>
+                </tr>
+                <tr data-cella="Area Bins B">
+                  <td><strong>🥬 Finocchi</strong></td>
+                  <td>Area Bins B</td>
+                  <td>Cassone (Bins) 80 kg</td>
+                  <td><strong>6 Cassoni</strong> (484 kg)</td>
+                  <td><span class="badge b-green">🟢 8h (Fresco)</span></td>
+                </tr>
+                <tr data-cella="Area Bins B">
+                  <td><strong>🍆 Melanzane</strong></td>
+                  <td>Area Bins B</td>
+                  <td>Cassone 60 kg (Cassa 15-20 kg)</td>
+                  <td><strong>8 Cassoni</strong> (454 kg)</td>
+                  <td><span class="badge b-green">🟢 22h</span></td>
+                </tr>
+                <tr data-cella="Area Bins B">
+                  <td><strong>🫑 Peperoni</strong></td>
+                  <td>Area Bins B</td>
+                  <td>Cassone 60 kg (Cassa 15-20 kg)</td>
+                  <td><strong style="color:var(--amber);">5 Cassoni (302 kg • Sottoscorta)</strong></td>
+                  <td><span class="badge b-green">🟢 26h</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
       </div>
     </section>
 
