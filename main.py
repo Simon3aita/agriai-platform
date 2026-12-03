@@ -950,11 +950,14 @@ async def api_superadmin_activate_webhook(azienda_id: str, request: Request, x_m
             except Exception:
                 pass
             if data.get("ok"):
+                company_name = _resolve_company_brand_name(azienda_id, az)
+                branding = await sync_telegram_bot_branding(token, role_key, company_name)
                 return {
                     "success": True,
                     "webhook_url": webhook_url,
                     "botUsername": bot_username,
-                    "message": f"Webhook attivato su {base_url} per {bot_username or role_key}!",
+                    "branding": branding,
+                    "message": f"Webhook e identità bot ({branding.get('displayName') or role_key}) attivati su {base_url}!",
                 }
             return {"success": False, "error": data.get("description", "Errore impostazione webhook")}
     except Exception as e:
