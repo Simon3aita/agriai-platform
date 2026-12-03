@@ -263,6 +263,16 @@ if os.path.exists(os.path.join(BASE_DIR, "settori_dashboard")):
 if os.path.exists(os.path.join(BASE_DIR, "bot_avatars")):
     app.mount("/bot_avatars", StaticFiles(directory=os.path.join(BASE_DIR, "bot_avatars")), name="bot_avatars")
 
+@app.get("/favicon.ico", include_in_schema=False)
+async def serve_favicon():
+    ico_path = os.path.join(BASE_DIR, "bot_avatars", "favicon.ico")
+    if os.path.exists(ico_path):
+        return FileResponse(ico_path, media_type="image/x-icon")
+    png_path = os.path.join(BASE_DIR, "bot_avatars", "favicon_aigrario.png")
+    if os.path.exists(png_path):
+        return FileResponse(png_path, media_type="image/png")
+    raise HTTPException(status_code=404, detail="Favicon non trovata")
+
 @app.on_event("startup")
 def on_startup():
     try:

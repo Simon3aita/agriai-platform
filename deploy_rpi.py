@@ -85,8 +85,9 @@ def build_tarball(include_env: bool = False) -> bytes:
                     tar.add(wf, arcname=f"wa_bridge/{fname}")
         avatars_dir = BASE_DIR / "bot_avatars"
         if avatars_dir.exists():
-            for img in sorted(avatars_dir.glob("*.jpg")):
-                tar.add(img, arcname=f"bot_avatars/{img.name}")
+            for ext in ("*.jpg", "*.png", "*.ico"):
+                for img in sorted(avatars_dir.glob(ext)):
+                    tar.add(img, arcname=f"bot_avatars/{img.name}")
         if include_env:
             env_file = BASE_DIR / ".env"
             if env_file.exists():
