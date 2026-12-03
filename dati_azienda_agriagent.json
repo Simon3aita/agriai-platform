@@ -963,5 +963,145 @@
       "attivo": true,
       "note": "Preparazione bancali, reggiatura ed etichettatura per trasporto su bilico"
     }
-  ]
+  ],
+  "magazzinoSetup": {
+    "mezziTrasporto": [
+      {
+        "id": "pedana_epal",
+        "categoria": "pedana_epal",
+        "nome": "Pedana in EPAL",
+        "icon": "🪵",
+        "pesoTaraKg": 25.0,
+        "supportaImballi": true,
+        "dimensioni": "80 × 120 cm",
+        "note": "Bancale europeo standard certificato EPAL — ospita cassette o cartoni"
+      },
+      {
+        "id": "pedana_leggera",
+        "categoria": "pedana_leggera",
+        "nome": "Pedana Leggera",
+        "icon": "📦",
+        "pesoTaraKg": 12.0,
+        "supportaImballi": true,
+        "dimensioni": "80 × 120 cm",
+        "note": "Bancale leggero / a perdere in legno — ospita cassette o cartoni"
+      },
+      {
+        "id": "bin",
+        "categoria": "bin",
+        "nome": "Bin (Cassone)",
+        "icon": "🧺",
+        "pesoTaraKg": 35.0,
+        "supportaImballi": false,
+        "dimensioni": "100 × 120 cm",
+        "note": "Cassone plastico / bins agricolo — il prodotto va direttamente nel bin"
+      }
+    ],
+    "imballiPedana": [
+      {
+        "id": "cassetta_plastica",
+        "tipo": "cassetta",
+        "nome": "Cassetta Plastica (CPR / IFCO)",
+        "pesoTaraKg": 1.5,
+        "compatibileCon": ["pedana_epal", "pedana_leggera"],
+        "colliPerPedanaDefault": 40,
+        "note": "Cassetta plastica riutilizzabile standard 40×60"
+      },
+      {
+        "id": "cassetta_legno",
+        "tipo": "cassetta",
+        "nome": "Cassetta Legno",
+        "pesoTaraKg": 0.9,
+        "compatibileCon": ["pedana_epal", "pedana_leggera"],
+        "colliPerPedanaDefault": 48,
+        "note": "Cassetta in legno 30×50"
+      },
+      {
+        "id": "cartone_30x40",
+        "tipo": "cartone",
+        "nome": "Cartone 30×40 (Platoncino)",
+        "pesoTaraKg": 0.45,
+        "compatibileCon": ["pedana_epal", "pedana_leggera"],
+        "colliPerPedanaDefault": 80,
+        "note": "Cartone leggero per fragole / datterino / piccoli frutti"
+      },
+      {
+        "id": "cartone_40x60",
+        "tipo": "cartone",
+        "nome": "Cartone 40×60",
+        "pesoTaraKg": 0.7,
+        "compatibileCon": ["pedana_epal", "pedana_leggera"],
+        "colliPerPedanaDefault": 40,
+        "note": "Cartone grande per ortaggi"
+      }
+    ],
+    "prodottiSetup": {
+      "fragole": {
+        "mezzoId": "pedana_epal",
+        "imballoId": "cartone_30x40",
+        "colliPerMezzo": 80,
+        "pesoNettoPerColloKg": 2.0
+      },
+      "fragole_industria": {
+        "mezzoId": "bin",
+        "imballoId": null,
+        "colliPerMezzo": 1,
+        "pesoNettoPerColloKg": 220.0
+      },
+      "datterino": {
+        "mezzoId": "pedana_epal",
+        "imballoId": "cassetta_plastica",
+        "colliPerMezzo": 60,
+        "pesoNettoPerColloKg": 5.0
+      },
+      "pomodoro_normale": {
+        "mezzoId": "pedana_epal",
+        "imballoId": "cassetta_plastica",
+        "colliPerMezzo": 32,
+        "pesoNettoPerColloKg": 18.0
+      },
+      "pomodoro_industria": {
+        "mezzoId": "bin",
+        "imballoId": null,
+        "colliPerMezzo": 1,
+        "pesoNettoPerColloKg": 300.0
+      },
+      "finocchi": {
+        "mezzoId": "bin",
+        "imballoId": null,
+        "colliPerMezzo": 1,
+        "pesoNettoPerColloKg": 250.0
+      },
+      "fagiolini": {
+        "mezzoId": "pedana_leggera",
+        "imballoId": "cassetta_plastica",
+        "colliPerMezzo": 48,
+        "pesoNettoPerColloKg": 5.0
+      },
+      "piselli": {
+        "mezzoId": "pedana_leggera",
+        "imballoId": "cassetta_plastica",
+        "colliPerMezzo": 40,
+        "pesoNettoPerColloKg": 10.0
+      },
+      "melanzane": {
+        "mezzoId": "pedana_epal",
+        "imballoId": "cassetta_plastica",
+        "colliPerMezzo": 32,
+        "pesoNettoPerColloKg": 18.0
+      },
+      "zucchine": {
+        "mezzoId": "pedana_epal",
+        "imballoId": "cassetta_plastica",
+        "colliPerMezzo": 40,
+        "pesoNettoPerColloKg": 10.0
+      },
+      "peperoni": {
+        "mezzoId": "pedana_epal",
+        "imballoId": "cassetta_plastica",
+        "colliPerMezzo": 32,
+        "pesoNettoPerColloKg": 18.0
+      }
+    }
+  }
 }

@@ -1061,10 +1061,7 @@
 
     <div class="sidebar-footer">
       <div class="nav-label" style="padding-bottom: 4px;">Strumenti Collegati</div>
-      <a href="report_aziendale.html" class="ext-link">📊 Report &amp; Export Excel</a>
-      <a href="portale_ordini_b2b.html" class="ext-link">🛒 Mini-Portale Ordini B2B</a>
-      <a href="architettura_sistema_agri_ai.html" class="ext-link">⚙️ Architettura &amp; Simulatori</a>
-      <a href="presentazione_agri_ai.html" class="ext-link">🖥️ Presentazione Slide</a>
+      <a href="organigramma_produttivo.html" class="ext-link">🔀 Organigramma Produttivo</a>
 
       <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);">
         <button type="button" class="btn-logout" onclick="handleLogout()" title="Disconnettiti dalla piattaforma AiGrario">
@@ -1187,6 +1184,21 @@
             <div class="setup-hub-footer">
               <span class="setup-hub-badge" id="setupBadge_telegram" style="background: rgba(56, 189, 248, 0.18); color: #38BDF8; font-weight: 800;">4 Canali Multi-Ruolo</span>
               <span class="setup-hub-action" style="color: #38BDF8; font-weight: 700;">Configura Canale ➔</span>
+            </div>
+          </button>
+
+          <!-- Scheda 7: Setup Pesi & Tare Magazzino -->
+          <button type="button" class="setup-hub-card-btn" onclick="openMagazzinoSetupFromAnywhere()" style="border-color: rgba(245, 158, 11, 0.38);">
+            <div class="setup-hub-card-header">
+              <div class="setup-hub-icon-wrap" style="background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4);">⚖️</div>
+              <div class="setup-hub-content">
+                <div class="setup-hub-title" style="color: #FBBF24;">Setup Pesi &amp; Tare Magazzino</div>
+                <div class="setup-hub-desc">1. Pedana EPAL, Pedana Leggera e Bin • 2. Cassetta o Cartone su Pedana • 3. Prodotto.</div>
+              </div>
+            </div>
+            <div class="setup-hub-footer">
+              <span class="setup-hub-badge" id="setupBadge_magazzino_pesi" style="background: rgba(245, 158, 11, 0.16); color: #FBBF24; font-weight: 800;">3 Livelli Tare</span>
+              <span class="setup-hub-action" style="color: #FBBF24; font-weight: 700;">Configura Pesi ➔</span>
             </div>
           </button>
         </div>
@@ -1312,20 +1324,23 @@
         <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
           <div>
             <h2 id="magazzinoHeaderTitle">📦 Settore Magazzino</h2>
-            <p id="magazzinoHeaderSubtitle">Scegli una delle due sezioni per gestire le pesature in ingresso dai campi oppure lo stoccaggio nelle celle frigorifere.</p>
+            <p id="magazzinoHeaderSubtitle">Gestisci pesate via Telegram, stoccaggio in frigorifero e il setup pesi/tare dei mezzi di trasporto (Pedana EPAL, Pedana Leggera, Bin, Cassette/Cartoni e Prodotti).</p>
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
           <button type="button" class="btn-back-setup" id="magazzinoHeaderBackBtn" onclick="openMagazzinoHub()" style="display:none;">
             ◀ Torna al Magazzino
           </button>
+          <button type="button" class="btn-save-main" id="magazzinoHeaderSaveBtn" onclick="manualSaveState()" style="display:none;">
+            💾 Salva Modifiche
+          </button>
           <a href="report_aziendale.html" class="action-btn">📊 Esporta Inventario Excel</a>
         </div>
       </div>
 
-      <!-- VISTA PRINCIPALE HUB MAGAZZINO: 2 GRANDI BADGE -->
+      <!-- VISTA PRINCIPALE HUB MAGAZZINO: 3 GRANDI BADGE -->
       <div id="magazzinoHubView" style="display:block;">
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:22px; margin-top:8px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:22px; margin-top:8px;">
           <!-- Grande Badge 1: Pesate -->
           <button type="button" onclick="openMagazzinoSection('pesate')"
             style="text-align:left; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(16,185,129,0.42); border-radius:18px; padding:28px 26px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:22px; min-height:240px; transition:all 0.22s ease; box-shadow:0 12px 32px rgba(0,0,0,0.38);"
@@ -1390,6 +1405,38 @@
               </span>
             </div>
           </button>
+
+          <!-- Grande Badge 3: Setup Pesi & Tare Mezzi di Trasporto -->
+          <button type="button" onclick="openMagazzinoSection('setup')"
+            style="text-align:left; background:linear-gradient(145deg, #17170A 0%, #1F1B0D 100%); border:1.5px solid rgba(245,158,11,0.45); border-radius:18px; padding:28px 26px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:22px; min-height:240px; transition:all 0.22s ease; box-shadow:0 12px 32px rgba(0,0,0,0.38);"
+            onmouseenter="this.style.borderColor='#FBBF24'; this.style.transform='translateY(-3px)'; this.style.boxShadow='0 18px 40px rgba(245,158,11,0.22)';"
+            onmouseleave="this.style.borderColor='rgba(245,158,11,0.45)'; this.style.transform='translateY(0)'; this.style.boxShadow='0 12px 32px rgba(0,0,0,0.38)';"
+          >
+            <div style="display:flex; align-items:flex-start; gap:18px;">
+              <div style="width:64px; height:64px; flex-shrink:0; border-radius:16px; background:rgba(245,158,11,0.16); border:1.5px solid rgba(251,191,36,0.45); display:flex; align-items:center; justify-content:center; font-size:32px; box-shadow:0 6px 18px rgba(0,0,0,0.3);">
+                ⚙️
+              </div>
+              <div style="min-width:0; flex:1;">
+                <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:#FBBF24; background:rgba(245,158,11,0.16); border:1px solid rgba(251,191,36,0.38); padding:3px 9px; border-radius:6px; margin-bottom:8px;">
+                  Sezione 3 • Setup 3 Livelli Pesi &amp; Tare
+                </span>
+                <h3 style="margin:0 0 8px 0; font-size:22px; font-weight:900; color:#F8FAFC; letter-spacing:-0.3px;">
+                  ⚙️ Setup Pesi &amp; Tare Trasporto
+                </h3>
+                <p style="margin:0; font-size:13.5px; color:#94A3B8; line-height:1.55;">
+                  Configura i pesi a 3 livelli per il calcolo automatico del peso netto: <strong>1) Pedana EPAL, Pedana Leggera e Bin</strong>, <strong>2) Cassetta o Cartone</strong> caricati su pedana, <strong>3) Prodotto</strong>.
+                </p>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding-top:16px; border-top:1px solid rgba(255,255,255,0.08); flex-wrap:wrap;">
+              <span id="magHubBadge_setup" style="font-size:12px; font-weight:800; color:#FBBF24; background:rgba(245,158,11,0.15); border:1px solid rgba(251,191,36,0.35); padding:5px 11px; border-radius:8px;">
+                ⚙️ 3 Mezzi • 4 Imballi • 11 Prodotti
+              </span>
+              <span style="font-size:13.5px; font-weight:850; color:#FBBF24;">
+                Configura Pesi &amp; Tare ➔
+              </span>
+            </div>
+          </button>
         </div>
       </div>
 
@@ -1438,9 +1485,14 @@
             <div class="card" style="margin-bottom:0;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
                 <h3 style="margin:0;">⚖️ Registro Pesate Comunicate via Telegram</h3>
-                <span id="magPesateCountPill" style="font-size:11px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.35); padding:3px 9px; border-radius:6px;">
-                  0 pesate
-                </span>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <button type="button" onclick="openMagazzinoSection('setup')" style="background:rgba(245,158,11,0.14); border:1px solid rgba(251,191,36,0.4); color:#FBBF24; border-radius:7px; padding:4px 10px; font-size:11px; font-weight:800; cursor:pointer;">
+                    ⚙️ Setup Tare &amp; Mezzi
+                  </button>
+                  <span id="magPesateCountPill" style="font-size:11px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.35); padding:3px 9px; border-radius:6px;">
+                    0 pesate
+                  </span>
+                </div>
               </div>
               <div id="magPesateTableWrap"></div>
             </div>
@@ -1570,6 +1622,11 @@
               </tbody>
             </table>
           </div>
+        </div>
+
+        <!-- SOTTO-PANNELLO 3: SETUP PESI & TARE MEZZI DI TRASPORTO (3 LIVELLI) -->
+        <div id="magSub_setup" style="display:none;">
+          <div id="magazzinoSetupContainer"></div>
         </div>
 
       </div>
@@ -1886,11 +1943,11 @@
        - 05_commerciale.js: 🧾 Commerciale (contratti, ordini e listini)
        - 06_spedizioni.js: 🚚 Spedizioni (logistica camion e partenze)
        ======================================================== -->
-  <script src="settori_dashboard/00_core_state.js?v=3.2"></script>
+  <script src="settori_dashboard/00_core_state.js?v=3.3"></script>
   <script src="settori_dashboard/01_campi_azienda.js?v=3.2"></script>
   <script src="settori_dashboard/02_schede_parametri_raccolta.js?v=3.2"></script>
   <script src="settori_dashboard/03_per_prodotto.js?v=3.2"></script>
-  <script src="settori_dashboard/04_magazzino.js?v=3.2"></script>
+  <script src="settori_dashboard/04_magazzino.js?v=3.3"></script>
   <script src="settori_dashboard/05_commerciale.js?v=3.2"></script>
   <script src="settori_dashboard/06_spedizioni.js?v=3.2"></script>
   <script src="settori_dashboard/07_simulatore_campo_telegram.js?v=3.2"></script>

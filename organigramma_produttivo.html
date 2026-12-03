@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AiGrario — Flowchart Organigramma Produttivo (Campo ➔ Ordini)</title>
+  <style>
+    :root {
+      --bg: #06140D;
+      --card: #0E261B;
+      --surface: #133223;
+      --border: #1E4E38;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --green: #10B981;
+      --amber: #F59E0B;
+      --blue: #38BDF8;
+      --purple: #A78BFA;
+      --red: #FB7185;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 24px 18px 48px; }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .header {
+      background: linear-gradient(135deg, #0A2016 0%, #102B1E 100%);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px 24px;
+      margin-bottom: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+    .header h1 { font-size: 22px; font-weight: 850; margin-top: 6px; }
+    .header p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .pill {
+      display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.6px; padding: 4px 10px; border-radius: 999px;
+      background: rgba(16,185,129,0.16); color: #34D399; border: 1px solid rgba(52,211,153,0.35);
+    }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+    .fbtn {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .fbtn.active { background: var(--green); color: #052E16; border-color: var(--green); }
+    .grid { display: grid; grid-template-columns: 1.75fr 1fr; gap: 22px; align-items: start; }
+    @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+    .node {
+      background: var(--card); border: 1.5px solid var(--border); border-radius: 16px;
+      padding: 16px 18px; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s, opacity 0.18s;
+    }
+    .node:hover { transform: translateY(-2px); }
+    .node.selected { box-shadow: 0 0 0 2px #34D399; }
+    .node.dimmed { opacity: 0.28; }
+    .node-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .tag { font-size: 11px; font-weight: 850; text-transform: uppercase; letter-spacing: 0.5px; padding: 3px 9px; border-radius: 6px; }
+    .role-sub { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .cols-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .cols-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    @media (max-width: 640px) { .cols-3, .cols-2 { grid-template-columns: 1fr; } }
+    .subcard {
+      background: rgba(6,20,13,0.75); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 11px; padding: 10px 12px; font-size: 12px; line-height: 1.45;
+    }
+    .subcard strong { display: block; color: var(--text); margin-bottom: 3px; }
+    .subcard span { color: var(--muted); }
+    .arrow {
+      width: 2px; height: 24px; background: var(--border); margin: 0 auto; position: relative;
+    }
+    .arrow::after {
+      content: ""; position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%);
+      border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 7px solid #34D399;
+    }
+    .sidebar-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px; position: sticky; top: 18px;
+    }
+    .detail-h { font-size: 17px; font-weight: 850; margin: 8px 0 6px; }
+    .detail-p { font-size: 12.5px; color: var(--muted); line-height: 1.55; margin-bottom: 14px; }
+    .meta-lbl { font-size: 10.5px; font-weight: 800; text-transform: uppercase; color: var(--muted); letter-spacing: 0.5px; margin: 10px 0 5px; }
+    .chip { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); margin: 0 5px 5px 0; }
+    .back-link {
+      display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+      color: #34D399; font-size: 12.5px; font-weight: 700; margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="back-link" href="dashboard_titolare.html" onclick="if(window.location.protocol.startsWith('http')){this.href='/';}">◀ Torna alla Dashboard AiGrario</a>
+
+    <div class="header">
+      <div>
+        <span class="pill">🌾 AiGrario • Organigramma Produttivo</span>
+        <h1>Flowchart Operativa: dal Campo alla Gestione degli Ordini</h1>
+        <p>Clicca su qualsiasi reparto o blocco per ispezionare ruoli, Bot Telegram, input/output e il Setup Tare Magazzino a 3 livelli.</p>
+      </div>
+      <div class="filters">
+        <button class="fbtn active" data-f="all">Tutti</button>
+        <button class="fbtn" data-f="direzione">👑 Direzione</button>
+        <button class="fbtn" data-f="campo">🌾 Campo</button>
+        <button class="fbtn" data-f="magazzino">📦 Magazzino</button>
+        <button class="fbtn" data-f="ordini">🧾 Ordini &amp; Spedizioni</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <!-- 0. Direzione -->
+        <div class="node" data-dept="direzione" data-k="direzione" style="border-color: rgba(167,139,250,0.55);">
+          <div class="node-head">
+            <span class="tag" style="background:rgba(167,139,250,0.16); color:#C4B5FD;">0 • Direzione &amp; Setup Azienda</span>
+            <span class="role-sub">👑 Titolare / Supervisori • Dashboard + Bot Titolare</span>
+          </div>
+          <div class="cols-3">
+            <div class="subcard"><strong>🗺️ Campi &amp; Rotazioni</strong><span>Anagrafica campi, colture e assegnazione squadre</span></div>
+            <div class="subcard"><strong>⚖️ Setup Tare 3 Livelli</strong><span>1) EPAL/Leggera/Bin • 2) Cassetta/Cartone • 3) Prodotto</span></div>
+            <div class="subcard"><strong>👥 Personale &amp; Bot</strong><span>Abilitazione addetti sui 4 Bot Telegram &amp; supervisione live</span></div>
+          </div>
+        </div>
+        <div class="arrow"></div>
+
+        <!-- 1. Campo -->
+        <div class="node" data-dept="campo" data-k="campo" style="border-color: rgba(16,185,129,0.55);">
+          <div class="node-head">
+            <span class="tag" style="background:rgba(16,185,129,0.16); color:#34D399;">1 • Reparto Campo &amp; Raccolta</span>
+            <span class="role-sub">👨‍🌾 Caposquadra + Operai • 🤖 Bot Campo</span>
+          </div>
+          <div class="cols-3">
+            <div class="subcard"><strong>🌱 Raccolta Filari</strong><span>Raccolta nei campi/serre nei contenitori assegnati</span></div>
+            <div class="subcard"><strong>🎙️ Vocale / Testo</strong><span>Invio conteggio colli multilingua sul Bot Campo</span></div>
+            <div class="subcard"><strong>🧠 Stima &amp; Alert</strong><span>Calcolo stima kg + notifica automatica a Magazzino e Titolare</span></div>
+          </div>
+        </div>
+        <div class="arrow"></div>
+
+        <!-- 2. Trasporto -->
+        <div class="node" data-dept="magazzino" data-k="trasporto" style="border-color: rgba(245,158,11,0.55);">
+          <div class="node-head">
+            <span class="tag" style="background:rgba(245,158,11,0.16); color:#FBBF24;">2 • Trasporto &amp; Unità di Carico (3 Livelli)</span>
+            <span class="role-sub">🚜 Trattorista / Mulettista</span>
+          </div>
+          <div class="cols-2">
+            <div class="subcard">
+              <strong>🪵 Ramo A — Su Pedana (EPAL / Leggera)</strong>
+              <span>1) Pedana EPAL (25 kg) o Pedana Leggera (12 kg)<br/>2) Cassetta o Cartone caricati sulla pedana<br/>3) Prodotto dentro i colli</span>
+            </div>
+            <div class="subcard">
+              <strong>🧺 Ramo B — In Bin (Cassone)</strong>
+              <span>1) Bin / Cassone (35 kg)<br/>2) Nessuna cassetta/cartone (0 kg imballi)<br/>3) Prodotto conferito direttamente nel Bin</span>
+            </div>
+          </div>
+        </div>
+        <div class="arrow"></div>
+
+        <!-- 3. Bilancia -->
+        <div class="node selected" data-dept="magazzino" data-k="pesatura" style="border-color: rgba(245,158,11,0.65);">
+          <div class="node-head">
+            <span class="tag" style="background:rgba(245,158,11,0.16); color:#FBBF24;">3 • Bilancia, Scomputo Tare &amp; Congruenza</span>
+            <span class="role-sub">⚖️ Addetto Pesa / Magazziniere • 🤖 Bot Magazzino</span>
+          </div>
+          <div class="cols-3">
+            <div class="subcard"><strong>⚖️ Pesata Manuale</strong><span>Invio via Telegram di peso lordo, mezzo e colli</span></div>
+            <div class="subcard"><strong>🧮 Calcolo Netto</strong><span>Netto = Lordo − (Tara Liv. 1 + Tara Liv. 2)</span></div>
+            <div class="subcard"><strong>✅ Congruenza</strong><span>Verifica peso netto reale vs stima dal Campo</span></div>
+          </div>
+        </div>
+        <div class="arrow"></div>
+
+        <!-- 4 & 5 Frigo + Confezionamento -->
+        <div class="cols-2">
+          <div class="node" data-dept="magazzino" data-k="frigo" style="border-color: rgba(245,158,11,0.5);">
+            <div class="node-head">
+              <span class="tag" style="background:rgba(245,158,11,0.16); color:#FBBF24;">4 • Celle Frigorifere</span>
+            </div>
+            <div class="subcard">
+              <strong>❄️ Stoccaggio &amp; Giacenze Live</strong>
+              <span>Smistamento per cella/area bins e priorità freschezza FEFO (&gt;48h).</span>
+            </div>
+          </div>
+          <div class="node" data-dept="magazzino" data-k="confezionamento" style="border-color: rgba(245,158,11,0.5);">
+            <div class="node-head">
+              <span class="tag" style="background:rgba(245,158,11,0.16); color:#FBBF24;">5 • Confezionamento</span>
+            </div>
+            <div class="subcard">
+              <strong>📦 Lavorazione &amp; Pack Vendita</strong>
+              <span>Prelievo FEFO, cernita, vaschette/cestini/alveoli e pallettizzazione.</span>
+            </div>
+          </div>
+        </div>
+        <div class="arrow"></div>
+
+        <!-- 6. Commerciale & Ordini -->
+        <div class="node" data-dept="ordini" data-k="commerciale" style="border-color: rgba(56,189,248,0.55);">
+          <div class="node-head">
+            <span class="tag" style="background:rgba(56,189,248,0.16); color:#38BDF8;">6 • Commerciale &amp; Gestione Ordini</span>
+            <span class="role-sub">🧾 Ufficio Vendite • 🤖 Bot Commerciale + Portale B2B</span>
+          </div>
+          <div class="cols-2">
+            <div class="subcard" style="border-color: rgba(16,185,129,0.4);">
+              <strong style="color:#34D399;">✅ Stock Disponibile</strong>
+              <span>Conferma ordine cliente (GDO/Grossisti/Industria) ➔ Prenotazione stock ➔ Picking List a Spedizioni.</span>
+            </div>
+            <div class="subcard" style="border-color: rgba(251,113,133,0.4);">
+              <strong style="color:#FB7185;">⚠️ Stock Parziale / Esaurito</strong>
+              <span>Controproposta al cliente (parziale / domani / sostituto) + Priorità raccolta al Campo ↺</span>
+            </div>
+          </div>
+        </div>
+        <div class="arrow"></div>
+
+        <!-- 7. Spedizioni & SDI -->
+        <div class="node" data-dept="ordini" data-k="spedizioni" style="border-color: rgba(56,189,248,0.55);">
+          <div class="node-head">
+            <span class="tag" style="background:rgba(56,189,248,0.16); color:#38BDF8;">7 • Spedizioni, DDT &amp; Fatturazione SDI</span>
+            <span class="role-sub">🚚 Resp. Spedizioni + Autisti + Amministrazione</span>
+          </div>
+          <div class="cols-3">
+            <div class="subcard"><strong>🚚 Carico Camion</strong><span>Pallettizzazione finale, reggiatura e tracking consegne</span></div>
+            <div class="subcard"><strong>📄 DDT &amp; Scarico</strong><span>Emissione DDT su pesi reali e scarico automatico stock</span></div>
+            <div class="subcard"><strong>🧾 FatturaPA SDI</strong><span>IVA 4% ortaggi freschi, scadenze 30 gg deperibili</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dettaglio -->
+      <aside class="sidebar-box">
+        <span class="pill" id="dStep">Fase 3 / 7</span>
+        <h2 class="detail-h" id="dTitle"></h2>
+        <p class="detail-p" id="dDesc"></p>
+        <div class="meta-lbl">👥 Ruoli nell'Organigramma</div>
+        <div id="dRoles"></div>
+        <div class="meta-lbl">📲 Strumenti &amp; Bot</div>
+        <div id="dTools" style="font-size:12.5px; font-weight:700;"></div>
+        <div class="meta-lbl">➡️ Input</div>
+        <div id="dIn" style="font-size:12.5px; color:var(--muted);"></div>
+        <div class="meta-lbl">✅ Output verso fase successiva</div>
+        <div id="dOut" style="font-size:12.5px; color:var(--muted);"></div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const D = {
+      direzione: { step: 'Fase 0 • Governance', title: 'Direzione & Setup Aziendale', desc: 'Il Titolare configura campi, colture, Setup Tare Magazzino a 3 livelli e abilita gli operatori sui 4 Bot Telegram, supervisionando in tempo reale tutta la filiera.', roles: ['Titolare', 'Supervisore', 'Agronomo'], tools: 'Dashboard Titolare • Bot Titolare', inp: 'Piano colturale, tare imballi, anagrafiche clienti/fornitori.', out: 'Parametri attivi sincronizzati su tutti i reparti.' },
+      campo: { step: 'Fase 1 / 7', title: 'Reparto Campo & Raccolta', desc: 'Le squadre raccolgono nei campi assegnati e il caposquadra invia un vocale o testo multilingua sul Bot Campo. L’AI registra il carico parziale e avvisa subito Magazzino e Titolare.', roles: ['Caposquadra', 'Braccianti / Operai'], tools: 'Bot Campo Telegram (multilingua)', inp: 'Briefing inizio turno e piano raccolta giornaliero.', out: 'Carico dichiarato (colli + kg stimati) + Alert al Magazzino.' },
+      trasporto: { step: 'Fase 2 / 7', title: 'Trasporto verso Magazzino (3 Livelli)', desc: 'Movimentazione su Pedana in EPAL (25 kg) o Pedana Leggera (12 kg) con sopra Cassette o Cartoni (Liv. 2), oppure in Bin (35 kg) con prodotto diretto sfuso.', roles: ['Trattorista', 'Mulettista'], tools: 'Setup 3 Livelli Magazzino', inp: 'Colli o bins riempiti in campo.', out: 'Unità di carico posizionata in bilancia.' },
+      pesatura: { step: 'Fase 3 / 7', title: 'Bilancia, Scomputo Tare & Congruenza', desc: 'Pesatura manuale comunicata via Telegram sul Bot Magazzino: il sistema sottrae automaticamente Tara Mezzo (Liv. 1) + Tara Cassette/Cartoni (Liv. 2) dal peso lordo per ottenere il Peso Netto Prodotto.', roles: ['Addetto Pesa', 'Magazziniere', 'Mulettista'], tools: 'Bot Magazzino Telegram + Setup Tare', inp: 'Peso lordo letto in bilancia, mezzo e numero colli.', out: 'Peso Netto Prodotto certificato e riscontro vs campo.' },
+      frigo: { step: 'Fase 4 / 7', title: 'Stoccaggio in Celle Frigorifere', desc: 'Smistamento nelle celle frigo o area bins con aggiornamento giacenze live (kg netti, pedane, bins) e monitoraggio freschezza FEFO (>48h in priorità).', roles: ['Responsabile Celle Frigo', 'Magazziniere'], tools: 'Magazzino → Stoccaggio in Frigorifero', inp: 'Lotti certificati dalla bilancia.', out: 'Giacenza disponibile live per Confezionamento e Vendite.' },
+      confezionamento: { step: 'Fase 5 / 7', title: 'Lavorazione & Confezionamento', desc: 'Prelievo FEFO da cella, cernita, calibratura, confezionamento nei formati vendita richiesti dal cliente e pallettizzazione finita.', roles: ['Resp. Confezionamento', 'Addetti Linea'], tools: 'Schede Packaging & Picking List', inp: 'Merce da cella frigo + specifiche cliente.', out: 'Pedane/bins pronti al banco spedizioni.' },
+      commerciale: { step: 'Fase 6 / 7', title: 'Commerciale & Gestione Ordini', desc: 'Acquisizione ordini B2B/GDO/Industria con controllo stock immediato: se disponibile genera Picking List; se parziale/mancante propone alternative al cliente e allerta il Campo.', roles: ['Resp. Commerciale', 'Addetto Ordini'], tools: 'Bot Commerciale • Portale Ordini B2B', inp: 'Ordini clienti + giacenze live + previsioni campo.', out: 'Picking List confermata o priorità raccolta verso Campo.' },
+      spedizioni: { step: 'Fase 7 / 7', title: 'Spedizioni, DDT & Fatturazione SDI', desc: 'Allestimento bancali, carico camion, tracking consegna, emissione DDT su pesi netti reali con scarico stock e FatturaPA SDI (IVA 4%, 30 gg deperibili).', roles: ['Resp. Spedizioni', 'Autisti', 'Amministrazione'], tools: 'Settore Spedizioni • Export Excel • SDI', inp: 'Picking List evasa e bancali pronti.', out: 'Consegna firmata, DDT archiviato e fattura SDI emessa.' }
+    };
+    function sel(k) {
+      const x = D[k]; if (!x) return;
+      document.querySelectorAll('.node').forEach(n => n.classList.toggle('selected', n.dataset.k === k));
+      document.getElementById('dStep').textContent = x.step;
+      document.getElementById('dTitle').textContent = x.title;
+      document.getElementById('dDesc').textContent = x.desc;
+      document.getElementById('dRoles').innerHTML = x.roles.map(r => `<span class="chip">${r}</span>`).join('');
+      document.getElementById('dTools').textContent = x.tools;
+      document.getElementById('dIn').textContent = x.inp;
+      document.getElementById('dOut').textContent = x.out;
+    }
+    document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () => sel(n.dataset.k)));
+    document.querySelectorAll('.fbtn').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('.fbtn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      const f = b.dataset.f;
+      document.querySelectorAll('.node').forEach(n => n.classList.toggle('dimmed', f !== 'all' && n.dataset.dept !== f));
+    }));
+    sel('pesatura');
+  </script>
+</body>
+</html>

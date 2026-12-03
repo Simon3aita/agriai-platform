@@ -2,14 +2,247 @@
  * AiGrario — Dashboard Titolare
  * Modulo: 04_magazzino.js
  * Settore: 📦 Magazzino (sector-magazzino)
- * Descrizione: Navigazione a 2 grandi badge (Pesate via Telegram / Stoccaggio in Frigorifero)
- *              con pannelli dedicati alimentati in tempo reale dai messaggi Telegram di
- *              magazzinieri, mulettisti e capisquadra (nessun sensore automatizzato).
+ * Descrizione: Navigazione a 3 grandi badge:
+ *              1) Pesate via Telegram
+ *              2) Stoccaggio in Frigorifero
+ *              3) Setup Pesi & Tare Trasporto a 3 livelli:
+ *                 - Livello 1: Pedana in EPAL, Pedana Leggera, Bin
+ *                 - Livello 2: Cassetta o Cartone (caricati su Pedana in EPAL o Pedana Leggera)
+ *                 - Livello 3: Prodotto (peso netto prodotto e configurazione carico)
  */
 
 window._activeMagazzinoSection = 'hub';
 window._selectedMagFrigoCell = 'ALL';
 window._magazzinoPollTimer = null;
+window._magImballiFilter = 'all';
+window._magShowAddMezzoForm = false;
+window._magShowAddImballoForm = false;
+
+const DEFAULT_MAGAZZINO_SETUP = {
+  mezziTrasporto: [
+    {
+      id: 'pedana_epal',
+      categoria: 'pedana_epal',
+      nome: 'Pedana in EPAL',
+      icon: '🪵',
+      pesoTaraKg: 25.0,
+      supportaImballi: true,
+      dimensioni: '80 × 120 cm',
+      note: 'Bancale europeo standard certificato EPAL — ospita cassette o cartoni'
+    },
+    {
+      id: 'pedana_leggera',
+      categoria: 'pedana_leggera',
+      nome: 'Pedana Leggera',
+      icon: '📦',
+      pesoTaraKg: 12.0,
+      supportaImballi: true,
+      dimensioni: '80 × 120 cm',
+      note: 'Bancale leggero / a perdere in legno — ospita cassette o cartoni'
+    },
+    {
+      id: 'bin',
+      categoria: 'bin',
+      nome: 'Bin (Cassone)',
+      icon: '🧺',
+      pesoTaraKg: 35.0,
+      supportaImballi: false,
+      dimensioni: '100 × 120 cm',
+      note: 'Cassone plastico / bins agricolo — il prodotto va direttamente nel bin'
+    }
+  ],
+  imballiPedana: [
+    {
+      id: 'cassetta_plastica',
+      tipo: 'cassetta',
+      nome: 'Cassetta Plastica (CPR / IFCO)',
+      pesoTaraKg: 1.50,
+      compatibileCon: ['pedana_epal', 'pedana_leggera'],
+      colliPerPedanaDefault: 40,
+      note: 'Cassetta plastica riutilizzabile standard 40×60'
+    },
+    {
+      id: 'cassetta_legno',
+      tipo: 'cassetta',
+      nome: 'Cassetta Legno',
+      pesoTaraKg: 0.90,
+      compatibileCon: ['pedana_epal', 'pedana_leggera'],
+      colliPerPedanaDefault: 48,
+      note: 'Cassetta in legno 30×50'
+    },
+    {
+      id: 'cartone_30x40',
+      tipo: 'cartone',
+      nome: 'Cartone 30×40 (Platoncino)',
+      pesoTaraKg: 0.45,
+      compatibileCon: ['pedana_epal', 'pedana_leggera'],
+      colliPerPedanaDefault: 80,
+      note: 'Cartone leggero per fragole / datterino / piccoli frutti'
+    },
+    {
+      id: 'cartone_40x60',
+      tipo: 'cartone',
+      nome: 'Cartone 40×60',
+      pesoTaraKg: 0.70,
+      compatibileCon: ['pedana_epal', 'pedana_leggera'],
+      colliPerPedanaDefault: 40,
+      note: 'Cartone grande per ortaggi'
+    }
+  ],
+  prodottiSetup: {
+    fragole:            { mezzoId: 'pedana_epal',    imballoId: 'cartone_30x40',     colliPerMezzo: 80, pesoNettoPerColloKg: 2.0 },
+    fragole_industria:  { mezzoId: 'bin',            imballoId: null,                colliPerMezzo: 1,  pesoNettoPerColloKg: 220.0 },
+    datterino:          { mezzoId: 'pedana_epal',    imballoId: 'cassetta_plastica', colliPerMezzo: 60, pesoNettoPerColloKg: 5.0 },
+    pomodoro_normale:   { mezzoId: 'pedana_epal',    imballoId: 'cassetta_plastica', colliPerMezzo: 32, pesoNettoPerColloKg: 18.0 },
+    pomodoro_industria: { mezzoId: 'bin',            imballoId: null,                colliPerMezzo: 1,  pesoNettoPerColloKg: 300.0 },
+    finocchi:           { mezzoId: 'bin',            imballoId: null,                colliPerMezzo: 1,  pesoNettoPerColloKg: 250.0 },
+    fagiolini:          { mezzoId: 'pedana_leggera', imballoId: 'cassetta_plastica', colliPerMezzo: 48, pesoNettoPerColloKg: 5.0 },
+    piselli:            { mezzoId: 'pedana_leggera', imballoId: 'cassetta_plastica', colliPerMezzo: 40, pesoNettoPerColloKg: 10.0 },
+    melanzane:          { mezzoId: 'pedana_epal',    imballoId: 'cassetta_plastica', colliPerMezzo: 32, pesoNettoPerColloKg: 18.0 },
+    zucchine:           { mezzoId: 'pedana_epal',    imballoId: 'cassetta_plastica', colliPerMezzo: 40, pesoNettoPerColloKg: 10.0 },
+    peperoni:           { mezzoId: 'pedana_epal',    imballoId: 'cassetta_plastica', colliPerMezzo: 32, pesoNettoPerColloKg: 18.0 }
+  }
+};
+
+function _cloneMagObj(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function _formatItNum(val, minDec = 1, maxDec = 2) {
+  const n = Number(val);
+  if (!isFinite(n)) return '0';
+  return n.toLocaleString('it-IT', { minimumFractionDigits: minDec, maximumFractionDigits: maxDec });
+}
+
+function _ensureMagazzinoSetupIntegrity(raw) {
+  const base = (raw && typeof raw === 'object') ? raw : _cloneMagObj(DEFAULT_MAGAZZINO_SETUP);
+
+  if (!Array.isArray(base.mezziTrasporto) || base.mezziTrasporto.length === 0) {
+    base.mezziTrasporto = _cloneMagObj(DEFAULT_MAGAZZINO_SETUP.mezziTrasporto);
+  } else {
+    // Garantisce presenza dei 3 mezzi fondamentali se mancanti
+    const ids = new Set(base.mezziTrasporto.map(m => m && m.id));
+    DEFAULT_MAGAZZINO_SETUP.mezziTrasporto.forEach(def => {
+      if (!ids.has(def.id)) {
+        base.mezziTrasporto.push(_cloneMagObj(def));
+      }
+    });
+    base.mezziTrasporto.forEach(m => {
+      m.pesoTaraKg = Math.max(0, Number(m.pesoTaraKg) || 0);
+      if (typeof m.supportaImballi !== 'boolean') {
+        m.supportaImballi = (m.categoria !== 'bin' && m.id !== 'bin');
+      }
+      if (!m.icon) {
+        m.icon = m.supportaImballi ? (m.categoria === 'pedana_leggera' ? '📦' : '🪵') : '🧺';
+      }
+    });
+  }
+
+  if (!Array.isArray(base.imballiPedana) || base.imballiPedana.length === 0) {
+    base.imballiPedana = _cloneMagObj(DEFAULT_MAGAZZINO_SETUP.imballiPedana);
+  } else {
+    const pedanaIds = base.mezziTrasporto.filter(m => m.supportaImballi).map(m => m.id);
+    base.imballiPedana.forEach(imb => {
+      imb.tipo = (String(imb.tipo || '').toLowerCase() === 'cartone') ? 'cartone' : 'cassetta';
+      imb.pesoTaraKg = Math.max(0, Number(imb.pesoTaraKg) || 0);
+      imb.colliPerPedanaDefault = Math.max(1, parseInt(imb.colliPerPedanaDefault, 10) || 40);
+      if (!Array.isArray(imb.compatibileCon) || imb.compatibileCon.length === 0) {
+        imb.compatibileCon = pedanaIds.slice();
+      } else {
+        // Esclude mezzi che non supportano imballi (es. Bin)
+        imb.compatibileCon = imb.compatibileCon.filter(mid => pedanaIds.includes(mid));
+        if (imb.compatibileCon.length === 0) imb.compatibileCon = pedanaIds.slice();
+      }
+    });
+  }
+
+  if (!base.prodottiSetup || typeof base.prodottiSetup !== 'object') {
+    base.prodottiSetup = _cloneMagObj(DEFAULT_MAGAZZINO_SETUP.prodottiSetup);
+  }
+
+  // Sincronizza con i prodotti aziendali (harvests)
+  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const validMezziIds = new Set(base.mezziTrasporto.map(m => m.id));
+  const validImbIds = new Set(base.imballiPedana.map(i => i.id));
+  const firstPedana = base.mezziTrasporto.find(m => m.supportaImballi) || base.mezziTrasporto[0];
+  const firstImb = base.imballiPedana[0] || null;
+
+  cropList.forEach(crop => {
+    if (!crop || !crop.id) return;
+    if (!base.prodottiSetup[crop.id]) {
+      const defP = DEFAULT_MAGAZZINO_SETUP.prodottiSetup[crop.id];
+      if (defP) {
+        base.prodottiSetup[crop.id] = _cloneMagObj(defP);
+      } else {
+        const contLow = String(crop.harvestContainer || crop.container || '').toLowerCase();
+        const isBin = contLow.includes('bin') || contLow.includes('casson');
+        const isCartone = contLow.includes('carton') || contLow.includes('plat');
+        const suggestedImb = isBin
+          ? null
+          : (base.imballiPedana.find(i => i.tipo === (isCartone ? 'cartone' : 'cassetta')) || firstImb);
+        base.prodottiSetup[crop.id] = {
+          mezzoId: isBin ? 'bin' : (firstPedana ? firstPedana.id : 'pedana_epal'),
+          imballoId: isBin ? null : (suggestedImb ? suggestedImb.id : null),
+          colliPerMezzo: isBin ? 1 : (suggestedImb ? suggestedImb.colliPerPedanaDefault : 40),
+          pesoNettoPerColloKg: Number(crop.harvestContainerWeight || crop.unitWeight) || (isBin ? 250.0 : 5.0)
+        };
+      }
+    }
+
+    // Normalizza riferimenti del prodotto
+    const cfg = base.prodottiSetup[crop.id];
+    if (!validMezziIds.has(cfg.mezzoId)) {
+      cfg.mezzoId = firstPedana ? firstPedana.id : 'pedana_epal';
+    }
+    const mezzo = base.mezziTrasporto.find(m => m.id === cfg.mezzoId);
+    if (mezzo && !mezzo.supportaImballi) {
+      cfg.imballoId = null;
+      cfg.colliPerMezzo = 1;
+    } else {
+      const compatList = base.imballiPedana.filter(i => !Array.isArray(i.compatibileCon) || i.compatibileCon.includes(cfg.mezzoId));
+      if (!cfg.imballoId || !validImbIds.has(cfg.imballoId) || (compatList.length > 0 && !compatList.some(i => i.id === cfg.imballoId))) {
+        cfg.imballoId = compatList[0] ? compatList[0].id : (firstImb ? firstImb.id : null);
+      }
+      cfg.colliPerMezzo = Math.max(1, parseInt(cfg.colliPerMezzo, 10) || 40);
+    }
+    cfg.pesoNettoPerColloKg = Math.max(0.1, Number(cfg.pesoNettoPerColloKg) || 1.0);
+  });
+
+  return base;
+}
+
+function getMagazzinoSetupObj() {
+  if (!window.magazzinoSetup) {
+    let loaded = null;
+    try {
+      const key = (typeof STORAGE_MAGAZZINO_SETUP_KEY !== 'undefined') ? STORAGE_MAGAZZINO_SETUP_KEY : 'agriagent_magazzino_setup_v1';
+      const raw = localStorage.getItem(key);
+      if (raw) loaded = JSON.parse(raw);
+    } catch (e) {}
+    window.magazzinoSetup = _ensureMagazzinoSetupIntegrity(loaded);
+  } else {
+    window.magazzinoSetup = _ensureMagazzinoSetupIntegrity(window.magazzinoSetup);
+  }
+  return window.magazzinoSetup;
+}
+window.getMagazzinoSetupObj = getMagazzinoSetupObj;
+
+function applyMagazzinoSetupFromState(setupObj) {
+  window.magazzinoSetup = _ensureMagazzinoSetupIntegrity(setupObj);
+  try {
+    const key = (typeof STORAGE_MAGAZZINO_SETUP_KEY !== 'undefined') ? STORAGE_MAGAZZINO_SETUP_KEY : 'agriagent_magazzino_setup_v1';
+    localStorage.setItem(key, JSON.stringify(window.magazzinoSetup));
+  } catch (e) {}
+  refreshMagazzinoUI();
+}
+window.applyMagazzinoSetupFromState = applyMagazzinoSetupFromState;
+
+function _saveMagazzinoSetupLocalCache() {
+  try {
+    const key = (typeof STORAGE_MAGAZZINO_SETUP_KEY !== 'undefined') ? STORAGE_MAGAZZINO_SETUP_KEY : 'agriagent_magazzino_setup_v1';
+    localStorage.setItem(key, JSON.stringify(getMagazzinoSetupObj()));
+  } catch (e) {}
+}
 
 function _getTodayIsoLocalMag() {
   const now = new Date();
@@ -150,7 +383,7 @@ function _renderMagPesateLivePanel() {
         <div style="text-align:center; padding:26px 16px; background:rgba(0,0,0,0.22); border:1px dashed rgba(52,211,153,0.28); border-radius:10px; color:#94A3B8; font-size:12.5px; line-height:1.55;">
           <div style="font-size:26px; margin-bottom:6px;">💬</div>
           Nessun messaggio ricevuto sul <strong>Bot Magazzino</strong>.<br>
-          Quando un magazziniere o mulettista invia una nota vocale o un messaggio Telegram con la pesata (es. <em>"Pesate 50 cassette fragole Campo 1, peso netto 102 kg in Cella 1"</em>), apparirà qui in tempo reale.
+          Quando un magazziniere o mulettista invia una nota vocale o un messaggio Telegram con la pesata (es. <em>"Pesata 1 pedana EPAL con 60 cartoni fragole Campo 1, peso lordo 172 kg in Cella 1"</em>), apparirà qui con il calcolo automatico delle tare.
         </div>
       `;
     } else {
@@ -191,7 +424,7 @@ function _renderMagPesateLivePanel() {
         <div style="text-align:center; padding:26px 16px; background:rgba(0,0,0,0.22); border:1px dashed rgba(52,211,153,0.28); border-radius:10px; color:#94A3B8; font-size:12.5px; line-height:1.55;">
           <div style="font-size:26px; margin-bottom:6px;">⚖️</div>
           Nessuna pesata ancora registrata.<br>
-          Tutte le pesate inviate via Telegram dai magazzinieri e mulettisti verranno elencate automaticamente in questa tabella.
+          Tutte le pesate inviate via Telegram dai magazzinieri e mulettisti verranno elencate automaticamente qui con scomputo tara Mezzo (Liv. 1) + Cassetta/Cartone (Liv. 2) ➔ Netto Prodotto (Liv. 3).
         </div>
       `;
     } else {
@@ -202,8 +435,8 @@ function _renderMagPesateLivePanel() {
               <tr>
                 <th>Ora / Data</th>
                 <th>Operatore</th>
-                <th>Campo &amp; Prodotto</th>
-                <th>Peso Comunicato</th>
+                <th>Prodotto &amp; Mezzo</th>
+                <th>Peso Netto / Tare</th>
                 <th>Stoccaggio</th>
               </tr>
             </thead>
@@ -213,11 +446,21 @@ function _renderMagPesateLivePanel() {
                 const ora = (dt && !isNaN(dt.getTime())) ? dt.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '--:--';
                 const data = (dt && !isNaN(dt.getTime())) ? dt.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
                 const netto = p.pesoNetto != null ? `${Number(p.pesoNetto).toLocaleString('it-IT', { maximumFractionDigits: 1 })} kg` : '—';
-                const lordoSub = p.pesoLordo != null
-                  ? `<div style="font-size:10.5px; color:#94A3B8;">Lordo ${p.pesoLordo} kg${p.tara != null ? ` • Tara ${p.tara} kg` : ''}</div>`
+                const taraBreakdown = (p.taraMezzo != null || p.taraImballi != null)
+                  ? ` (Mezzo ${Number(p.taraMezzo || 0).toLocaleString('it-IT', { maximumFractionDigits: 1 })} + Imb. ${Number(p.taraImballi || 0).toLocaleString('it-IT', { maximumFractionDigits: 1 })})`
                   : '';
-                const colliSub = p.unita
-                  ? `<div style="font-size:10.5px; color:#94A3B8;">${p.unita} ${_escapeMagHtml(p.contenitore || 'colli')}</div>`
+                const lordoSub = p.pesoLordo != null
+                  ? `<div style="font-size:10.5px; color:#94A3B8;">Lordo ${Number(p.pesoLordo).toLocaleString('it-IT', { maximumFractionDigits: 1 })} kg${p.tara != null ? ` • Tara ${Number(p.tara).toLocaleString('it-IT', { maximumFractionDigits: 1 })} kg${taraBreakdown}` : ''}</div>`
+                  : '';
+                const mezzoStr = p.mezzoTrasporto
+                  ? `${p.numeroMezzi && Number(p.numeroMezzi) > 1 ? `${p.numeroMezzi}× ` : ''}${_escapeMagHtml(p.mezzoTrasporto)}`
+                  : '';
+                const colliStr = p.unita
+                  ? `${p.unita} ${_escapeMagHtml(p.contenitore || 'colli')}`
+                  : '';
+                const subDet = [mezzoStr, colliStr].filter(Boolean).join(' • ');
+                const colliSub = subDet
+                  ? `<div style="font-size:10.5px; color:#FBBF24; margin-top:2px;">${subDet}</div>`
                   : '';
                 return `
                   <tr>
@@ -293,6 +536,951 @@ function _renderMagPesateLivePanel() {
   }
 }
 
+// ============================================================================
+// SEZIONE 3: SETUP PESI & TARE TRASPORTO A 3 LIVELLI
+//   1) Pedana in EPAL, Pedana Leggera, Bin
+//   2) Cassetta o Cartone (caricati su Pedana in EPAL o Pedana Leggera)
+//   3) Prodotto (peso netto prodotto e configurazione carico)
+// ============================================================================
+
+function _updateMagSetupBadges() {
+  const setup = getMagazzinoSetupObj();
+  const nMezzi = (setup.mezziTrasporto || []).length;
+  const nImballi = (setup.imballiPedana || []).length;
+  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const nProd = cropList.length || Object.keys(setup.prodottiSetup || {}).length;
+
+  const txt = `⚙️ ${nMezzi} Mezzi • ${nImballi} Imballi • ${nProd} Prodotti`;
+  const hubBadge = document.getElementById('magHubBadge_setup');
+  if (hubBadge) hubBadge.textContent = txt;
+  const setupAzBadge = document.getElementById('setupBadge_magazzino_pesi');
+  if (setupAzBadge) setupAzBadge.textContent = `${nMezzi} Mezzi • ${nImballi} Imballi`;
+}
+
+function computeProductLoadBreakdown(cropId) {
+  const setup = getMagazzinoSetupObj();
+  const cfg = (setup.prodottiSetup && setup.prodottiSetup[cropId]) || {};
+  const mezzo = setup.mezziTrasporto.find(m => m.id === cfg.mezzoId) || setup.mezziTrasporto[0];
+  const isBin = mezzo ? !mezzo.supportaImballi : false;
+  const imballo = (!isBin && cfg.imballoId)
+    ? setup.imballiPedana.find(i => i.id === cfg.imballoId)
+    : null;
+
+  const taraMezzo = mezzo ? (Number(mezzo.pesoTaraKg) || 0) : 0;
+  const colli = isBin ? 1 : Math.max(1, parseInt(cfg.colliPerMezzo, 10) || 1);
+  const taraSingoloImballo = (!isBin && imballo) ? (Number(imballo.pesoTaraKg) || 0) : 0;
+  const taraImballiTot = isBin ? 0 : Number((colli * taraSingoloImballo).toFixed(2));
+  const taraTotale = Number((taraMezzo + taraImballiTot).toFixed(2));
+  const pesoNettoPerCollo = Math.max(0.1, Number(cfg.pesoNettoPerColloKg) || 1);
+  const pesoNettoProdottoTot = Number((colli * pesoNettoPerCollo).toFixed(2));
+  const pesoLordoAtteso = Number((taraTotale + pesoNettoProdottoTot).toFixed(2));
+
+  return {
+    mezzo,
+    imballo,
+    isBin,
+    colli,
+    taraMezzo,
+    taraSingoloImballo,
+    taraImballiTot,
+    taraTotale,
+    pesoNettoPerCollo,
+    pesoNettoProdottoTot,
+    pesoLordoAtteso
+  };
+}
+
+function renderMagazzinoSetupPanel() {
+  const container = document.getElementById('magazzinoSetupContainer');
+  _updateMagSetupBadges();
+  if (!container) return;
+
+  const setup = getMagazzinoSetupObj();
+  const pedaneList = setup.mezziTrasporto.filter(m => m.supportaImballi);
+  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+
+  const filteredImballi = setup.imballiPedana.filter(i => {
+    if (window._magImballiFilter === 'cassetta') return i.tipo === 'cassetta';
+    if (window._magImballiFilter === 'cartone') return i.tipo === 'cartone';
+    return true;
+  });
+
+  const nCassette = setup.imballiPedana.filter(i => i.tipo === 'cassetta').length;
+  const nCartoni = setup.imballiPedana.filter(i => i.tipo === 'cartone').length;
+
+  // Stato iniziale calcolatore
+  if (!window._magCalcState) {
+    const firstCrop = cropList[0];
+    const b = firstCrop ? computeProductLoadBreakdown(firstCrop.id) : null;
+    window._magCalcState = {
+      cropId: firstCrop ? firstCrop.id : '',
+      mezzoId: b && b.mezzo ? b.mezzo.id : 'pedana_epal',
+      numeroMezzi: 1,
+      imballoId: b && b.imballo ? b.imballo.id : (setup.imballiPedana[0] ? setup.imballiPedana[0].id : ''),
+      numeroColli: b ? b.colli : 40,
+      pesoLordoKg: b ? b.pesoLordoAtteso : 200
+    };
+  }
+
+  container.innerHTML = `
+    <!-- SCHEMA VISIVO GERARCHIA A 3 LIVELLI -->
+    <div class="card" style="background:linear-gradient(135deg, rgba(14,38,27,0.96) 0%, rgba(28,24,10,0.92) 100%); border:1.5px solid rgba(245,158,11,0.38); margin-bottom:20px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+        <div>
+          <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:#FBBF24; background:rgba(245,158,11,0.16); border:1px solid rgba(251,191,36,0.35); padding:3px 9px; border-radius:6px; margin-bottom:6px;">
+            Architettura Pesatura Magazzino • 3 Livelli
+          </span>
+          <h3 style="margin:0; font-size:19px; color:#F8FAFC;">⚖️ Gerarchia Pesi &amp; Tare Mezzi di Trasporto</h3>
+          <p style="margin:4px 0 0 0; font-size:12.5px; color:#94A3B8;">
+            Ogni pesata in bilancia (e sul Bot Telegram Magazzino) scomputa automaticamente le tare configurate qui per ottenere il <strong>peso netto reale del prodotto</strong>.
+          </p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" onclick="resetMagazzinoSetupDefaults()" class="action-btn" style="font-size:12px; padding:7px 12px;">
+            ↺ Ripristina Default
+          </button>
+          <button type="button" onclick="manualSaveState()" class="btn-save-main">
+            💾 Salva Setup Magazzino
+          </button>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; align-items:stretch;">
+        <div style="background:rgba(245,158,11,0.10); border:1px solid rgba(251,191,36,0.35); border-radius:12px; padding:13px 15px;">
+          <div style="font-size:11px; font-weight:850; color:#FBBF24; text-transform:uppercase; letter-spacing:0.5px;">Livello 1 • Mezzo Base</div>
+          <div style="font-size:15px; font-weight:850; color:#F8FAFC; margin:4px 0;">🪵 Pedana EPAL • 📦 Leggera • 🧺 Bin</div>
+          <div style="font-size:12px; color:#CBD5E1; line-height:1.4;">Tara del supporto base di movimentazione. Il <strong>Bin</strong> contiene direttamente il prodotto; le <strong>Pedane</strong> ospitano il Livello 2.</div>
+        </div>
+        <div style="background:rgba(56,189,248,0.10); border:1px solid rgba(56,189,248,0.35); border-radius:12px; padding:13px 15px;">
+          <div style="font-size:11px; font-weight:850; color:#38BDF8; text-transform:uppercase; letter-spacing:0.5px;">Livello 2 • Contenitore su Pedana</div>
+          <div style="font-size:15px; font-weight:850; color:#F8FAFC; margin:4px 0;">📦 Cassetta o 🗃️ Cartone</div>
+          <div style="font-size:12px; color:#CBD5E1; line-height:1.4;">Caricati su <strong>Pedana in EPAL</strong> o <strong>Pedana Leggera</strong>. Tara totale imballi = N° colli × tara singola cassetta/cartone.</div>
+        </div>
+        <div style="background:rgba(16,185,129,0.12); border:1px solid rgba(52,211,153,0.40); border-radius:12px; padding:13px 15px;">
+          <div style="font-size:11px; font-weight:850; color:#34D399; text-transform:uppercase; letter-spacing:0.5px;">Livello 3 • Il Prodotto</div>
+          <div style="font-size:15px; font-weight:850; color:#F8FAFC; margin:4px 0;">🍓🍅🥬 Peso Netto Prodotto</div>
+          <div style="font-size:12px; color:#CBD5E1; line-height:1.4;"><code>Netto = Lordo − (Tara Liv. 1 + Tara Liv. 2)</code>. Configura mezzo, contenitore e peso netto standard per ciascun prodotto.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         LIVELLO 1: MEZZI DI TRASPORTO BASE (EPAL, LEGGERA, BIN)
+         ============================================================ -->
+    <div class="card" style="margin-bottom:20px; border-color:rgba(245,158,11,0.32);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div>
+          <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; color:#FBBF24; background:rgba(245,158,11,0.14); border:1px solid rgba(251,191,36,0.35); padding:2px 8px; border-radius:6px; margin-bottom:5px;">
+            1️⃣ Livello 1
+          </span>
+          <h3 style="margin:0;">Mezzi di Trasporto Base: Pedana in EPAL, Pedana Leggera e Bin</h3>
+        </div>
+        <button type="button" onclick="toggleMagAddMezzoForm()" class="action-btn" style="background:rgba(245,158,11,0.15); border-color:rgba(251,191,36,0.45); color:#FBBF24;">
+          ${window._magShowAddMezzoForm ? '✕ Chiudi Modulo' : '➕ Aggiungi Variante Mezzo'}
+        </button>
+      </div>
+
+      ${window._magShowAddMezzoForm ? `
+        <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(251,191,36,0.38); border-radius:12px; padding:14px 16px; margin-bottom:16px;">
+          <div style="font-size:12.5px; font-weight:800; color:#FBBF24; margin-bottom:10px;">➕ Nuova Variante Mezzo di Trasporto (Livello 1)</div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end;">
+            <div>
+              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Tipologia Base</label>
+              <select id="magNewMezzoCat" style="width:100%;">
+                <option value="pedana_epal">🪵 Pedana in EPAL (carica cassette/cartoni)</option>
+                <option value="pedana_leggera">📦 Pedana Leggera (carica cassette/cartoni)</option>
+                <option value="bin">🧺 Bin / Cassone (carico diretto prodotto)</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Nome Mezzo</label>
+              <input type="text" id="magNewMezzoNome" placeholder="Es. Bin Basso / Pedana 100×120" style="width:100%;">
+            </div>
+            <div>
+              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Peso Tara (kg)</label>
+              <input type="number" id="magNewMezzoPeso" step="0.1" min="0" value="25" style="width:100%;">
+            </div>
+            <div>
+              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Dimensioni (opzionale)</label>
+              <input type="text" id="magNewMezzoDim" placeholder="Es. 100 × 120 cm" style="width:100%;">
+            </div>
+            <div>
+              <button type="button" onclick="addCustomMagMezzo()" class="btn-save-main" style="width:100%; justify-content:center;">
+                ✅ Aggiungi Mezzo
+              </button>
+            </div>
+          </div>
+        </div>
+      ` : ''}
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:14px;">
+        ${setup.mezziTrasporto.map(m => {
+          const isCore = ['pedana_epal', 'pedana_leggera', 'bin'].includes(m.id);
+          const accent = !m.supportaImballi ? '#A78BFA' : (m.categoria === 'pedana_leggera' ? '#38BDF8' : '#FBBF24');
+          const accentBg = !m.supportaImballi ? 'rgba(167,139,250,0.12)' : (m.categoria === 'pedana_leggera' ? 'rgba(56,189,248,0.12)' : 'rgba(245,158,11,0.12)');
+          const modeLabel = m.supportaImballi
+            ? '📦 Carica Cassette / Cartoni (Liv. 2)'
+            : '🧺 Carico Diretto Prodotto (No Liv. 2)';
+          return `
+            <div style="background:rgba(255,255,255,0.03); border:1.5px solid ${accent}55; border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                  <div style="width:42px; height:42px; flex-shrink:0; border-radius:11px; background:${accentBg}; border:1px solid ${accent}66; display:flex; align-items:center; justify-content:center; font-size:21px;">
+                    ${_escapeMagHtml(m.icon || '📦')}
+                  </div>
+                  <div style="min-width:0;">
+                    <input type="text" value="${_escapeMagHtml(m.nome)}"
+                      onchange="updateMagMezzoField('${_escapeMagHtml(m.id)}', 'nome', this.value)"
+                      style="width:100%; font-size:14px; font-weight:800; padding:4px 8px; background:rgba(0,0,0,0.28); border-color:rgba(255,255,255,0.12);">
+                    <div style="margin-top:4px;">
+                      <span style="display:inline-block; font-size:10.5px; font-weight:800; color:${accent}; background:${accentBg}; padding:2px 7px; border-radius:5px;">
+                        ${modeLabel}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                ${!isCore ? `
+                  <button type="button" onclick="deleteMagMezzo('${_escapeMagHtml(m.id)}')" title="Rimuovi variante"
+                    style="background:rgba(251,113,133,0.12); border:1px solid rgba(251,113,133,0.35); color:#FB7185; border-radius:7px; padding:4px 8px; font-size:11px; font-weight:800; cursor:pointer;">
+                    🗑️
+                  </button>
+                ` : `
+                  <span style="font-size:10px; font-weight:800; color:#64748B; text-transform:uppercase; padding:3px 6px; border:1px solid rgba(255,255,255,0.08); border-radius:5px;">Standard</span>
+                `}
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:end; background:rgba(0,0,0,0.22); border-radius:10px; padding:11px 12px;">
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:800; color:${accent}; text-transform:uppercase; margin-bottom:4px;">Peso Tara (kg)</label>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <input type="number" step="0.1" min="0" value="${Number(m.pesoTaraKg || 0)}"
+                      oninput="updateMagMezzoField('${_escapeMagHtml(m.id)}', 'pesoTaraKg', this.value)"
+                      style="width:100%; font-size:18px; font-weight:900; color:#FFFFFF; padding:7px 10px; border-color:${accent}66;">
+                    <span style="font-size:12px; font-weight:800; color:#94A3B8;">kg</span>
+                  </div>
+                </div>
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:#94A3B8; margin-bottom:4px;">Dimensioni</label>
+                  <input type="text" value="${_escapeMagHtml(m.dimensioni || '')}" placeholder="Es. 80 × 120 cm"
+                    onchange="updateMagMezzoField('${_escapeMagHtml(m.id)}', 'dimensioni', this.value)"
+                    style="width:100%; font-size:12px; padding:8px 9px;">
+                </div>
+              </div>
+
+              <div>
+                <input type="text" value="${_escapeMagHtml(m.note || '')}" placeholder="Note operative..."
+                  onchange="updateMagMezzoField('${_escapeMagHtml(m.id)}', 'note', this.value)"
+                  style="width:100%; font-size:11.5px; color:#CBD5E1; background:transparent; border:1px dashed rgba(255,255,255,0.12); padding:5px 8px;">
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+
+    <!-- ============================================================
+         LIVELLO 2: CASSETTA O CARTONE SU PEDANA EPAL / LEGGERA
+         ============================================================ -->
+    <div class="card" style="margin-bottom:20px; border-color:rgba(56,189,248,0.32);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; color:#38BDF8; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.35); padding:2px 8px; border-radius:6px; margin-bottom:5px;">
+            2️⃣ Livello 2
+          </span>
+          <h3 style="margin:0;">Cassetta o Cartone (caricati su Pedana in EPAL o Pedana Leggera)</h3>
+          <p style="margin:3px 0 0 0; font-size:12px; color:#94A3B8;">
+            Imposta il peso tara vuoto di ciascuna cassetta o cartone. Questi contenitori si abbinano solo alle pedane (non al Bin).
+          </p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <div style="display:flex; gap:5px;">
+            <button type="button" onclick="setMagImballiFilter('all')" class="f-pill ${window._magImballiFilter === 'all' ? 'active' : ''}" style="padding:5px 11px; font-size:11.5px;">
+              Tutti (${setup.imballiPedana.length})
+            </button>
+            <button type="button" onclick="setMagImballiFilter('cassetta')" class="f-pill ${window._magImballiFilter === 'cassetta' ? 'active' : ''}" style="padding:5px 11px; font-size:11.5px;">
+              📦 Cassette (${nCassette})
+            </button>
+            <button type="button" onclick="setMagImballiFilter('cartone')" class="f-pill ${window._magImballiFilter === 'cartone' ? 'active' : ''}" style="padding:5px 11px; font-size:11.5px;">
+              🗃️ Cartoni (${nCartoni})
+            </button>
+          </div>
+          <button type="button" onclick="toggleMagAddImballoForm()" class="action-btn" style="background:rgba(56,189,248,0.14); border-color:rgba(56,189,248,0.45); color:#38BDF8;">
+            ${window._magShowAddImballoForm ? '✕ Chiudi Modulo' : '➕ Aggiungi Cassetta / Cartone'}
+          </button>
+        </div>
+      </div>
+
+      ${window._magShowAddImballoForm ? `
+        <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(56,189,248,0.38); border-radius:12px; padding:14px 16px; margin-bottom:16px;">
+          <div style="font-size:12.5px; font-weight:800; color:#38BDF8; margin-bottom:10px;">➕ Nuova Cassetta o Cartone (Livello 2)</div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px; align-items:end;">
+            <div>
+              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Tipo Contenitore</label>
+              <select id="magNewImbTipo" style="width:100%;">
+                <option value="cassetta">📦 Cassetta</option>
+                <option value="cartone">🗃️ Cartone</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Nome / Formato</label>
+              <input type="text" id="magNewImbNome" placeholder="Es. Cassetta CPR Bassa / Cartone 30×50" style="width:100%;">
+            </div>
+            <div>
+              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Peso Tara Vuoto (kg)</label>
+              <input type="number" id="magNewImbPeso" step="0.05" min="0" value="0.50" style="width:100%;">
+            </div>
+            <div>
+              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Colli Standard / Pedana</label>
+              <input type="number" id="magNewImbColli" step="1" min="1" value="40" style="width:100%;">
+            </div>
+            <div>
+              <button type="button" onclick="addCustomMagImballo()" class="btn-save-main" style="width:100%; justify-content:center;">
+                ✅ Aggiungi Imballo
+              </button>
+            </div>
+          </div>
+        </div>
+      ` : ''}
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Tipo</th>
+              <th>Nome / Formato Cassetta o Cartone</th>
+              <th>Peso Tara Vuoto (kg)</th>
+              <th>Caricabile su Pedana</th>
+              <th>Colli / Pedana Std</th>
+              <th>Tara Imballi su Pedana Piena</th>
+              <th style="width:52px;">Azioni</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filteredImballi.map(imb => {
+              const taraPedana = (Number(imb.pesoTaraKg) || 0) * (parseInt(imb.colliPerPedanaDefault, 10) || 1);
+              const grammi = Math.round((Number(imb.pesoTaraKg) || 0) * 1000);
+              return `
+                <tr>
+                  <td>
+                    <select onchange="updateMagImballoField('${_escapeMagHtml(imb.id)}', 'tipo', this.value)" style="min-width:118px; font-weight:750;">
+                      <option value="cassetta" ${imb.tipo === 'cassetta' ? 'selected' : ''}>📦 Cassetta</option>
+                      <option value="cartone" ${imb.tipo === 'cartone' ? 'selected' : ''}>🗃️ Cartone</option>
+                    </select>
+                  </td>
+                  <td>
+                    <input type="text" value="${_escapeMagHtml(imb.nome)}"
+                      onchange="updateMagImballoField('${_escapeMagHtml(imb.id)}', 'nome', this.value)"
+                      style="width:100%; min-width:190px; font-weight:750;">
+                    <input type="text" value="${_escapeMagHtml(imb.note || '')}" placeholder="Note imballo..."
+                      onchange="updateMagImballoField('${_escapeMagHtml(imb.id)}', 'note', this.value)"
+                      style="width:100%; margin-top:4px; font-size:11px; color:#94A3B8; background:transparent; border:1px dashed rgba(255,255,255,0.1); padding:3px 7px;">
+                  </td>
+                  <td>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                      <input type="number" step="0.05" min="0" value="${Number(imb.pesoTaraKg || 0)}"
+                        oninput="updateMagImballoField('${_escapeMagHtml(imb.id)}', 'pesoTaraKg', this.value)"
+                        style="width:88px; font-weight:850; font-size:14px; color:#38BDF8; border-color:rgba(56,189,248,0.45);">
+                      <span style="font-size:11.5px; color:#94A3B8; font-weight:700;">kg</span>
+                    </div>
+                    <div id="magImbGr_${_escapeMagHtml(imb.id)}" style="font-size:10.5px; color:#94A3B8; margin-top:3px;">= ${grammi.toLocaleString('it-IT')} g / pezzo</div>
+                  </td>
+                  <td>
+                    <div style="display:flex; flex-direction:column; gap:4px;">
+                      ${pedaneList.map(ped => {
+                        const checked = Array.isArray(imb.compatibileCon) && imb.compatibileCon.includes(ped.id);
+                        return `
+                          <label style="display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:${checked ? '#F8FAFC' : '#64748B'}; cursor:pointer; white-space:nowrap;">
+                            <input type="checkbox" ${checked ? 'checked' : ''}
+                              onchange="toggleMagImballoCompat('${_escapeMagHtml(imb.id)}', '${_escapeMagHtml(ped.id)}', this.checked)"
+                              style="accent-color:#38BDF8;">
+                            <span>${_escapeMagHtml(ped.icon || '🪵')} ${_escapeMagHtml(ped.nome)}</span>
+                          </label>
+                        `;
+                      }).join('')}
+                    </div>
+                  </td>
+                  <td>
+                    <input type="number" step="1" min="1" value="${parseInt(imb.colliPerPedanaDefault, 10) || 40}"
+                      oninput="updateMagImballoField('${_escapeMagHtml(imb.id)}', 'colliPerPedanaDefault', this.value)"
+                      style="width:74px; font-weight:800; text-align:center;">
+                  </td>
+                  <td>
+                    <span id="magImbTot_${_escapeMagHtml(imb.id)}" class="badge b-blue" style="white-space:nowrap;">
+                      ${_formatItNum(taraPedana, 1, 2)} kg
+                    </span>
+                  </td>
+                  <td style="text-align:center;">
+                    <button type="button" onclick="deleteMagImballo('${_escapeMagHtml(imb.id)}')" title="Elimina contenitore"
+                      style="background:rgba(251,113,133,0.12); border:1px solid rgba(251,113,133,0.35); color:#FB7185; border-radius:7px; padding:5px 8px; font-size:12px; cursor:pointer;">
+                      🗑️
+                    </button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         LIVELLO 3: IL PRODOTTO (ABBINAMENTO & PESO NETTO PRODOTTO)
+         ============================================================ -->
+    <div class="card" style="margin-bottom:20px; border-color:rgba(16,185,129,0.36);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div>
+          <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.38); padding:2px 8px; border-radius:6px; margin-bottom:5px;">
+            3️⃣ Livello 3
+          </span>
+          <h3 style="margin:0;">Il Prodotto — Abbinamento Mezzo, Imballo e Peso Netto Standard</h3>
+          <p style="margin:3px 0 0 0; font-size:12px; color:#94A3B8;">
+            Associa a ogni prodotto il suo supporto (Pedana EPAL, Pedana Leggera o Bin), la cassetta/cartone caricata su pedana e il peso netto del solo prodotto.
+          </p>
+        </div>
+        <span class="badge b-green">${cropList.length} Prodotti Aziendali</span>
+      </div>
+
+      ${cropList.length === 0 ? `
+        <div style="text-align:center; padding:24px; color:#94A3B8; font-size:13px;">
+          Nessun prodotto configurato nell'azienda. Aggiungi le colture in <strong>Setup Azienda → Schede Parametri Raccolta</strong>.
+        </div>
+      ` : `
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>3. Prodotto</th>
+                <th>1. Mezzo Base (Liv. 1)</th>
+                <th>2. Cassetta / Cartone (Liv. 2)</th>
+                <th>Colli / Mezzo</th>
+                <th>Netto Prodotto / Collo (kg)</th>
+                <th>Riepilogo 1 Mezzo Completo (Tara ➔ Netto ➔ Lordo)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${cropList.map(crop => {
+                const cfg = setup.prodottiSetup[crop.id] || {};
+                const bd = computeProductLoadBreakdown(crop.id);
+                const compatImballi = setup.imballiPedana.filter(i => !Array.isArray(i.compatibileCon) || i.compatibileCon.includes(cfg.mezzoId));
+                return `
+                  <tr>
+                    <td style="white-space:nowrap;">
+                      <div style="font-weight:800; color:#F8FAFC; font-size:13.5px;">${_escapeMagHtml(crop.icon || '🌱')} ${_escapeMagHtml(crop.name || crop.id)}</div>
+                      <div style="font-size:10.5px; color:#94A3B8;">Raccolta campo: ${_escapeMagHtml(crop.harvestContainer || crop.container || '—')}</div>
+                    </td>
+                    <td>
+                      <select onchange="updateMagProdottoField('${_escapeMagHtml(crop.id)}', 'mezzoId', this.value)" style="min-width:170px; font-weight:750;">
+                        ${setup.mezziTrasporto.map(m => `
+                          <option value="${_escapeMagHtml(m.id)}" ${cfg.mezzoId === m.id ? 'selected' : ''}>
+                            ${_escapeMagHtml(m.icon || '📦')} ${_escapeMagHtml(m.nome)} (${_formatItNum(m.pesoTaraKg, 1, 1)} kg)
+                          </option>
+                        `).join('')}
+                      </select>
+                    </td>
+                    <td>
+                      ${bd.isBin ? `
+                        <span style="display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:750; color:#C4B5FD; background:rgba(167,139,250,0.12); border:1px solid rgba(167,139,250,0.32); padding:6px 10px; border-radius:8px; white-space:nowrap;">
+                          🧺 Diretto nel Bin (0 kg imballo)
+                        </span>
+                      ` : `
+                        <select onchange="updateMagProdottoField('${_escapeMagHtml(crop.id)}', 'imballoId', this.value)" style="min-width:205px; font-weight:700;">
+                          ${compatImballi.map(i => `
+                            <option value="${_escapeMagHtml(i.id)}" ${cfg.imballoId === i.id ? 'selected' : ''}>
+                              ${i.tipo === 'cartone' ? '🗃️' : '📦'} ${_escapeMagHtml(i.nome)} (${_formatItNum(i.pesoTaraKg, 2, 2)} kg)
+                            </option>
+                          `).join('')}
+                        </select>
+                      `}
+                    </td>
+                    <td>
+                      ${bd.isBin ? `
+                        <span style="font-size:12px; font-weight:800; color:#C4B5FD;">1 Bin</span>
+                      ` : `
+                        <input type="number" step="1" min="1" value="${bd.colli}"
+                          oninput="updateMagProdottoField('${_escapeMagHtml(crop.id)}', 'colliPerMezzo', this.value)"
+                          style="width:70px; font-weight:800; text-align:center;">
+                      `}
+                    </td>
+                    <td>
+                      <div style="display:flex; align-items:center; gap:5px;">
+                        <input type="number" step="0.1" min="0.1" value="${bd.pesoNettoPerCollo}"
+                          oninput="updateMagProdottoField('${_escapeMagHtml(crop.id)}', 'pesoNettoPerColloKg', this.value)"
+                          style="width:84px; font-weight:850; color:#34D399; border-color:rgba(52,211,153,0.45);">
+                        <span style="font-size:11px; color:#94A3B8; font-weight:700;">kg</span>
+                      </div>
+                    </td>
+                    <td id="magProdSummary_${_escapeMagHtml(crop.id)}">
+                      ${_renderMagProdSummaryHtml(bd)}
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `}
+    </div>
+
+    <!-- ============================================================
+         SIMULATORE / CALCOLATORE RAPIDO PESATA (BILANCIA -> NETTO)
+         ============================================================ -->
+    <div class="card" style="background:linear-gradient(145deg, #091B14 0%, #0D241C 100%); border:1.5px solid rgba(52,211,153,0.38);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+        <div>
+          <h3 style="margin:0;">🧮 Verifica Calcolo Pesata Live (Bilancia ➔ Scomputo Tare ➔ Netto Prodotto)</h3>
+          <p style="margin:3px 0 0 0; font-size:12px; color:#94A3B8;">
+            Simula una pesata reale in magazzino per verificare subito la sottrazione automatica delle tare di Livello 1 e Livello 2.
+          </p>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:12px; align-items:end; margin-bottom:16px;">
+        <div>
+          <label style="display:block; font-size:11px; font-weight:800; color:#34D399; margin-bottom:4px;">3. Prodotto</label>
+          <select id="magCalcCrop" onchange="onMagCalcCropChange(this.value)" style="width:100%;">
+            ${cropList.map(c => `<option value="${_escapeMagHtml(c.id)}" ${window._magCalcState.cropId === c.id ? 'selected' : ''}>${_escapeMagHtml(c.icon || '🌱')} ${_escapeMagHtml(c.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label style="display:block; font-size:11px; font-weight:800; color:#FBBF24; margin-bottom:4px;">1. Mezzo di Trasporto</label>
+          <select id="magCalcMezzo" onchange="onMagCalcInputChange()" style="width:100%;">
+            ${setup.mezziTrasporto.map(m => `<option value="${_escapeMagHtml(m.id)}" ${window._magCalcState.mezzoId === m.id ? 'selected' : ''}>${_escapeMagHtml(m.icon || '📦')} ${_escapeMagHtml(m.nome)} (${_formatItNum(m.pesoTaraKg, 1, 1)} kg)</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label style="display:block; font-size:11px; font-weight:700; color:#FBBF24; margin-bottom:4px;">N° Mezzi</label>
+          <input type="number" id="magCalcNumMezzi" min="1" step="1" value="${window._magCalcState.numeroMezzi}" oninput="onMagCalcInputChange()" style="width:100%;">
+        </div>
+        <div id="magCalcImbWrap">
+          <label style="display:block; font-size:11px; font-weight:800; color:#38BDF8; margin-bottom:4px;">2. Cassetta / Cartone</label>
+          <select id="magCalcImballo" onchange="onMagCalcInputChange()" style="width:100%;">
+            ${setup.imballiPedana.map(i => `<option value="${_escapeMagHtml(i.id)}" ${window._magCalcState.imballoId === i.id ? 'selected' : ''}>${i.tipo === 'cartone' ? '🗃️' : '📦'} ${_escapeMagHtml(i.nome)} (${_formatItNum(i.pesoTaraKg, 2, 2)} kg)</option>`).join('')}
+          </select>
+        </div>
+        <div id="magCalcColliWrap">
+          <label style="display:block; font-size:11px; font-weight:700; color:#38BDF8; margin-bottom:4px;">N° Cassette / Cartoni</label>
+          <input type="number" id="magCalcNumColli" min="0" step="1" value="${window._magCalcState.numeroColli}" oninput="onMagCalcInputChange()" style="width:100%;">
+        </div>
+        <div>
+          <label style="display:block; font-size:11px; font-weight:850; color:#FFFFFF; margin-bottom:4px;">⚖️ Peso Lordo Bilancia (kg)</label>
+          <input type="number" id="magCalcLordo" min="0" step="0.5" value="${window._magCalcState.pesoLordoKg}" oninput="onMagCalcInputChange()"
+            style="width:100%; font-size:15px; font-weight:900; border-color:#34D399;">
+        </div>
+      </div>
+
+      <div id="magCalcResultBox"></div>
+    </div>
+  `;
+
+  _refreshMagCalcResult();
+}
+
+function _renderMagProdSummaryHtml(bd) {
+  return `
+    <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+      <span style="font-size:11px; font-weight:750; color:#FBBF24; background:rgba(245,158,11,0.12); border:1px solid rgba(251,191,36,0.3); padding:3px 7px; border-radius:6px;" title="Tara Mezzo + Tara Imballi">
+        Tara: ${_formatItNum(bd.taraTotale, 1, 2)} kg
+      </span>
+      <span style="font-size:11.5px; font-weight:850; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.4); padding:3px 8px; border-radius:6px;">
+        Netto: ${_formatItNum(bd.pesoNettoProdottoTot, 1, 1)} kg
+      </span>
+      <span style="font-size:11px; font-weight:700; color:#CBD5E1; background:rgba(255,255,255,0.06); padding:3px 7px; border-radius:6px;">
+        Lordo: ${_formatItNum(bd.pesoLordoAtteso, 1, 1)} kg
+      </span>
+    </div>
+    <div style="font-size:10.5px; color:#94A3B8; margin-top:4px;">
+      Liv.1: ${_formatItNum(bd.taraMezzo, 1, 1)} kg${bd.isBin ? ' (Bin diretto)' : ` + Liv.2: ${bd.colli}×${_formatItNum(bd.taraSingoloImballo, 2, 2)} = ${_formatItNum(bd.taraImballiTot, 1, 2)} kg`}
+    </div>
+  `;
+}
+
+function _refreshMagCalcResult() {
+  const resBox = document.getElementById('magCalcResultBox');
+  if (!resBox) return;
+
+  const setup = getMagazzinoSetupObj();
+  const st = window._magCalcState || {};
+  const mezzo = setup.mezziTrasporto.find(m => m.id === st.mezzoId) || setup.mezziTrasporto[0];
+  const isBin = mezzo ? !mezzo.supportaImballi : false;
+  const nMezzi = Math.max(1, parseInt(st.numeroMezzi, 10) || 1);
+  const imballo = (!isBin) ? (setup.imballiPedana.find(i => i.id === st.imballoId) || setup.imballiPedana[0]) : null;
+  const nColli = isBin ? 0 : Math.max(0, parseInt(st.numeroColli, 10) || 0);
+  const lordo = Math.max(0, Number(st.pesoLordoKg) || 0);
+
+  const imbWrap = document.getElementById('magCalcImbWrap');
+  const colliWrap = document.getElementById('magCalcColliWrap');
+  if (imbWrap) imbWrap.style.opacity = isBin ? '0.4' : '1';
+  if (colliWrap) colliWrap.style.opacity = isBin ? '0.4' : '1';
+  const imbSel = document.getElementById('magCalcImballo');
+  const colliIn = document.getElementById('magCalcNumColli');
+  if (imbSel) imbSel.disabled = isBin;
+  if (colliIn) colliIn.disabled = isBin;
+
+  const tara1 = Number((nMezzi * (Number(mezzo ? mezzo.pesoTaraKg : 0) || 0)).toFixed(2));
+  const tara2 = isBin ? 0 : Number((nColli * (Number(imballo ? imballo.pesoTaraKg : 0) || 0)).toFixed(2));
+  const taraTot = Number((tara1 + tara2).toFixed(2));
+  const netto = Number((lordo - taraTot).toFixed(2));
+  const invalid = lordo > 0 && netto <= 0;
+  const avgPerCollo = (!isBin && nColli > 0 && netto > 0) ? (netto / nColli) : null;
+
+  resBox.innerHTML = `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
+      <div style="background:rgba(245,158,11,0.10); border:1px solid rgba(251,191,36,0.32); border-radius:11px; padding:12px 14px;">
+        <div style="font-size:10.5px; font-weight:800; color:#FBBF24; text-transform:uppercase;">1. Tara Mezzo (Liv. 1)</div>
+        <div style="font-size:21px; font-weight:900; color:#F8FAFC; margin:4px 0;">− ${_formatItNum(tara1, 1, 2)} kg</div>
+        <div style="font-size:11px; color:#94A3B8;">${nMezzi} × ${_escapeMagHtml(mezzo ? mezzo.nome : 'Mezzo')} (${_formatItNum(mezzo ? mezzo.pesoTaraKg : 0, 1, 1)} kg)</div>
+      </div>
+      <div style="background:rgba(56,189,248,0.10); border:1px solid rgba(56,189,248,0.32); border-radius:11px; padding:12px 14px;">
+        <div style="font-size:10.5px; font-weight:800; color:#38BDF8; text-transform:uppercase;">2. Tara Imballi (Liv. 2)</div>
+        <div style="font-size:21px; font-weight:900; color:#F8FAFC; margin:4px 0;">− ${_formatItNum(tara2, 1, 2)} kg</div>
+        <div style="font-size:11px; color:#94A3B8;">${isBin ? 'Carico diretto nel Bin (nessuna cassetta/cartone)' : `${nColli} × ${_escapeMagHtml(imballo ? imballo.nome : '')} (${_formatItNum(imballo ? imballo.pesoTaraKg : 0, 2, 2)} kg)`}</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.14); border-radius:11px; padding:12px 14px;">
+        <div style="font-size:10.5px; font-weight:800; color:#CBD5E1; text-transform:uppercase;">Tara Complessiva</div>
+        <div style="font-size:21px; font-weight:900; color:#F8FAFC; margin:4px 0;">${_formatItNum(taraTot, 1, 2)} kg</div>
+        <div style="font-size:11px; color:#94A3B8;">Lordo ${_formatItNum(lordo, 1, 1)} kg − Tara ${_formatItNum(taraTot, 1, 2)} kg</div>
+      </div>
+      <div style="background:${invalid ? 'rgba(251,113,133,0.15)' : 'rgba(16,185,129,0.18)'}; border:1.5px solid ${invalid ? '#FB7185' : '#34D399'}; border-radius:11px; padding:12px 14px;">
+        <div style="font-size:10.5px; font-weight:850; color:${invalid ? '#FB7185' : '#34D399'}; text-transform:uppercase;">3. Peso Netto Prodotto</div>
+        <div style="font-size:24px; font-weight:900; color:#FFFFFF; margin:3px 0;">
+          ${invalid ? '⚠️ Lordo ≤ Tara' : `${_formatItNum(Math.max(0, netto), 1, 2)} kg`}
+        </div>
+        <div style="font-size:11px; color:${invalid ? '#FDA4AF' : '#6EE7B7'}; font-weight:700;">
+          ${invalid
+            ? 'Inserisci un peso lordo superiore alla tara totale'
+            : (avgPerCollo != null
+                ? `Media: ${_formatItNum(avgPerCollo, 2, 2)} kg netti / collo`
+                : `${_formatItNum(Math.max(0, netto) / 100, 2, 2)} Quintali netti`)}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// --- Azioni Interattive Setup Pesi Magazzino ---
+
+function toggleMagAddMezzoForm() {
+  window._magShowAddMezzoForm = !window._magShowAddMezzoForm;
+  renderMagazzinoSetupPanel();
+}
+window.toggleMagAddMezzoForm = toggleMagAddMezzoForm;
+
+function toggleMagAddImballoForm() {
+  window._magShowAddImballoForm = !window._magShowAddImballoForm;
+  renderMagazzinoSetupPanel();
+}
+window.toggleMagAddImballoForm = toggleMagAddImballoForm;
+
+function setMagImballiFilter(f) {
+  window._magImballiFilter = f || 'all';
+  renderMagazzinoSetupPanel();
+}
+window.setMagImballiFilter = setMagImballiFilter;
+
+function updateMagMezzoField(mezzoId, field, value) {
+  const setup = getMagazzinoSetupObj();
+  const m = setup.mezziTrasporto.find(x => x.id === mezzoId);
+  if (!m) return;
+
+  if (field === 'pesoTaraKg') {
+    m.pesoTaraKg = Math.max(0, parseFloat(value) || 0);
+  } else {
+    m[field] = String(value || '').trim();
+  }
+
+  _saveMagazzinoSetupLocalCache();
+  if (typeof markUnsavedChanges === 'function') markUnsavedChanges();
+
+  // Aggiorna riepiloghi prodotti e calcolatore senza perdere il focus sull'input
+  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  cropList.forEach(crop => {
+    const cell = document.getElementById('magProdSummary_' + crop.id);
+    if (cell) cell.innerHTML = _renderMagProdSummaryHtml(computeProductLoadBreakdown(crop.id));
+  });
+  _refreshMagCalcResult();
+}
+window.updateMagMezzoField = updateMagMezzoField;
+
+function addCustomMagMezzo() {
+  const cat = document.getElementById('magNewMezzoCat')?.value || 'pedana_epal';
+  const nome = (document.getElementById('magNewMezzoNome')?.value || '').trim();
+  const peso = Math.max(0, parseFloat(document.getElementById('magNewMezzoPeso')?.value) || 0);
+  const dim = (document.getElementById('magNewMezzoDim')?.value || '').trim();
+
+  if (!nome) {
+    if (typeof showToast === 'function') showToast('Inserisci il nome del mezzo di trasporto.');
+    return;
+  }
+
+  const setup = getMagazzinoSetupObj();
+  const supportaImballi = (cat !== 'bin');
+  const icon = cat === 'bin' ? '🧺' : (cat === 'pedana_leggera' ? '📦' : '🪵');
+  const id = `${cat}_${Date.now().toString(36)}`;
+
+  setup.mezziTrasporto.push({
+    id,
+    categoria: cat,
+    nome,
+    icon,
+    pesoTaraKg: peso,
+    supportaImballi,
+    dimensioni: dim || (cat === 'bin' ? '100 × 120 cm' : '80 × 120 cm'),
+    note: supportaImballi ? 'Supporto pedana personalizzato — ospita cassette o cartoni' : 'Bin personalizzato — carico diretto prodotto'
+  });
+
+  if (supportaImballi) {
+    setup.imballiPedana.forEach(imb => {
+      if (Array.isArray(imb.compatibileCon) && !imb.compatibileCon.includes(id)) {
+        imb.compatibileCon.push(id);
+      }
+    });
+  }
+
+  window._magShowAddMezzoForm = false;
+  _saveMagazzinoSetupLocalCache();
+  if (typeof saveHarvests === 'function') saveHarvests();
+  renderMagazzinoSetupPanel();
+  if (typeof showToast === 'function') showToast(`Mezzo "${nome}" aggiunto e salvato!`);
+}
+window.addCustomMagMezzo = addCustomMagMezzo;
+
+function deleteMagMezzo(mezzoId) {
+  if (['pedana_epal', 'pedana_leggera', 'bin'].includes(mezzoId)) return;
+  const setup = getMagazzinoSetupObj();
+  setup.mezziTrasporto = setup.mezziTrasporto.filter(m => m.id !== mezzoId);
+  setup.imballiPedana.forEach(imb => {
+    if (Array.isArray(imb.compatibileCon)) {
+      imb.compatibileCon = imb.compatibileCon.filter(id => id !== mezzoId);
+    }
+  });
+  window.magazzinoSetup = _ensureMagazzinoSetupIntegrity(setup);
+  _saveMagazzinoSetupLocalCache();
+  if (typeof saveHarvests === 'function') saveHarvests();
+  renderMagazzinoSetupPanel();
+  if (typeof showToast === 'function') showToast('Variante mezzo rimossa.');
+}
+window.deleteMagMezzo = deleteMagMezzo;
+
+function updateMagImballoField(imballoId, field, value) {
+  const setup = getMagazzinoSetupObj();
+  const imb = setup.imballiPedana.find(i => i.id === imballoId);
+  if (!imb) return;
+
+  if (field === 'pesoTaraKg') {
+    imb.pesoTaraKg = Math.max(0, parseFloat(value) || 0);
+  } else if (field === 'colliPerPedanaDefault') {
+    imb.colliPerPedanaDefault = Math.max(1, parseInt(value, 10) || 1);
+  } else if (field === 'tipo') {
+    imb.tipo = (value === 'cartone') ? 'cartone' : 'cassetta';
+  } else {
+    imb[field] = String(value || '').trim();
+  }
+
+  _saveMagazzinoSetupLocalCache();
+  if (typeof markUnsavedChanges === 'function') markUnsavedChanges();
+
+  // Aggiorna grammi e tara totale pedana inline senza perdere focus
+  const grEl = document.getElementById('magImbGr_' + imballoId);
+  if (grEl) grEl.textContent = `= ${Math.round((Number(imb.pesoTaraKg) || 0) * 1000).toLocaleString('it-IT')} g / pezzo`;
+  const totEl = document.getElementById('magImbTot_' + imballoId);
+  if (totEl) totEl.textContent = `${_formatItNum((Number(imb.pesoTaraKg) || 0) * (parseInt(imb.colliPerPedanaDefault, 10) || 1), 1, 2)} kg`;
+
+  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  cropList.forEach(crop => {
+    const cell = document.getElementById('magProdSummary_' + crop.id);
+    if (cell) cell.innerHTML = _renderMagProdSummaryHtml(computeProductLoadBreakdown(crop.id));
+  });
+  _refreshMagCalcResult();
+
+  if (field === 'tipo') {
+    renderMagazzinoSetupPanel();
+  }
+}
+window.updateMagImballoField = updateMagImballoField;
+
+function toggleMagImballoCompat(imballoId, mezzoId, checked) {
+  const setup = getMagazzinoSetupObj();
+  const imb = setup.imballiPedana.find(i => i.id === imballoId);
+  if (!imb) return;
+  if (!Array.isArray(imb.compatibileCon)) imb.compatibileCon = [];
+  if (checked) {
+    if (!imb.compatibileCon.includes(mezzoId)) imb.compatibileCon.push(mezzoId);
+  } else {
+    if (imb.compatibileCon.length <= 1) {
+      if (typeof showToast === 'function') showToast('Ogni cassetta/cartone deve essere compatibile con almeno una pedana.');
+      renderMagazzinoSetupPanel();
+      return;
+    }
+    imb.compatibileCon = imb.compatibileCon.filter(id => id !== mezzoId);
+  }
+  window.magazzinoSetup = _ensureMagazzinoSetupIntegrity(setup);
+  _saveMagazzinoSetupLocalCache();
+  if (typeof markUnsavedChanges === 'function') markUnsavedChanges();
+  renderMagazzinoSetupPanel();
+}
+window.toggleMagImballoCompat = toggleMagImballoCompat;
+
+function addCustomMagImballo() {
+  const tipo = document.getElementById('magNewImbTipo')?.value === 'cartone' ? 'cartone' : 'cassetta';
+  const nome = (document.getElementById('magNewImbNome')?.value || '').trim();
+  const peso = Math.max(0, parseFloat(document.getElementById('magNewImbPeso')?.value) || 0);
+  const colli = Math.max(1, parseInt(document.getElementById('magNewImbColli')?.value, 10) || 40);
+
+  if (!nome) {
+    if (typeof showToast === 'function') showToast('Inserisci il nome della cassetta o del cartone.');
+    return;
+  }
+
+  const setup = getMagazzinoSetupObj();
+  const pedaneIds = setup.mezziTrasporto.filter(m => m.supportaImballi).map(m => m.id);
+  const id = `${tipo}_${Date.now().toString(36)}`;
+  setup.imballiPedana.push({
+    id,
+    tipo,
+    nome,
+    pesoTaraKg: peso,
+    compatibileCon: pedaneIds,
+    colliPerPedanaDefault: colli,
+    note: tipo === 'cartone' ? 'Cartone caricato su pedana' : 'Cassetta caricata su pedana'
+  });
+
+  window._magShowAddImballoForm = false;
+  _saveMagazzinoSetupLocalCache();
+  if (typeof saveHarvests === 'function') saveHarvests();
+  renderMagazzinoSetupPanel();
+  if (typeof showToast === 'function') showToast(`${tipo === 'cartone' ? 'Cartone' : 'Cassetta'} "${nome}" aggiunto e salvato!`);
+}
+window.addCustomMagImballo = addCustomMagImballo;
+
+function deleteMagImballo(imballoId) {
+  const setup = getMagazzinoSetupObj();
+  if (setup.imballiPedana.length <= 1) {
+    if (typeof showToast === 'function') showToast('Deve rimanere almeno un contenitore (cassetta o cartone).');
+    return;
+  }
+  setup.imballiPedana = setup.imballiPedana.filter(i => i.id !== imballoId);
+  window.magazzinoSetup = _ensureMagazzinoSetupIntegrity(setup);
+  _saveMagazzinoSetupLocalCache();
+  if (typeof saveHarvests === 'function') saveHarvests();
+  renderMagazzinoSetupPanel();
+  if (typeof showToast === 'function') showToast('Contenitore rimosso.');
+}
+window.deleteMagImballo = deleteMagImballo;
+
+function updateMagProdottoField(cropId, field, value) {
+  const setup = getMagazzinoSetupObj();
+  if (!setup.prodottiSetup[cropId]) setup.prodottiSetup[cropId] = {};
+  const cfg = setup.prodottiSetup[cropId];
+
+  if (field === 'mezzoId') {
+    cfg.mezzoId = value;
+    const mezzo = setup.mezziTrasporto.find(m => m.id === value);
+    if (mezzo && !mezzo.supportaImballi) {
+      cfg.imballoId = null;
+      cfg.colliPerMezzo = 1;
+      // Se passa a Bin da un peso da cassetta piccolo, suggerisce peso da bin realistico
+      if ((Number(cfg.pesoNettoPerColloKg) || 0) < 50) {
+        cfg.pesoNettoPerColloKg = 250.0;
+      }
+    } else {
+      const compat = setup.imballiPedana.filter(i => !Array.isArray(i.compatibileCon) || i.compatibileCon.includes(value));
+      if (!cfg.imballoId || !compat.some(i => i.id === cfg.imballoId)) {
+        cfg.imballoId = compat[0] ? compat[0].id : (setup.imballiPedana[0]?.id || null);
+      }
+      const chosenImb = setup.imballiPedana.find(i => i.id === cfg.imballoId);
+      if ((parseInt(cfg.colliPerMezzo, 10) || 1) <= 1) {
+        cfg.colliPerMezzo = chosenImb ? chosenImb.colliPerPedanaDefault : 40;
+      }
+      // Se passa da Bin a Pedana con peso netto altissimo da bin, riporta al peso collo della coltura
+      if ((Number(cfg.pesoNettoPerColloKg) || 0) > 60) {
+        const crop = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests.find(c => c.id === cropId) : null;
+        cfg.pesoNettoPerColloKg = (crop && Number(crop.harvestContainerWeight) <= 40) ? Number(crop.harvestContainerWeight) : 5.0;
+      }
+    }
+    _saveMagazzinoSetupLocalCache();
+    if (typeof markUnsavedChanges === 'function') markUnsavedChanges();
+    renderMagazzinoSetupPanel();
+    return;
+  }
+
+  if (field === 'imballoId') {
+    cfg.imballoId = value;
+    const imb = setup.imballiPedana.find(i => i.id === value);
+    if (imb && (!cfg.colliPerMezzo || cfg.colliPerMezzo <= 1)) {
+      cfg.colliPerMezzo = imb.colliPerPedanaDefault;
+    }
+    _saveMagazzinoSetupLocalCache();
+    if (typeof markUnsavedChanges === 'function') markUnsavedChanges();
+    const cell = document.getElementById('magProdSummary_' + cropId);
+    if (cell) cell.innerHTML = _renderMagProdSummaryHtml(computeProductLoadBreakdown(cropId));
+    _refreshMagCalcResult();
+    return;
+  }
+
+  if (field === 'colliPerMezzo') {
+    cfg.colliPerMezzo = Math.max(1, parseInt(value, 10) || 1);
+  } else if (field === 'pesoNettoPerColloKg') {
+    cfg.pesoNettoPerColloKg = Math.max(0.1, parseFloat(value) || 0.1);
+  }
+
+  _saveMagazzinoSetupLocalCache();
+  if (typeof markUnsavedChanges === 'function') markUnsavedChanges();
+
+  const cell = document.getElementById('magProdSummary_' + cropId);
+  if (cell) cell.innerHTML = _renderMagProdSummaryHtml(computeProductLoadBreakdown(cropId));
+  _refreshMagCalcResult();
+}
+window.updateMagProdottoField = updateMagProdottoField;
+
+function onMagCalcCropChange(cropId) {
+  const bd = computeProductLoadBreakdown(cropId);
+  window._magCalcState = {
+    cropId,
+    mezzoId: bd.mezzo ? bd.mezzo.id : 'pedana_epal',
+    numeroMezzi: 1,
+    imballoId: bd.imballo ? bd.imballo.id : (getMagazzinoSetupObj().imballiPedana[0]?.id || ''),
+    numeroColli: bd.isBin ? 0 : bd.colli,
+    pesoLordoKg: bd.pesoLordoAtteso
+  };
+  renderMagazzinoSetupPanel();
+}
+window.onMagCalcCropChange = onMagCalcCropChange;
+
+function onMagCalcInputChange() {
+  window._magCalcState = {
+    cropId: document.getElementById('magCalcCrop')?.value || '',
+    mezzoId: document.getElementById('magCalcMezzo')?.value || 'pedana_epal',
+    numeroMezzi: Math.max(1, parseInt(document.getElementById('magCalcNumMezzi')?.value, 10) || 1),
+    imballoId: document.getElementById('magCalcImballo')?.value || '',
+    numeroColli: Math.max(0, parseInt(document.getElementById('magCalcNumColli')?.value, 10) || 0),
+    pesoLordoKg: Math.max(0, parseFloat(document.getElementById('magCalcLordo')?.value) || 0)
+  };
+  _refreshMagCalcResult();
+}
+window.onMagCalcInputChange = onMagCalcInputChange;
+
+function resetMagazzinoSetupDefaults() {
+  window.magazzinoSetup = _ensureMagazzinoSetupIntegrity(_cloneMagObj(DEFAULT_MAGAZZINO_SETUP));
+  window._magCalcState = null;
+  _saveMagazzinoSetupLocalCache();
+  if (typeof saveHarvests === 'function') saveHarvests();
+  renderMagazzinoSetupPanel();
+  if (typeof showToast === 'function') showToast('Setup pesi magazzino ripristinato ai valori standard!');
+}
+window.resetMagazzinoSetupDefaults = resetMagazzinoSetupDefaults;
+
+function openMagazzinoSetupFromAnywhere() {
+  if (typeof openSectorById === 'function') {
+    openSectorById('magazzino');
+  }
+  openMagazzinoSection('setup');
+}
+window.openMagazzinoSetupFromAnywhere = openMagazzinoSetupFromAnywhere;
+
+// ============================================================================
+// FRIGORIFERO & NAVIGAZIONE SETTORE MAGAZZINO
+// ============================================================================
+
 function _renderMagFrigoFilters() {
   const filtersEl = document.getElementById('magFrigoCellFilters');
   const tbody = document.getElementById('magFrigoTableBody');
@@ -347,16 +1535,18 @@ function openMagazzinoHub() {
   const hub = document.getElementById('magazzinoHubView');
   const detail = document.getElementById('magazzinoDetailView');
   const backBtn = document.getElementById('magazzinoHeaderBackBtn');
+  const saveBtn = document.getElementById('magazzinoHeaderSaveBtn');
   const title = document.getElementById('magazzinoHeaderTitle');
   const sub = document.getElementById('magazzinoHeaderSubtitle');
 
   if (hub) hub.style.display = 'block';
   if (detail) detail.style.display = 'none';
   if (backBtn) backBtn.style.display = 'none';
+  if (saveBtn) saveBtn.style.display = 'none';
   if (title) title.textContent = '📦 Settore Magazzino';
-  if (sub) sub.textContent = 'Scegli una delle due sezioni per gestire le pesate comunicate via Telegram oppure lo stoccaggio nelle celle frigorifere.';
+  if (sub) sub.textContent = 'Gestisci pesate via Telegram, stoccaggio in frigorifero e il setup pesi/tare dei mezzi di trasporto (Pedana EPAL, Pedana Leggera, Bin, Cassette/Cartoni e Prodotti).';
 
-  ['pesate', 'frigo'].forEach(k => {
+  ['pesate', 'frigo', 'setup'].forEach(k => {
     const p = document.getElementById('magSub_' + k);
     if (p) p.style.display = 'none';
   });
@@ -367,20 +1557,22 @@ function openMagazzinoHub() {
 window.openMagazzinoHub = openMagazzinoHub;
 
 function openMagazzinoSection(sectionKey) {
-  const key = (sectionKey === 'frigo') ? 'frigo' : 'pesate';
+  const key = (sectionKey === 'frigo' || sectionKey === 'setup') ? sectionKey : 'pesate';
   window._activeMagazzinoSection = key;
 
   const hub = document.getElementById('magazzinoHubView');
   const detail = document.getElementById('magazzinoDetailView');
   const backBtn = document.getElementById('magazzinoHeaderBackBtn');
+  const saveBtn = document.getElementById('magazzinoHeaderSaveBtn');
   const title = document.getElementById('magazzinoHeaderTitle');
   const sub = document.getElementById('magazzinoHeaderSubtitle');
 
   if (hub) hub.style.display = 'none';
   if (detail) detail.style.display = 'block';
   if (backBtn) backBtn.style.display = 'inline-flex';
+  if (saveBtn) saveBtn.style.display = (key === 'setup') ? 'inline-flex' : 'none';
 
-  ['pesate', 'frigo'].forEach(k => {
+  ['pesate', 'frigo', 'setup'].forEach(k => {
     const p = document.getElementById('magSub_' + k);
     if (p) p.style.display = (k === key) ? 'block' : 'none';
   });
@@ -388,9 +1580,13 @@ function openMagazzinoSection(sectionKey) {
   if (key === 'pesate') {
     if (title) title.textContent = '⚖️ Magazzino — Pesate via Telegram';
     if (sub) sub.textContent = 'Pesate comunicate tramite messaggio vocale o testuale dai magazzinieri e mulettisti su Telegram.';
-  } else {
+  } else if (key === 'frigo') {
     if (title) title.textContent = '❄️ Magazzino — Stoccaggio in Frigorifero';
     if (sub) sub.textContent = 'Giacenze live suddivise per cella frigorifera e prodotto, ingombro pedane/bins e priorità freschezza FEFO.';
+  } else {
+    if (title) title.textContent = '⚙️ Magazzino — Setup Pesi & Tare Trasporto';
+    if (sub) sub.textContent = 'Livello 1: Pedana EPAL / Pedana Leggera / Bin • Livello 2: Cassetta o Cartone su pedana • Livello 3: Prodotto.';
+    renderMagazzinoSetupPanel();
   }
 
   refreshMagazzinoUI();
@@ -402,5 +1598,15 @@ window.openMagazzinoSection = openMagazzinoSection;
 function refreshMagazzinoUI() {
   _renderMagPesateLivePanel();
   _renderMagFrigoFilters();
+  _updateMagSetupBadges();
+  if (window._activeMagazzinoSection === 'setup') {
+    // Non sovrascrive se l'utente sta digitando in un input dentro #magazzinoSetupContainer
+    const cont = document.getElementById('magazzinoSetupContainer');
+    const activeEl = document.activeElement;
+    const isEditingInside = cont && activeEl && cont.contains(activeEl) && ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeEl.tagName);
+    if (!isEditingInside) {
+      renderMagazzinoSetupPanel();
+    }
+  }
 }
 window.refreshMagazzinoUI = refreshMagazzinoUI;

@@ -8,6 +8,7 @@
 const STORAGE_KEY = 'agriagent_titolare_prodotti_v5';
 const STORAGE_FIELDS_KEY = 'agriagent_titolare_campi_azienda_v5';
 const STORAGE_TIMESTAMP_KEY = 'agriagent_last_saved_timestamp_v5';
+const STORAGE_MAGAZZINO_SETUP_KEY = 'agriagent_magazzino_setup_v1';
 
 // Anagrafica iniziale reale dei Campi dell'Azienda Agricola (sincronizzata con dati_azienda_agriagent.json)
 const DEFAULT_FARM_FIELDS = [
@@ -356,6 +357,11 @@ async function manualSaveState() {
     localStorage.setItem(STORAGE_FIELDS_KEY, JSON.stringify(farmFields));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(harvests));
     localStorage.setItem(STORAGE_TIMESTAMP_KEY, nowIso);
+    if (typeof getMagazzinoSetupObj === 'function') {
+      localStorage.setItem(STORAGE_MAGAZZINO_SETUP_KEY, JSON.stringify(getMagazzinoSetupObj()));
+    } else if (window.magazzinoSetup) {
+      localStorage.setItem(STORAGE_MAGAZZINO_SETUP_KEY, JSON.stringify(window.magazzinoSetup));
+    }
   } catch (e) {
     console.error('Errore salvataggio localStorage:', e);
   }
@@ -402,8 +408,10 @@ function buildFullJsonPayload() {
     trucks: trucksState,
     telegramBots: window.telegramBots || null,
     lottiRaccolto: window.lottiRaccolto || [],
+    pesateMagazzino: window.pesateMagazzino || [],
     telegramFeed: window.telegramFeed || [],
-    personale: (typeof getPersonaleList === 'function') ? getPersonaleList() : (window.personale || [])
+    personale: (typeof getPersonaleList === 'function') ? getPersonaleList() : (window.personale || []),
+    magazzinoSetup: (typeof getMagazzinoSetupObj === 'function') ? getMagazzinoSetupObj() : (window.magazzinoSetup || null)
   };
 }
 
@@ -598,6 +606,7 @@ function applyLoadedState(data) {
         localStorage.removeItem('agriagent_company_profile_v1');
         localStorage.removeItem('agri_personale');
         localStorage.removeItem('agri_lotti_raccolto');
+        localStorage.removeItem(STORAGE_MAGAZZINO_SETUP_KEY);
       }
       localStorage.setItem('aigrario_active_azienda_id', data.aziendaId);
     } catch (e) {}
@@ -626,6 +635,19 @@ function applyLoadedState(data) {
     try {
       localStorage.setItem('agri_lotti_raccolto', JSON.stringify(data.lottiRaccolto));
     } catch (e) {}
+  }
+  if (Array.isArray(data.pesateMagazzino)) {
+    window.pesateMagazzino = data.pesateMagazzino;
+  }
+  if (data.magazzinoSetup && typeof data.magazzinoSetup === 'object') {
+    if (typeof applyMagazzinoSetupFromState === 'function') {
+      applyMagazzinoSetupFromState(data.magazzinoSetup);
+    } else {
+      window.magazzinoSetup = data.magazzinoSetup;
+      try {
+        localStorage.setItem(STORAGE_MAGAZZINO_SETUP_KEY, JSON.stringify(data.magazzinoSetup));
+      } catch (e) {}
+    }
   }
   if (Array.isArray(data.telegramFeed)) {
     window.telegramFeed = data.telegramFeed;
@@ -714,6 +736,11 @@ function saveHarvests() {
   try {
     localStorage.setItem(STORAGE_FIELDS_KEY, JSON.stringify(farmFields));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(harvests));
+    if (typeof getMagazzinoSetupObj === 'function') {
+      localStorage.setItem(STORAGE_MAGAZZINO_SETUP_KEY, JSON.stringify(getMagazzinoSetupObj()));
+    } else if (window.magazzinoSetup) {
+      localStorage.setItem(STORAGE_MAGAZZINO_SETUP_KEY, JSON.stringify(window.magazzinoSetup));
+    }
   } catch (e) {}
   persistToJsonTargets();
 }
@@ -1050,6 +1077,7 @@ function renderAll() {
   if (typeof renderFilterPills === 'function') renderFilterPills();
   if (typeof renderHarvestCards === 'function') renderHarvestCards();
   if (typeof renderFieldSimulatorSection === 'function') renderFieldSimulatorSection();
+  if (typeof refreshMagazzinoUI === 'function') refreshMagazzinoUI();
   if (typeof updateTelegramBadge === 'function') updateTelegramBadge();
   if (typeof updateSidebarCompanyName === 'function') updateSidebarCompanyName();
   const savedSub = localStorage.getItem('agriagent_setup_active_tab') || 'hub';
@@ -1080,6 +1108,7 @@ async function handleLogout() {
   localStorage.removeItem('agriagent_company_profile_v1');
   localStorage.removeItem('agri_personale');
   localStorage.removeItem('agri_lotti_raccolto');
+  localStorage.removeItem(STORAGE_MAGAZZINO_SETUP_KEY);
   document.cookie = "agriai_session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
   window.location.href = '/login';
 }

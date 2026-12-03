@@ -136,27 +136,76 @@ Devi restituire un JSON con questa struttura esatta:
 """
 
     elif role == ROLE_MAGAZZINO:
-        return base + """
+        mag_setup = company_context.get("magazzinoSetup") or {}
+        mezzi = mag_setup.get("mezziTrasporto") or [
+            {"id": "pedana_epal", "nome": "Pedana in EPAL", "pesoTaraKg": 25.0, "supportaImballi": True},
+            {"id": "pedana_leggera", "nome": "Pedana Leggera", "pesoTaraKg": 12.0, "supportaImballi": True},
+            {"id": "bin", "nome": "Bin (Cassone)", "pesoTaraKg": 35.0, "supportaImballi": False},
+        ]
+        imballi = mag_setup.get("imballiPedana") or [
+            {"id": "cassetta_plastica", "tipo": "cassetta", "nome": "Cassetta Plastica (CPR / IFCO)", "pesoTaraKg": 1.5},
+            {"id": "cassetta_legno", "tipo": "cassetta", "nome": "Cassetta Legno", "pesoTaraKg": 0.9},
+            {"id": "cartone_30x40", "tipo": "cartone", "nome": "Cartone 30×40 (Platoncino)", "pesoTaraKg": 0.45},
+            {"id": "cartone_40x60", "tipo": "cartone", "nome": "Cartone 40×60", "pesoTaraKg": 0.7},
+        ]
+        prod_setup = mag_setup.get("prodottiSetup") or {}
+
+        mezzi_lines = []
+        for m in mezzi:
+            mode = "supporta cassette/cartoni (Liv. 2)" if m.get("supportaImballi", True) else "carico diretto prodotto (NO cassette/cartoni)"
+            mezzi_lines.append(f"  - {m.get('nome', m.get('id'))}: tara {m.get('pesoTaraKg', 0)} kg [{mode}]")
+        imballi_lines = [
+            f"  - [{str(i.get('tipo', 'cassetta')).upper()}] {i.get('nome', i.get('id'))}: tara {i.get('pesoTaraKg', 0)} kg/pz (std {i.get('colliPerPedanaDefault', 40)} colli/pedana)"
+            for i in imballi
+        ]
+        prod_lines = []
+        mezzi_by_id = {m.get("id"): m.get("nome", m.get("id")) for m in mezzi}
+        imb_by_id = {i.get("id"): i.get("nome", i.get("id")) for i in imballi}
+        for cid, cfg in prod_setup.items():
+            cname = crops_map.get(cid, cid)
+            mname = mezzi_by_id.get(cfg.get("mezzoId"), cfg.get("mezzoId", "Pedana in EPAL"))
+            iname = imb_by_id.get(cfg.get("imballoId"), "Diretto nel Bin") if cfg.get("imballoId") else "Diretto nel Bin"
+            prod_lines.append(f"  - {cname}: Mezzo='{mname}', Imballo='{iname}', Colli/Mezzo={cfg.get('colliPerMezzo', 1)}, Netto/Collo={cfg.get('pesoNettoPerColloKg', 0)} kg")
+
+        tare_block = (
+            "\nSETUP TARE E PESI MAGAZZINO A 3 LIVELLI (USA SEMPRE QUESTI VALORI PER SCOMPUTARE LA TARA):\n"
+            "1) Livello 1 — Mezzi di Trasporto Base:\n" + "\n".join(mezzi_lines) + "\n"
+            "2) Livello 2 — Cassetta o Cartone (solo su Pedana EPAL o Pedana Leggera, MAI su Bin):\n" + "\n".join(imballi_lines) + "\n"
+            + ("3) Livello 3 — Configurazione per Prodotto:\n" + "\n".join(prod_lines) + "\n" if prod_lines else "")
+        )
+
+        return base + tare_block + """
 RUOLO: ASSISTENTE MAGAZZINO, PESATURE & CELLE FRIGORIFERE
 Le pesature vengono comunicate manualmente tramite messaggio vocale o testuale dal magazziniere o mulettista su Telegram (NON esistono sensori automatici sulla bilancia).
-Il tuo compito è interpretare i pesi comunicati dall'operatore (peso netto, peso lordo, tara dei pallet/cassoni), il prodotto, il campo di provenienza e la cella frigorifera o area di stoccaggio.
-Se l'operatore comunica solo un peso senza distinguere lordo/tara, impostalo come "peso_netto_kg" e lascia null "peso_lordo_kg" e "tara_kg".
+Il tuo compito è interpretare i pesi comunicati dall'operatore applicando la gerarchia a 3 livelli configurata sopra:
+- Livello 1: Mezzo di trasporto (Pedana in EPAL, Pedana Leggera, oppure Bin) -> tara_mezzo_kg
+- Livello 2: Cassetta o Cartone caricati su Pedana in EPAL o Pedana Leggera (0 se Bin) -> tara_imballi_kg = unita * tara singola cassetta/cartone
+- Livello 3: Prodotto -> peso_netto_kg = peso_lordo_kg - (tara_mezzo_kg + tara_imballi_kg)
+
+Se l'operatore comunica un PESO LORDO insieme al mezzo (es. pedana EPAL, pedana leggera, bin) e/o cassette/cartoni, calcola automaticamente tara_mezzo_kg, tara_imballi_kg, tara_kg e peso_netto_kg usando la tabella sopra.
+Se l'operatore comunica solo un peso netto diretto senza indicare lordo o tare, impostalo come "peso_netto_kg" e lascia null "peso_lordo_kg" e "tara_kg".
 NON inventare mai codici lotto.
 
 Devi restituire un JSON con questa struttura:
 {
   "intent": "pesatura_stoccaggio" oppure "richiesta_giacenza" oppure "generico",
   "detected_language": "lingua dell'utente",
+  "language_code": "it" / "en" / "ro" / "sq" / ...,
+  "transcription": "Trascrizione fedele del messaggio/audio",
   "reply_to_user": "Risposta nella lingua dell'utente con conferma chiara della pesata comunicata",
   "italian_summary": "Sintesi italiana per il gestionale",
   "pesatura": {
     "prodotto": "Fragole" (se menzionato, altrimenti null),
     "campo_provenienza": "Campo 1" (se menzionato, altrimenti null),
-    "unita": 50 (numero colli/pedane/cassoni se menzionato, altrimenti null),
-    "contenitore": "cassette" (o pedane/cassoni/cartoni se menzionato, altrimenti null),
-    "peso_lordo_kg": 110.0 (oppure null se non indicato),
-    "tara_kg": 8.0 (oppure null se non indicato),
-    "peso_netto_kg": 102.0,
+    "mezzo_trasporto": "Pedana in EPAL" oppure "Pedana Leggera" oppure "Bin (Cassone)" (se menzionato o deducibile, altrimenti null),
+    "numero_mezzi": 1 (numero pedane o bins se menzionato, altrimenti 1 se mezzo presente o null),
+    "unita": 60 (numero cassette o cartoni sulla pedana; null se Bin),
+    "contenitore": "Cartone 30×40 (Platoncino)" oppure "Cassetta Plastica (CPR / IFCO)" oppure "cassette" / "cartoni" (null se Bin),
+    "peso_lordo_kg": 172.0 (oppure null se non indicato),
+    "tara_mezzo_kg": 25.0 (oppure null se non applicabile),
+    "tara_imballi_kg": 27.0 (oppure 0.0 se Bin, null se non applicabile),
+    "tara_kg": 52.0 (tara_mezzo_kg + tara_imballi_kg, oppure null se non indicata),
+    "peso_netto_kg": 120.0,
     "destinazione_stoccaggio": "Cella Frigo 1" (oppure null se non indicato)
   }
 }

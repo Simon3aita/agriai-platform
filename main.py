@@ -346,6 +346,7 @@ def require_superadmin(x_master_key: Optional[str]):
 
 @app.get("/", response_class=HTMLResponse)
 @app.get("/dashboard", response_class=HTMLResponse)
+@app.get("/dashboard_titolare.html", response_class=HTMLResponse)
 async def serve_dashboard(request: Request):
     user = get_current_company(request)
     if not user:
@@ -395,6 +396,15 @@ async def serve_superadmin():
     sa_path = os.path.join(BASE_DIR, "superadmin.html")
     with open(sa_path, "r", encoding="utf-8") as f:
         return HTMLResponse(content=f.read(), headers={"Cache-Control": "no-store"})
+
+@app.get("/organigramma_produttivo.html", response_class=HTMLResponse)
+@app.get("/organigramma-produttivo", response_class=HTMLResponse)
+async def serve_organigramma_produttivo():
+    org_path = os.path.join(BASE_DIR, "organigramma_produttivo.html")
+    if os.path.exists(org_path):
+        with open(org_path, "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read(), headers={"Cache-Control": "no-store"})
+    return HTMLResponse("<h1>Organigramma non trovato</h1>", status_code=404)
 
 # --- API AUTENTICAZIONE, REGISTRAZIONE & RECUPERO PASSWORD ---
 
@@ -885,6 +895,9 @@ async def api_superadmin_save_company_config(azienda_id: str, request: Request, 
         az["botCommercialeToken"] = (bcom.get("token") or "").strip()
         az["botTitolareToken"] = (bt.get("token") or "").strip()
 
+    if isinstance(body.get("magazzinoSetup"), dict):
+        st["magazzinoSetup"] = body["magazzinoSetup"]
+
     now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
     st["updatedAt"] = now_iso
     st["isEmptyInitialized"] = True
@@ -1224,6 +1237,158 @@ def resolve_field_crop_info(c_nome: str, company_state: dict) -> tuple:
     elif "campo 5" in cn or "zucchin" in cn:
         return ("Zucchine", "🥒")
     return ("Ortaggi di stagione", "🌱")
+
+def resolve_magazzino_tare_breakdown(p_info: dict, company_state: dict, prodotto_nome: str = "") -> dict:
+    """
+    Calcola in modo deterministico le tare sui 3 livelli del Magazzino:
+      1) Mezzo di trasporto base (Pedana in EPAL, Pedana Leggera, Bin)
+      2) Cassetta o Cartone caricati su Pedana in EPAL o Pedana Leggera (0 su Bin)
+      3) Peso Netto Prodotto = Peso Lordo - (Tara Liv. 1 + Tara Liv. 2)
+    """
+    mag_setup = company_state.get("magazzinoSetup") or {}
+    mezzi = mag_setup.get("mezziTrasporto") or [
+        {"id": "pedana_epal", "categoria": "pedana_epal", "nome": "Pedana in EPAL", "pesoTaraKg": 25.0, "supportaImballi": True},
+        {"id": "pedana_leggera", "categoria": "pedana_leggera", "nome": "Pedana Leggera", "pesoTaraKg": 12.0, "supportaImballi": True},
+        {"id": "bin", "categoria": "bin", "nome": "Bin (Cassone)", "pesoTaraKg": 35.0, "supportaImballi": False},
+    ]
+    imballi = mag_setup.get("imballiPedana") or [
+        {"id": "cassetta_plastica", "tipo": "cassetta", "nome": "Cassetta Plastica (CPR / IFCO)", "pesoTaraKg": 1.5},
+        {"id": "cassetta_legno", "tipo": "cassetta", "nome": "Cassetta Legno", "pesoTaraKg": 0.9},
+        {"id": "cartone_30x40", "tipo": "cartone", "nome": "Cartone 30×40 (Platoncino)", "pesoTaraKg": 0.45},
+        {"id": "cartone_40x60", "tipo": "cartone", "nome": "Cartone 40×60", "pesoTaraKg": 0.7},
+    ]
+    prod_setup = mag_setup.get("prodottiSetup") or {}
+
+    def _to_float(v):
+        if v is None or v == "":
+            return None
+        try:
+            return float(str(v).replace(",", "."))
+        except Exception:
+            return None
+
+    def _to_int(v):
+        if v is None or v == "":
+            return None
+        try:
+            return int(float(str(v).replace(",", ".")))
+        except Exception:
+            return None
+
+    p_lordo = _to_float(p_info.get("peso_lordo_kg"))
+    p_tara_ai = _to_float(p_info.get("tara_kg"))
+    p_tara_mezzo_ai = _to_float(p_info.get("tara_mezzo_kg"))
+    p_tara_imb_ai = _to_float(p_info.get("tara_imballi_kg"))
+    p_netto_ai = _to_float(p_info.get("peso_netto_kg"))
+    unita_pes = _to_int(p_info.get("unita"))
+    cont_pes = str(p_info.get("contenitore") or "").strip()
+    mezzo_raw = str(p_info.get("mezzo_trasporto") or "").strip()
+    num_mezzi = _to_int(p_info.get("numero_mezzi"))
+
+    # Match eventuale prodotto nel setup Livello 3
+    prod_cfg = None
+    prod_low = (prodotto_nome or "").strip().lower()
+    if prod_low:
+        for h in company_state.get("harvests", []):
+            hid = str(h.get("id") or "")
+            hname = str(h.get("name") or "").lower()
+            if hid.lower() == prod_low or (hname and (prod_low in hname or hname in prod_low)):
+                if hid in prod_setup:
+                    prod_cfg = prod_setup[hid]
+                break
+
+    # 1. Risoluzione Mezzo di Trasporto (Livello 1)
+    matched_mezzo = None
+    m_low = mezzo_raw.lower()
+    if m_low:
+        for m in mezzi:
+            if m_low == str(m.get("id", "")).lower() or m_low in str(m.get("nome", "")).lower() or str(m.get("nome", "")).lower() in m_low:
+                matched_mezzo = m
+                break
+        if not matched_mezzo:
+            if "bin" in m_low or "casson" in m_low:
+                matched_mezzo = next((m for m in mezzi if not m.get("supportaImballi", True)), None)
+            elif "legger" in m_low or "perdere" in m_low:
+                matched_mezzo = next((m for m in mezzi if m.get("categoria") == "pedana_leggera" or "legger" in str(m.get("nome", "")).lower()), None)
+            elif "epal" in m_low or "pedan" in m_low or "pallet" in m_low or "bancal" in m_low:
+                matched_mezzo = next((m for m in mezzi if m.get("categoria") == "pedana_epal" or "epal" in str(m.get("nome", "")).lower()), None)
+    elif prod_cfg and p_lordo is not None:
+        matched_mezzo = next((m for m in mezzi if m.get("id") == prod_cfg.get("mezzoId")), None)
+
+    if matched_mezzo and not num_mezzi:
+        num_mezzi = 1
+
+    supporta_imballi = bool(matched_mezzo.get("supportaImballi", True)) if matched_mezzo else True
+
+    # 2. Risoluzione Cassetta / Cartone (Livello 2 — solo se supporto pedana)
+    matched_imb = None
+    c_low = cont_pes.lower()
+    if supporta_imballi:
+        if c_low:
+            for imb in imballi:
+                inm = str(imb.get("nome", "")).lower()
+                if c_low == str(imb.get("id", "")).lower() or c_low in inm or inm in c_low:
+                    matched_imb = imb
+                    break
+            if not matched_imb:
+                if "carton" in c_low or "plat" in c_low:
+                    if prod_cfg and prod_cfg.get("imballoId"):
+                        cand = next((i for i in imballi if i.get("id") == prod_cfg.get("imballoId") and i.get("tipo") == "cartone"), None)
+                        matched_imb = cand
+                    if not matched_imb:
+                        matched_imb = next((i for i in imballi if i.get("tipo") == "cartone"), None)
+                elif "cass" in c_low or "crat" in c_low or "box" in c_low:
+                    if prod_cfg and prod_cfg.get("imballoId"):
+                        cand = next((i for i in imballi if i.get("id") == prod_cfg.get("imballoId") and i.get("tipo") == "cassetta"), None)
+                        matched_imb = cand
+                    if not matched_imb:
+                        matched_imb = next((i for i in imballi if i.get("tipo") == "cassetta"), None)
+        elif prod_cfg and prod_cfg.get("imballoId") and unita_pes:
+            matched_imb = next((i for i in imballi if i.get("id") == prod_cfg.get("imballoId")), None)
+
+    # 3. Calcolo deterministico Tare & Peso Netto Prodotto
+    tara_mezzo = None
+    tara_imballi = None
+    tara_tot = p_tara_ai
+
+    if matched_mezzo:
+        tara_mezzo = round(float(num_mezzi or 1) * float(matched_mezzo.get("pesoTaraKg") or 0), 2)
+    elif p_tara_mezzo_ai is not None:
+        tara_mezzo = round(p_tara_mezzo_ai, 2)
+
+    if not supporta_imballi:
+        tara_imballi = 0.0
+    elif matched_imb and unita_pes and unita_pes > 0:
+        tara_imballi = round(float(unita_pes) * float(matched_imb.get("pesoTaraKg") or 0), 2)
+    elif p_tara_imb_ai is not None:
+        tara_imballi = round(p_tara_imb_ai, 2)
+
+    if tara_mezzo is not None or tara_imballi is not None:
+        computed_tara = round(float(tara_mezzo or 0) + float(tara_imballi or 0), 2)
+        if p_lordo is not None:
+            tara_tot = computed_tara
+        elif tara_tot is None:
+            tara_tot = computed_tara
+
+    p_netto = p_netto_ai
+    if p_lordo is not None:
+        if tara_tot is not None:
+            p_netto = round(max(0.0, float(p_lordo) - float(tara_tot)), 1)
+        elif p_netto is None:
+            p_netto = round(float(p_lordo), 1)
+
+    return {
+        "mezzo_trasporto": (matched_mezzo.get("nome") if matched_mezzo else (mezzo_raw or None)),
+        "numero_mezzi": num_mezzi,
+        "contenitore": (matched_imb.get("nome") if matched_imb else ("" if not supporta_imballi else cont_pes)),
+        "unita": (None if not supporta_imballi else unita_pes),
+        "peso_lordo_kg": p_lordo,
+        "tara_mezzo_kg": tara_mezzo,
+        "tara_imballi_kg": tara_imballi,
+        "tara_kg": tara_tot,
+        "peso_netto_kg": p_netto,
+    }
+
 
 def build_fields_keyboard(company_state: dict) -> dict:
     """Rimuove qualsiasi tastiera predefinita per lasciare l'interfaccia pulita."""
@@ -3448,18 +3613,25 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             campo_prov = normalize_field_name(campo_prov_raw, company_state) if campo_prov_raw else "Magazzino"
             prodotto_pesato = p_info.get("prodotto") or (get_crop_for_field(campo_prov, company_state) if campo_prov_raw else "")
             dest_stocc = p_info.get("destinazione_stoccaggio") or "Da assegnare"
-            p_lordo = p_info.get("peso_lordo_kg")
-            p_tara = p_info.get("tara_kg")
-            p_netto = p_info.get("peso_netto_kg")
-            if p_netto is None and p_lordo is not None:
-                p_netto = round(float(p_lordo) - float(p_tara or 0), 1)
-            unita_pes = p_info.get("unita")
-            cont_pes = p_info.get("contenitore") or ""
+
+            tare_res = resolve_magazzino_tare_breakdown(p_info, company_state, prodotto_pesato)
+            p_lordo = tare_res["peso_lordo_kg"]
+            p_tara_mezzo = tare_res["tara_mezzo_kg"]
+            p_tara_imballi = tare_res["tara_imballi_kg"]
+            p_tara = tare_res["tara_kg"]
+            p_netto = tare_res["peso_netto_kg"]
+            mezzo_tr = tare_res["mezzo_trasporto"]
+            num_mezzi = tare_res["numero_mezzi"]
+            unita_pes = tare_res["unita"]
+            cont_pes = tare_res["contenitore"] or ""
 
             if lotti and campo_prov_raw:
                 lotto_target = next((l for l in lotti if str(l.get("campo") or "").lower() == campo_prov.lower()), lotti[0])
                 lotto_target["pesoLordo"] = p_lordo
+                lotto_target["taraMezzo"] = p_tara_mezzo
+                lotto_target["taraImballi"] = p_tara_imballi
                 lotto_target["tara"] = p_tara
+                lotto_target["mezzoTrasporto"] = mezzo_tr
                 lotto_target["pesoNettoReale"] = p_netto
                 lotto_target["cellaStoccaggio"] = dest_stocc
                 lotto_target["stato"] = "Pesato in Magazzino"
@@ -3471,9 +3643,13 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 "username": username,
                 "campo": campo_prov,
                 "prodotto": prodotto_pesato or "Merce",
+                "mezzoTrasporto": mezzo_tr,
+                "numeroMezzi": num_mezzi,
                 "unita": unita_pes,
                 "contenitore": cont_pes,
                 "pesoLordo": p_lordo,
+                "taraMezzo": p_tara_mezzo,
+                "taraImballi": p_tara_imballi,
                 "tara": p_tara,
                 "pesoNetto": p_netto,
                 "cellaStoccaggio": dest_stocc,
@@ -3487,13 +3663,19 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             company_state["pesateMagazzino"] = company_state["pesateMagazzino"][:300]
 
             netto_txt = f"{float(p_netto):.1f}".replace(".", ",") if p_netto is not None else "—"
-            qty_line = f"\n📦 <b>Colli:</b> <b>{unita_pes} {cont_pes}</b>" if unita_pes else ""
+            mezzo_line = f"\n🪵 <b>Mezzo (Liv. 1):</b> <b>{num_mezzi or 1}× {mezzo_tr}</b>" if mezzo_tr else ""
+            qty_line = f"\n📦 <b>Imballi (Liv. 2):</b> <b>{unita_pes} {cont_pes}</b>" if unita_pes else ""
             prod_line = f" • <b>{prodotto_pesato}</b>" if prodotto_pesato else ""
+            tara_det = ""
+            if p_lordo is not None:
+                if p_tara_mezzo is not None or p_tara_imballi is not None:
+                    tara_det = f" (Lordo {p_lordo} kg − Tara {p_tara} kg [Mezzo {p_tara_mezzo or 0} + Imballi {p_tara_imballi or 0}])"
+                else:
+                    tara_det = f" (Lordo {p_lordo} kg, Tara {p_tara or 0} kg)"
             reply_text = (
                 f"{greeting_header}\n\n"
-                f"⚖️ <b>Pesata registrata:</b> Netto <b>{netto_txt} kg</b>"
-                + (f" (Lordo {p_lordo} kg, Tara {p_tara} kg)" if p_lordo is not None else "")
-                + f"{qty_line}\n📍 <b>Provenienza:</b> <b>{campo_prov}</b>{prod_line}\n"
+                f"⚖️ <b>Pesata registrata:</b> Netto Prodotto <b>{netto_txt} kg</b>{tara_det}"
+                f"{mezzo_line}{qty_line}\n📍 <b>Provenienza:</b> <b>{campo_prov}</b>{prod_line}\n"
                 f"❄️ <b>Stoccaggio:</b> <b>{dest_stocc}</b>"
             )
             if is_non_italian and ai_reply_raw:
@@ -3505,9 +3687,9 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 f"⚖️ <b>PESATA MAGAZZINO REGISTRATA</b>\n"
                 f"• Data {now_dt.strftime('%d/%m/%Y')} alle ore {now_dt.strftime('%H:%M')}\n"
                 f"• {mansione_label} {nome_ufficiale} - <b>{campo_prov}</b>{prod_line}\n"
-                f"• Peso Netto: <b>{netto_txt} kg</b>"
-                + (f" (Lordo {p_lordo} kg • Tara {p_tara} kg)" if p_lordo is not None else "")
-                + (f"\n• Colli: <b>{unita_pes} {cont_pes}</b>" if unita_pes else "")
+                f"• Peso Netto Prodotto: <b>{netto_txt} kg</b>{tara_det}"
+                + (f"\n• Mezzo: <b>{num_mezzi or 1}× {mezzo_tr}</b>" if mezzo_tr else "")
+                + (f"\n• Imballi: <b>{unita_pes} {cont_pes}</b>" if unita_pes else "")
                 + f"\n• Stoccaggio: <b>{dest_stocc}</b>"
             )
             await notify_supervisors_realtime(company_state, bot_token, notif_mag_sup, exclude_chat_id=user_id_str)
