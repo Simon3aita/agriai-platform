@@ -27,12 +27,12 @@ function _escapeMagHtml(val) {
 
 function _getMagazzinoLiveStats() {
   const todayStr = _getTodayIsoLocalMag();
-  const lots = Array.isArray(window.realHarvestLots)
-    ? window.realHarvestLots
-    : (typeof getRealHarvestLots === 'function' ? getRealHarvestLots() : []);
-  const feed = Array.isArray(window.realTelegramFeed)
-    ? window.realTelegramFeed
-    : (typeof getRealTelegramFeed === 'function' ? getRealTelegramFeed() : []);
+  const lots = (typeof getRealHarvestLots === 'function')
+    ? getRealHarvestLots()
+    : (Array.isArray(window.lottiRaccolto) ? window.lottiRaccolto : []);
+  const feed = (typeof getRealTelegramFeed === 'function')
+    ? getRealTelegramFeed()
+    : (Array.isArray(window.telegramFeed) ? window.telegramFeed : []);
 
   const todayLoads = lots.filter(l => {
     if (!l || !l.timestamp) return false;

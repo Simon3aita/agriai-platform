@@ -970,11 +970,13 @@ async function fetchLiveTelegramUpdates() {
         let hasChanges = false;
         
         if (Array.isArray(data.lottiRaccolto)) {
-          const prevCount = (window.lottiRaccolto || []).length;
+          const makeLotsSig = (arr) => (arr || []).map(l => `${l.id || ''}:${l.unita || l.count || 0}:${l.kgStimati || 0}:${l.timestamp || ''}`).join('|');
+          const prevSig = makeLotsSig(window.lottiRaccolto);
           if (data.lottiRaccolto.length > 0) {
+            const nextSig = makeLotsSig(data.lottiRaccolto);
             window.lottiRaccolto = data.lottiRaccolto;
             localStorage.setItem('agri_lotti_raccolto', JSON.stringify(data.lottiRaccolto));
-            if (data.lottiRaccolto.length !== prevCount) hasChanges = true;
+            if (nextSig !== prevSig) hasChanges = true;
           } else {
             // Protezione anti-azzeramento: se il server si è riavviato vuoto (es. redeploy Render),
             // preserva i carichi già salvati nel browser
@@ -984,7 +986,7 @@ async function fetchLiveTelegramUpdates() {
                 const parsed = JSON.parse(localSaved);
                 if (Array.isArray(parsed) && parsed.length > 0) {
                   window.lottiRaccolto = parsed;
-                  if (parsed.length !== prevCount) hasChanges = true;
+                  if (makeLotsSig(parsed) !== prevSig) hasChanges = true;
                 }
               } catch(e) {}
             }
@@ -992,11 +994,13 @@ async function fetchLiveTelegramUpdates() {
         }
         
         if (Array.isArray(data.telegramFeed)) {
-          const prevFeedCount = (window.telegramFeed || []).length;
+          const makeFeedSig = (arr) => (arr || []).map(m => `${m.id || ''}:${m.timestamp || ''}`).join('|');
+          const prevFeedSig = makeFeedSig(window.telegramFeed);
           if (data.telegramFeed.length > 0) {
+            const nextFeedSig = makeFeedSig(data.telegramFeed);
             window.telegramFeed = data.telegramFeed;
             localStorage.setItem('agri_telegram_feed', JSON.stringify(data.telegramFeed));
-            if (data.telegramFeed.length !== prevFeedCount) hasChanges = true;
+            if (nextFeedSig !== prevFeedSig) hasChanges = true;
           } else {
             const localFeed = localStorage.getItem('agri_telegram_feed');
             if (localFeed) {
@@ -1004,7 +1008,7 @@ async function fetchLiveTelegramUpdates() {
                 const parsedF = JSON.parse(localFeed);
                 if (Array.isArray(parsedF) && parsedF.length > 0) {
                   window.telegramFeed = parsedF;
-                  if (parsedF.length !== prevFeedCount) hasChanges = true;
+                  if (makeFeedSig(parsedF) !== prevFeedSig) hasChanges = true;
                 }
               } catch(e) {}
             }

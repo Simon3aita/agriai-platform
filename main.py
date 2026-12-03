@@ -1922,7 +1922,14 @@ def build_supervisor_four_part_summary(azienda_id: str, company_state: dict) -> 
     return [msg_campi, msg_magazzino, msg_ordini, msg_avvisi]
 
 
-def find_last_lot_for_operator(azienda_id: str, company_state: dict, username: str = "", nome_ufficiale: str = "", lot_id_hint: str = "") -> Optional[dict]:
+def find_last_lot_for_operator(
+    azienda_id: str,
+    company_state: dict,
+    username: str = "",
+    nome_ufficiale: str = "",
+    lot_id_hint: str = "",
+    today_only: bool = False,
+) -> Optional[dict]:
     """Trova il lotto target (o l'ultimo lotto registrato dall'operatore/azienda) in company_state."""
     lotti = company_state.get("lottiRaccolto") or []
     if not lotti:
@@ -1939,14 +1946,22 @@ def find_last_lot_for_operator(azienda_id: str, company_state: dict, username: s
         for l in lotti:
             if str(l.get("id") or "") == str(lot_id_hint):
                 return l
+
+    candidates = lotti
+    if today_only:
+        today_prefix = datetime.now().strftime("%Y-%m-%d")
+        candidates = [l for l in lotti if str(l.get("timestamp") or "").startswith(today_prefix)]
+        if not candidates:
+            return None
+
     u_low = (username or "").strip().lstrip("@").lower()
     n_low = (nome_ufficiale or "").strip().lower()
-    for l in lotti:
+    for l in candidates:
         lu = str(l.get("username") or "").strip().lstrip("@").lower()
         lo = str(l.get("operaio") or "").strip().lower()
         if (u_low and lu and lu == u_low) or (n_low and n_low in lo):
             return l
-    return lotti[0]
+    return candidates[0]
 
 
 def apply_harvest_lot_modification(
@@ -3026,10 +3041,15 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         elif active_field_ctx:
             active_field_ctx = {**active_field_ctx, "caposquadra": nome_ufficiale, "mansione": mansione_label}
 
-    # Ultimo carico registrato dall'operatore (passato a Gemini così comprende modifiche/correzioni vocali!)
+    # Ultimo carico registrato OGGI dall'operatore (evita di modificare per sbaglio i carichi del giorno precedente)
     pending_edit_lot_id = PENDING_LOT_EDIT.get(user_id_str)
     last_lot_for_ctx = find_last_lot_for_operator(
-        azienda_id, company_state, username, nome_ufficiale, lot_id_hint=pending_edit_lot_id or ""
+        azienda_id,
+        company_state,
+        username,
+        nome_ufficiale,
+        lot_id_hint=pending_edit_lot_id or "",
+        today_only=not bool(pending_edit_lot_id),
     ) if role == ROLE_CAMPO else None
 
     # Invia a Gemini Flash multilingua
@@ -3096,7 +3116,18 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
 
             target_lot = last_lot_for_ctx
             PENDING_LOT_EDIT.pop(user_id_str, None)
-            if not target_lot:
+            # Se oggi non ci sono ancora carichi ma l'operatore ha comunque dichiarato una quantità positiva, registralo come nuovo carico di oggi!
+            if not target_lot and action != "cancel" and int(val_num or 0) > 0:
+                intent_ai = "raccolto"
+                r_prev = ai_result.get("raccolto") if isinstance(ai_result.get("raccolto"), dict) else {}
+                ai_result["raccolto"] = {
+                    "campo_nome": r_prev.get("campo_nome") or (active_field_ctx.get("campo") if active_field_ctx else None),
+                    "coltura_nome": r_prev.get("coltura_nome") or (active_field_ctx.get("coltura") if active_field_ctx else None),
+                    "unita_raccolte": int(val_num or 0),
+                    "tipo_contenitore": mod_info.get("tipo_contenitore") or r_prev.get("tipo_contenitore") or "cartoni",
+                    "kg_stimati": 0,
+                }
+            elif not target_lot:
                 reply_text = ai_reply_raw if (is_non_italian and ai_reply_raw) else tr["no_last_lot"]
             else:
                 res_mod = apply_harvest_lot_modification(
@@ -3151,7 +3182,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     )
                 await notify_supervisors_realtime(company_state, bot_token, sup_msg, exclude_chat_id=user_id_str)
 
-        elif intent_ai == "raccolto" and ai_result.get("raccolto"):
+        if intent_ai == "raccolto" and ai_result.get("raccolto"):
             r_info = ai_result["raccolto"]
             lot_code = f"car_{datetime.now().strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}"
             
@@ -3167,12 +3198,11 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
 
             unita_val = int(r_info.get("unita_raccolte") or 0)
             cont_val = r_info.get("tipo_contenitore") or "casse"
-            kg_val = r_info.get("kg_stimati")
-            if not kg_val or float(kg_val) == 0:
-                unit_w = get_container_weight_for_crop(colt_nome, company_state)
-                kg_val = round(unita_val * unit_w, 1)
+            unit_w = get_container_weight_for_crop(colt_nome, company_state)
+            if unit_w and float(unit_w) > 0:
+                kg_val = round(unita_val * float(unit_w), 1)
             else:
-                kg_val = float(kg_val)
+                kg_val = float(r_info.get("kg_stimati") or 0)
 
             nuovo_lotto = {
                 "id": lot_code,
