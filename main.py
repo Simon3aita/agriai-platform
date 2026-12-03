@@ -257,9 +257,11 @@ async def add_no_cache_for_assets(request: Request, call_next):
         response.headers["Cache-Control"] = "no-cache, must-revalidate"
     return response
 
-# Monta file statici per le cartelle della dashboard
+# Monta file statici per le cartelle della dashboard e avatar bot
 if os.path.exists(os.path.join(BASE_DIR, "settori_dashboard")):
     app.mount("/settori_dashboard", StaticFiles(directory=os.path.join(BASE_DIR, "settori_dashboard")), name="settori")
+if os.path.exists(os.path.join(BASE_DIR, "bot_avatars")):
+    app.mount("/bot_avatars", StaticFiles(directory=os.path.join(BASE_DIR, "bot_avatars")), name="bot_avatars")
 
 @app.on_event("startup")
 def on_startup():
@@ -4257,7 +4259,229 @@ async def api_save_supervisori(request: Request):
     return {"success": True, "supervisori": supervisori}
 
 
-# Endpoint per attivare il Webhook su Telegram con 1 clic
+BOT_BRANDING_META = {
+    "botCampo": {
+        "suffix": "Campo",
+        "avatar": "bot_campo.jpg",
+        "short_desc": "Canale Campo & Raccolta di {company} • Carichi vocali e testuali in tempo reale (AiGrario)",
+        "desc": (
+            "🌾 Canale Ufficiale Campo & Raccolta — {company}\n\n"
+            "Invia una nota vocale o un messaggio per registrare in tempo reale i carichi di raccolta dal campo (in qualsiasi lingua).\n\n"
+            "Premi AVVIA per attivare il tuo accesso personale."
+        ),
+        "commands": [
+            {"command": "start", "description": "Verifica accesso e stato campo"},
+        ],
+    },
+    "botMagazzino": {
+        "suffix": "Magazzino",
+        "avatar": "bot_magazzino.jpg",
+        "short_desc": "Canale Magazzino & Pesatura di {company} • Bilancia, scarico camion e celle frigo (AiGrario)",
+        "desc": (
+            "📦 Canale Ufficiale Magazzino & Pesatura — {company}\n\n"
+            "Registra con un vocale o un messaggio le pesature in ingresso dai campi, lo scarico camion e lo stoccaggio in cella frigo.\n\n"
+            "Premi AVVIA per attivare il tuo accesso personale."
+        ),
+        "commands": [
+            {"command": "start", "description": "Verifica accesso canale magazzino"},
+        ],
+    },
+    "botCommerciale": {
+        "suffix": "Commerciale",
+        "avatar": "bot_commerciale.jpg",
+        "short_desc": "Canale Commerciale & Spedizioni di {company} • Ordini B2B, pedane e partenze (AiGrario)",
+        "desc": (
+            "💼 Canale Ufficiale Commerciale & Spedizioni — {company}\n\n"
+            "Gestisci ordini clienti B2B, preparazione pedane e spedizioni in uscita tramite messaggi o note vocali.\n\n"
+            "Premi AVVIA per attivare il tuo accesso personale."
+        ),
+        "commands": [
+            {"command": "start", "description": "Verifica accesso canale commerciale"},
+        ],
+    },
+    "botTitolare": {
+        "suffix": "Direzione",
+        "avatar": "bot_titolare.jpg",
+        "short_desc": "Canale Titolare & Direzione di {company} • Monitoraggio live e riepiloghi giornalieri (AiGrario)",
+        "desc": (
+            "👑 Canale Ufficiale Titolare & Direzione — {company}\n\n"
+            "Ricevi in tempo reale i carichi dai campi, le pesature di magazzino, gli ordini in ingresso, le spedizioni e gli avvisi. "
+            "Scrivi o dì \"Riepilogo\" in qualsiasi momento per il punto della giornata.\n\n"
+            "Premi AVVIA per attivare il canale."
+        ),
+        "commands": [
+            {"command": "riepilogo", "description": "Ricevi il riepilogo completo della giornata"},
+            {"command": "start", "description": "Stato attivazione canale Direzione"},
+        ],
+    },
+}
+
+
+def _resolve_company_brand_name(azienda_id: str, user: Optional[dict] = None) -> str:
+    try:
+        state_file, _ = get_company_paths(azienda_id)
+        if os.path.exists(state_file):
+            with open(state_file, "r", encoding="utf-8") as f:
+                st = json.load(f)
+            cp = st.get("companyProfile") if isinstance(st.get("companyProfile"), dict) else {}
+            rag = str(cp.get("ragioneSociale") or "").strip()
+            if rag:
+                return rag
+    except Exception:
+        pass
+    if isinstance(user, dict) and str(user.get("nome") or "").strip():
+        return str(user["nome"]).strip()
+    return "AiGrario"
+
+
+def _infer_role_key_for_token(azienda_id: str, token: str) -> str:
+    try:
+        state_file, _ = get_company_paths(azienda_id)
+        if os.path.exists(state_file):
+            with open(state_file, "r", encoding="utf-8") as f:
+                st = json.load(f)
+            tb = st.get("telegramBots") if isinstance(st.get("telegramBots"), dict) else {}
+            for rk in ("botCampo", "botMagazzino", "botCommerciale", "botTitolare"):
+                cfg = tb.get(rk)
+                if isinstance(cfg, dict) and str(cfg.get("token") or "").strip() == token:
+                    return rk
+    except Exception:
+        pass
+    return ""
+
+
+async def sync_telegram_bot_branding(token: str, role_key: str, company_name: str) -> dict:
+    """
+    Aggiorna automaticamente su Telegram nome visualizzato, descrizione iniziale,
+    descrizione breve (bio), comandi e foto profilo (icona AiGrario) del bot.
+    """
+    meta = BOT_BRANDING_META.get(role_key)
+    if not meta or not token or ":" not in token:
+        return {"applied": False, "reason": "role_or_token_missing"}
+
+    clean_company = (company_name or "AiGrario").strip()
+    suffix = meta["suffix"]
+    max_comp_len = max(8, 64 - len(suffix) - 3)
+    display_name = f"{clean_company[:max_comp_len].strip()} • {suffix}"[:64]
+    short_desc = meta["short_desc"].format(company=clean_company)[:120]
+    desc = meta["desc"].format(company=clean_company)[:512]
+    avatar_path = os.path.join(BASE_DIR, "bot_avatars", meta["avatar"])
+
+    results = {
+        "applied": True,
+        "roleKey": role_key,
+        "displayName": display_name,
+        "nameOk": False,
+        "descOk": False,
+        "shortDescOk": False,
+        "photoOk": False,
+        "commandsOk": False,
+        "errors": [],
+    }
+    base_api = f"https://api.telegram.org/bot{token}"
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        # 1. Nome visualizzato
+        try:
+            r = await client.post(f"{base_api}/setMyName", json={"name": display_name})
+            d = r.json()
+            results["nameOk"] = bool(d.get("ok"))
+            if not results["nameOk"]:
+                results["errors"].append(f"setMyName: {d.get('description', 'err')}")
+        except Exception as e:
+            results["errors"].append(f"setMyName: {e}")
+
+        # 2. Descrizione schermata iniziale
+        try:
+            r = await client.post(f"{base_api}/setMyDescription", json={"description": desc})
+            d = r.json()
+            results["descOk"] = bool(d.get("ok"))
+            if not results["descOk"]:
+                results["errors"].append(f"setMyDescription: {d.get('description', 'err')}")
+        except Exception as e:
+            results["errors"].append(f"setMyDescription: {e}")
+
+        # 3. Bio breve / anteprima condivisione
+        try:
+            r = await client.post(f"{base_api}/setMyShortDescription", json={"short_description": short_desc})
+            d = r.json()
+            results["shortDescOk"] = bool(d.get("ok"))
+            if not results["shortDescOk"]:
+                results["errors"].append(f"setMyShortDescription: {d.get('description', 'err')}")
+        except Exception as e:
+            results["errors"].append(f"setMyShortDescription: {e}")
+
+        # 4. Comandi rapidi
+        try:
+            r = await client.post(f"{base_api}/setMyCommands", json={"commands": meta["commands"]})
+            d = r.json()
+            results["commandsOk"] = bool(d.get("ok"))
+        except Exception as e:
+            results["errors"].append(f"setMyCommands: {e}")
+
+        # 5. Foto profilo / Icona identificativa del bot
+        if os.path.exists(avatar_path):
+            try:
+                with open(avatar_path, "rb") as img_f:
+                    img_bytes = img_f.read()
+                r = await client.post(
+                    f"{base_api}/setMyProfilePhoto",
+                    data={"photo": json.dumps({"type": "static", "photo": "attach://bot_avatar"})},
+                    files={"bot_avatar": (meta["avatar"], img_bytes, "image/jpeg")},
+                )
+                d = r.json()
+                results["photoOk"] = bool(d.get("ok"))
+                if not results["photoOk"]:
+                    results["errors"].append(f"setMyProfilePhoto: {d.get('description', 'err')}")
+            except Exception as e:
+                results["errors"].append(f"setMyProfilePhoto: {e}")
+        else:
+            results["errors"].append(f"avatar_missing: {meta['avatar']}")
+
+    return results
+
+
+@app.post("/api/telegram/applica-identita")
+async def api_applica_identita_bot(request: Request):
+    user = get_current_company(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Non autenticato")
+
+    body = await request.json()
+    role_key = str(body.get("roleKey") or "").strip()
+    token = str(body.get("token") or "").strip()
+    azienda_id = user["id"]
+    company_name = _resolve_company_brand_name(azienda_id, user)
+
+    state_file, _ = get_company_paths(azienda_id)
+    state = {}
+    if os.path.exists(state_file):
+        with open(state_file, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    tb = state.get("telegramBots") if isinstance(state.get("telegramBots"), dict) else {}
+
+    if role_key == "all":
+        summary = {}
+        for rk in ("botCampo", "botMagazzino", "botCommerciale", "botTitolare"):
+            tok = str((tb.get(rk) or {}).get("token") or "").strip()
+            if tok and ":" in tok:
+                summary[rk] = await sync_telegram_bot_branding(tok, rk, company_name)
+        return {"success": True, "companyName": company_name, "results": summary}
+
+    if role_key not in BOT_BRANDING_META:
+        raise HTTPException(status_code=400, detail="Canale bot non valido")
+
+    if not token:
+        token = str((tb.get(role_key) or {}).get("token") or "").strip()
+    if not token or ":" not in token:
+        raise HTTPException(status_code=400, detail="Token Telegram non valido")
+
+    branding = await sync_telegram_bot_branding(token, role_key, company_name)
+    ok_any = branding.get("nameOk") or branding.get("descOk") or branding.get("photoOk")
+    return {"success": bool(ok_any), "companyName": company_name, "branding": branding}
+
+
+# Endpoint per attivare il Webhook su Telegram con 1 clic (+ sincronizzazione automatica identità bot)
 @app.post("/api/telegram/attiva-webhook")
 async def attiva_telegram_webhook(request: Request):
     user = get_current_company(request)
@@ -4266,8 +4490,11 @@ async def attiva_telegram_webhook(request: Request):
     
     body = await request.json()
     token = body.get("token", "").strip()
+    role_key = str(body.get("roleKey") or "").strip()
     if not token or ":" not in token:
         raise HTTPException(status_code=400, detail="Token Telegram non valido")
+    if role_key not in BOT_BRANDING_META:
+        role_key = _infer_role_key_for_token(user["id"], token)
     
     # URL pubblico dell'app (priorità: esplicito -> env PUBLIC_BASE_URL -> proxy X-Forwarded -> request.base_url)
     fwd_host = request.headers.get("x-forwarded-host", "").split(",")[0].strip()
@@ -4288,11 +4515,20 @@ async def attiva_telegram_webhook(request: Request):
     set_url = f"https://api.telegram.org/bot{token}/setWebhook?url={webhook_url}"
     
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=15.0) as client:
             res = await client.get(set_url)
             data = res.json()
             if data.get("ok"):
-                return {"success": True, "webhook_url": webhook_url, "telegram_resp": data}
+                branding = None
+                if role_key in BOT_BRANDING_META:
+                    company_name = _resolve_company_brand_name(user["id"], user)
+                    branding = await sync_telegram_bot_branding(token, role_key, company_name)
+                return {
+                    "success": True,
+                    "webhook_url": webhook_url,
+                    "telegram_resp": data,
+                    "branding": branding,
+                }
             else:
                 return {"success": False, "error": data.get("description", "Errore impostazione webhook")}
     except Exception as e:

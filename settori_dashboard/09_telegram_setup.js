@@ -198,6 +198,8 @@ const UNIFIED_BOT_STYLE = {
 const BOT_CARD_CONFIG = {
   botCampo: {
     icon: '🌾',
+    avatarUrl: '/bot_avatars/bot_campo.jpg',
+    brandSuffix: 'Campo',
     title: '1. Canale Campo & Raccolta',
     subtitle: 'Capisquadra e braccianti nei filari',
     placeholder: '@NomeAzienda_Campo_Bot',
@@ -206,6 +208,8 @@ const BOT_CARD_CONFIG = {
   },
   botMagazzino: {
     icon: '📦',
+    avatarUrl: '/bot_avatars/bot_magazzino.jpg',
+    brandSuffix: 'Magazzino',
     title: '2. Canale Magazzino & Celle Frigo',
     subtitle: 'Magazziniere, bilancia pesatura e carrellisti',
     placeholder: '@NomeAzienda_Magazzino_Bot',
@@ -214,6 +218,8 @@ const BOT_CARD_CONFIG = {
   },
   botCommerciale: {
     icon: '💼',
+    avatarUrl: '/bot_avatars/bot_commerciale.jpg',
+    brandSuffix: 'Commerciale',
     title: '3. Canale Reparto Commerciale & Ordini',
     subtitle: 'Ufficio vendite, commerciali e ordini clienti B2B',
     placeholder: '@NomeAzienda_Commerciale_Bot',
@@ -222,6 +228,8 @@ const BOT_CARD_CONFIG = {
   },
   botTitolare: {
     icon: '👑',
+    avatarUrl: '/bot_avatars/bot_titolare.jpg',
+    brandSuffix: 'Direzione',
     title: '4. Canale Titolare & Direzione',
     subtitle: 'Supervisione, alert anomalie e report serale ore 20:00',
     placeholder: '@NomeAzienda_Direzione_Bot',
@@ -229,6 +237,18 @@ const BOT_CARD_CONFIG = {
     ...UNIFIED_BOT_STYLE
   }
 };
+
+function _renderBotAvatarBadgeHtml(cfg, size = 46, radius = 11) {
+  if (cfg?.avatarUrl) {
+    return `
+      <div style="width:${size}px; height:${size}px; flex-shrink:0; border-radius:${radius}px; overflow:hidden; background:${cfg.bgIcon}; border:1px solid rgba(52,211,153,0.42); display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,0.28);">
+        <img src="${cfg.avatarUrl}" alt="${_escapeAttrTg(cfg.title)}" style="width:100%; height:100%; object-fit:cover; display:block;"
+          onerror="this.style.display='none'; this.parentElement.textContent='${cfg.icon}';">
+      </div>
+    `;
+  }
+  return `<div style="font-size:${Math.round(size * 0.56)}px; width:${size}px; height:${size}px; flex-shrink:0; background:${cfg.bgIcon}; border-radius:${radius}px; display:flex; align-items:center; justify-content:center;">${cfg.icon}</div>`;
+}
 
 function _getBotStatusBadgeHtml(botCfg) {
   const token = (botCfg?.token || '').trim();
@@ -263,7 +283,7 @@ function renderTelegramSetupSection() {
       >
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
           <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-            <div style="font-size:26px; width:46px; height:46px; flex-shrink:0; background:${cfg.bgIcon}; border-radius:11px; display:flex; align-items:center; justify-content:center;">${cfg.icon}</div>
+            ${_renderBotAvatarBadgeHtml(cfg, 46, 11)}
             <div style="min-width:0;">
               <h4 style="font-size:15.5px; color:#F8FAFC; margin:0 0 3px 0; font-weight:800;">${cfg.title}</h4>
               <span style="font-size:11.5px; color:#94A3B8; display:block;">${cfg.subtitle}</span>
@@ -444,7 +464,7 @@ function apriHubCanaleBot(roleKey) {
     <div style="width:100%; max-width:620px; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid ${cfg.borderHover}; border-radius:16px; padding:22px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08);">
         <div style="display:flex; align-items:center; gap:12px;">
-          <div style="font-size:28px; width:48px; height:48px; flex-shrink:0; background:${cfg.bgIcon}; border-radius:12px; display:flex; align-items:center; justify-content:center;">${cfg.icon}</div>
+          ${_renderBotAvatarBadgeHtml(cfg, 48, 12)}
           <div>
             <h3 style="font-size:17px; color:#F8FAFC; margin:0 0 3px 0; font-weight:850; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <span>${cfg.title}</span>
@@ -545,7 +565,7 @@ function apriPopupConfigBot(roleKey, fromHub = false) {
     <div style="width:100%; max-width:520px; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid ${cfg.borderHover}; border-radius:16px; padding:22px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08);">
         <div style="display:flex; align-items:center; gap:12px;">
-          <div style="font-size:26px; width:46px; height:46px; flex-shrink:0; background:${cfg.bgIcon}; border-radius:11px; display:flex; align-items:center; justify-content:center;">${cfg.icon}</div>
+          ${_renderBotAvatarBadgeHtml(cfg, 46, 11)}
           <div>
             <h3 style="font-size:16.5px; color:#F8FAFC; margin:0 0 3px 0; font-weight:850;">${cfg.title}</h3>
             <span style="font-size:12px; color:#94A3B8; display:block;">${cfg.subtitle}</span>
@@ -566,6 +586,19 @@ function apriPopupConfigBot(roleKey, fromHub = false) {
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
         <span style="font-size:11.5px; color:#94A3B8; font-weight:700; text-transform:uppercase; letter-spacing:0.4px;">Stato Canale</span>
         <div id="modal_status_${roleKey}">${_getBotStatusBadgeHtml(botData)}</div>
+      </div>
+
+      <!-- Anteprima Identità Automatica Telegram -->
+      <div style="display:flex; align-items:center; gap:11px; background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.28); border-radius:10px; padding:10px 12px; margin-bottom:14px;">
+        ${_renderBotAvatarBadgeHtml(cfg, 40, 20)}
+        <div style="min-width:0; flex:1;">
+          <div style="font-size:12.5px; font-weight:800; color:#F8FAFC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            ${_escapeAttrTg(_getCompanyDisplayName())} • ${cfg.brandSuffix}
+          </div>
+          <div style="font-size:11px; color:#94A3B8; line-height:1.35;">
+            Icona profilo, nome visualizzato e descrizione vengono impostati automaticamente su Telegram.
+          </div>
+        </div>
       </div>
 
       <div class="form-group" style="margin-bottom:14px;">
@@ -591,9 +624,13 @@ function apriPopupConfigBot(roleKey, fromHub = false) {
           style="width:100%; background:linear-gradient(135deg, #10B981 0%, #059669 100%); border:1px solid #34D399; color:#042014; font-weight:900; font-size:13.5px; padding:11px 16px; border-radius:9px; cursor:pointer;">
           💾 Salva Configurazione Bot
         </button>
-        <button type="button" onclick="attivaWebhookBot('${roleKey}')"
+        <button type="button" onclick="attivaWebhookBot('${roleKey}', this)"
           style="width:100%; background:${cfg.btnBg}; border:1px solid ${cfg.btnBorder}; color:${cfg.accent}; font-weight:800; font-size:13px; padding:10px 14px; border-radius:9px; cursor:pointer;">
-          🔗 Attiva Webhook Telegram (${cfg.webhookLabel})
+          🔗 Attiva Webhook &amp; Applica Identità Bot
+        </button>
+        <button type="button" onclick="applicaIdentitaBot('${roleKey}', this)"
+          style="width:100%; background:rgba(255,255,255,0.05); border:1px solid rgba(52,211,153,0.32); color:#A7F3D0; font-weight:750; font-size:12px; padding:8px 12px; border-radius:9px; cursor:pointer;">
+          ✨ Aggiorna Solo Icona, Nome e Descrizione su Telegram
         </button>
       </div>
     </div>
@@ -4108,7 +4145,18 @@ window.copiaLinkInvitoBot = copiaLinkInvitoBot;
 window.copiaLinkInvitoSelezionato = copiaLinkInvitoSelezionato;
 window.copiaMessaggioCompletoInvito = copiaMessaggioCompletoInvito;
 
-async function attivaWebhookBot(roleKey) {
+function _formatBrandingSummaryMsg(branding) {
+  if (!branding || !branding.applied) return '';
+  const parts = [];
+  if (branding.photoOk) parts.push('Icona profilo');
+  if (branding.nameOk) parts.push(`Nome ("${branding.displayName}")`);
+  if (branding.descOk) parts.push('Descrizione');
+  if (branding.shortDescOk) parts.push('Bio');
+  if (parts.length === 0) return '';
+  return `\n✨ Identità aggiornata su Telegram: ${parts.join(', ')}.`;
+}
+
+async function attivaWebhookBot(roleKey, btnEl) {
   const modalTokenInput = document.getElementById('tg_modal_token');
   const legacyTokenInput = document.getElementById('tg_token_' + roleKey);
   const token = (
@@ -4127,11 +4175,17 @@ async function attivaWebhookBot(roleKey) {
     saveTelegramBotsConfig();
   }
 
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.dataset.prevHtml = btnEl.innerHTML;
+    btnEl.textContent = '⏳ Attivazione webhook e identità...';
+  }
+
   try {
     const res = await fetch('/api/telegram/attiva-webhook', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: token, appUrl: window.location.origin })
+      body: JSON.stringify({ token: token, roleKey: roleKey, appUrl: window.location.origin })
     });
     const data = await res.json();
     if (res.ok && data.success) {
@@ -4139,7 +4193,8 @@ async function attivaWebhookBot(roleKey) {
       if (!store[roleKey]) store[roleKey] = {};
       store[roleKey].webhookActive = true;
       if (typeof saveHarvests === 'function') saveHarvests();
-      alert("✅ Webhook Telegram collegato con successo!\nIl Bot è ora attivo e in ascolto vocale con Gemini.");
+      const brandLine = _formatBrandingSummaryMsg(data.branding);
+      alert(`✅ Webhook Telegram collegato con successo!\nIl Bot è ora attivo e in ascolto vocale con Gemini.${brandLine}`);
       const badgeHtml = _getBotStatusBadgeHtml(store[roleKey]);
       const stEl = document.getElementById('status_' + roleKey);
       if (stEl) stEl.innerHTML = badgeHtml;
@@ -4150,6 +4205,61 @@ async function attivaWebhookBot(roleKey) {
     }
   } catch (err) {
     alert("❌ Errore di connessione: " + err.message);
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = btnEl.dataset.prevHtml || '🔗 Attiva Webhook &amp; Applica Identità Bot';
+    }
   }
 }
+
+async function applicaIdentitaBot(roleKey, btnEl) {
+  const modalTokenInput = document.getElementById('tg_modal_token');
+  const token = (
+    (modalTokenInput ? modalTokenInput.value : '') ||
+    (window.telegramBots?.[roleKey]?.token || '')
+  ).trim();
+  if (!token || token.length < 10) {
+    alert("Inserisci prima un Token valido generato da @BotFather su Telegram!");
+    return;
+  }
+
+  if (modalTokenInput) {
+    salvaSingoloBotDaPopup(roleKey, true);
+  }
+
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.dataset.prevHtml = btnEl.innerHTML;
+    btnEl.textContent = '⏳ Aggiornamento su Telegram...';
+  }
+
+  try {
+    const res = await fetch('/api/telegram/applica-identita', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roleKey: roleKey, token: token })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      const brandLine = _formatBrandingSummaryMsg(data.branding);
+      if (typeof showToast === 'function') {
+        showToast(`✨ Identità bot aggiornata su Telegram! (${data.branding?.displayName || ''})`);
+      }
+      alert(`✅ Profilo bot aggiornato su Telegram!${brandLine || ''}`);
+    } else {
+      const errs = (data.branding?.errors || []).join('\n');
+      alert("❌ Impossibile aggiornare l'identità del bot: " + (data.detail || errs || 'Verifica il token.'));
+    }
+  } catch (err) {
+    alert("❌ Errore di connessione: " + err.message);
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = btnEl.dataset.prevHtml || '✨ Aggiorna Solo Icona, Nome e Descrizione su Telegram';
+    }
+  }
+}
+
 window.attivaWebhookBot = attivaWebhookBot;
+window.applicaIdentitaBot = applicaIdentitaBot;
