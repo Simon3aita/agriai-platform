@@ -3315,38 +3315,71 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         if ai_result.get("intent") == "pesatura_stoccaggio" and ai_result.get("pesatura"):
             p_info = ai_result["pesatura"]
             lotti = company_state.get("lottiRaccolto", [])
-            campo_prov = p_info.get("campo_provenienza") or (lotti[0].get("campo") if lotti else "Campo aziendale")
-            dest_stocc = p_info.get("destinazione_stoccaggio") or "Cella Frigo 1"
+            campo_prov_raw = p_info.get("campo_provenienza") or (lotti[0].get("campo") if lotti else "")
+            campo_prov = normalize_field_name(campo_prov_raw, company_state) if campo_prov_raw else "Magazzino"
+            prodotto_pesato = p_info.get("prodotto") or (get_crop_for_field(campo_prov, company_state) if campo_prov_raw else "")
+            dest_stocc = p_info.get("destinazione_stoccaggio") or "Da assegnare"
             p_lordo = p_info.get("peso_lordo_kg")
             p_tara = p_info.get("tara_kg")
             p_netto = p_info.get("peso_netto_kg")
-            if lotti:
-                lotto_target = lotti[0]  # assegna all'ultimo in attesa
+            if p_netto is None and p_lordo is not None:
+                p_netto = round(float(p_lordo) - float(p_tara or 0), 1)
+            unita_pes = p_info.get("unita")
+            cont_pes = p_info.get("contenitore") or ""
+
+            if lotti and campo_prov_raw:
+                lotto_target = next((l for l in lotti if str(l.get("campo") or "").lower() == campo_prov.lower()), lotti[0])
                 lotto_target["pesoLordo"] = p_lordo
                 lotto_target["tara"] = p_tara
                 lotto_target["pesoNettoReale"] = p_netto
                 lotto_target["cellaStoccaggio"] = dest_stocc
-                lotto_target["stato"] = "Disponibile alla Vendita (In Cella)"
+                lotto_target["stato"] = "Pesato in Magazzino"
 
+            pesata_rec = {
+                "id": f"pes_{datetime.now().strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}",
+                "timestamp": now_iso,
+                "operatore": f"{nome_ufficiale} ({mansione_label})",
+                "username": username,
+                "campo": campo_prov,
+                "prodotto": prodotto_pesato or "Merce",
+                "unita": unita_pes,
+                "contenitore": cont_pes,
+                "pesoLordo": p_lordo,
+                "tara": p_tara,
+                "pesoNetto": p_netto,
+                "cellaStoccaggio": dest_stocc,
+                "tipoCanale": "voice" if voice_obj else "text",
+                "testoTrascritto": text_content if not voice_obj else (ai_result.get("transcription") or ai_result.get("italian_summary") or "Nota vocale Telegram"),
+                "note": ai_result.get("italian_summary", ""),
+            }
+            if "pesateMagazzino" not in company_state or not isinstance(company_state["pesateMagazzino"], list):
+                company_state["pesateMagazzino"] = []
+            company_state["pesateMagazzino"].insert(0, pesata_rec)
+            company_state["pesateMagazzino"] = company_state["pesateMagazzino"][:300]
+
+            netto_txt = f"{float(p_netto):.1f}".replace(".", ",") if p_netto is not None else "—"
+            qty_line = f"\n📦 <b>Colli:</b> <b>{unita_pes} {cont_pes}</b>" if unita_pes else ""
+            prod_line = f" • <b>{prodotto_pesato}</b>" if prodotto_pesato else ""
             reply_text = (
                 f"{greeting_header}\n\n"
-                f"📦 <b>Pesatura registrata:</b> Netto <b>{p_netto} kg</b>"
+                f"⚖️ <b>Pesata registrata:</b> Netto <b>{netto_txt} kg</b>"
                 + (f" (Lordo {p_lordo} kg, Tara {p_tara} kg)" if p_lordo is not None else "")
-                + f"\n📍 <b>Campo provenienza:</b> <b>{campo_prov}</b>\n"
-                f"❄️ <b>Destinazione stoccaggio:</b> <b>{dest_stocc}</b>"
+                + f"{qty_line}\n📍 <b>Provenienza:</b> <b>{campo_prov}</b>{prod_line}\n"
+                f"❄️ <b>Stoccaggio:</b> <b>{dest_stocc}</b>"
             )
             if is_non_italian and ai_reply_raw:
                 reply_text += f"\n\n💬 {ai_reply_raw}"
 
             # Notifica in tempo reale al Bot Titolare / Supervisori
-            ora_str = datetime.now().strftime("%H:%M")
+            now_dt = datetime.now()
             notif_mag_sup = (
-                f"📦 <b>PESATURA MAGAZZINO REGISTRATA ({ora_str})</b>\n"
-                f"• <b>Operatore:</b> {mansione_label} {nome_ufficiale}\n"
-                f"• <b>Peso Netto:</b> <b>{p_netto} kg</b>"
-                + (f" (Lordo {p_lordo} kg, Tara {p_tara} kg)" if p_lordo is not None else "")
-                + f"\n• <b>Campo provenienza:</b> <b>{campo_prov}</b>\n"
-                f"• <b>Stoccaggio:</b> <b>{dest_stocc}</b>"
+                f"⚖️ <b>PESATA MAGAZZINO REGISTRATA</b>\n"
+                f"• Data {now_dt.strftime('%d/%m/%Y')} alle ore {now_dt.strftime('%H:%M')}\n"
+                f"• {mansione_label} {nome_ufficiale} - <b>{campo_prov}</b>{prod_line}\n"
+                f"• Peso Netto: <b>{netto_txt} kg</b>"
+                + (f" (Lordo {p_lordo} kg • Tara {p_tara} kg)" if p_lordo is not None else "")
+                + (f"\n• Colli: <b>{unita_pes} {cont_pes}</b>" if unita_pes else "")
+                + f"\n• Stoccaggio: <b>{dest_stocc}</b>"
             )
             await notify_supervisors_realtime(company_state, bot_token, notif_mag_sup, exclude_chat_id=user_id_str)
 
@@ -3369,6 +3402,15 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         company_state["telegramFeed"] = []
     
     r_detail = ai_result.get("raccolto") or {}
+    p_detail = ai_result.get("pesatura") or {}
+    feed_campo = r_detail.get("campo_nome") or p_detail.get("campo_provenienza") or ""
+    feed_prodotto = r_detail.get("coltura_nome") or p_detail.get("prodotto") or ""
+    if role == ROLE_MAGAZZINO and p_detail:
+        feed_quantita = f"{p_detail.get('unita') or ''} {p_detail.get('contenitore') or ''}".strip() or str(p_detail.get("destinazione_stoccaggio") or "")
+        feed_kg = float(p_detail.get("peso_netto_kg") or p_detail.get("peso_lordo_kg") or 0)
+    else:
+        feed_quantita = f"{r_detail.get('unita_raccolte', '')} {r_detail.get('tipo_contenitore', '')}".strip()
+        feed_kg = r_detail.get("kg_stimati", 0)
     feed_item = {
         "id": f"tg_{message.get('message_id', 0)}_{int(datetime.now().timestamp())}",
         "timestamp": now_iso,
@@ -3380,10 +3422,10 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         "aiSummary": ai_result.get("italian_summary", ""),
         "intent": ai_result.get("intent", "info"),
         "reply": reply_text,
-        "campo": r_detail.get("campo_nome", ""),
-        "prodotto": r_detail.get("coltura_nome", ""),
-        "quantita": f"{r_detail.get('unita_raccolte', '')} {r_detail.get('tipo_contenitore', '')}".strip(),
-        "kg": r_detail.get("kg_stimati", 0)
+        "campo": feed_campo,
+        "prodotto": feed_prodotto,
+        "quantita": feed_quantita,
+        "kg": feed_kg
     }
     company_state["telegramFeed"].insert(0, feed_item)
     company_state["telegramFeed"] = company_state["telegramFeed"][:200]
@@ -3433,6 +3475,7 @@ async def get_live_raccolte(request: Request):
             "active": tb_campo.get("active", False)
         },
         "lottiRaccolto": lots_to_return,
+        "pesateMagazzino": state.get("pesateMagazzino", []),
         "telegramFeed": feed_to_return,
         "personale": state.get("personale", []),
         "capisquadra": [p for p in state.get("personale", []) if p.get("reparto") == "campo"] or state.get("capisquadra", [])

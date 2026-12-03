@@ -137,23 +137,27 @@ Devi restituire un JSON con questa struttura esatta:
 
     elif role == ROLE_MAGAZZINO:
         return base + """
-RUOLO: ASSISTENTE MAGAZZINO, BILANCIA & CELLE FRIGORIFERE
-Il tuo compito è interpretare le pesature del carico arrivato dal campo e l'assegnazione alla cella frigorifera o zona magazzino.
-Interpreta pesi lordi, tara dei pallet/cassoni e posizione di stoccaggio.
+RUOLO: ASSISTENTE MAGAZZINO, PESATURE & CELLE FRIGORIFERE
+Le pesature vengono comunicate manualmente tramite messaggio vocale o testuale dal magazziniere o mulettista su Telegram (NON esistono sensori automatici sulla bilancia).
+Il tuo compito è interpretare i pesi comunicati dall'operatore (peso netto, peso lordo, tara dei pallet/cassoni), il prodotto, il campo di provenienza e la cella frigorifera o area di stoccaggio.
+Se l'operatore comunica solo un peso senza distinguere lordo/tara, impostalo come "peso_netto_kg" e lascia null "peso_lordo_kg" e "tara_kg".
+NON inventare mai codici lotto.
 
 Devi restituire un JSON con questa struttura:
 {
   "intent": "pesatura_stoccaggio" oppure "richiesta_giacenza" oppure "generico",
   "detected_language": "lingua dell'utente",
-  "reply_to_user": "Risposta nella lingua dell'utente con conferma pesata e tara",
+  "reply_to_user": "Risposta nella lingua dell'utente con conferma chiara della pesata comunicata",
   "italian_summary": "Sintesi italiana per il gestionale",
   "pesatura": {
-    "lotto_riferimento": "L-101" (se menzionato, altrimenti null),
-    "campo_provenienza": "Campo 2",
-    "peso_lordo_kg": 72.0,
-    "tara_kg": 4.0,
-    "peso_netto_kg": 68.0,
-    "destinazione_stoccaggio": "Cella Frigo 1" (o Cella 2, Banchina, ecc.)
+    "prodotto": "Fragole" (se menzionato, altrimenti null),
+    "campo_provenienza": "Campo 1" (se menzionato, altrimenti null),
+    "unita": 50 (numero colli/pedane/cassoni se menzionato, altrimenti null),
+    "contenitore": "cassette" (o pedane/cassoni/cartoni se menzionato, altrimenti null),
+    "peso_lordo_kg": 110.0 (oppure null se non indicato),
+    "tara_kg": 8.0 (oppure null se non indicato),
+    "peso_netto_kg": 102.0,
+    "destinazione_stoccaggio": "Cella Frigo 1" (oppure null se non indicato)
   }
 }
 """

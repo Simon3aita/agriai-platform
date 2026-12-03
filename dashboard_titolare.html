@@ -1312,19 +1312,19 @@
               </div>
               <div style="min-width:0; flex:1;">
                 <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.35); padding:3px 9px; border-radius:6px; margin-bottom:8px;">
-                  Sezione 1 • Bilancia &amp; Ingresso Merci
+                  Sezione 1 • Comunicazioni Telegram Magazzino
                 </span>
                 <h3 style="margin:0 0 8px 0; font-size:22px; font-weight:900; color:#F8FAFC; letter-spacing:-0.3px;">
                   ⚖️ Pesate
                 </h3>
                 <p style="margin:0; font-size:13.5px; color:#94A3B8; line-height:1.55;">
-                  Controlla i carichi arrivati dai campi con il camion, verifica il peso reale in bilancia rispetto al dichiarato e gestisci eventuali anomalie.
+                  Visualizza in tempo reale le pesate comunicate via Telegram (vocale o testo) dai magazzinieri e mulettisti all'arrivo dei carichi dai campi.
                 </p>
               </div>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding-top:16px; border-top:1px solid rgba(255,255,255,0.08); flex-wrap:wrap;">
               <span id="magHubBadge_pesate" style="font-size:12px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:5px 11px; border-radius:8px;">
-                ⚖️ Riscontro Bilancia Live
+                ⚖️ Pesate via Telegram Live
               </span>
               <span style="font-size:13.5px; font-weight:850; color:#34D399;">
                 Apri Pannello Pesate ➔
@@ -1369,124 +1369,63 @@
       <!-- VISTA PANNELLO DEDICATO MAGAZZINO -->
       <div id="magazzinoDetailView" style="display:none;">
 
-        <!-- SOTTO-PANNELLO 1: PESATE & BILANCIA -->
+        <!-- SOTTO-PANNELLO 1: PESATE COMUNICATE VIA TELEGRAM -->
         <div id="magSub_pesate" style="display:none;">
-          <div class="sector-alert" id="mag-alert-1">
-            <div class="sector-alert-text"><strong>⚠️ Anomalia Bilancia Melanzane:</strong> 5 cassoni dichiarati dai campi destinati (300 kg attesi), peso reale in bilancia <strong>274 kg (-8,7%)</strong>.</div>
-            <button class="action-btn" onclick="dismissEl('mag-alert-1', 'Richiesta di verifica inviata al Responsabile di Raccolto!')">Invia Verifica</button>
-          </div>
-
-          <div class="kpi-grid">
+          <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));">
+            <div class="kpi green">
+              <div class="kpi-lbl">Pesate Comunicate Oggi</div>
+              <div class="kpi-num" id="kpiMagPesateOggi">0</div>
+              <div class="kpi-sub" id="kpiMagPesateOggiSub">Comunicate via Telegram da magazzinieri / mulettisti</div>
+            </div>
+            <div class="kpi green">
+              <div class="kpi-lbl">Peso Netto Registrato Oggi</div>
+              <div class="kpi-num" id="kpiMagKgOggi">0 kg</div>
+              <div class="kpi-sub">Somma pesate ricevute oggi sul Bot Magazzino</div>
+            </div>
             <div class="kpi green">
               <div class="kpi-lbl">Carichi dai Campi Oggi</div>
               <div class="kpi-num" id="kpiMagCarichiOggi">0</div>
-              <div class="kpi-sub" id="kpiMagCarichiOggiSub">Carichi registrati dai capisquadra</div>
+              <div class="kpi-sub" id="kpiMagCarichiOggiSub">Dichiarati dai capisquadra in campo</div>
             </div>
             <div class="kpi green">
-              <div class="kpi-lbl">Pesate Bilancia Oggi</div>
-              <div class="kpi-num" id="kpiMagPesateOggi">0</div>
-              <div class="kpi-sub">Confermate da Bot Magazzino</div>
-            </div>
-            <div class="kpi amber">
-              <div class="kpi-lbl">Unità Pesate in Controllo</div>
-              <div class="kpi-num">24 Ped. + 13 Bins</div>
-              <div class="kpi-sub">Riscontro 1. Conta ➔ 2. Pesa</div>
-            </div>
-            <div class="kpi red">
-              <div class="kpi-lbl">Scostamenti da Verificare</div>
-              <div class="kpi-num">1 Anomalia</div>
-              <div class="kpi-sub">Melanzane (-8,7% vs atteso)</div>
+              <div class="kpi-lbl">Totale Pesate in Archivio</div>
+              <div class="kpi-num" id="kpiMagPesateTotali">0</div>
+              <div class="kpi-sub" id="kpiMagPesateTotaliSub">Storico comunicazioni Telegram Magazzino</div>
             </div>
           </div>
 
-          <!-- Feed Live Carichi dai Campi / Pesate di Oggi -->
-          <div class="card" style="margin-bottom:20px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-              <h3 style="margin:0;">🚚 Carichi in Arrivo dai Campi &amp; Pesature Live di Oggi</h3>
-              <span style="font-size:11.5px; color:#34D399; font-weight:750;">Aggiornato in tempo reale da Telegram</span>
+          <!-- Layout a 2 colonne: Chat Telegram Magazzino + Registro Pesate Ufficiali -->
+          <div style="display:grid; grid-template-columns:minmax(320px, 1fr) minmax(380px, 1.35fr); gap:18px; align-items:start; margin-bottom:20px;">
+            <!-- Colonna Sinistra: Comunicazioni Telegram Magazziniere / Mulettista -->
+            <div class="card" style="margin-bottom:0;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                <h3 style="margin:0;">💬 Messaggi Telegram Magazzino</h3>
+                <span style="font-size:11px; color:#34D399; font-weight:800; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.35); padding:3px 8px; border-radius:6px;">
+                  🎙️ Vocale / Testo Live
+                </span>
+              </div>
+              <div id="magTelegramChatContainer"></div>
             </div>
-            <div id="magPesateLiveContainer"></div>
+
+            <!-- Colonna Destra: Registro Pesate Comunicate -->
+            <div class="card" style="margin-bottom:0;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                <h3 style="margin:0;">⚖️ Registro Pesate Comunicate via Telegram</h3>
+                <span id="magPesateCountPill" style="font-size:11px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.35); padding:3px 9px; border-radius:6px;">
+                  0 pesate
+                </span>
+              </div>
+              <div id="magPesateTableWrap"></div>
+            </div>
           </div>
 
-          <!-- Tabella Riscontro Bilancia per Prodotto -->
+          <!-- Carichi Dichiarati dai Campi Oggi (per riscontro rapido) -->
           <div class="card">
-            <h3>⚖️ Riscontro Pesate in Bilancia per Prodotto</h3>
-            <table>
-              <thead>
-                <tr>
-                  <th>Prodotto</th>
-                  <th>Formato Contenitore</th>
-                  <th>Quantità Pesata</th>
-                  <th>Riscontro Bilancia</th>
-                  <th>Esito Controllo</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><strong>🍓 Fragole</strong></td>
-                  <td>Platoncino 1,5 kg (Cartone 2-5 kg)</td>
-                  <td><strong>80 Plat.</strong> (119 kg)</td>
-                  <td><span class="badge b-green">✅ 2/2 Pedane (-0,5%)</span></td>
-                  <td><span class="badge b-green">Conforme</span></td>
-                </tr>
-                <tr>
-                  <td><strong>🍅 Pomodoro Datterino</strong></td>
-                  <td>Cassetta 5 kg</td>
-                  <td><strong>60 Cassette</strong> (296 kg)</td>
-                  <td><span class="badge b-green">✅ 4/4 Pedane (-1,0%)</span></td>
-                  <td><span class="badge b-green">Conforme</span></td>
-                </tr>
-                <tr>
-                  <td><strong>🍅 Pomodoro Normale / Tavola</strong></td>
-                  <td>Cassetta 18-20 kg</td>
-                  <td><strong>20 Cassette</strong> (362 kg)</td>
-                  <td><span class="badge b-green">✅ 3/3 Pedane (+0,6%)</span></td>
-                  <td><span class="badge b-green">Conforme</span></td>
-                </tr>
-                <tr>
-                  <td><strong>🥫 Pomodoro da Industria</strong></td>
-                  <td>Cassetta 25 kg</td>
-                  <td><strong>40 Cassette</strong> (995 kg)</td>
-                  <td><span class="badge b-green">✅ 9/9 Pedane (-0,5%)</span></td>
-                  <td><span class="badge b-green">Conforme</span></td>
-                </tr>
-                <tr>
-                  <td><strong>🌱 Fagiolini</strong></td>
-                  <td>Cassetta 18 kg (Cassa 3-5 kg)</td>
-                  <td><strong>12 Cassette</strong> (215 kg)</td>
-                  <td><span class="badge b-green">✅ 2/2 Pedane (-0,5%)</span></td>
-                  <td><span class="badge b-green">Conforme</span></td>
-                </tr>
-                <tr>
-                  <td><strong>🥒 Zucchine</strong></td>
-                  <td>Cassetta 22 kg (Cassa 8-10 kg)</td>
-                  <td><strong>18 Cassette</strong> (398 kg)</td>
-                  <td><span class="badge b-green">✅ 4/4 Pedane (+0,5%)</span></td>
-                  <td><span class="badge b-green">Conforme</span></td>
-                </tr>
-                <tr>
-                  <td><strong>🥬 Finocchi</strong></td>
-                  <td>Cassone (Bins) 80 kg</td>
-                  <td><strong>6 Cassoni</strong> (484 kg)</td>
-                  <td><span class="badge b-green">✅ 8/8 Bins (+0,6%)</span></td>
-                  <td><span class="badge b-green">Conforme</span></td>
-                </tr>
-                <tr>
-                  <td><strong>🍆 Melanzane</strong></td>
-                  <td>Cassone 60 kg (Cassa 15-20 kg)</td>
-                  <td><strong>8 Cassoni</strong> (454 kg)</td>
-                  <td><span class="badge b-red">⚠️ Scostamento -8,7%</span></td>
-                  <td><span class="badge b-red">Verifica richiesta</span></td>
-                </tr>
-                <tr>
-                  <td><strong>🫑 Peperoni</strong></td>
-                  <td>Cassone 60 kg (Cassa 15-20 kg)</td>
-                  <td><strong>5 Cassoni</strong> (302 kg)</td>
-                  <td><span class="badge b-green">✅ 5/5 Bins (+0,7%)</span></td>
-                  <td><span class="badge b-green">Conforme</span></td>
-                </tr>
-              </tbody>
-            </table>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+              <h3 style="margin:0;">🚚 Carichi Dichiarati dai Campi Oggi (da pesare in magazzino)</h3>
+              <span style="font-size:11.5px; color:#94A3B8; font-weight:700;">Inviati dai capisquadra sul Bot Campo</span>
+            </div>
+            <div id="magCarichiCampiOggiContainer"></div>
           </div>
         </div>
 

@@ -1015,6 +1015,14 @@ async function fetchLiveTelegramUpdates() {
           }
         }
 
+        if (Array.isArray(data.pesateMagazzino)) {
+          const makePesSig = (arr) => (arr || []).map(p => `${p.id || ''}:${p.pesoNetto ?? ''}:${p.timestamp || ''}`).join('|');
+          const prevPesSig = makePesSig(window.pesateMagazzino);
+          const nextPesSig = makePesSig(data.pesateMagazzino);
+          window.pesateMagazzino = data.pesateMagazzino;
+          if (nextPesSig !== prevPesSig) hasChanges = true;
+        }
+
         if (Array.isArray(data.capisquadra) && data.capisquadra.length > 0) {
           window.capisquadra = data.capisquadra;
           localStorage.setItem('agri_capisquadra', JSON.stringify(data.capisquadra));
