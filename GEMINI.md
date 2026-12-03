@@ -18,5 +18,6 @@ Ogni modifica al codice o alle pagine dell'applicazione **NON** deve mai rimaner
 - I file in `vhosting_deploy/aigrario_it_vetrina/` appartengono al sito vetrina pubblico `https://aigrario.it/` ospitato su VHosting (separato dal Raspberry Pi di `app.aigrario.it`).
 - Se modifichi file dentro `vhosting_deploy/`, avvisa sempre esplicitamente l'utente che quei file vanno caricati anche su VHosting (finché non viene configurato un deploy automatico FTP/SFTP).
 
-## 3. Sicurezza Dati Aziendali
+## 3. Sicurezza Dati Aziendali & Archivio Backup
 - Non sovrascrivere né cancellare mai `aziende_data/`, `aziende_registry.json`, `agriai_harvest.db` o `.env` sul server remoto.
+- La cartella esterna `/Users/simoneaita/Documents/AI_AGRICOLTURA_BACKUP_2026-12-03` è un **archivio congelato di solo backup**: non va mai modificata né usata per nuovi sviluppi. La cartella attiva contiene esclusivamente i file live di produzione sincronizzati 1:1 con `app.aigrario.it` e GitHub.
