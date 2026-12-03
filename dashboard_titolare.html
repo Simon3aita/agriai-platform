@@ -34,7 +34,7 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     html, body {
       max-width: 100vw;
-      overflow-x: hidden;
+      overflow-x: clip;
     }
     body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; }
 
@@ -130,17 +130,27 @@
       .sector-btn { width: auto; flex: 1; min-width: 140px; padding: 10px 12px; font-size: 13px; }
       .sidebar-footer { flex-direction: row; flex-wrap: wrap; }
       .main { margin-left: 0; width: 100%; padding: 16px; }
+      .page-header { margin: -16px -16px 18px -16px; padding: 14px 16px; }
     }
 
     /* Sector Pages */
     .sector-page { display: none; animation: fadeIn 0.22s ease; }
     .sector-page.active { display: block; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
     .page-header {
+      position: sticky;
+      top: 0;
+      z-index: 80;
+      background: rgba(6, 20, 13, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       display: flex; justify-content: space-between; align-items: center;
-      flex-wrap: wrap; gap: 14px; margin-bottom: 24px;
-      padding-bottom: 18px; border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; gap: 14px;
+      margin: -24px -32px 24px -32px;
+      padding: 18px 32px 16px 32px;
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
     }
     .page-header h2 { font-size: 26px; font-weight: 800; display: flex; align-items: center; gap: 12px; }
     .page-header p { font-size: 13.5px; color: var(--muted); margin-top: 4px; }
@@ -652,8 +662,8 @@
       width: clamp(210px, 20vw, 260px);
       flex-shrink: 0;
       position: sticky;
-      top: 18px;
-      max-height: calc(100vh - 36px);
+      top: 94px;
+      max-height: calc(100vh - 110px);
       overflow-y: auto;
       overflow-x: hidden;
       scrollbar-width: thin;
