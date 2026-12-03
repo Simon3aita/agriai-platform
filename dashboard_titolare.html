@@ -131,6 +131,7 @@
       .sidebar-footer { flex-direction: row; flex-wrap: wrap; }
       .main { margin-left: 0; width: 100%; padding: 16px; }
       .page-header { margin: -16px -16px 18px -16px; padding: 14px 16px; }
+      #fieldTabsContainer { margin: -8px -16px 16px -16px; padding: 10px 16px; }
     }
 
     /* Sector Pages */
@@ -281,6 +282,22 @@
     .f-pill.active { background: var(--green); color: #052E16; border-color: var(--green); }
 
     /* Header Navigazione Campi a Schede / Segmented Control */
+    #fieldTabsContainer {
+      position: sticky;
+      top: var(--setup-header-h, 71px);
+      z-index: 75;
+      background: rgba(6, 20, 13, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      margin: -14px -32px 18px -32px;
+      padding: 12px 32px;
+      border-bottom: 1px solid rgba(52, 211, 153, 0.14);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
+    #fieldTabsContainer:empty { display: none; }
+    #fieldTabsContainer .field-tabs-bar {
+      margin-bottom: 0 !important;
+    }
     .field-tabs-bar {
       display: inline-flex;
       align-items: center;
@@ -662,8 +679,8 @@
       width: clamp(210px, 20vw, 260px);
       flex-shrink: 0;
       position: sticky;
-      top: 94px;
-      max-height: calc(100vh - 110px);
+      top: calc(var(--setup-header-h, 71px) + 18px);
+      max-height: calc(100vh - var(--setup-header-h, 71px) - 34px);
       overflow-y: auto;
       overflow-x: hidden;
       scrollbar-width: thin;
@@ -1886,6 +1903,21 @@
     window.addEventListener('DOMContentLoaded', () => {
       renderAll();
       initFromJsonServer();
+
+      // Mantieni sincronizzata l'altezza reale dell'header sticky di Setup Azienda
+      const setupSection = document.getElementById('sector-setup-azienda');
+      const setupHeader = document.getElementById('setupPageHeader');
+      if (setupSection && setupHeader) {
+        const syncSetupHeaderHeight = () => {
+          const h = setupHeader.offsetHeight;
+          if (h > 0) setupSection.style.setProperty('--setup-header-h', `${h}px`);
+        };
+        syncSetupHeaderHeight();
+        if (typeof ResizeObserver !== 'undefined') {
+          new ResizeObserver(syncSetupHeaderHeight).observe(setupHeader);
+        }
+        window.addEventListener('resize', syncSetupHeaderHeight);
+      }
 
       // Scorciatoia rapida Ctrl+S / Cmd+S per salvataggio istantaneo
       window.addEventListener('keydown', (e) => {
