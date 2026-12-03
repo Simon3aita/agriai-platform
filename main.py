@@ -1954,8 +1954,9 @@ def find_last_lot_for_operator(
     nome_ufficiale: str = "",
     lot_id_hint: str = "",
     today_only: bool = False,
+    campo_assegnato: str = "",
 ) -> Optional[dict]:
-    """Trova il lotto target (o l'ultimo lotto registrato dall'operatore/azienda) in company_state."""
+    """Trova l'ultimo lotto appartenente SOLO a questo operatore (e al suo campo assegnato). Non modifica mai carichi di altri operatori/campi."""
     lotti = company_state.get("lottiRaccolto") or []
     if not lotti:
         try:
@@ -1971,11 +1972,21 @@ def find_last_lot_for_operator(
         for l in lotti:
             if str(l.get("id") or "") == str(lot_id_hint):
                 return l
+        return None
 
     candidates = lotti
     if today_only:
         today_prefix = datetime.now().strftime("%Y-%m-%d")
-        candidates = [l for l in lotti if str(l.get("timestamp") or "").startswith(today_prefix)]
+        candidates = [l for l in candidates if str(l.get("timestamp") or "").startswith(today_prefix)]
+        if not candidates:
+            return None
+
+    target_campo_norm = normalize_field_name(campo_assegnato, company_state).strip().lower() if campo_assegnato else ""
+    if target_campo_norm:
+        candidates = [
+            l for l in candidates
+            if normalize_field_name(l.get("campo") or "", company_state).strip().lower() == target_campo_norm
+        ]
         if not candidates:
             return None
 
@@ -1986,7 +1997,7 @@ def find_last_lot_for_operator(
         lo = str(l.get("operaio") or "").strip().lower()
         if (u_low and lu and lu == u_low) or (n_low and n_low in lo):
             return l
-    return candidates[0]
+    return None
 
 
 def apply_harvest_lot_modification(
@@ -3035,7 +3046,16 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         if m_delta or m_plain_edit:
             lang_c = USER_LAST_LANG.get(user_id_str, "it")
             tr = get_i18n(lang_c)
-            lot_obj = find_last_lot_for_operator(azienda_id, company_state, username, nome_ufficiale, lot_id_hint=pending_lot_id or "")
+            op_campo_hint = (matched_cs.get("campoAssegnato") or matched_cs.get("assegnazione") or "") if matched_cs else ""
+            lot_obj = find_last_lot_for_operator(
+                azienda_id,
+                company_state,
+                username,
+                nome_ufficiale,
+                lot_id_hint=pending_lot_id or "",
+                today_only=not bool(pending_lot_id),
+                campo_assegnato=op_campo_hint,
+            )
             if not lot_obj:
                 PENDING_LOT_EDIT.pop(user_id_str, None)
                 await send_telegram_message(bot_token, chat_id, tr["no_last_lot"])
@@ -3155,8 +3175,12 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         elif active_field_ctx:
             active_field_ctx = {**active_field_ctx, "caposquadra": nome_ufficiale, "mansione": mansione_label}
 
-    # Ultimo carico registrato OGGI dall'operatore (evita di modificare per sbaglio i carichi del giorno precedente)
+    # Ultimo carico registrato OGGI da QUESTO operatore sul SUO campo (evita di toccare altri operatori/campi o giorni precedenti)
     pending_edit_lot_id = PENDING_LOT_EDIT.get(user_id_str)
+    op_campo_for_ctx = (
+        (active_field_ctx.get("campo") if active_field_ctx else "")
+        or ((matched_cs.get("campoAssegnato") or matched_cs.get("assegnazione") or "") if matched_cs else "")
+    )
     last_lot_for_ctx = find_last_lot_for_operator(
         azienda_id,
         company_state,
@@ -3164,6 +3188,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         nome_ufficiale,
         lot_id_hint=pending_edit_lot_id or "",
         today_only=not bool(pending_edit_lot_id),
+        campo_assegnato=op_campo_for_ctx,
     ) if role == ROLE_CAMPO else None
 
     # Invia a Gemini Flash multilingua
@@ -3230,15 +3255,15 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
 
             target_lot = last_lot_for_ctx
             PENDING_LOT_EDIT.pop(user_id_str, None)
-            # Se oggi non ci sono ancora carichi ma l'operatore ha comunque dichiarato una quantità positiva, registralo come nuovo carico di oggi!
+            # Se oggi non ci sono ancora carichi per questo operatore/campo ma ha dichiarato una quantità positiva, registralo come nuovo carico di oggi sul suo campo!
             if not target_lot and action != "cancel" and int(val_num or 0) > 0:
                 intent_ai = "raccolto"
                 r_prev = ai_result.get("raccolto") if isinstance(ai_result.get("raccolto"), dict) else {}
                 ai_result["raccolto"] = {
-                    "campo_nome": r_prev.get("campo_nome") or (active_field_ctx.get("campo") if active_field_ctx else None),
-                    "coltura_nome": r_prev.get("coltura_nome") or (active_field_ctx.get("coltura") if active_field_ctx else None),
+                    "campo_nome": (active_field_ctx.get("campo") if active_field_ctx else None) or r_prev.get("campo_nome"),
+                    "coltura_nome": (active_field_ctx.get("coltura") if active_field_ctx else None) or r_prev.get("coltura_nome"),
                     "unita_raccolte": int(val_num or 0),
-                    "tipo_contenitore": mod_info.get("tipo_contenitore") or r_prev.get("tipo_contenitore") or "cartoni",
+                    "tipo_contenitore": mod_info.get("tipo_contenitore") or r_prev.get("tipo_contenitore") or "casse",
                     "kg_stimati": 0,
                 }
             elif not target_lot:
