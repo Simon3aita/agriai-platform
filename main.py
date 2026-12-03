@@ -1169,6 +1169,21 @@ async def answer_telegram_callback_query(token: str, callback_query_id: str, tex
     except Exception as e:
         print(f"[TELEGRAM] Errore answerCallbackQuery: {e}")
 
+async def edit_telegram_reply_markup(token: str, chat_id: Any, message_id: Any, reply_markup: Optional[dict] = None):
+    if not token or not chat_id or not message_id:
+        return
+    url = f"https://api.telegram.org/bot{token}/editMessageReplyMarkup"
+    body = {
+        "chat_id": str(chat_id),
+        "message_id": int(message_id),
+        "reply_markup": reply_markup if reply_markup is not None else {"inline_keyboard": []},
+    }
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            await client.post(url, json=body)
+    except Exception as e:
+        print(f"[TELEGRAM] Errore editMessageReplyMarkup: {e}")
+
 def normalize_field_name(c_nome: str, company_state: dict) -> str:
     if not c_nome:
         return "Campo 1"
@@ -2067,6 +2082,8 @@ def build_request_contact_keyboard() -> dict:
         "keyboard": [[{"text": "📱 Conferma il mio numero di telefono", "request_contact": True}]],
         "resize_keyboard": True,
         "one_time_keyboard": True,
+        "is_persistent": True,
+        "input_field_placeholder": "Tocca il pulsante qui sotto per confermare",
     }
 
 
@@ -2290,15 +2307,33 @@ def resolve_authorized_sender(company_state: dict, role: str, user_id_str: str, 
                 return True
         return False
 
-    # Costruisci lista unificata candidati (supervisori + personale + capisquadra + extraContacts)
+    # Costruisci lista unificata candidati dando priorità al profilo specifico del canale corrente
+    # (es. su botCampo un collaboratore assegnato a Campo 2 deve prevalere sul profilo generico supervisori)
+    pers_all = company_state.get("personale", []) if isinstance(company_state.get("personale"), list) else []
+    caps_all = company_state.get("capisquadra", []) if isinstance(company_state.get("capisquadra"), list) else []
+    sups_all = tb.get("supervisori", []) if isinstance(tb.get("supervisori"), list) else []
+    extra_all = tb.get("extraContacts", []) if isinstance(tb.get("extraContacts"), list) else []
+
+    if role == ROLE_TITOLARE:
+        ordered_sources = [
+            ("supervisori", sups_all),
+            ("personale", pers_all),
+            ("capisquadra", caps_all),
+            ("extra", extra_all),
+        ]
+    else:
+        pers_channel = [p for p in pers_all if isinstance(p, dict) and _person_matches_role_key(p, target_role_key)]
+        pers_other = [p for p in pers_all if isinstance(p, dict) and not _person_matches_role_key(p, target_role_key)]
+        ordered_sources = [("personale", pers_channel)]
+        if role == ROLE_CAMPO:
+            ordered_sources.append(("capisquadra", caps_all))
+        ordered_sources.append(("personale", pers_other))
+        ordered_sources.append(("extra", extra_all))
+        ordered_sources.append(("supervisori", sups_all))
+
     candidates = []
     seen_keys = set()
-    for src_name, src_list in [
-        ("supervisori", tb.get("supervisori", [])),
-        ("personale", company_state.get("personale", [])),
-        ("capisquadra", company_state.get("capisquadra", [])),
-        ("extra", tb.get("extraContacts", [])),
-    ]:
+    for src_name, src_list in ordered_sources:
         if not isinstance(src_list, list):
             continue
         for item in src_list:
@@ -2316,33 +2351,49 @@ def resolve_authorized_sender(company_state: dict, role: str, user_id_str: str, 
             candidates.append((src_name, item_copy))
 
     matched = None
+    matched_src = None
     # Priorità 1: Match esatto per username Telegram
     if user_handle:
-        for _, cs in candidates:
+        for src_name, cs in candidates:
             cs_user = (cs.get("telegramUsername") or cs.get("username") or "").strip().lstrip("@").lower()
             if cs_user and user_handle == cs_user:
                 matched = cs
+                matched_src = src_name
                 break
 
     # Priorità 2: Match esatto per Chat ID (incluso previousTelegramChatId solo per rilevare eventuali revocati)
     if not matched and user_id_str:
-        for _, cs in candidates:
+        for src_name, cs in candidates:
             cs_chat = str(cs.get("telegramChatId") or cs.get("chatId") or "").strip()
             cs_prev = str(cs.get("previousTelegramChatId") or cs.get("previousChatId") or "").strip()
             if (cs_chat and user_id_str == cs_chat) or (cs_prev and user_id_str == cs_prev):
                 matched = cs
+                matched_src = src_name
                 break
 
     # Priorità 3: Match stretto per nome (solo se il candidato non ha un altro username diverso)
     if not matched and sender_low and len(sender_low) >= 3:
-        for _, cs in candidates:
+        for src_name, cs in candidates:
             cs_user = (cs.get("telegramUsername") or cs.get("username") or "").strip().lstrip("@").lower()
             if user_handle and cs_user and cs_user != user_handle:
                 continue
             cs_nome = (cs.get("nome") or "").strip().lower()
             if cs_nome and len(cs_nome) >= 3 and (cs_nome == sender_low or sender_low.split()[0] == cs_nome):
                 matched = cs
+                matched_src = src_name
                 break
+
+    # Se su un bot operativo (Campo/Magazzino/Commerciale) abbiamo fatto match su un supervisore,
+    # controlla se lo stesso telefono corrisponde a un profilo specifico di questo canale (es. Caposquadra Campo 2)
+    if matched and role != ROLE_TITOLARE and matched_src == "supervisori":
+        sup_tel = matched.get("telefono") or matched.get("phone") or ""
+        if sup_tel:
+            for src_name, cs in candidates:
+                if src_name in ("personale", "capisquadra") and _person_matches_role_key(cs, target_role_key):
+                    if phones_match(cs.get("telefono") or cs.get("phone"), sup_tel):
+                        matched = cs
+                        matched_src = src_name
+                        break
 
     # Se trovato in rubrica/personale, verifica revoca e abilitazione canale
     if matched:
@@ -2429,6 +2480,77 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         cq_sender = (cq_from.get("first_name", "") + " " + cq_from.get("last_name", "")).strip() or (f"@{cq_username}" if cq_username else "Utente")
         
         azienda_id, role, company_state = resolve_bot_context(bot_token)
+
+        # 1a. Conferma invito monouso con pulsante inline diretto sotto il messaggio (1 tocco su tutti i dispositivi)
+        if cq_data.startswith("confirm_inv:"):
+            inv_code = cq_data.split(":", 1)[1].strip()
+            target_role_key = ROLE_TO_BOT_KEY.get(role, "botCampo")
+            channel_name = get_channel_display_name(role)
+            cq_msg_id = (callback_query.get("message") or {}).get("message_id")
+            inv = database.get_telegram_invite(inv_code)
+            if not inv or inv.get("azienda_id") != azienda_id or inv.get("role_key") != target_role_key:
+                await answer_telegram_callback_query(bot_token, cq_id, "⛔ Invito già utilizzato o scaduto")
+                await edit_telegram_reply_markup(bot_token, cq_chat_id, cq_msg_id, {"inline_keyboard": []})
+                await send_telegram_message(
+                    bot_token,
+                    cq_chat_id,
+                    "⛔ Questo invito non è più valido, è scaduto oppure è già stato confermato.\n\n📞 Se serve, chiedi al titolare di inviarti un nuovo invito.",
+                )
+                return {"ok": True}
+
+            matched_obj = _link_telegram_identity_to_company_state(
+                azienda_id,
+                company_state,
+                str(cq_chat_id),
+                username=cq_username,
+                phone_digits=inv.get("telefono") or "",
+                contact_id=inv.get("contact_id") or "",
+                nome_hint=inv.get("nome") or "",
+                role_key=target_role_key,
+            )
+            database.consume_telegram_invite(inv_code, str(cq_chat_id))
+            PENDING_PHONE_INVITES.pop(str(cq_chat_id), None)
+
+            nome_ok = inv.get("nome") or (matched_obj.get("nome") if matched_obj else cq_sender)
+            ruolo_ok = inv.get("ruolo") or (matched_obj.get("ruolo") if matched_obj else get_mansione_label(matched_obj, role))
+            campo_ok = inv.get("campo_assegnato") or (matched_obj.get("campoAssegnato") if matched_obj else "") or (matched_obj.get("assegnazione") if matched_obj else "")
+
+            crop_suffix = ""
+            daily_suffix = ""
+            if role == ROLE_CAMPO and campo_ok:
+                c_name, c_icon = resolve_field_crop_info(campo_ok, company_state)
+                crop_suffix = f" ({c_icon} {c_name})"
+                daily_block = format_daily_totals_block(azienda_id, company_state, campo_ok, "casse", "it")
+                if daily_block:
+                    daily_suffix = f"\n\n{daily_block}"
+
+            dest_line = f"\n📍 <b>Assegnazione:</b> <b>{campo_ok}</b>{crop_suffix}" if campo_ok else ""
+            welcome_inv_text = (
+                build_supervisor_welcome_message(ruolo_ok, nome_ok)
+                if role == ROLE_TITOLARE else
+                (
+                    f"✅ <b>Invito confermato! Accesso attivato.</b>\n\n"
+                    f"👋 Benvenuto <b>{nome_ok}</b> ({ruolo_ok})\n"
+                    f"📡 <b>Canale:</b> {channel_name}{dest_line}\n\n"
+                    f"🎙️ Da questo momento puoi inviare direttamente note vocali o messaggi su questa chat. Buon lavoro!"
+                    f"{daily_suffix}"
+                )
+            )
+            await answer_telegram_callback_query(bot_token, cq_id, "✅ Accesso attivato!")
+            await edit_telegram_reply_markup(bot_token, cq_chat_id, cq_msg_id, {"inline_keyboard": []})
+            await send_telegram_message(
+                bot_token,
+                cq_chat_id,
+                welcome_inv_text,
+                reply_markup={"remove_keyboard": True},
+            )
+            await notify_supervisors_activation(
+                company_state,
+                bot_token,
+                f"✅ <b>Attivazione completata!</b>\n👤 <b>{nome_ok}</b> ({ruolo_ok}) ha confermato l'invito ed è ora operativo su <b>{channel_name}</b>{dest_line}.",
+            )
+            print(f"[TELEGRAM] Invito inline {inv_code} confermato da {nome_ok} (@{cq_username}, chat_id={cq_chat_id}, campo={campo_ok})")
+            return {"ok": True}
 
         auth_status, matched_cs, mansione_label = resolve_authorized_sender(
             company_state, role, str(cq_chat_id), cq_username, cq_sender
@@ -2718,56 +2840,34 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
 
         inv_nome = inv.get("nome") or sender_name
         inv_campo = inv.get("campo_assegnato") or ""
+        inv_ruolo = inv.get("ruolo") or ""
         inv_phone = inv.get("telefono") or ""
-        dest_txt = f" — <b>{inv_campo}</b>" if inv_campo else ""
+        crop_info = ""
+        if role == ROLE_CAMPO and inv_campo:
+            c_name, c_icon = resolve_field_crop_info(inv_campo, company_state)
+            crop_info = f" ({c_icon} {c_name})"
+        dest_line = f"\n📍 <b>Assegnazione:</b> <b>{inv_campo}</b>{crop_info}" if inv_campo else ""
+        ruolo_line = f"\n👤 <b>Ruolo:</b> {inv_ruolo}" if inv_ruolo else ""
 
+        # Salva anche in PENDING_PHONE_INVITES per compatibilità e mostra pulsante INLINE diretto (visibile su tutti i telefoni)
         if inv_phone:
-            # Richiede conferma certificata del numero di telefono con 1 tocco
             PENDING_PHONE_INVITES[user_id_str] = inv_code
-            await send_telegram_message(
-                bot_token,
-                chat_id,
-                (
-                    f"👋 <b>Ciao {inv_nome}!</b>\n"
-                    f"Sei stato invitato su <b>{channel_name}</b>{dest_txt}.\n\n"
-                    f"📱 Tocca il pulsante qui sotto per <b>confermare il tuo numero di telefono</b> e attivare subito l'accesso (si fa una sola volta)."
-                ),
-                reply_markup=build_request_contact_keyboard(),
-            )
-            return {"ok": True}
-        else:
-            # Invito monouso senza numero di telefono: attiva subito e consuma il codice
-            _link_telegram_identity_to_company_state(
-                azienda_id,
-                company_state,
-                user_id_str,
-                username=username,
-                contact_id=inv.get("contact_id") or "",
-                nome_hint=inv_nome,
-                role_key=target_role_key,
-            )
-            database.consume_telegram_invite(inv_code, user_id_str)
-            welcome_nophone = (
-                build_supervisor_welcome_message(inv.get("ruolo") or "Titolare", inv_nome)
-                if role == ROLE_TITOLARE else
-                (
-                    f"✅ <b>Invito accettato! Accesso attivo.</b>\n\n"
-                    f"👋 Benvenuto <b>{inv_nome}</b> su <b>{channel_name}</b>{dest_txt}.\n"
-                    f"🎙️ Da ora puoi inviare note vocali o messaggi direttamente in questa chat!"
-                )
-            )
-            await send_telegram_message(
-                bot_token,
-                chat_id,
-                welcome_nophone,
-                reply_markup={"remove_keyboard": True},
-            )
-            await notify_supervisors_activation(
-                company_state,
-                bot_token,
-                f"✅ <b>Invito accettato!</b>\n👤 <b>{inv_nome}</b> è ora attivo su <b>{channel_name}</b>{dest_txt}.",
-            )
-            return {"ok": True}
+        inline_confirm_kb = {
+            "inline_keyboard": [
+                [{"text": "✅ Conferma e Attiva Accesso", "callback_data": f"confirm_inv:{inv_code}"}]
+            ]
+        }
+        await send_telegram_message(
+            bot_token,
+            chat_id,
+            (
+                f"👋 <b>Ciao {inv_nome}!</b>\n"
+                f"Sei stato invitato su <b>{channel_name}</b>.{ruolo_line}{dest_line}\n\n"
+                f"👇 Tocca il pulsante qui sotto per <b>confermare l'invito</b> e attivare subito l'accesso (si fa una sola volta)."
+            ),
+            reply_markup=inline_confirm_kb,
+        )
+        return {"ok": True}
 
     auth_status, matched_cs, mansione_label = resolve_authorized_sender(
         company_state, role, user_id_str, username, sender_name
@@ -2834,11 +2934,15 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 if p.get("id") == matched_cs.get("id") or (user_handle and (p.get("telegramUsername") or "").strip().lstrip("@").lower() == user_handle):
                     p["telegramChatId"] = user_id_str
                     p["chatId"] = user_id_str
+                    if username and not p.get("telegramUsername"):
+                        p["telegramUsername"] = username
             if target_role_key == "botCampo":
                 for c in company_state.get("capisquadra", []):
                     if isinstance(c, dict) and (c.get("id") == matched_cs.get("id") or (user_handle and (c.get("telegramUsername") or "").strip().lstrip("@").lower() == user_handle)):
                         c["telegramChatId"] = user_id_str
                         c["chatId"] = user_id_str
+                        if username and not c.get("telegramUsername"):
+                            c["telegramUsername"] = username
             state_dirty = True
 
     if state_dirty:
@@ -4113,9 +4217,7 @@ async def api_genera_invito_whatsapp(request: Request):
     ch_label = channel_labels[role_key]
     dest_part = f" ({campo_assegnato})" if campo_assegnato else ""
     verify_step = (
-        "2) Tocca il pulsante 'Conferma il mio numero di telefono' per attivarti."
-        if telefono_digits else
-        "2) Premi AVVIA per attivare subito il tuo accesso."
+        "2) Premi AVVIA e tocca il pulsante '✅ Conferma e Attiva Accesso' per attivarti subito."
     )
     custom_text = (body.get("customText") or "").strip()
     if not custom_text and isinstance(tb.get("customInviteTexts"), dict):
@@ -4130,10 +4232,14 @@ async def api_genera_invito_whatsapp(request: Request):
             .replace("{campo}", campo_assegnato or "")
             .replace("{ruolo}", ruolo)
         )
+        # Se il testo personalizzato non cita già il campo/postazione assegnata, specificalo chiaramente
+        extra_dest = ""
+        if campo_assegnato and campo_assegnato.lower() not in rendered.lower():
+            extra_dest = f"\n📍 Assegnazione: {campo_assegnato} — {ruolo}"
         if "{link}" in rendered:
-            msg_text = rendered.replace("{link}", invite_url)
+            msg_text = rendered.replace("{link}", invite_url) + extra_dest
         else:
-            msg_text = f"{rendered}\n\n{invite_url}"
+            msg_text = f"{rendered}{extra_dest}\n\n{invite_url}"
     else:
         msg_text = (
             f"Ciao {nome}! 👋\n"
