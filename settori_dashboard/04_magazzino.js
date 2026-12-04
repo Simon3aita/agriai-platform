@@ -12,6 +12,7 @@
  */
 
 window._activeMagazzinoSection = 'hub';
+window._selectedMagPesateCropId = null;
 window._selectedMagFrigoCell = 'ALL';
 window._magazzinoPollTimer = null;
 window._magImballiFilter = 'all';
@@ -277,25 +278,70 @@ function _formatMagKg(kg) {
   return `${n.toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`;
 }
 
-function _getMagazzinoLiveStats() {
+function _matchesMagCrop(rawText, crop) {
+  if (!crop) return true;
+  const txt = String(rawText || '').trim().toLowerCase();
+  if (!txt) return false;
+  const cid = String(crop.id || '').toLowerCase();
+  const cname = String(crop.name || '').toLowerCase();
+
+  // Disambiguazioni per prodotti simili
+  if (cid === 'fragole') {
+    if (txt.includes('industria') && txt.includes('fragol')) return false;
+    return txt.includes('fragol') || txt === 'fragole';
+  }
+  if (cid === 'fragole_industria') {
+    return txt.includes('fragole_industria') || (txt.includes('fragol') && txt.includes('industria'));
+  }
+  if (cid === 'datterino') {
+    return txt.includes('datterin') || txt.includes('ciliegin');
+  }
+  if (cid === 'pomodoro_industria') {
+    return txt.includes('pomodoro_industria') || (txt.includes('pomodor') && txt.includes('industria'));
+  }
+  if (cid === 'pomodoro_normale') {
+    if (txt.includes('datterin') || txt.includes('ciliegin') || txt.includes('industria')) return false;
+    return txt.includes('pomodor') || txt.includes('tavola');
+  }
+
+  if (cid && txt.includes(cid)) return true;
+  if (cname && (txt.includes(cname) || cname.includes(txt))) return true;
+  const firstWord = cname.split(/[\s/]+/)[0];
+  if (firstWord && firstWord.length >= 4 && txt.includes(firstWord)) return true;
+  return false;
+}
+
+function _getMagazzinoLiveStats(cropObj = null) {
   const todayStr = _getTodayIsoLocalMag();
-  const lots = (typeof getRealHarvestLots === 'function')
+  const allLots = (typeof getRealHarvestLots === 'function')
     ? getRealHarvestLots()
     : (Array.isArray(window.lottiRaccolto) ? window.lottiRaccolto : []);
   const feed = (typeof getRealTelegramFeed === 'function')
     ? getRealTelegramFeed()
     : (Array.isArray(window.telegramFeed) ? window.telegramFeed : []);
-  const pesate = Array.isArray(window.pesateMagazzino) ? window.pesateMagazzino : [];
+  const allPesate = Array.isArray(window.pesateMagazzino) ? window.pesateMagazzino : [];
 
-  const todayLoads = lots.filter(l => l && _isSameDayLocalMag(l.timestamp, todayStr));
-  const todayLoadsKg = todayLoads.reduce((acc, l) => acc + (Number(l.kgStimati || l.totalKg) || 0), 0);
-
-  const allMagMsgs = feed.filter(m => {
+  const allMagMsgsRaw = feed.filter(m => {
     if (!m) return false;
     return String(m.role || '').toLowerCase() === 'magazzino' ||
       String(m.reparto || '').toLowerCase() === 'magazzino' ||
       String(m.channel || '').toLowerCase().includes('magazzino');
   });
+
+  const lots = cropObj
+    ? allLots.filter(l => l && _matchesMagCrop(`${l.coltura || ''} ${l.colturaId || ''}`, cropObj))
+    : allLots;
+
+  const pesate = cropObj
+    ? allPesate.filter(p => p && _matchesMagCrop(`${p.prodotto || ''} ${p.prodottoId || ''} ${p.note || ''}`, cropObj))
+    : allPesate;
+
+  const allMagMsgs = cropObj
+    ? allMagMsgsRaw.filter(m => _matchesMagCrop(`${m.prodotto || ''} ${m.text || ''} ${m.aiSummary || ''}`, cropObj))
+    : allMagMsgsRaw;
+
+  const todayLoads = lots.filter(l => l && _isSameDayLocalMag(l.timestamp, todayStr));
+  const todayLoadsKg = todayLoads.reduce((acc, l) => acc + (Number(l.kgStimati || l.totalKg) || 0), 0);
 
   const todayPesate = pesate.filter(p => p && _isSameDayLocalMag(p.timestamp, todayStr));
   const todayPesateKg = todayPesate.reduce((acc, p) => acc + (Number(p.pesoNetto ?? p.pesoLordo) || 0), 0);
@@ -312,7 +358,119 @@ function _getMagazzinoLiveStats() {
   };
 }
 
+function _renderMagPesateProductsHub() {
+  const hubCont = document.getElementById('magPesateProductsHubView');
+  if (!hubCont) return;
+
+  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const globalStats = _getMagazzinoLiveStats(null);
+
+  hubCont.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; padding:14px 18px; background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.3); border-radius:14px;">
+      <div>
+        <div style="font-size:15.5px; font-weight:850; color:#F8FAFC;">⚖️ Seleziona il Prodotto da Pesare</div>
+        <div style="font-size:12.5px; color:#94A3B8; margin-top:2px;">
+          Scegli il prodotto per aprire la sua scheda dedicata con il registro delle pesate ricevute via Telegram e i carichi dai campi.
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <button type="button" onclick="openMagazzinoSection('setup')" class="action-btn" style="font-size:12px; padding:7px 12px; background:rgba(16,185,129,0.12); border-color:rgba(52,211,153,0.38); color:#34D399;">
+          ⚙️ Setup Tare &amp; Mezzi
+        </button>
+        <button type="button" onclick="openMagPesateProductDetail('ALL')" class="btn-save-main" style="font-size:12px; padding:8px 14px;">
+          📋 Tutte le Pesate (${globalStats.pesate.length})
+        </button>
+      </div>
+    </div>
+
+    ${cropList.length === 0 ? `
+      <div class="card" style="text-align:center; padding:28px; color:#94A3B8;">
+        Nessun prodotto configurato in azienda. Aggiungi i prodotti in <strong>Setup Azienda → Schede Parametri Raccolta</strong>.
+      </div>
+    ` : `
+      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:16px;">
+        ${cropList.map(crop => {
+          const st = _getMagazzinoLiveStats(crop);
+          const bd = (typeof computeProductLoadBreakdown === 'function') ? computeProductLoadBreakdown(crop.id) : null;
+          const mezzoLabel = bd && bd.mezzo ? bd.mezzo.nome : 'Pedana';
+          const imbLabel = bd && bd.isBin
+            ? 'Diretto nel Bin'
+            : (bd && bd.imballo ? bd.imballo.nome : (crop.harvestContainer || 'Colli'));
+          const pesoTodayTxt = st.todayPesateKg > 0
+            ? `${Math.round(st.todayPesateKg).toLocaleString('it-IT')} kg oggi`
+            : '0 kg oggi';
+          const hasActivity = st.todayPesate.length > 0 || st.todayLoads.length > 0;
+
+          return `
+            <button type="button" onclick="openMagPesateProductDetail('${_escapeMagHtml(crop.id)}')"
+              style="text-align:left; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid ${hasActivity ? 'rgba(52,211,153,0.62)' : 'rgba(16,185,129,0.34)'}; border-radius:16px; padding:18px 20px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:14px; transition:all 0.18s ease; box-shadow:0 8px 24px rgba(0,0,0,0.28);"
+              onmouseenter="this.style.borderColor='#34D399'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 14px 30px rgba(16,185,129,0.2)';"
+              onmouseleave="this.style.borderColor='${hasActivity ? 'rgba(52,211,153,0.62)' : 'rgba(16,185,129,0.34)'}'; this.style.transform='translateY(0)'; this.style.boxShadow='0 8px 24px rgba(0,0,0,0.28)';"
+            >
+              <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">
+                <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+                  <div style="width:46px; height:46px; flex-shrink:0; border-radius:12px; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.4); display:flex; align-items:center; justify-content:center; font-size:24px;">
+                    ${_escapeMagHtml(crop.icon || '🌱')}
+                  </div>
+                  <div style="min-width:0;">
+                    <div style="font-size:16px; font-weight:850; color:#F8FAFC; line-height:1.25;">${_escapeMagHtml(crop.name || crop.id)}</div>
+                    <div style="font-size:11.5px; color:#94A3B8; margin-top:3px; line-height:1.35;">
+                      ${_escapeMagHtml(mezzoLabel)} • ${_escapeMagHtml(imbLabel)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                <span style="font-size:11px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.32); padding:3px 8px; border-radius:6px;">
+                  ⚖️ ${st.todayPesate.length} pesate (${pesoTodayTxt})
+                </span>
+                <span style="font-size:11px; font-weight:750; color:#6EE7B7; background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.22); padding:3px 8px; border-radius:6px;">
+                  🚚 ${st.todayLoads.length} carichi campo
+                </span>
+                <span style="font-size:11px; font-weight:700; color:#CBD5E1; background:rgba(255,255,255,0.05); padding:3px 8px; border-radius:6px;">
+                  📁 ${st.pesate.length} totali
+                </span>
+              </div>
+
+              <div style="display:flex; justify-content:space-between; align-items:center; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08); font-size:12.5px; font-weight:850; color:#34D399;">
+                <span>Apri Registro Pesate</span>
+                <span>➔</span>
+              </div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `}
+  `;
+}
+
 function _renderMagPesateLivePanel() {
+  const globalStats = _getMagazzinoLiveStats(null);
+
+  // Hub badge summary (sempre calcolato sul totale aziendale)
+  const hubPesateBadge = document.getElementById('magHubBadge_pesate');
+  if (hubPesateBadge) {
+    if (globalStats.todayPesate.length > 0) {
+      hubPesateBadge.textContent = `⚖️ ${globalStats.todayPesate.length} pesate oggi (${Math.round(globalStats.todayPesateKg).toLocaleString('it-IT')} kg) • ${globalStats.todayLoads.length} carichi campo`;
+    } else if (globalStats.todayLoads.length > 0) {
+      hubPesateBadge.textContent = `⚖️ ${globalStats.todayLoads.length} carichi oggi dai campi • in attesa pesata Telegram`;
+    } else {
+      hubPesateBadge.textContent = `⚖️ Pesate via Telegram Live`;
+    }
+  }
+
+  // Aggiorna la griglia dei prodotti se siamo nella sottosezione hub
+  if (window._selectedMagPesateCropId === null) {
+    _renderMagPesateProductsHub();
+    return;
+  }
+
+  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const selectedCrop = (window._selectedMagPesateCropId && window._selectedMagPesateCropId !== 'ALL')
+    ? (cropList.find(c => c.id === window._selectedMagPesateCropId) || null)
+    : null;
+
   const {
     todayLoads,
     todayLoadsKg,
@@ -321,7 +479,50 @@ function _renderMagPesateLivePanel() {
     todayPesate,
     todayPesateKg,
     totalPesateKg
-  } = _getMagazzinoLiveStats();
+  } = _getMagazzinoLiveStats(selectedCrop);
+
+  // Barra contesto prodotto selezionato
+  const ctxBar = document.getElementById('magPesateProductContextBar');
+  if (ctxBar) {
+    if (selectedCrop) {
+      const bd = (typeof computeProductLoadBreakdown === 'function') ? computeProductLoadBreakdown(selectedCrop.id) : null;
+      const tareTxt = bd
+        ? `Mezzo: ${bd.mezzo ? bd.mezzo.nome : '—'} (${_formatItNum(bd.taraMezzo, 1, 1)} kg)` +
+          (bd.isBin ? ' • Carico diretto nel Bin' : ` • Imballo: ${bd.imballo ? bd.imballo.nome : '—'} (${_formatItNum(bd.taraSingoloImballo, 2, 2)} kg/pz)`)
+        : '';
+      ctxBar.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 16px; background:rgba(16,185,129,0.10); border:1px solid rgba(52,211,153,0.35); border-radius:12px;">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span style="font-size:22px;">${_escapeMagHtml(selectedCrop.icon || '🌱')}</span>
+            <div>
+              <div style="font-size:14.5px; font-weight:850; color:#F8FAFC;">Registro Pesate Telegram: ${_escapeMagHtml(selectedCrop.name)}</div>
+              <div style="font-size:11.5px; color:#6EE7B7;">${_escapeMagHtml(tareTxt)}</div>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" onclick="openMagPesateProductsHub()" class="action-btn" style="font-size:11.5px; padding:6px 11px;">
+              ◀ Cambia Prodotto
+            </button>
+            <button type="button" onclick="openMagPesateProductDetail('ALL')" class="action-btn" style="font-size:11.5px; padding:6px 11px; color:#34D399; border-color:rgba(52,211,153,0.35);">
+              📋 Vedi Tutti i Prodotti
+            </button>
+          </div>
+        </div>
+      `;
+    } else {
+      ctxBar.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 16px; background:rgba(16,185,129,0.10); border:1px solid rgba(52,211,153,0.35); border-radius:12px;">
+          <div>
+            <div style="font-size:14.5px; font-weight:850; color:#F8FAFC;">📋 Riepilogo Pesate Telegram — Tutti i Prodotti</div>
+            <div style="font-size:11.5px; color:#6EE7B7;">Visualizzazione complessiva di tutte le pesate ricevute in magazzino.</div>
+          </div>
+          <button type="button" onclick="openMagPesateProductsHub()" class="action-btn" style="font-size:11.5px; padding:6px 11px;">
+            ◀ Scegli Singolo Prodotto
+          </button>
+        </div>
+      `;
+    }
+  }
 
   // KPIs
   const kPesateOggi = document.getElementById('kpiMagPesateOggi');
@@ -356,18 +557,6 @@ function _renderMagPesateLivePanel() {
     kTotPesateSub.textContent = pesate.length > 0
       ? `Totale registrato: ${_formatMagKg(totalPesateKg)}`
       : 'Storico comunicazioni Telegram Magazzino';
-  }
-
-  // Hub badge summary
-  const hubPesateBadge = document.getElementById('magHubBadge_pesate');
-  if (hubPesateBadge) {
-    if (todayPesate.length > 0) {
-      hubPesateBadge.textContent = `⚖️ ${todayPesate.length} pesate oggi (${Math.round(todayPesateKg).toLocaleString('it-IT')} kg) • ${todayLoads.length} carichi campo`;
-    } else if (todayLoads.length > 0) {
-      hubPesateBadge.textContent = `⚖️ ${todayLoads.length} carichi oggi dai campi • in attesa pesata Telegram`;
-    } else {
-      hubPesateBadge.textContent = `⚖️ Pesate via Telegram Live`;
-    }
   }
 
   const countPill = document.getElementById('magPesateCountPill');
@@ -1498,6 +1687,7 @@ function _ensureMagazzinoLivePolling() {
 
 function openMagazzinoHub() {
   window._activeMagazzinoSection = 'hub';
+  window._selectedMagPesateCropId = null;
   const hub = document.getElementById('magazzinoHubView');
   const detail = document.getElementById('magazzinoDetailView');
   const backBtn = document.getElementById('magazzinoHeaderBackBtn');
@@ -1507,7 +1697,10 @@ function openMagazzinoHub() {
 
   if (hub) hub.style.display = 'block';
   if (detail) detail.style.display = 'none';
-  if (backBtn) backBtn.style.display = 'none';
+  if (backBtn) {
+    backBtn.style.display = 'none';
+    backBtn.textContent = '◀ Torna al Magazzino';
+  }
   if (saveBtn) saveBtn.style.display = 'none';
   if (title) title.textContent = '📦 Settore Magazzino';
   if (sub) sub.textContent = 'Scegli una delle due sezioni per gestire le pesate comunicate via Telegram oppure lo stoccaggio nelle celle frigorifere.';
@@ -1522,6 +1715,68 @@ function openMagazzinoHub() {
 }
 window.openMagazzinoHub = openMagazzinoHub;
 
+function openMagPesateProductsHub() {
+  window._selectedMagPesateCropId = null;
+  const prodHub = document.getElementById('magPesateProductsHubView');
+  const prodDetail = document.getElementById('magPesateDetailPanel');
+  const backBtn = document.getElementById('magazzinoHeaderBackBtn');
+  const title = document.getElementById('magazzinoHeaderTitle');
+  const sub = document.getElementById('magazzinoHeaderSubtitle');
+
+  if (prodHub) prodHub.style.display = 'block';
+  if (prodDetail) prodDetail.style.display = 'none';
+  if (backBtn) {
+    backBtn.style.display = 'inline-flex';
+    backBtn.textContent = '◀ Torna al Magazzino';
+  }
+  if (title) title.textContent = '⚖️ Magazzino — Pesate per Prodotto';
+  if (sub) sub.textContent = 'Seleziona il prodotto da pesare per aprire il registro delle pesate ricevute via Telegram.';
+
+  _renderMagPesateProductsHub();
+}
+window.openMagPesateProductsHub = openMagPesateProductsHub;
+
+function openMagPesateProductDetail(cropId) {
+  window._selectedMagPesateCropId = cropId || 'ALL';
+  const prodHub = document.getElementById('magPesateProductsHubView');
+  const prodDetail = document.getElementById('magPesateDetailPanel');
+  const backBtn = document.getElementById('magazzinoHeaderBackBtn');
+  const title = document.getElementById('magazzinoHeaderTitle');
+  const sub = document.getElementById('magazzinoHeaderSubtitle');
+
+  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const crop = (window._selectedMagPesateCropId !== 'ALL')
+    ? cropList.find(c => c.id === window._selectedMagPesateCropId)
+    : null;
+
+  if (prodHub) prodHub.style.display = 'none';
+  if (prodDetail) prodDetail.style.display = 'block';
+  if (backBtn) {
+    backBtn.style.display = 'inline-flex';
+    backBtn.textContent = '◀ Torna ai Prodotti da Pesare';
+  }
+  if (crop) {
+    if (title) title.textContent = `⚖️ Pesate — ${crop.icon || '🌱'} ${crop.name}`;
+    if (sub) sub.textContent = `Registro delle pesate comunicate via Telegram e carichi dai campi per ${crop.name}.`;
+  } else {
+    if (title) title.textContent = '⚖️ Pesate — Tutti i Prodotti';
+    if (sub) sub.textContent = 'Registro complessivo di tutte le pesate comunicate via Telegram dai magazzinieri e mulettisti.';
+  }
+
+  _renderMagPesateLivePanel();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+window.openMagPesateProductDetail = openMagPesateProductDetail;
+
+function handleMagazzinoHeaderBack() {
+  if (window._activeMagazzinoSection === 'pesate' && window._selectedMagPesateCropId !== null) {
+    openMagPesateProductsHub();
+  } else {
+    openMagazzinoHub();
+  }
+}
+window.handleMagazzinoHeaderBack = handleMagazzinoHeaderBack;
+
 function openMagazzinoSection(sectionKey) {
   const key = (sectionKey === 'frigo' || sectionKey === 'setup') ? sectionKey : 'pesate';
   window._activeMagazzinoSection = key;
@@ -1535,7 +1790,10 @@ function openMagazzinoSection(sectionKey) {
 
   if (hub) hub.style.display = 'none';
   if (detail) detail.style.display = 'block';
-  if (backBtn) backBtn.style.display = 'inline-flex';
+  if (backBtn) {
+    backBtn.style.display = 'inline-flex';
+    backBtn.textContent = '◀ Torna al Magazzino';
+  }
   if (saveBtn) saveBtn.style.display = (key === 'setup') ? 'inline-flex' : 'none';
 
   ['pesate', 'frigo', 'setup'].forEach(k => {
@@ -1544,8 +1802,7 @@ function openMagazzinoSection(sectionKey) {
   });
 
   if (key === 'pesate') {
-    if (title) title.textContent = '⚖️ Magazzino — Pesate via Telegram';
-    if (sub) sub.textContent = 'Pesate comunicate tramite messaggio vocale o testuale dai magazzinieri e mulettisti su Telegram.';
+    openMagPesateProductsHub();
   } else if (key === 'frigo') {
     if (title) title.textContent = '❄️ Magazzino — Stoccaggio in Frigorifero';
     if (sub) sub.textContent = 'Giacenze live suddivise per cella frigorifera e prodotto, ingombro pedane/bins e priorità freschezza FEFO.';
