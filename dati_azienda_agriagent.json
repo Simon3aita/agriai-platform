@@ -689,6 +689,13 @@
     "t3": "prep"
   },
   "telegramBots": {
+    "botCentrale": {
+      "name": "RossiCampo_bot",
+      "token": "9105860888:AAG10gTyJSqWnvrJSW8yhhtxOC-fMWaAh-g",
+      "chatId": "",
+      "active": true,
+      "webhookActive": true
+    },
     "botCampo": {
       "name": "RossiCampo_bot",
       "token": "9105860888:AAG10gTyJSqWnvrJSW8yhhtxOC-fMWaAh-g",

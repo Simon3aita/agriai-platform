@@ -112,11 +112,12 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
         if route == "/api/raccolte/live":
             try:
                 state = json.load(open(JSON_PATH, "r", encoding="utf-8")) if os.path.exists(JSON_PATH) else {}
-                tb = state.get("telegramBots", {}).get("botCampo", {})
+                tb_root = state.get("telegramBots", {})
+                tb = tb_root.get("botCentrale") if (tb_root.get("botCentrale") or {}).get("token") or (tb_root.get("botCentrale") or {}).get("name") else tb_root.get("botCampo", {})
                 res = {
                     "ok": True,
                     "botConfig": {
-                        "name": tb.get("name", "RossiCampo_bot"),
+                        "name": tb.get("name", "AiGrario_bot"),
                         "token": tb.get("token", ""),
                         "active": tb.get("active", False)
                     },
@@ -392,12 +393,15 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                 nota_extra = body.get("notaGenerale", "").strip()
 
                 tb = state.get("telegramBots", {})
+                central_cfg = tb.get("botCentrale") or {}
+                central_tok = (central_cfg.get("token") or tb.get("botCampo", {}).get("token", "") or tb.get("botMagazzino", {}).get("token", "") or tb.get("botCommerciale", {}).get("token", "")).strip()
+                central_handle = (central_cfg.get("name") or tb.get("botCampo", {}).get("name", "") or "AiGrario_bot").strip().lstrip("@")
                 tokens = {
-                    "campo": tb.get("botCampo", {}).get("token", ""),
-                    "magazzino": tb.get("botMagazzino", {}).get("token", "") or tb.get("botCampo", {}).get("token", ""),
-                    "ordini": tb.get("botCommerciale", {}).get("token", "") or tb.get("botCampo", {}).get("token", "")
+                    "campo": central_tok,
+                    "magazzino": central_tok,
+                    "ordini": central_tok
                 }
-                default_token = tb.get("botCampo", {}).get("token", "")
+                default_token = central_tok
 
                 inviati = []
                 falliti = []
@@ -451,7 +455,7 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                         testo_personale = testo_fallback
                     else:
                         p_campo = p.get("campoAssegnato") or p.get("assegnazione") or p.get("ruolo", "Reparto")
-                        handle_bot = "@RossiCampo_bot" if p_rep == "campo" else ("@RossiMagazzino_bot" if p_rep == "magazzino" else "@RossiCommerciale_bot")
+                        handle_bot = "@" + central_handle
                         c_name, c_icon = resolve_field_crop_info(p_campo, state)
                         testo_personale = (
                             f"☀️ <b>AGRIAI — BRIEFING INIZIO TURNO</b>\n"
@@ -460,7 +464,7 @@ class AgriAgentHandler(SimpleHTTPRequestHandler):
                             f"📍 <b>Oggi ti occuperai esclusivamente di:</b>\n"
                             f"👉 <b>{p_campo}</b>\n"
                             f"{c_icon} <b>Tipo di Raccolto:</b> <b>{c_name}</b>\n\n"
-                            f"🤖 <b>Canale Telegram per report & invio carichi:</b> {handle_bot}\n"
+                            f"🤖 <b>Bot Telegram Aziendale:</b> {handle_bot}\n"
                         )
                         if nota_extra:
                             testo_personale += f"\n📢 <b>Istruzioni direzione:</b>\n<i>{nota_extra}</i>\n"

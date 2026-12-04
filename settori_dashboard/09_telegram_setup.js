@@ -1,12 +1,12 @@
 /**
  * AiGrario — Dashboard Titolare
  * Modulo: 09_telegram_setup.js
- * Descrizione: Gestione e configurazione dei 4 Bot Telegram dedicati per l'Azienda +
- *              Collegamento account Telegram del Titolare e Invio Inviti ai Contatti:
- *              1. 🌾 Bot Campo & Raccolta (Capisquadra / Operai)
- *              2. 📦 Bot Magazzino & Celle Frigorifere (Bilancia & Stoccaggio)
- *              3. 💼 Bot Reparto Commerciale & Ordini (Vendite & Picking)
- *              4. 👑 Bot Titolare & Direzione (Supervisione, Alert & Report Serale)
+ * Descrizione: Gestione e configurazione dell'unico Bot Telegram Centrale dell'Azienda
+ *              con identificazione automatica del mittente, ruoli autorizzati e inviti WhatsApp:
+ *              1. 🌾 Ruolo Campo & Raccolta (Capisquadra / Operai)
+ *              2. 📦 Ruolo Magazzino & Celle Frigorifere (Bilancia & Stoccaggio)
+ *              3. 💼 Ruolo Commerciale & Ordini (Vendite & Picking)
+ *              4. 👑 Ruolo Titolare & Direzione (Accesso Completo Multi-Ruolo, Report & Supervisione)
  */
 
 if (!window.telegramBots) {
@@ -14,6 +14,7 @@ if (!window.telegramBots) {
     ownerTelegram: '',
     extraContacts: [],
     revokedContacts: [],
+    botCentrale: { name: '', token: '', chatId: '', active: false, webhookActive: false },
     botCampo: { name: '', token: '', chatId: '', active: false },
     botMagazzino: { name: '', token: '', chatId: '', active: false },
     botCommerciale: { name: '', token: '', chatId: '', active: false },
@@ -21,38 +22,67 @@ if (!window.telegramBots) {
   };
 }
 
+function _getCentralBotConfig() {
+  const tb = window.telegramBots || {};
+  const central = tb.botCentrale || {};
+  if ((central.token || '').trim() || (central.name || '').trim()) {
+    return central;
+  }
+  for (const k of ['botCampo', 'botTitolare', 'botMagazzino', 'botCommerciale']) {
+    const leg = tb[k];
+    if (leg && ((leg.token || '').trim() || (leg.name || '').trim())) {
+      return leg;
+    }
+  }
+  return central;
+}
+
+function _getCentralBotHandle() {
+  const nameInput = document.getElementById('tg_name_botCentrale');
+  const raw = nameInput ? nameInput.value : (_getCentralBotConfig().name || '');
+  return _cleanTgHandle(raw);
+}
+
 const BOT_ROLE_META = {
+  botCentrale: {
+    label: 'Bot Telegram Centrale Aziendale',
+    shortLabel: 'Bot Centrale Aziendale',
+    icon: '🤖',
+    reparto: 'all',
+    defaultInvite: (azienda, botHandle) =>
+      `Ciao! Ti invito ad attivare il Bot Telegram Centrale "${botHandle}" di ${azienda}. Il bot riconoscerà automaticamente il tuo ruolo autorizzato. Apri il link qui sotto e premi AVVIA:`
+  },
   botCampo: {
-    label: '1. Canale Campo & Raccolta',
-    shortLabel: 'Canale Campo & Raccolta',
+    label: '1. Ruolo Campo & Raccolta',
+    shortLabel: 'Ruolo Campo & Raccolta',
     icon: '🌾',
     reparto: 'campo',
     defaultInvite: (azienda, botHandle) =>
-      `Ciao! Ti invito ad attivare il canale Telegram "${botHandle}" di ${azienda} per inviare i carichi e le note vocali dalla raccolta nei campi. Apri il link qui sotto e premi AVVIA:`
+      `Ciao! Ti invito ad attivare il Bot Telegram Centrale "${botHandle}" di ${azienda} per il tuo ruolo Campo & Raccolta (invio carichi e note vocali). Apri il link qui sotto e premi AVVIA:`
   },
   botMagazzino: {
-    label: '2. Canale Magazzino & Celle Frigo',
-    shortLabel: 'Canale Magazzino & Celle Frigo',
+    label: '2. Ruolo Magazzino & Celle Frigo',
+    shortLabel: 'Ruolo Magazzino & Celle Frigo',
     icon: '📦',
     reparto: 'magazzino',
     defaultInvite: (azienda, botHandle) =>
-      `Ciao! Ti invito ad attivare il canale Telegram "${botHandle}" di ${azienda} per la gestione di bilancia, pesate e celle frigorifere. Apri il link qui sotto e premi AVVIA:`
+      `Ciao! Ti invito ad attivare il Bot Telegram Centrale "${botHandle}" di ${azienda} per il tuo ruolo Magazzino (bilancia, pesate e celle frigorifere). Apri il link qui sotto e premi AVVIA:`
   },
   botCommerciale: {
-    label: '3. Canale Reparto Commerciale & Ordini',
-    shortLabel: 'Canale Commerciale & Ordini',
+    label: '3. Ruolo Commerciale & Ordini',
+    shortLabel: 'Ruolo Commerciale & Ordini',
     icon: '💼',
     reparto: 'commerciale',
     defaultInvite: (azienda, botHandle) =>
-      `Ciao! Ti invito ad attivare il canale Telegram "${botHandle}" di ${azienda} per ordini B2B e spedizioni. Apri il link qui sotto e premi AVVIA:`
+      `Ciao! Ti invito ad attivare il Bot Telegram Centrale "${botHandle}" di ${azienda} per il tuo ruolo Commerciale & Spedizioni (ordini B2B e partenze). Apri il link qui sotto e premi AVVIA:`
   },
   botTitolare: {
-    label: '4. Canale Titolare & Direzione',
-    shortLabel: 'Canale Titolare & Direzione',
+    label: '4. Ruolo Titolare & Direzione',
+    shortLabel: 'Ruolo Titolare & Direzione',
     icon: '👑',
     reparto: 'direzione',
     defaultInvite: (azienda, botHandle) =>
-      `Ciao! Ti invito ad attivare il canale Telegram "${botHandle}" di ${azienda} per report direzionali e supervisione. Apri il link qui sotto e premi AVVIA:`
+      `Ciao! Ti invito ad attivare il Bot Telegram Centrale "${botHandle}" di ${azienda} con accesso completo Direzione & Supervisione. Apri il link qui sotto e premi AVVIA:`
   }
 };
 
@@ -77,6 +107,8 @@ function _getCompanyDisplayName() {
 }
 
 function _getBotHandleForRole(roleKey) {
+  const central = _getCentralBotHandle();
+  if (central) return central;
   const inputEl = document.getElementById('tg_name_' + roleKey);
   const raw = inputEl ? inputEl.value : (window.telegramBots?.[roleKey]?.name || '');
   return _cleanTgHandle(raw);
@@ -121,21 +153,18 @@ function _fallbackCopy(text) {
 function updateTelegramBadge() {
   const badge = document.getElementById('setupBadge_telegram');
   if (!badge) return;
-  const tb = window.telegramBots || {};
-  let count = 0;
-  ['botCampo', 'botMagazzino', 'botCommerciale', 'botTitolare'].forEach(k => {
-    if (tb[k] && tb[k].token && tb[k].token.trim().length > 10) count++;
-  });
-  if (count === 4) {
-    badge.textContent = '4/4 Canali Attivi';
+  const centralCfg = _getCentralBotConfig();
+  const hasToken = (centralCfg?.token || '').trim().length > 10;
+  if (hasToken && centralCfg?.webhookActive) {
+    badge.textContent = 'Bot Centrale Attivo';
     badge.style.background = 'rgba(16, 185, 129, 0.2)';
     badge.style.color = '#34D399';
-  } else if (count > 0) {
-    badge.textContent = `${count}/4 Canali Configurati`;
+  } else if (hasToken) {
+    badge.textContent = 'Bot Centrale Configurato';
     badge.style.background = 'rgba(245, 158, 11, 0.2)';
     badge.style.color = '#FBBF24';
   } else {
-    badge.textContent = '0/4 Canali Configurati';
+    badge.textContent = 'Bot da Configurare';
     badge.style.background = 'rgba(56, 189, 248, 0.18)';
     badge.style.color = '#38BDF8';
   }
@@ -196,13 +225,23 @@ const UNIFIED_BOT_STYLE = {
 };
 
 const BOT_CARD_CONFIG = {
+  botCentrale: {
+    icon: '🤖',
+    avatarUrl: '/bot_avatars/logo_aigrario.png',
+    brandSuffix: 'AiGrario',
+    title: 'Bot Telegram Centrale Aziendale',
+    subtitle: 'Unico bot per tutti i reparti con riconoscimento automatico mittente e filtro per ruolo',
+    placeholder: '@NomeAzienda_AiGrario_bot',
+    webhookLabel: 'Ascolto Centrale',
+    ...UNIFIED_BOT_STYLE
+  },
   botCampo: {
     icon: '🌾',
     avatarUrl: '/bot_avatars/bot_campo.jpg',
     brandSuffix: 'Campo',
-    title: '1. Canale Campo & Raccolta',
-    subtitle: 'Capisquadra e braccianti nei filari',
-    placeholder: '@NomeAzienda_Campo_Bot',
+    title: '1. Ruolo Campo & Raccolta',
+    subtitle: 'Capisquadra e braccianti nei filari • Invii carichi, correzioni e segnalazioni campo',
+    placeholder: '@NomeAzienda_AiGrario_bot',
     webhookLabel: 'Ascolto Vocale',
     ...UNIFIED_BOT_STYLE
   },
@@ -210,9 +249,9 @@ const BOT_CARD_CONFIG = {
     icon: '📦',
     avatarUrl: '/bot_avatars/bot_magazzino.jpg',
     brandSuffix: 'Magazzino',
-    title: '2. Canale Magazzino & Celle Frigo',
-    subtitle: 'Magazziniere, bilancia pesatura e carrellisti',
-    placeholder: '@NomeAzienda_Magazzino_Bot',
+    title: '2. Ruolo Magazzino & Celle Frigo',
+    subtitle: 'Magazziniere, bilancia pesatura e carrellisti • Pesate, tare e lavorazioni',
+    placeholder: '@NomeAzienda_AiGrario_bot',
     webhookLabel: 'Ascolto Magazzino',
     ...UNIFIED_BOT_STYLE
   },
@@ -220,9 +259,9 @@ const BOT_CARD_CONFIG = {
     icon: '💼',
     avatarUrl: '/bot_avatars/bot_commerciale.jpg',
     brandSuffix: 'Commerciale',
-    title: '3. Canale Reparto Commerciale & Ordini',
-    subtitle: 'Ufficio vendite, commerciali e ordini clienti B2B',
-    placeholder: '@NomeAzienda_Commerciale_Bot',
+    title: '3. Ruolo Commerciale & Ordini',
+    subtitle: 'Ufficio vendite, commerciali e spedizioni • Ordini B2B e partenze',
+    placeholder: '@NomeAzienda_AiGrario_bot',
     webhookLabel: 'Ascolto Commerciale',
     ...UNIFIED_BOT_STYLE
   },
@@ -230,9 +269,9 @@ const BOT_CARD_CONFIG = {
     icon: '👑',
     avatarUrl: '/bot_avatars/bot_titolare.jpg',
     brandSuffix: 'Direzione',
-    title: '4. Canale Titolare & Direzione',
-    subtitle: 'Supervisione, alert anomalie e report serale ore 20:00',
-    placeholder: '@NomeAzienda_Direzione_Bot',
+    title: '4. Ruolo Titolare & Direzione',
+    subtitle: 'Accesso completo (Campo, Magazzino, Commerciale) • Alert e riepiloghi live',
+    placeholder: '@NomeAzienda_AiGrario_bot',
     webhookLabel: 'Ascolto Direzione',
     ...UNIFIED_BOT_STYLE
   }
@@ -261,22 +300,50 @@ function _getBotStatusBadgeHtml(botCfg) {
   return `<span style="font-size:11px; padding:3px 9px; border-radius:6px; background:rgba(148,163,184,0.15); color:#94A3B8; font-weight:600; border:1px solid rgba(148,163,184,0.3); white-space:nowrap;">⚪ IN ATTESA DI TOKEN</span>`;
 }
 
+function _countAuthorizedForRole(roleKey) {
+  const tb = _ensureTelegramContactsStore();
+  if (roleKey === 'botTitolare') {
+    const sups = Array.isArray(tb.supervisori) ? tb.supervisori : [];
+    const activeSups = sups.filter(s => s && s.attivo !== false);
+    const connected = activeSups.filter(s => String(s.telegramChatId || s.chatId || '').trim()).length;
+    return { total: activeSups.length, connected };
+  }
+  const pers = _getPersonaleForInvites();
+  const list = pers.filter(p => {
+    if (!p) return false;
+    const rep = String(p.reparto || '').trim().toLowerCase();
+    if (roleKey === 'botCampo') return rep === 'campo';
+    if (roleKey === 'botMagazzino') return rep === 'magazzino';
+    if (roleKey === 'botCommerciale') return rep === 'ordini' || rep === 'commerciale' || rep === 'spedizioni';
+    return false;
+  });
+  const active = list.filter(p => !_isContactRevoked(p, roleKey));
+  const connected = active.filter(p => String(p.telegramChatId || p.chatId || '').trim()).length;
+  return { total: active.length, connected };
+}
+
 function renderTelegramSetupSection() {
   const container = document.getElementById('telegramSetupContainer');
   if (!container) return;
 
-  const tb = window.telegramBots || {
-    ownerTelegram: '',
-    botCampo: {}, botMagazzino: {}, botCommerciale: {}, botTitolare: {}
-  };
+  const tb = _ensureTelegramContactsStore();
+  const centralCfg = _getCentralBotConfig();
+  const centralHandle = _cleanTgHandle(centralCfg.name || '');
+  const centralCardCfg = BOT_CARD_CONFIG.botCentrale;
 
-  const renderBadgeCard = (roleKey) => {
+  const renderRoleInviteCard = (roleKey) => {
     const cfg = BOT_CARD_CONFIG[roleKey];
-    const botData = tb[roleKey] || {};
-    const handle = _cleanTgHandle(botData.name || '');
+    const counts = _countAuthorizedForRole(roleKey);
+    const badgeLabel = counts.total > 0
+      ? `${counts.connected}/${counts.total} Attivi`
+      : 'Nessun addetto';
+    const badgeStyle = counts.connected > 0
+      ? 'background:rgba(16,185,129,0.2); color:#34D399; border:1px solid rgba(16,185,129,0.4);'
+      : 'background:rgba(148,163,184,0.14); color:#94A3B8; border:1px solid rgba(148,163,184,0.28);';
+
     return `
-      <div class="card" role="button" tabindex="0" onclick="apriHubCanaleBot('${roleKey}')"
-        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriHubCanaleBot('${roleKey}');}"
+      <div class="card" role="button" tabindex="0" onclick="apriPopupInvitiTelegram('${roleKey}', true)"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriPopupInvitiTelegram('${roleKey}', true);}"
         style="border:1.5px solid ${cfg.border}; background:#0E261B; border-radius:14px; padding:20px 22px; cursor:pointer; transition:all 0.2s ease; display:flex; flex-direction:column; gap:14px;"
         onmouseenter="this.style.borderColor='${cfg.borderHover}'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 10px 28px rgba(0,0,0,0.35)';"
         onmouseleave="this.style.borderColor='${cfg.border}'; this.style.transform='translateY(0)'; this.style.boxShadow='none';"
@@ -289,15 +356,15 @@ function renderTelegramSetupSection() {
               <span style="font-size:11.5px; color:#94A3B8; display:block;">${cfg.subtitle}</span>
             </div>
           </div>
-          <div id="status_${roleKey}" style="flex-shrink:0;">${_getBotStatusBadgeHtml(botData)}</div>
+          <span style="font-size:11px; padding:3px 9px; border-radius:6px; font-weight:750; white-space:nowrap; ${badgeStyle}">${badgeLabel}</span>
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.07);">
-          <span style="font-size:12.5px; font-weight:700; color:${handle ? cfg.accent : '#64748B'}; font-family:monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-            ${handle ? '@' + _escapeAttrTg(handle) : 'Nessun bot configurato'}
+          <span style="font-size:12px; font-weight:700; color:${centralHandle ? cfg.accent : '#64748B'}; font-family:monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+            ${centralHandle ? 'Bot: @' + _escapeAttrTg(centralHandle) : 'Configura prima il Bot Centrale'}
           </span>
-          <span style="font-size:11.5px; font-weight:800; color:#CBD5E1; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); padding:4px 10px; border-radius:7px; white-space:nowrap;">
-            Apri Gestione →
+          <span style="font-size:11.5px; font-weight:800; color:#4ADE80; background:rgba(37,211,102,0.12); border:1px solid rgba(37,211,102,0.35); padding:4px 10px; border-radius:7px; white-space:nowrap;">
+            📲 Abilita &amp; Invita →
           </span>
         </div>
       </div>
@@ -306,14 +373,14 @@ function renderTelegramSetupSection() {
 
   container.innerHTML = `
     <!-- Header informativo e pulsanti principali -->
-    <div class="card" style="margin-bottom:20px; background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1px solid var(--border);">
+    <div class="card" style="margin-bottom:18px; background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1px solid var(--border);">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
         <div style="flex:1; min-width:260px;">
           <h3 style="color:#38BDF8; display:flex; align-items:center; gap:10px; margin-bottom:6px; font-size:18px;">
-            Configurazione Canali Telegram per Ruolo.
+            🤖 Bot Telegram Centrale &amp; Controllo Ruoli Autorizzati
           </h3>
-          <p style="font-size:13px; color:#94A3B8; line-height:1.5; max-width:650px; margin:0;">
-            Clicca su uno dei <strong>4 badge qui sotto</strong> per configurare il bot o gestire gli inviti WhatsApp di quel reparto.
+          <p style="font-size:13px; color:#94A3B8; line-height:1.5; max-width:690px; margin:0;">
+            L'azienda utilizza <strong>un unico Bot Telegram centrale</strong>: identifica automaticamente il mittente, verifica il suo ruolo autorizzato e filtra i messaggi non pertinenti. Il <strong>Titolare</strong> ha accesso completo su tutti i reparti.
           </p>
         </div>
         <div style="display:flex; flex-direction:column; gap:8px; align-items:stretch; flex-shrink:0; margin-left:auto; min-width:230px;">
@@ -339,24 +406,63 @@ function renderTelegramSetupSection() {
       </div>
     </div>
 
-    <!-- Griglia 2x2 dei 4 Badge Canali (clicca per aprire i 2 badge di gestione) -->
+    <!-- Card Principale Unico Bot Telegram Centrale -->
+    <div class="card" role="button" tabindex="0" onclick="apriPopupConfigBot('botCentrale', false)"
+      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriPopupConfigBot('botCentrale', false);}"
+      style="margin-bottom:22px; border:1.5px solid rgba(56,189,248,0.45); background:linear-gradient(135deg, rgba(10,36,56,0.9) 0%, rgba(14,38,27,0.95) 100%); border-radius:15px; padding:20px 24px; cursor:pointer; transition:all 0.2s ease; box-shadow:0 8px 24px rgba(0,0,0,0.28);"
+      onmouseenter="this.style.borderColor='#38BDF8'; this.style.transform='translateY(-2px)';"
+      onmouseleave="this.style.borderColor='rgba(56,189,248,0.45)'; this.style.transform='translateY(0)';"
+    >
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+        <div style="display:flex; align-items:center; gap:14px; min-width:0;">
+          ${_renderBotAvatarBadgeHtml(centralCardCfg, 54, 13)}
+          <div style="min-width:0;">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
+              <h4 style="font-size:16.5px; color:#F8FAFC; margin:0; font-weight:850;">${centralCardCfg.title}</h4>
+              <div id="status_botCentrale">${_getBotStatusBadgeHtml(centralCfg)}</div>
+            </div>
+            <div style="font-size:12.5px; color:#94A3B8; line-height:1.4;">
+              ${centralCardCfg.subtitle}
+            </div>
+            <div style="font-size:13px; font-weight:800; color:${centralHandle ? '#38BDF8' : '#64748B'}; font-family:monospace; margin-top:5px;">
+              ${centralHandle ? '@' + _escapeAttrTg(centralHandle) : 'Nessun bot configurato — clicca per inserire Token e Username'}
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
+          <span style="font-size:12.5px; font-weight:850; color:#042014; background:linear-gradient(135deg, #38BDF8 0%, #0EA5E9 100%); padding:9px 16px; border-radius:9px; white-space:nowrap; box-shadow:0 4px 12px rgba(56,189,248,0.3);">
+            ⚙️ Configura Bot &amp; Webhook →
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Titolo Griglia Ruoli -->
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+      <div>
+        <h4 style="font-size:14.5px; color:#F8FAFC; margin:0; font-weight:800;">👥 Abilitazioni &amp; Inviti WhatsApp per Ruolo Autorizzato</h4>
+        <span style="font-size:12px; color:#94A3B8;">Seleziona un reparto per gestire il personale abilitato e inviare i link di accesso personali al Bot Centrale.</span>
+      </div>
+    </div>
+
+    <!-- Griglia 2x2 dei 4 Ruoli Autorizzati -->
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(430px, 1fr)); gap:18px; margin-bottom:24px;">
-      ${renderBadgeCard('botCampo')}
-      ${renderBadgeCard('botMagazzino')}
-      ${renderBadgeCard('botCommerciale')}
-      ${renderBadgeCard('botTitolare')}
+      ${renderRoleInviteCard('botCampo')}
+      ${renderRoleInviteCard('botMagazzino')}
+      ${renderRoleInviteCard('botCommerciale')}
+      ${renderRoleInviteCard('botTitolare')}
     </div>
 
     <!-- Mini-Guida per BotFather -->
     <div class="card" style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); padding:20px; border-radius:12px;">
       <h4 style="color:#F8FAFC; font-size:14px; margin-bottom:8px; display:flex; align-items:center; gap:8px;">
-        💡 Come creare i canali su Telegram in 1 minuto:
+        💡 Come configurare l'unico Bot Centrale su Telegram in 1 minuto:
       </h4>
       <ol style="margin-left:20px; font-size:12.5px; color:#94A3B8; line-height:1.6;">
         <li>Apri Telegram e cerca l'utente ufficiale <code>@BotFather</code>.</li>
-        <li>Invia il comando <code>/newbot</code> e segui le istruzioni scegliendo il nome (es. <em>Rossi Campo Bot</em>) e lo username che termina con <em>_bot</em>.</li>
-        <li>Clicca sul <strong>badge del canale</strong> qui sopra e scegli <strong>⚙️ Configurazione Canale</strong> per inserire Username, Token e attivare il webhook.</li>
-        <li>Collega il tuo numero con <strong>📲 Collega WhatsApp</strong>, importa la rubrica con <strong>📥 Importa Rubrica Contatti</strong> e poi invia gli inviti dalla sezione dedicata di ciascun canale!</li>
+        <li>Invia <code>/newbot</code> una sola volta scegliendo il nome aziendale (es. <em>Azienda Rossi Bot</em>) e uno username che termina con <em>_bot</em>.</li>
+        <li>Clicca su <strong>⚙️ Configura Bot &amp; Webhook</strong> qui sopra per inserire Username, Token e attivare il webhook centrale.</li>
+        <li>Collega <strong>📲 Collega WhatsApp</strong> e usa i 4 riquadri ruolo qui sotto per abilitare e invitare Capisquadra, Magazzinieri, Commerciali e Supervisori: il bot filtrerà automaticamente i messaggi in base al ruolo di ciascuno!</li>
       </ol>
     </div>
   `;
@@ -546,13 +652,13 @@ function chiudiHubCanaleBot() {
 window.apriHubCanaleBot = apriHubCanaleBot;
 window.chiudiHubCanaleBot = chiudiHubCanaleBot;
 
-function apriPopupConfigBot(roleKey, fromHub = false) {
-  const cfg = BOT_CARD_CONFIG[roleKey];
-  if (!cfg) return;
+function apriPopupConfigBot(roleKey = 'botCentrale', fromHub = false) {
+  const targetKey = roleKey || 'botCentrale';
+  const cfg = BOT_CARD_CONFIG[targetKey] || BOT_CARD_CONFIG.botCentrale;
   chiudiPopupConfigBot();
 
   const tb = _ensureTelegramContactsStore();
-  const botData = tb[roleKey] || {};
+  const botData = (targetKey === 'botCentrale') ? _getCentralBotConfig() : (tb[targetKey] || {});
 
   const overlay = document.createElement('div');
   overlay.id = 'botConfigPopupModal';
@@ -659,17 +765,18 @@ function toggleTokenVisibilityModal() {
   inp.type = (inp.type === 'password') ? 'text' : 'password';
 }
 
-function salvaSingoloBotDaPopup(roleKey, keepOpen = false) {
+function salvaSingoloBotDaPopup(roleKey = 'botCentrale', keepOpen = false) {
   const nameEl = document.getElementById('tg_modal_name');
   const tokenEl = document.getElementById('tg_modal_token');
   if (!nameEl || !tokenEl) return false;
 
+  const targetKey = roleKey || 'botCentrale';
   const existingStore = _ensureTelegramContactsStore();
-  const prevBot = existingStore[roleKey] || {};
+  const prevBot = (targetKey === 'botCentrale') ? _getCentralBotConfig() : (existingStore[targetKey] || {});
   const newName = (nameEl.value || '').trim();
   const newToken = (tokenEl.value || '').trim();
 
-  existingStore[roleKey] = {
+  existingStore[targetKey] = {
     ...prevBot,
     name: newName,
     token: newToken,
@@ -685,15 +792,15 @@ function salvaSingoloBotDaPopup(roleKey, keepOpen = false) {
   renderTelegramSetupSection();
   aggiornaAnteprimaInvitoTelegram();
 
-  const modalSt = document.getElementById('modal_status_' + roleKey);
+  const modalSt = document.getElementById('modal_status_' + targetKey);
   if (modalSt) {
-    modalSt.innerHTML = _getBotStatusBadgeHtml(existingStore[roleKey]);
+    modalSt.innerHTML = _getBotStatusBadgeHtml(existingStore[targetKey]);
   }
 
   if (!keepOpen) {
     chiudiPopupConfigBot();
     if (typeof showToast === 'function') {
-      showToast(`✅ ${BOT_CARD_CONFIG[roleKey]?.title || roleKey} salvato!`);
+      showToast(`✅ ${BOT_CARD_CONFIG[targetKey]?.title || targetKey} salvato!`);
     }
   }
   return true;
@@ -1534,9 +1641,9 @@ function apriPopupInvitiCampoPerCampi() {
             </p>
           </div>
         </div>
-        <button type="button" onclick="chiudiPopupInvitiTelegram(); apriHubCanaleBot('botCampo');" title="Torna ai 2 badge del canale"
+        <button type="button" onclick="chiudiPopupInvitiTelegram();" title="Torna alla configurazione Bot Centrale"
           style="flex-shrink:0; height:34px; padding:0 14px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#E2E8F0; font-size:12.5px; font-weight:800; cursor:pointer;">
-          ← Indietro
+          ← Chiudi
         </button>
       </div>
 
@@ -2032,9 +2139,9 @@ function apriPopupInvitiMagazzino() {
             </p>
           </div>
         </div>
-        <button type="button" onclick="chiudiPopupInvitiTelegram(); apriHubCanaleBot('botMagazzino');" title="Torna ai 2 badge del canale"
+        <button type="button" onclick="chiudiPopupInvitiTelegram();" title="Torna alla configurazione Bot Centrale"
           style="flex-shrink:0; height:34px; padding:0 14px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#E2E8F0; font-size:12.5px; font-weight:800; cursor:pointer;">
-          ← Indietro
+          ← Chiudi
         </button>
       </div>
 
@@ -2543,9 +2650,9 @@ function apriPopupInvitiCommerciale() {
             </p>
           </div>
         </div>
-        <button type="button" onclick="chiudiPopupInvitiTelegram(); apriHubCanaleBot('botCommerciale');" title="Torna ai 2 badge del canale"
+        <button type="button" onclick="chiudiPopupInvitiTelegram();" title="Torna alla configurazione Bot Centrale"
           style="flex-shrink:0; height:34px; padding:0 14px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#E2E8F0; font-size:12.5px; font-weight:800; cursor:pointer;">
-          ← Indietro
+          ← Chiudi
         </button>
       </div>
 
@@ -2664,9 +2771,9 @@ function apriPopupInvitiTelegram(preselectRoleKey, lockChannel = false) {
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-          ${isLocked ? `<button type="button" onclick="chiudiPopupInvitiTelegram(); apriHubCanaleBot('${defaultRoleKey}');" title="Torna ai 2 badge del canale"
+          ${isLocked ? `<button type="button" onclick="chiudiPopupInvitiTelegram();" title="Chiudi finestra"
             style="height:34px; padding:0 12px; border-radius:8px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.18); color:#CBD5E1; font-size:12px; font-weight:750; cursor:pointer;">
-            ← Indietro
+            ← Chiudi
           </button>` : ''}
           <button type="button" onclick="chiudiPopupInvitiTelegram()" title="Chiudi finestra"
             style="width:34px; height:34px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; font-size:16px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; transition:all 0.2s ease;"
@@ -4105,6 +4212,7 @@ function saveTelegramBotsConfig() {
     ownerTelegram: existingOwner,
     extraContacts: existingStore.extraContacts || [],
     revokedContacts: existingStore.revokedContacts || [],
+    botCentrale: buildBotObj('botCentrale'),
     botCampo: buildBotObj('botCampo'),
     botMagazzino: buildBotObj('botMagazzino'),
     botCommerciale: buildBotObj('botCommerciale'),
@@ -4118,7 +4226,7 @@ function saveTelegramBotsConfig() {
   updateTelegramBadge();
   aggiornaAnteprimaInvitoTelegram();
   if (typeof showToast === 'function') {
-    showToast('Configurazione 4 Canali Telegram salvata con successo!');
+    showToast('Configurazione Bot Centrale Telegram salvata con successo!');
   }
 }
 
@@ -4156,13 +4264,15 @@ function _formatBrandingSummaryMsg(branding) {
   return `\n✨ Identità aggiornata su Telegram: ${parts.join(', ')}.`;
 }
 
-async function attivaWebhookBot(roleKey, btnEl) {
+async function attivaWebhookBot(roleKey = 'botCentrale', btnEl) {
+  const targetKey = roleKey || 'botCentrale';
   const modalTokenInput = document.getElementById('tg_modal_token');
-  const legacyTokenInput = document.getElementById('tg_token_' + roleKey);
+  const legacyTokenInput = document.getElementById('tg_token_' + targetKey);
   const token = (
     (modalTokenInput ? modalTokenInput.value : '') ||
     (legacyTokenInput ? legacyTokenInput.value : '') ||
-    (window.telegramBots?.[roleKey]?.token || '')
+    (window.telegramBots?.[targetKey]?.token || '') ||
+    (_getCentralBotConfig().token || '')
   ).trim();
   if (!token || token.length < 10) {
     alert("Inserisci prima un Token valido generato da @BotFather su Telegram!");
@@ -4170,7 +4280,7 @@ async function attivaWebhookBot(roleKey, btnEl) {
   }
 
   if (modalTokenInput) {
-    salvaSingoloBotDaPopup(roleKey, true);
+    salvaSingoloBotDaPopup(targetKey, true);
   } else {
     saveTelegramBotsConfig();
   }
@@ -4185,20 +4295,23 @@ async function attivaWebhookBot(roleKey, btnEl) {
     const res = await fetch('/api/telegram/attiva-webhook', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: token, roleKey: roleKey, appUrl: window.location.origin })
+      body: JSON.stringify({ token: token, roleKey: targetKey, appUrl: window.location.origin })
     });
     const data = await res.json();
     if (res.ok && data.success) {
       const store = _ensureTelegramContactsStore();
-      if (!store[roleKey]) store[roleKey] = {};
-      store[roleKey].webhookActive = true;
+      if (!store[targetKey]) store[targetKey] = {};
+      store[targetKey].webhookActive = true;
+      store[targetKey].active = true;
+      store[targetKey].token = token;
       if (typeof saveHarvests === 'function') saveHarvests();
+      updateTelegramBadge();
       const brandLine = _formatBrandingSummaryMsg(data.branding);
-      alert(`✅ Webhook Telegram collegato con successo!\nIl Bot è ora attivo e in ascolto vocale con Gemini.${brandLine}`);
-      const badgeHtml = _getBotStatusBadgeHtml(store[roleKey]);
-      const stEl = document.getElementById('status_' + roleKey);
+      alert(`✅ Webhook Telegram collegato con successo!\nIl Bot Centrale è ora attivo e in ascolto multi-ruolo con Gemini.${brandLine}`);
+      const badgeHtml = _getBotStatusBadgeHtml(store[targetKey]);
+      const stEl = document.getElementById('status_' + targetKey);
       if (stEl) stEl.innerHTML = badgeHtml;
-      const modalSt = document.getElementById('modal_status_' + roleKey);
+      const modalSt = document.getElementById('modal_status_' + targetKey);
       if (modalSt) modalSt.innerHTML = badgeHtml;
     } else {
       alert("❌ Errore attivazione Telegram: " + (data.error || data.detail || "Verifica che il token sia corretto"));
@@ -4213,11 +4326,13 @@ async function attivaWebhookBot(roleKey, btnEl) {
   }
 }
 
-async function applicaIdentitaBot(roleKey, btnEl) {
+async function applicaIdentitaBot(roleKey = 'botCentrale', btnEl) {
+  const targetKey = roleKey || 'botCentrale';
   const modalTokenInput = document.getElementById('tg_modal_token');
   const token = (
     (modalTokenInput ? modalTokenInput.value : '') ||
-    (window.telegramBots?.[roleKey]?.token || '')
+    (window.telegramBots?.[targetKey]?.token || '') ||
+    (_getCentralBotConfig().token || '')
   ).trim();
   if (!token || token.length < 10) {
     alert("Inserisci prima un Token valido generato da @BotFather su Telegram!");
@@ -4225,7 +4340,7 @@ async function applicaIdentitaBot(roleKey, btnEl) {
   }
 
   if (modalTokenInput) {
-    salvaSingoloBotDaPopup(roleKey, true);
+    salvaSingoloBotDaPopup(targetKey, true);
   }
 
   if (btnEl) {
@@ -4238,7 +4353,7 @@ async function applicaIdentitaBot(roleKey, btnEl) {
     const res = await fetch('/api/telegram/applica-identita', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ roleKey: roleKey, token: token })
+      body: JSON.stringify({ roleKey: targetKey, token: token })
     });
     const data = await res.json();
     if (res.ok && data.success) {

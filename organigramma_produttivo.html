@@ -113,12 +113,12 @@
         <div class="node" data-dept="direzione" data-k="direzione" style="border-color: rgba(167,139,250,0.55);">
           <div class="node-head">
             <span class="tag" style="background:rgba(167,139,250,0.16); color:#C4B5FD;">0 • Direzione &amp; Setup Azienda</span>
-            <span class="role-sub">👑 Titolare / Supervisori • Dashboard + Bot Titolare</span>
+            <span class="role-sub">👑 Titolare / Supervisori • Dashboard + Bot Centrale (Accesso Completo)</span>
           </div>
           <div class="cols-3">
             <div class="subcard"><strong>🗺️ Campi &amp; Rotazioni</strong><span>Anagrafica campi, colture e assegnazione squadre</span></div>
             <div class="subcard"><strong>⚖️ Setup Tare 3 Livelli</strong><span>1) EPAL/Leggera/Bin • 2) Cassetta/Cartone • 3) Prodotto</span></div>
-            <div class="subcard"><strong>👥 Personale &amp; Bot</strong><span>Abilitazione addetti sui 4 Bot Telegram &amp; supervisione live</span></div>
+            <div class="subcard"><strong>👥 Personale &amp; Bot Centrale</strong><span>Abilitazione ruoli sull'unico Bot Centrale &amp; filtro automatico</span></div>
           </div>
         </div>
         <div class="arrow"></div>
@@ -127,11 +127,11 @@
         <div class="node" data-dept="campo" data-k="campo" style="border-color: rgba(16,185,129,0.55);">
           <div class="node-head">
             <span class="tag" style="background:rgba(16,185,129,0.16); color:#34D399;">1 • Reparto Campo &amp; Raccolta</span>
-            <span class="role-sub">👨‍🌾 Caposquadra + Operai • 🤖 Bot Campo</span>
+            <span class="role-sub">👨‍🌾 Caposquadra + Operai • 🤖 Bot Centrale (Ruolo Campo)</span>
           </div>
           <div class="cols-3">
             <div class="subcard"><strong>🌱 Raccolta Filari</strong><span>Raccolta nei campi/serre nei contenitori assegnati</span></div>
-            <div class="subcard"><strong>🎙️ Vocale / Testo</strong><span>Invio conteggio colli multilingua sul Bot Campo</span></div>
+            <div class="subcard"><strong>🎙️ Vocale / Testo</strong><span>Invio conteggio colli multilingua sul Bot Centrale</span></div>
             <div class="subcard"><strong>🧠 Stima &amp; Alert</strong><span>Calcolo stima kg + notifica automatica a Magazzino e Titolare</span></div>
           </div>
         </div>
@@ -160,7 +160,7 @@
         <div class="node selected" data-dept="magazzino" data-k="pesatura" style="border-color: rgba(245,158,11,0.65);">
           <div class="node-head">
             <span class="tag" style="background:rgba(245,158,11,0.16); color:#FBBF24;">3 • Bilancia, Scomputo Tare &amp; Congruenza</span>
-            <span class="role-sub">⚖️ Addetto Pesa / Magazziniere • 🤖 Bot Magazzino</span>
+            <span class="role-sub">⚖️ Addetto Pesa / Magazziniere • 🤖 Bot Centrale (Ruolo Magazzino)</span>
           </div>
           <div class="cols-3">
             <div class="subcard"><strong>⚖️ Pesata Manuale</strong><span>Invio via Telegram di peso lordo, mezzo e colli</span></div>
@@ -197,7 +197,7 @@
         <div class="node" data-dept="ordini" data-k="commerciale" style="border-color: rgba(56,189,248,0.55);">
           <div class="node-head">
             <span class="tag" style="background:rgba(56,189,248,0.16); color:#38BDF8;">6 • Commerciale &amp; Gestione Ordini</span>
-            <span class="role-sub">🧾 Ufficio Vendite • 🤖 Bot Commerciale + Portale B2B</span>
+            <span class="role-sub">🧾 Ufficio Vendite • 🤖 Bot Centrale (Ruolo Commerciale) + Portale B2B</span>
           </div>
           <div class="cols-2">
             <div class="subcard" style="border-color: rgba(16,185,129,0.4);">
@@ -245,13 +245,13 @@
 
   <script>
     const D = {
-      direzione: { step: 'Fase 0 • Governance', title: 'Direzione & Setup Aziendale', desc: 'Il Titolare configura campi, colture, Setup Tare Magazzino a 3 livelli e abilita gli operatori sui 4 Bot Telegram, supervisionando in tempo reale tutta la filiera.', roles: ['Titolare', 'Supervisore', 'Agronomo'], tools: 'Dashboard Titolare • Bot Titolare', inp: 'Piano colturale, tare imballi, anagrafiche clienti/fornitori.', out: 'Parametri attivi sincronizzati su tutti i reparti.' },
-      campo: { step: 'Fase 1 / 7', title: 'Reparto Campo & Raccolta', desc: 'Le squadre raccolgono nei campi assegnati e il caposquadra invia un vocale o testo multilingua sul Bot Campo. L’AI registra il carico parziale e avvisa subito Magazzino e Titolare.', roles: ['Caposquadra', 'Braccianti / Operai'], tools: 'Bot Campo Telegram (multilingua)', inp: 'Briefing inizio turno e piano raccolta giornaliero.', out: 'Carico dichiarato (colli + kg stimati) + Alert al Magazzino.' },
+      direzione: { step: 'Fase 0 • Governance', title: 'Direzione & Setup Aziendale', desc: 'Il Titolare configura campi, colture, Setup Tare Magazzino a 3 livelli e abilita i ruoli degli operatori sull\'unico Bot Telegram Centrale (con accesso completo per la Direzione).', roles: ['Titolare', 'Supervisore', 'Agronomo'], tools: 'Dashboard Titolare • Bot Centrale (Accesso Completo)', inp: 'Piano colturale, tare imballi, anagrafiche clienti/fornitori.', out: 'Parametri attivi sincronizzati su tutti i reparti.' },
+      campo: { step: 'Fase 1 / 7', title: 'Reparto Campo & Raccolta', desc: 'Le squadre raccolgono nei campi assegnati e il caposquadra invia un vocale o testo multilingua sul Bot Centrale. Il bot riconosce il ruolo Campo, registra il carico parziale e avvisa subito Magazzino e Titolare.', roles: ['Caposquadra', 'Braccianti / Operai'], tools: 'Bot Centrale Telegram (Ruolo Campo)', inp: 'Briefing inizio turno e piano raccolta giornaliero.', out: 'Carico dichiarato (colli + kg stimati) + Alert al Magazzino.' },
       trasporto: { step: 'Fase 2 / 7', title: 'Trasporto verso Magazzino (3 Livelli)', desc: 'Movimentazione su Pedana in EPAL (25 kg) o Pedana Leggera (12 kg) con sopra Cassette o Cartoni (Liv. 2), oppure in Bin (35 kg) con prodotto diretto sfuso.', roles: ['Trattorista', 'Mulettista'], tools: 'Setup 3 Livelli Magazzino', inp: 'Colli o bins riempiti in campo.', out: 'Unità di carico posizionata in bilancia.' },
-      pesatura: { step: 'Fase 3 / 7', title: 'Bilancia, Scomputo Tare & Congruenza', desc: 'Pesatura manuale comunicata via Telegram sul Bot Magazzino: il sistema sottrae automaticamente Tara Mezzo (Liv. 1) + Tara Cassette/Cartoni (Liv. 2) dal peso lordo per ottenere il Peso Netto Prodotto.', roles: ['Addetto Pesa', 'Magazziniere', 'Mulettista'], tools: 'Bot Magazzino Telegram + Setup Tare', inp: 'Peso lordo letto in bilancia, mezzo e numero colli.', out: 'Peso Netto Prodotto certificato e riscontro vs campo.' },
+      pesatura: { step: 'Fase 3 / 7', title: 'Bilancia, Scomputo Tare & Congruenza', desc: 'Pesatura manuale comunicata via Telegram sul Bot Centrale (ruolo Magazzino): il sistema sottrae automaticamente Tara Mezzo (Liv. 1) + Tara Cassette/Cartoni (Liv. 2) dal peso lordo per ottenere il Peso Netto Prodotto.', roles: ['Addetto Pesa', 'Magazziniere', 'Mulettista'], tools: 'Bot Centrale Telegram (Ruolo Magazzino) + Setup Tare', inp: 'Peso lordo letto in bilancia, mezzo e numero colli.', out: 'Peso Netto Prodotto certificato e riscontro vs campo.' },
       frigo: { step: 'Fase 4 / 7', title: 'Stoccaggio in Celle Frigorifere', desc: 'Smistamento nelle celle frigo o area bins con aggiornamento giacenze live (kg netti, pedane, bins) e monitoraggio freschezza FEFO (>48h in priorità).', roles: ['Responsabile Celle Frigo', 'Magazziniere'], tools: 'Magazzino → Stoccaggio in Frigorifero', inp: 'Lotti certificati dalla bilancia.', out: 'Giacenza disponibile live per Confezionamento e Vendite.' },
       confezionamento: { step: 'Fase 5 / 7', title: 'Lavorazione & Confezionamento', desc: 'Prelievo FEFO da cella, cernita, calibratura, confezionamento nei formati vendita richiesti dal cliente e pallettizzazione finita.', roles: ['Resp. Confezionamento', 'Addetti Linea'], tools: 'Schede Packaging & Picking List', inp: 'Merce da cella frigo + specifiche cliente.', out: 'Pedane/bins pronti al banco spedizioni.' },
-      commerciale: { step: 'Fase 6 / 7', title: 'Commerciale & Gestione Ordini', desc: 'Acquisizione ordini B2B/GDO/Industria con controllo stock immediato: se disponibile genera Picking List; se parziale/mancante propone alternative al cliente e allerta il Campo.', roles: ['Resp. Commerciale', 'Addetto Ordini'], tools: 'Bot Commerciale • Portale Ordini B2B', inp: 'Ordini clienti + giacenze live + previsioni campo.', out: 'Picking List confermata o priorità raccolta verso Campo.' },
+      commerciale: { step: 'Fase 6 / 7', title: 'Commerciale & Gestione Ordini', desc: 'Acquisizione ordini B2B/GDO/Industria con controllo stock immediato: se disponibile genera Picking List; se parziale/mancante propone alternative al cliente e allerta il Campo.', roles: ['Resp. Commerciale', 'Addetto Ordini'], tools: 'Bot Centrale (Ruolo Commerciale) • Portale Ordini B2B', inp: 'Ordini clienti + giacenze live + previsioni campo.', out: 'Picking List confermata o priorità raccolta verso Campo.' },
       spedizioni: { step: 'Fase 7 / 7', title: 'Spedizioni, DDT & Fatturazione SDI', desc: 'Allestimento bancali, carico camion, tracking consegna, emissione DDT su pesi netti reali con scarico stock e FatturaPA SDI (IVA 4%, 30 gg deperibili).', roles: ['Resp. Spedizioni', 'Autisti', 'Amministrazione'], tools: 'Settore Spedizioni • Export Excel • SDI', inp: 'Picking List evasa e bancali pronti.', out: 'Consegna firmata, DDT archiviato e fattura SDI emessa.' }
     };
     function sel(k) {

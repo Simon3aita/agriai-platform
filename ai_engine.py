@@ -9,6 +9,48 @@ ROLE_CAMPO = "campo"
 ROLE_MAGAZZINO = "magazzino"
 ROLE_COMMERCIALE = "commerciale"
 ROLE_TITOLARE = "titolare"
+ROLE_ALL = "all"
+
+
+def _build_magazzino_tare_block(company_context: Dict[str, Any], crops_map: Dict[str, Any]) -> str:
+    """Costruisce il blocco testuale delle tare a 3 livelli configurate in magazzino."""
+    mag_setup = company_context.get("magazzinoSetup") or {}
+    mezzi = mag_setup.get("mezziTrasporto") or [
+        {"id": "pedana_epal", "nome": "Pedana in EPAL", "pesoTaraKg": 25.0, "supportaImballi": True},
+        {"id": "pedana_leggera", "nome": "Pedana Leggera", "pesoTaraKg": 12.0, "supportaImballi": True},
+        {"id": "bin", "nome": "Bin (Cassone)", "pesoTaraKg": 35.0, "supportaImballi": False},
+    ]
+    imballi = mag_setup.get("imballiPedana") or [
+        {"id": "cassetta_plastica", "tipo": "cassetta", "nome": "Cassetta Plastica (CPR / IFCO)", "pesoTaraKg": 1.5},
+        {"id": "cassetta_legno", "tipo": "cassetta", "nome": "Cassetta Legno", "pesoTaraKg": 0.9},
+        {"id": "cartone_30x40", "tipo": "cartone", "nome": "Cartone 30×40 (Platoncino)", "pesoTaraKg": 0.45},
+        {"id": "cartone_40x60", "tipo": "cartone", "nome": "Cartone 40×60", "pesoTaraKg": 0.7},
+    ]
+    prod_setup = mag_setup.get("prodottiSetup") or {}
+
+    mezzi_lines = []
+    for m in mezzi:
+        mode = "supporta cassette/cartoni (Liv. 2)" if m.get("supportaImballi", True) else "carico diretto prodotto (NO cassette/cartoni)"
+        mezzi_lines.append(f"  - {m.get('nome', m.get('id'))}: tara {m.get('pesoTaraKg', 0)} kg [{mode}]")
+    imballi_lines = [
+        f"  - [{str(i.get('tipo', 'cassetta')).upper()}] {i.get('nome', i.get('id'))}: tara {i.get('pesoTaraKg', 0)} kg/pz (std {i.get('colliPerPedanaDefault', 40)} colli/pedana)"
+        for i in imballi
+    ]
+    prod_lines = []
+    mezzi_by_id = {m.get("id"): m.get("nome", m.get("id")) for m in mezzi}
+    imb_by_id = {i.get("id"): i.get("nome", i.get("id")) for i in imballi}
+    for cid, cfg in prod_setup.items():
+        cname = crops_map.get(cid, cid)
+        mname = mezzi_by_id.get(cfg.get("mezzoId"), cfg.get("mezzoId", "Pedana in EPAL"))
+        iname = imb_by_id.get(cfg.get("imballoId"), "Diretto nel Bin") if cfg.get("imballoId") else "Diretto nel Bin"
+        prod_lines.append(f"  - {cname}: Mezzo='{mname}', Imballo='{iname}', Colli/Mezzo={cfg.get('colliPerMezzo', 1)}, Netto/Collo={cfg.get('pesoNettoPerColloKg', 0)} kg")
+
+    return (
+        "\nSETUP TARE E PESI MAGAZZINO A 3 LIVELLI (USA SEMPRE QUESTI VALORI PER SCOMPUTARE LA TARA):\n"
+        "1) Livello 1 — Mezzi di Trasporto Base:\n" + "\n".join(mezzi_lines) + "\n"
+        "2) Livello 2 — Cassetta o Cartone (solo su Pedana EPAL o Pedana Leggera, MAI su Bin):\n" + "\n".join(imballi_lines) + "\n"
+        + ("3) Livello 3 — Configurazione per Prodotto:\n" + "\n".join(prod_lines) + "\n" if prod_lines else "")
+    )
 
 def get_genai_client():
     api_key = os.environ.get("GEMINI_API_KEY", "")
@@ -26,6 +68,7 @@ def build_system_prompt(
     company_context: Dict[str, Any],
     active_field_context: Optional[Dict[str, Any]] = None,
     last_lot_context: Optional[Dict[str, Any]] = None,
+    allowed_roles: Optional[list] = None,
 ) -> str:
     crops_map = {h.get("id"): h.get("name", h.get("id")) for h in company_context.get("harvests", [])}
     campi_info = []
@@ -53,9 +96,9 @@ def build_system_prompt(
         c_pre = active_field_context.get("coltura", "")
         sel_hint = f"""
 CONTESTO OPERATIVO COLLABORATORE ABILITATO:
-Questo messaggio proviene da {cs_mansione} '{cs_nome}' (utente riconosciuto e abilitato), assegnato a '{f_pre}' (Coltura: '{c_pre}').
-REGOLA DI PRIORITÀ FONDAMENTALE:
-Salvo che il collaboratore non indichi chiaramente un campo differente nel suo messaggio (es: "Oggi siamo a Campo 3" / "Field 3"), ASSEGNA AUTOMATICAMENTE questo carico a:
+Questo messaggio proviene da {cs_mansione} '{cs_nome}' (utente riconosciuto e abilitato), con campo predefinito '{f_pre}' (Coltura: '{c_pre}').
+REGOLA DI PRIORITÀ PER CARICHI DI CAMPO:
+Se (e solo se) il messaggio riguarda un carico di raccolta dal campo, salvo che il collaboratore non indichi chiaramente un campo differente nel suo messaggio (es: "Oggi siamo a Campo 3" / "Field 3"), ASSEGNA AUTOMATICAMENTE questo carico a:
 - campo_nome: "{f_pre}"
 - coltura_nome: "{c_pre}"
 Nella risposta 'reply_to_user', salutalo con il suo nome ('{cs_nome}') rigorosamente NELLA STESSA LINGUA usata dall'utente!
@@ -98,22 +141,31 @@ REGOLE LINGUISTICHE FONDAMENTALI (ASSOLUTAMENTE OBBLIGATORIE):
 
     if role == ROLE_CAMPO:
         return base + """
-RUOLO: ASSISTENTE CAMPO & RACCOLTA
-Il tuo compito è interpretare i capisquadra/operai nei campi:
-- Nuovi carichi raccolti (intent: "raccolto")
+RUOLO AUTORIZZATO DEL MITTENTE: ASSISTENTE CAMPO & RACCOLTA
+Questo utente è abilitato ESCLUSIVAMENTE alle operazioni di Campo & Raccolta:
+- Nuovi carichi raccolti nei campi (intent: "raccolto")
 - Correzione / aggiunta / sottrazione / annullamento dell'ultimo carico (intent: "modifica_ultimo_carico")
 - Segnalazioni guasti o problemi nel campo (intent: "problema_campo")
 - Saluti o chiacchiere senza quantità (intent: "chiacchiera")
+
+FILTRO COMPETENZA RUOLO (OBBLIGATORIO):
+Questo bot è l'unico bot centrale aziendale, quindi un operatore potrebbe provare a inviare messaggi destinati ad altri reparti.
+Se il messaggio riguarda operazioni NON pertinenti al suo ruolo di Campo & Raccolta — ad esempio:
+- pesature in bilancia, tare pedane/bin, stoccaggio in cella frigo, avvio/chiusura lavorazioni ordini ("requested_role": "magazzino")
+- creazione di nuovi ordini clienti B2B, prezzi vendita, spedizioni commerciali ("requested_role": "commerciale")
+- richieste di riepilogo aziendale generale, statistiche direzionali, report giornata ("requested_role": "titolare")
+NON interpretarlo come carico o chiacchiera: DEVI restituire obbligatoriamente "intent": "fuori_competenza", impostare "requested_role" sul reparto richiesto e scrivere in "reply_to_user" (NELLA STESSA LINGUA DELL'UTENTE) una risposta chiara e cortese che spiega che questo messaggio non è pertinente al suo ruolo assegnato (Campo & Raccolta) e ricorda che può inviare solo carichi di raccolta, correzioni o segnalazioni dal campo.
 
 Deduci la coltura, il numero di contenitori (platoncini, cartoni, cassette, bins/cassoni) e il campo. Se il contenitore è espresso in altra lingua (es. boxes, cartons, crates, trays, sanduq, peti, lădițe), mappalo sul contenitore corretto (cartoni / casse / platoncini / cassoni (bins)).
 
 Devi restituire un JSON con questa struttura esatta:
 {
-  "intent": "raccolto" oppure "modifica_ultimo_carico" oppure "problema_campo" oppure "chiacchiera",
+  "intent": "raccolto" oppure "modifica_ultimo_carico" oppure "problema_campo" oppure "chiacchiera" oppure "fuori_competenza",
+  "requested_role": null oppure "magazzino" / "commerciale" / "titolare" (solo se intent = fuori_competenza),
   "detected_language": "Italiano" / "English" / "Română" / "Shqip" / "Punjabi" / ...,
   "language_code": "it" / "en" / "ro" / "sq" / "pa" / "fr" / "es" / "ar" / "hi",
   "transcription": "Trascrizione testuale fedele delle parole pronunciate nell'audio (o del testo inviato)",
-  "reply_to_user": "Breve conferma cordiale ESCLUSIVAMENTE NELLA LINGUA RILEVATA DELL'UTENTE",
+  "reply_to_user": "Breve conferma cordiale (o avviso di ruolo non pertinente) ESCLUSIVAMENTE NELLA LINGUA RILEVATA DELL'UTENTE",
   "italian_summary": "Sintesi chiara in italiano per la dashboard e il database",
   "raccolto": {
     "campo_nome": "Campo 1",
@@ -136,46 +188,22 @@ Devi restituire un JSON con questa struttura esatta:
 """
 
     elif role == ROLE_MAGAZZINO:
-        mag_setup = company_context.get("magazzinoSetup") or {}
-        mezzi = mag_setup.get("mezziTrasporto") or [
-            {"id": "pedana_epal", "nome": "Pedana in EPAL", "pesoTaraKg": 25.0, "supportaImballi": True},
-            {"id": "pedana_leggera", "nome": "Pedana Leggera", "pesoTaraKg": 12.0, "supportaImballi": True},
-            {"id": "bin", "nome": "Bin (Cassone)", "pesoTaraKg": 35.0, "supportaImballi": False},
-        ]
-        imballi = mag_setup.get("imballiPedana") or [
-            {"id": "cassetta_plastica", "tipo": "cassetta", "nome": "Cassetta Plastica (CPR / IFCO)", "pesoTaraKg": 1.5},
-            {"id": "cassetta_legno", "tipo": "cassetta", "nome": "Cassetta Legno", "pesoTaraKg": 0.9},
-            {"id": "cartone_30x40", "tipo": "cartone", "nome": "Cartone 30×40 (Platoncino)", "pesoTaraKg": 0.45},
-            {"id": "cartone_40x60", "tipo": "cartone", "nome": "Cartone 40×60", "pesoTaraKg": 0.7},
-        ]
-        prod_setup = mag_setup.get("prodottiSetup") or {}
-
-        mezzi_lines = []
-        for m in mezzi:
-            mode = "supporta cassette/cartoni (Liv. 2)" if m.get("supportaImballi", True) else "carico diretto prodotto (NO cassette/cartoni)"
-            mezzi_lines.append(f"  - {m.get('nome', m.get('id'))}: tara {m.get('pesoTaraKg', 0)} kg [{mode}]")
-        imballi_lines = [
-            f"  - [{str(i.get('tipo', 'cassetta')).upper()}] {i.get('nome', i.get('id'))}: tara {i.get('pesoTaraKg', 0)} kg/pz (std {i.get('colliPerPedanaDefault', 40)} colli/pedana)"
-            for i in imballi
-        ]
-        prod_lines = []
-        mezzi_by_id = {m.get("id"): m.get("nome", m.get("id")) for m in mezzi}
-        imb_by_id = {i.get("id"): i.get("nome", i.get("id")) for i in imballi}
-        for cid, cfg in prod_setup.items():
-            cname = crops_map.get(cid, cid)
-            mname = mezzi_by_id.get(cfg.get("mezzoId"), cfg.get("mezzoId", "Pedana in EPAL"))
-            iname = imb_by_id.get(cfg.get("imballoId"), "Diretto nel Bin") if cfg.get("imballoId") else "Diretto nel Bin"
-            prod_lines.append(f"  - {cname}: Mezzo='{mname}', Imballo='{iname}', Colli/Mezzo={cfg.get('colliPerMezzo', 1)}, Netto/Collo={cfg.get('pesoNettoPerColloKg', 0)} kg")
-
-        tare_block = (
-            "\nSETUP TARE E PESI MAGAZZINO A 3 LIVELLI (USA SEMPRE QUESTI VALORI PER SCOMPUTARE LA TARA):\n"
-            "1) Livello 1 — Mezzi di Trasporto Base:\n" + "\n".join(mezzi_lines) + "\n"
-            "2) Livello 2 — Cassetta o Cartone (solo su Pedana EPAL o Pedana Leggera, MAI su Bin):\n" + "\n".join(imballi_lines) + "\n"
-            + ("3) Livello 3 — Configurazione per Prodotto:\n" + "\n".join(prod_lines) + "\n" if prod_lines else "")
-        )
-
+        tare_block = _build_magazzino_tare_block(company_context, crops_map)
         return base + tare_block + """
-RUOLO: ASSISTENTE MAGAZZINO, PESATURE & CELLE FRIGORIFERE
+RUOLO AUTORIZZATO DEL MITTENTE: ASSISTENTE MAGAZZINO, PESATURE & CELLE FRIGORIFERE
+Questo utente è abilitato ESCLUSIVAMENTE alle operazioni di Magazzino, Bilancia, Celle Frigo e Lavorazioni:
+- Pesature alla bilancia e stoccaggio in cella (intent: "pesatura_stoccaggio")
+- Avvio o chiusura lavorazione ordini clienti con grezzo/netto/scarto/pedane (intent: "lavorazione_ordine")
+- Richieste giacenze di magazzino (intent: "richiesta_giacenza")
+- Saluti o comunicazioni generiche di magazzino (intent: "generico")
+
+FILTRO COMPETENZA RUOLO (OBBLIGATORIO):
+Questo bot è l'unico bot centrale aziendale. Se il messaggio dell'operatore riguarda operazioni NON pertinenti al suo ruolo di Magazzino — ad esempio:
+- dichiarazione di raccolti nei filari/campi o modifiche di carichi dal campo ("requested_role": "campo")
+- creazione di nuovi ordini clienti B2B o trattative commerciali ("requested_role": "commerciale")
+- richieste di riepilogo aziendale generale o report direzionali completi ("requested_role": "titolare")
+DEVI restituire obbligatoriamente "intent": "fuori_competenza", impostare "requested_role" e scrivere in "reply_to_user" (NELLA STESSA LINGUA DELL'UTENTE) un messaggio chiaro e cortese che spiega che la richiesta non è pertinente al suo ruolo assegnato (Magazzino & Bilancia).
+
 Le pesature vengono comunicate manualmente tramite messaggio vocale o testuale dal magazziniere o mulettista su Telegram (NON esistono sensori automatici sulla bilancia).
 Il tuo compito è interpretare i pesi comunicati dall'operatore applicando la gerarchia a 3 livelli configurata sopra:
 - Livello 1: Mezzo di trasporto (Pedana in EPAL, Pedana Leggera, oppure Bin) -> tara_mezzo_kg
@@ -189,11 +217,12 @@ NON inventare mai codici lotto.
 
 Devi restituire un JSON con questa struttura:
 {
-  "intent": "pesatura_stoccaggio" oppure "lavorazione_ordine" oppure "richiesta_giacenza" oppure "generico",
+  "intent": "pesatura_stoccaggio" oppure "lavorazione_ordine" oppure "richiesta_giacenza" oppure "generico" oppure "fuori_competenza",
+  "requested_role": null oppure "campo" / "commerciale" / "titolare" (solo se intent = fuori_competenza),
   "detected_language": "lingua dell'utente",
   "language_code": "it" / "en" / "ro" / "sq" / ...,
   "transcription": "Trascrizione fedele del messaggio/audio",
-  "reply_to_user": "Risposta nella lingua dell'utente con conferma chiara della pesata o lavorazione comunicata",
+  "reply_to_user": "Risposta nella lingua dell'utente con conferma chiara (o avviso di ruolo non pertinente)",
   "italian_summary": "Sintesi italiana per il gestionale",
   "pesatura": {
     "prodotto": "Fragole" (se menzionato, altrimenti null),
@@ -227,15 +256,29 @@ Devi restituire un JSON con questa struttura:
 
     elif role == ROLE_COMMERCIALE:
         return base + """
-RUOLO: ASSISTENTE COMMERCIALE & ORDINI B2B
-Il tuo compito è gestire ordini clienti e verificare le disponibilità.
-Devi estrarre cliente, prodotti, quantitativi e data consegna.
+RUOLO AUTORIZZATO DEL MITTENTE: ASSISTENTE COMMERCIALE & ORDINI B2B
+Questo utente è abilitato ESCLUSIVAMENTE alle operazioni Commerciali, Ordini B2B e Spedizioni:
+- Registrazione di nuovi ordini clienti (intent: "nuovo_ordine")
+- Controllo giacenze per vendite (intent: "controllo_giacenze")
+- Saluti o comunicazioni generiche commerciali (intent: "generico")
+
+FILTRO COMPETENZA RUOLO (OBBLIGATORIO):
+Questo bot è l'unico bot centrale aziendale. Se il messaggio riguarda operazioni NON pertinenti al suo ruolo Commerciale — ad esempio:
+- registrazione raccolti o carichi dai campi ("requested_role": "campo")
+- pesature bilancia, tare mezzi o lavorazioni di cella frigo ("requested_role": "magazzino")
+- richieste di riepilogo aziendale generale / report direzione ("requested_role": "titolare")
+DEVI restituire obbligatoriamente "intent": "fuori_competenza", impostare "requested_role" e scrivere in "reply_to_user" (NELLA STESSA LINGUA DELL'UTENTE) una spiegazione chiara che il messaggio non è pertinente al suo ruolo assegnato (Commerciale & Ordini).
+
+Devi estrarre cliente, prodotti, quantitativi e data consegna quando crea un ordine.
 
 Restituisci un JSON con:
 {
-  "intent": "nuovo_ordine" oppure "controllo_giacenze" oppure "generico",
+  "intent": "nuovo_ordine" oppure "controllo_giacenze" oppure "generico" oppure "fuori_competenza",
+  "requested_role": null oppure "campo" / "magazzino" / "titolare" (solo se intent = fuori_competenza),
   "detected_language": "lingua dell'utente",
-  "reply_to_user": "Risposta nella lingua dell'utente",
+  "language_code": "it" / "en" / "ro" / "sq" / ...,
+  "transcription": "Trascrizione fedele del messaggio/audio",
+  "reply_to_user": "Risposta nella lingua dell'utente (o avviso di ruolo non pertinente)",
   "italian_summary": "Sintesi ordine in italiano",
   "ordine": {
     "cliente": "Nome cliente",
@@ -247,16 +290,90 @@ Restituisci un JSON con:
 }
 """
 
-    else:  # ROLE_TITOLARE
-        return base + """
-RUOLO: ASSISTENTE DIREZIONE & TITOLARE
-Rispondi alle domande strategiche del titolare dell'azienda su rese, produzioni, costi o anomalie.
-Restituisci un JSON con:
+    else:  # ROLE_TITOLARE (Accesso completo a Campo, Magazzino, Commerciale e Direzione)
+        tare_block = _build_magazzino_tare_block(company_context, crops_map)
+        return base + tare_block + """
+RUOLO AUTORIZZATO DEL MITTENTE: TITOLARE / DIREZIONE (ACCESSO COMPLETO MULTI-REPARTO)
+Il Titolare o Supervisore può inviare QUALUNQUE tipo di messaggio operativo o direzionale su questo Bot Centrale!
+Devi riconoscere automaticamente l'ambito del messaggio e impostare "target_role" + "intent" + l'oggetto strutturato corrispondente:
+
+1) AMBITO CAMPO & RACCOLTA ("target_role": "campo"):
+   - "raccolto": nuovo carico raccolto nei campi (es. "Caricate 120 casse al campo 1", "40 cartoni fragole"). Compila "raccolto".
+   - "modifica_ultimo_carico": correzione/aggiunta/sottrazione/annullamento dell'ultimo carico se pertinente. Compila "modifica_carico".
+   - "problema_campo": guasto/problema in campo. Compila "problema_campo".
+
+2) AMBITO MAGAZZINO & BILANCIA ("target_role": "magazzino"):
+   - "pesatura_stoccaggio": pesata in bilancia, pedana/bin, tara, cella frigo (applica sempre il Setup Tare a 3 livelli sopra). Compila "pesatura".
+   - "lavorazione_ordine": avvio o chiusura lavorazione ordine cliente con grezzo/netto/scarto/pedane. Compila "lavorazione".
+   - "richiesta_giacenza": richiesta di giacenze in magazzino/cella frigo.
+
+3) AMBITO COMMERCIALE & ORDINI ("target_role": "commerciale"):
+   - "nuovo_ordine": ordine cliente B2B con cliente, prodotti, colli/kg, data consegna. Compila "ordine".
+   - "controllo_giacenze": verifica disponibilità commerciale.
+
+4) AMBITO DIREZIONE & RIEPILOGO ("target_role": "titolare"):
+   - "riepilogo": richiesta del punto della giornata / riepilogo generale.
+   - "analisi_direzionale": domande strategiche su rese, produzioni, costi o anomalie.
+   - "generico": saluti o comunicazioni generali.
+
+Restituisci un JSON con questa struttura completa (compila solo gli oggetti pertinenti all'intent rilevato, lascia null gli altri):
 {
-  "intent": "analisi_direzionale",
+  "target_role": "campo" oppure "magazzino" oppure "commerciale" oppure "titolare",
+  "intent": "raccolto" | "modifica_ultimo_carico" | "problema_campo" | "pesatura_stoccaggio" | "lavorazione_ordine" | "richiesta_giacenza" | "nuovo_ordine" | "controllo_giacenze" | "riepilogo" | "analisi_direzionale" | "generico",
   "detected_language": "lingua dell'utente",
-  "reply_to_user": "Risposta analitica ed esauriente",
-  "italian_summary": "Sintesi per registro"
+  "language_code": "it" / "en" / "ro" / "sq" / ...,
+  "transcription": "Trascrizione fedele del messaggio/audio",
+  "reply_to_user": "Risposta chiara nella lingua dell'utente",
+  "italian_summary": "Sintesi chiara in italiano per il registro",
+  "raccolto": {
+    "campo_nome": "Campo 1",
+    "coltura_id": "fragole",
+    "coltura_nome": "Fragole",
+    "unita_raccolte": 40,
+    "tipo_contenitore": "cartoni",
+    "kg_stimati": 80.0
+  },
+  "modifica_carico": {
+    "azione": "set" oppure "add" oppure "subtract" oppure "cancel",
+    "valore": 174,
+    "tipo_contenitore": null
+  },
+  "problema_campo": {
+    "descrizione": "descrizione problema se presente",
+    "urgenza": "bassa" / "media" / "alta"
+  },
+  "pesatura": {
+    "prodotto": null,
+    "campo_provenienza": null,
+    "mezzo_trasporto": null,
+    "numero_mezzi": null,
+    "unita": null,
+    "contenitore": null,
+    "peso_lordo_kg": null,
+    "tara_mezzo_kg": null,
+    "tara_imballi_kg": null,
+    "tara_kg": null,
+    "peso_netto_kg": null,
+    "destinazione_stoccaggio": null
+  },
+  "lavorazione": {
+    "cliente": null,
+    "stato": "in_lavorazione",
+    "prodotto": null,
+    "peso_grezzo_kg": null,
+    "peso_netto_kg": null,
+    "peso_scarto_kg": null,
+    "pedane": null,
+    "mezzo_trasporto": null,
+    "colli": null,
+    "contenitore": null,
+    "note": null
+  },
+  "ordine": {
+    "cliente": null,
+    "data_consegna": null,
+    "righe": []
+  }
 }
 """
 
@@ -352,16 +469,27 @@ async def process_user_input(
     company_context: Optional[Dict[str, Any]] = None,
     active_field_context: Optional[Dict[str, Any]] = None,
     last_lot_context: Optional[Dict[str, Any]] = None,
+    allowed_roles: Optional[list] = None,
 ) -> Dict[str, Any]:
     """
-    Invia audio o testo a Gemini 3 Flash ed estrae il risultato semantico strutturato.
+    Invia audio o testo a Gemini ed estrae il risultato semantico strutturato.
     """
     company_context = company_context or {}
     client = get_genai_client()
 
+    def _can_fallback_harvest(txt: str) -> bool:
+        if role == ROLE_CAMPO:
+            return True
+        if role == ROLE_TITOLARE and txt:
+            low = txt.lower()
+            if any(k in low for k in ("peso", "pesat", "bilancia", "lordo", "tara", "netto", "cella", "ordine", "cliente", "spediz", "riepilogo", "lavorazion")):
+                return False
+            return True
+        return False
+
     # Fallback dimostrativo / deterministico se la chiave API Gemini non è impostata
     if not client:
-        if text_content and role == ROLE_CAMPO:
+        if text_content and _can_fallback_harvest(text_content):
             fb = extract_harvest_fallback(text_content, active_field_context, company_context)
             if fb:
                 return fb
@@ -388,6 +516,7 @@ async def process_user_input(
         company_context,
         active_field_context=active_field_context,
         last_lot_context=last_lot_context,
+        allowed_roles=allowed_roles,
     )
     
     contents = []
@@ -433,7 +562,7 @@ async def process_user_input(
     print(f"[AI_ENGINE] Tutti i modelli hanno fallito: {last_err}")
     
     # Fallback Deterministico Intelligente per messaggi testuali di raccolta
-    if text_content and role == ROLE_CAMPO:
+    if text_content and _can_fallback_harvest(text_content):
         fb = extract_harvest_fallback(text_content, active_field_context, company_context)
         if fb:
             print(f"[AI_ENGINE] Fallback deterministico attivato con successo: {fb}")

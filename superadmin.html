@@ -306,15 +306,9 @@
                   <input type="password" id="passwordTitolare" placeholder="Minimo 8 caratteri" required>
                 </div>
               </div>
-              <div class="grid-2">
-                <div class="form-group">
-                  <label>Token Bot Telegram Campo (Opzionale)</label>
-                  <input type="text" id="botCampoToken" placeholder="123456789:ABCDEF...">
-                </div>
-                <div class="form-group">
-                  <label>Token Bot Telegram Magazzino (Opzionale)</label>
-                  <input type="text" id="botMagazzinoToken" placeholder="987654321:XYZ...">
-                </div>
+              <div class="form-group">
+                <label>Token Bot Telegram Centrale Aziendale (Opzionale)</label>
+                <input type="text" id="botCentraleToken" placeholder="123456789:ABCDEF... (unico bot aziendale multi-ruolo)">
               </div>
               <button type="submit" class="btn btn-primary" style="margin-top: 8px;">Crea Azienda e Apri Configuratore</button>
             </form>
@@ -472,12 +466,12 @@
           <div id="staffGroupsContainer"></div>
         </div>
 
-        <!-- SCHEDA 4: BOT TELEGRAM & WEBHOOK -->
+        <!-- SCHEDA 4: BOT TELEGRAM CENTRALE & WEBHOOK -->
         <div id="ctab_bot" class="card" style="display:none;">
           <div class="card-head">
             <div>
-              <h2>🤖 Configurazione Bot Telegram &amp; Attivazione Webhook</h2>
-              <p style="font-size:13px; color:var(--muted); margin-top:4px;">Inserisci i token BotFather per i canali dell'azienda e collega subito i Webhook su <code>https://app.aigrario.it</code> con 1 clic.</p>
+              <h2>🤖 Configurazione Bot Telegram Centrale &amp; Webhook</h2>
+              <p style="font-size:13px; color:var(--muted); margin-top:4px;">Inserisci il token BotFather dell'unico Bot Centrale aziendale e collega subito il Webhook su <code>https://app.aigrario.it</code>. Il sistema riconosce automaticamente il mittente e filtra i messaggi per ruolo.</p>
             </div>
           </div>
 
@@ -488,12 +482,12 @@
                 <input type="text" id="bot_ownerTelegram" placeholder="@username_titolare">
               </div>
               <div style="display:flex; align-items:flex-end; font-size:12.5px; color:var(--muted);">
-                💡 Quando clicchi "Attiva Webhook", il token viene salvato automaticamente e Telegram viene collegato subito ad <strong>app.aigrario.it</strong>.
+                💡 Il Titolare ha accesso completo multi-ruolo (Campo, Magazzino, Commerciale, Riepiloghi). Gli operatori sono filtrati in base al reparto assegnato.
               </div>
             </div>
           </div>
 
-          <div class="grid-2" id="botsGrid"></div>
+          <div id="botsGrid"></div>
         </div>
 
         <!-- SCHEDA 5: RAGIONE SOCIALE & PASSWORD -->
@@ -1120,37 +1114,52 @@
       }).join('');
     }
 
-    // --- SCHEDA 4: BOT TELEGRAM ---
+    // --- SCHEDA 4: BOT TELEGRAM CENTRALE ---
     const BOT_DEFS = [
-      { key: 'botCampo', title: '🌱 Bot Campo & Raccolta', desc: 'Riceve i vocali e i carichi dai Capisquadra nei campi.' },
-      { key: 'botMagazzino', title: '📦 Bot Magazzino & Pesatura', desc: 'Gestisce arrivo pedane/cassoni e pesature in magazzino.' },
-      { key: 'botCommerciale', title: '💼 Bot Commerciale & Ordini', desc: 'Notifiche ordini, disponibilità e spedizioni.' },
-      { key: 'botTitolare', title: '👑 Bot Titolare / Direzione', desc: 'Riepiloghi giornalieri e alert al titolare.' }
+      {
+        key: 'botCentrale',
+        title: '🤖 Bot Telegram Centrale Aziendale',
+        desc: 'Unico bot per tutta l\'azienda: identifica automaticamente il mittente, abilita il Titolare su tutti i reparti e filtra i messaggi di Campo, Magazzino e Commerciale in base al ruolo.'
+      }
     ];
+
+    function _getSuperadminCentralBot(tb) {
+      if (tb && tb.botCentrale && ((tb.botCentrale.token || '').trim() || (tb.botCentrale.name || '').trim())) {
+        return tb.botCentrale;
+      }
+      for (const lk of ['botCampo', 'botTitolare', 'botMagazzino', 'botCommerciale']) {
+        if (tb && tb[lk] && ((tb[lk].token || '').trim() || (tb[lk].name || '').trim())) {
+          return tb[lk];
+        }
+      }
+      return (tb && tb.botCentrale) ? tb.botCentrale : {};
+    }
 
     function renderBotsSection() {
       const tb = cfgState.telegramBots || {};
       document.getElementById('bot_ownerTelegram').value = tb.ownerTelegram || '';
       document.getElementById('botsGrid').innerHTML = BOT_DEFS.map(b => {
-        const cur = (tb[b.key] && typeof tb[b.key] === 'object') ? tb[b.key] : {};
+        const cur = _getSuperadminCentralBot(tb);
         const isActive = !!(cur.active && cur.token);
         return `
-          <div class="bot-card">
+          <div class="bot-card" style="max-width:680px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <strong style="font-size:14.5px;">${b.title}</strong>
+              <strong style="font-size:15px;">${b.title}</strong>
               <span id="botSt_${b.key}" class="badge ${isActive ? 'b-active' : 'b-suspended'}">${isActive ? '🟢 ATTIVO' : '⚪ NON ATTIVO'}</span>
             </div>
-            <p style="font-size:12px; color:var(--muted); margin-bottom:12px;">${b.desc}</p>
-            <div class="form-group">
-              <label>Username Bot (es. @AziendaCampo_bot)</label>
-              <input type="text" id="botName_${b.key}" value="${esc(cur.name || '')}" placeholder="@NomeBot_bot">
-            </div>
-            <div class="form-group">
-              <label>Token BotFather</label>
-              <input type="text" id="botToken_${b.key}" value="${esc(cur.token || '')}" placeholder="123456789:AAH..." style="font-family:monospace; font-size:12.5px;">
+            <p style="font-size:12.5px; color:var(--muted); margin-bottom:14px; line-height:1.45;">${b.desc}</p>
+            <div class="grid-2">
+              <div class="form-group">
+                <label>Username Bot Centrale (es. @Azienda_AiGrario_bot)</label>
+                <input type="text" id="botName_${b.key}" value="${esc(cur.name || '')}" placeholder="@NomeBot_bot">
+              </div>
+              <div class="form-group">
+                <label>Token BotFather</label>
+                <input type="text" id="botToken_${b.key}" value="${esc(cur.token || '')}" placeholder="123456789:AAH..." style="font-family:monospace; font-size:12.5px;">
+              </div>
             </div>
             <button class="btn btn-primary btn-sm" style="width:100%;" id="botBtn_${b.key}" onclick="activateCompanyWebhook('${b.key}')">
-              🔗 Salva &amp; Attiva Webhook su app.aigrario.it
+              🔗 Salva &amp; Attiva Webhook Centrale su app.aigrario.it
             </button>
           </div>
         `;
@@ -1161,7 +1170,7 @@
       const tb = cfgState.telegramBots || {};
       tb.ownerTelegram = document.getElementById('bot_ownerTelegram').value.trim();
       BOT_DEFS.forEach(b => {
-        const prev = (tb[b.key] && typeof tb[b.key] === 'object') ? tb[b.key] : {};
+        const prev = _getSuperadminCentralBot(tb);
         const tok = (document.getElementById('botToken_' + b.key).value || '').trim();
         const nm = (document.getElementById('botName_' + b.key).value || '').trim();
         tb[b.key] = { ...prev, name: nm, token: tok, active: tok ? (prev.active !== false) : false };
@@ -1501,8 +1510,7 @@
         nome: document.getElementById('nomeAzienda').value.trim(),
         username: document.getElementById('emailTitolare').value.trim(),
         password: document.getElementById('passwordTitolare').value,
-        botCampoToken: document.getElementById('botCampoToken').value.trim(),
-        botMagazzinoToken: document.getElementById('botMagazzinoToken').value.trim()
+        botCentraleToken: document.getElementById('botCentraleToken').value.trim()
       };
       try {
         const res = await fetch('/api/superadmin/crea-azienda', {

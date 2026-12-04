@@ -81,11 +81,15 @@ function getRealTelegramFeed() {
   return window.telegramFeed;
 }
 
-// Recupera configurazione bot campo da window o JSON
+// Recupera configurazione bot centrale (con fallback a botCampo) da window o JSON
 function getBotCampoConfig() {
-  const tb = (window.telegramBots && window.telegramBots.botCampo) ? window.telegramBots.botCampo : {};
+  const tbRoot = window.telegramBots || {};
+  const tbCent = tbRoot.botCentrale || {};
+  const tb = ((tbCent.token || '').trim() || (tbCent.name || '').trim())
+    ? tbCent
+    : (tbRoot.botCampo || {});
   return {
-    name: tb.name || 'RossiCampo_bot',
+    name: tb.name || 'AiGrario_bot',
     token: tb.token || '',
     active: tb.active !== false
   };

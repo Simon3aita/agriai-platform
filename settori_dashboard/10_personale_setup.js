@@ -187,7 +187,24 @@ async function syncPersonaleWithServer(userFeedback = false) {
 }
 
 // Meta per i 3 Reparti
+function _getCentralBotHandleForStaff() {
+  const tb = window.telegramBots || {};
+  const raw = (
+    tb.botCentrale?.name ||
+    tb.botCampo?.name ||
+    tb.botTitolare?.name ||
+    tb.botMagazzino?.name ||
+    tb.botCommerciale?.name ||
+    'AiGrario_bot'
+  ).trim();
+  const clean = raw.replace(/^@+/, '');
+  return '@' + (clean || 'AiGrario_bot');
+}
+
 function getRepartoConfig(rep) {
+  const centralHandle = _getCentralBotHandleForStaff();
+  const centralClean = centralHandle.replace(/^@+/, '');
+  const centralLink = `https://t.me/${centralClean}`;
   switch (rep) {
     case 'campo':
       return {
@@ -195,14 +212,14 @@ function getRepartoConfig(rep) {
         icon: '🌾',
         title: 'Personale di Campo',
         subTitle: 'Capisquadra Raccolta',
-        desc: 'Supervisione della raccolta nei campi aziendali e invio report carichi al bot Telegram Campo.',
+        desc: 'Supervisione della raccolta nei campi aziendali e invio report carichi al Bot Centrale (ruolo Campo).',
         color: '#34D399',
         bg: 'rgba(52,211,153,0.12)',
         border: 'rgba(52,211,153,0.35)',
         badgeBg: 'rgba(52,211,153,0.18)',
-        botName: 'Bot Telegram Campo',
-        botHandle: '@RossiCampo_bot',
-        botLink: 'https://t.me/RossiCampo_bot'
+        botName: 'Bot Centrale (Ruolo Campo)',
+        botHandle: centralHandle,
+        botLink: centralLink
       };
     case 'magazzino':
       return {
@@ -215,9 +232,9 @@ function getRepartoConfig(rep) {
         bg: 'rgba(56,189,248,0.12)',
         border: 'rgba(56,189,248,0.35)',
         badgeBg: 'rgba(56,189,248,0.18)',
-        botName: 'Bot Telegram Magazzino',
-        botHandle: '@RossiMagazzino_bot',
-        botLink: 'https://t.me/RossiMagazzino_bot'
+        botName: 'Bot Centrale (Ruolo Magazzino)',
+        botHandle: centralHandle,
+        botLink: centralLink
       };
     case 'ordini':
       return {
@@ -230,9 +247,9 @@ function getRepartoConfig(rep) {
         bg: 'rgba(245,158,11,0.12)',
         border: 'rgba(245,158,11,0.35)',
         badgeBg: 'rgba(245,158,11,0.18)',
-        botName: 'Bot Telegram Commerciale / Ordini',
-        botHandle: '@RossiCommerciale_bot',
-        botLink: 'https://t.me/RossiCommerciale_bot'
+        botName: 'Bot Centrale (Ruolo Commerciale)',
+        botHandle: centralHandle,
+        botLink: centralLink
       };
   }
 }
@@ -842,9 +859,9 @@ function renderInizioTurnoModalContent(modalEl = null) {
       <div style="margin-bottom:12px;">
         <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Destinatari del Messaggio:</label>
         <select id="turnoModalRepartoSelect" onchange="onCambiaDestinatariTurno(this.value)" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(56,189,248,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
-          <option value="campo" ${turnoModalActiveReparto === 'campo' ? 'selected' : ''}>🌾 Solo Personale di Campo (Capisquadra ➔ @RossiCampo_bot)</option>
-          <option value="magazzino" ${turnoModalActiveReparto === 'magazzino' ? 'selected' : ''}>📦 Solo Personale Magazzino (Pesa &amp; Celle ➔ @RossiMagazzino_bot)</option>
-          <option value="ordini" ${turnoModalActiveReparto === 'ordini' ? 'selected' : ''}>💼 Solo Personale Ordine e Spedizioni (➔ @RossiCommerciale_bot)</option>
+          <option value="campo" ${turnoModalActiveReparto === 'campo' ? 'selected' : ''}>🌾 Solo Personale di Campo (Capisquadra ➔ ${_getCentralBotHandleForStaff()})</option>
+          <option value="magazzino" ${turnoModalActiveReparto === 'magazzino' ? 'selected' : ''}>📦 Solo Personale Magazzino (Pesa &amp; Celle ➔ ${_getCentralBotHandleForStaff()})</option>
+          <option value="ordini" ${turnoModalActiveReparto === 'ordini' ? 'selected' : ''}>💼 Solo Personale Ordine e Spedizioni (➔ ${_getCentralBotHandleForStaff()})</option>
           <option value="all" ${turnoModalActiveReparto === 'all' ? 'selected' : ''}>🌐 Tutto il Personale (Campo, Magazzino, Ordini)</option>
         </select>
       </div>
@@ -1010,12 +1027,12 @@ async function inviaMessaggioTurnoTelegram() {
         }
       } else if (data.totaleInviati > 0 && data.totaleFalliti > 0) {
         const fallitiTxt = data.falliti.map(f => `• ${f.nome}: ${f.motivo}`).join('\n');
-        alert(`✅ Notifiche consegnate su Telegram a:\n${data.inviati.join(', ')}\n\n⚠️ Non consegnate a:\n${fallitiTxt}\n\n👉 NOTA: Ciascun collaboratore deve aver avviato il Bot (@RossiCampo_bot) con /start per ricevere la notifica.`);
+        alert(`✅ Notifiche consegnate su Telegram a:\n${data.inviati.join(', ')}\n\n⚠️ Non consegnate a:\n${fallitiTxt}\n\n👉 NOTA: Ciascun collaboratore deve aver avviato il Bot Centrale (${_getCentralBotHandleForStaff()}) con /start per ricevere la notifica.`);
       } else {
         const fallitiTxt = data.falliti && data.falliti.length > 0 
           ? data.falliti.map(f => `• ${f.nome}: ${f.motivo}`).join('\n')
           : 'Nessun addetto ha il Chat ID Telegram collegato.';
-        alert(`⚠️ ATTENZIONE: Nessun messaggio recapitato su Telegram!\n\nMotivo:\n${fallitiTxt}\n\n👉 COME RISOLVERE:\nCiascun collaboratore deve aprire il Bot (@RossiCampo_bot) e premere AVVIA (/start).`);
+        alert(`⚠️ ATTENZIONE: Nessun messaggio recapitato su Telegram!\n\nMotivo:\n${fallitiTxt}\n\n👉 COME RISOLVERE:\nCiascun collaboratore deve aprire il Bot Centrale (${_getCentralBotHandleForStaff()}) e premere AVVIA (/start).`);
       }
       return;
     }
@@ -1130,10 +1147,10 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null) {
           </div>
           <div id="pModalBotHint" style="font-size:10.5px; color:#94A3B8; margin-top:3px;">
             ${currentRep === 'campo' 
-              ? '🌾 Riceverà carichi e vocali sul Bot Campo (@RossiCampo_bot).' 
+              ? `🌾 Sul Bot Centrale (${_getCentralBotHandleForStaff()}) sarà autorizzato solo per carichi e segnalazioni Campo.` 
               : currentRep === 'magazzino' 
-                ? '📦 Riceverà pesate sul Bot Magazzino (@RossiMagazzino_bot).' 
-                : '💼 Riceverà ordini sul Bot Commerciale (@RossiCommerciale_bot).'}
+                ? `📦 Sul Bot Centrale (${_getCentralBotHandleForStaff()}) sarà autorizzato solo per pesature e lavorazioni Magazzino.` 
+                : `💼 Sul Bot Centrale (${_getCentralBotHandleForStaff()}) sarà autorizzato solo per ordini e spedizioni Commerciale.`}
           </div>
         </div>
 
@@ -1195,12 +1212,13 @@ function onPersonaleRepartoChange(newReparto) {
   const hint = document.getElementById('pModalBotHint');
   const wrap = document.getElementById('pModalAssegnazioneWrap');
   if (hint) {
+    const ch = _getCentralBotHandleForStaff();
     if (newReparto === 'campo') {
-      hint.textContent = '🌾 Riceverà carichi e vocali sul Bot Campo (@RossiCampo_bot).';
+      hint.textContent = `🌾 Sul Bot Centrale (${ch}) sarà autorizzato solo per carichi e segnalazioni Campo.`;
     } else if (newReparto === 'magazzino') {
-      hint.textContent = '📦 Riceverà pesate sul Bot Magazzino (@RossiMagazzino_bot).';
+      hint.textContent = `📦 Sul Bot Centrale (${ch}) sarà autorizzato solo per pesature e lavorazioni Magazzino.`;
     } else {
-      hint.textContent = '💼 Riceverà ordini sul Bot Commerciale (@RossiCommerciale_bot).';
+      hint.textContent = `💼 Sul Bot Centrale (${ch}) sarà autorizzato solo per ordini e spedizioni Commerciale.`;
     }
   }
 
