@@ -358,15 +358,6 @@ function renderTelegramSetupSection() {
           </div>
           <span style="font-size:11px; padding:3px 9px; border-radius:6px; font-weight:750; white-space:nowrap; ${badgeStyle}">${badgeLabel}</span>
         </div>
-
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.07);">
-          <span style="font-size:12px; font-weight:700; color:${centralHandle ? cfg.accent : '#64748B'}; font-family:monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-            ${centralHandle ? 'Bot: @' + _escapeAttrTg(centralHandle) : 'Configura prima il Bot Centrale'}
-          </span>
-          <span style="font-size:11.5px; font-weight:800; color:#4ADE80; background:rgba(37,211,102,0.12); border:1px solid rgba(37,211,102,0.35); padding:4px 10px; border-radius:7px; white-space:nowrap;">
-            📲 Abilita &amp; Invita →
-          </span>
-        </div>
       </div>
     `;
   };
