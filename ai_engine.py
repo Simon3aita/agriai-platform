@@ -184,15 +184,16 @@ Il tuo compito è interpretare i pesi comunicati dall'operatore applicando la ge
 
 Se l'operatore comunica un PESO LORDO insieme al mezzo (es. pedana EPAL, pedana leggera, bin) e/o cassette/cartoni, calcola automaticamente tara_mezzo_kg, tara_imballi_kg, tara_kg e peso_netto_kg usando la tabella sopra.
 Se l'operatore comunica solo un peso netto diretto senza indicare lordo o tare, impostalo come "peso_netto_kg" e lascia null "peso_lordo_kg" e "tara_kg".
+Se l'operatore comunica invece l'AVVIO o la CHIUSURA/COMPLETAMENTO della lavorazione di un ordine cliente (es. "Iniziata lavorazione Ortofrutta Centrale", "Finita lavorazione Ortofrutta Centrale: prelevati 130 kg, netto 115 kg, scarto 15 kg, 1 pedana EPAL, 60 platoncini"), usa "intent": "lavorazione_ordine" e compila l'oggetto "lavorazione". Se non indica lo scarto ma indica grezzo prelevato e netto, calcola scarto = max(0, grezzo - netto).
 NON inventare mai codici lotto.
 
 Devi restituire un JSON con questa struttura:
 {
-  "intent": "pesatura_stoccaggio" oppure "richiesta_giacenza" oppure "generico",
+  "intent": "pesatura_stoccaggio" oppure "lavorazione_ordine" oppure "richiesta_giacenza" oppure "generico",
   "detected_language": "lingua dell'utente",
   "language_code": "it" / "en" / "ro" / "sq" / ...,
   "transcription": "Trascrizione fedele del messaggio/audio",
-  "reply_to_user": "Risposta nella lingua dell'utente con conferma chiara della pesata comunicata",
+  "reply_to_user": "Risposta nella lingua dell'utente con conferma chiara della pesata o lavorazione comunicata",
   "italian_summary": "Sintesi italiana per il gestionale",
   "pesatura": {
     "prodotto": "Fragole" (se menzionato, altrimenti null),
@@ -207,6 +208,19 @@ Devi restituire un JSON con questa struttura:
     "tara_kg": 52.0 (tara_mezzo_kg + tara_imballi_kg, oppure null se non indicata),
     "peso_netto_kg": 120.0,
     "destinazione_stoccaggio": "Cella Frigo 1" (oppure null se non indicato)
+  },
+  "lavorazione": {
+    "cliente": "Nome cliente (se menzionato, altrimenti null)",
+    "stato": "in_lavorazione" oppure "pronto_spedizione",
+    "prodotto": "Fragole (se menzionato, altrimenti null)",
+    "peso_grezzo_kg": 130.0 (grezzo prelevato dalla cella, oppure null),
+    "peso_netto_kg": 115.0 (netto lavorato pronto per spedizione, oppure null),
+    "peso_scarto_kg": 15.0 (scarto di lavorazione, oppure null),
+    "pedane": 1 (numero pedane preparate, oppure null),
+    "mezzo_trasporto": "Pedana in EPAL" (oppure null),
+    "colli": 60 (numero colli confezionati, oppure null),
+    "contenitore": "Platoncino" (oppure null),
+    "note": "eventuali note o null"
   }
 }
 """

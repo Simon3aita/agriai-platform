@@ -1324,7 +1324,7 @@
         <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
           <div>
             <h2 id="magazzinoHeaderTitle">📦 Settore Magazzino</h2>
-            <p id="magazzinoHeaderSubtitle">Scegli una delle due sezioni per gestire le pesate comunicate via Telegram oppure lo stoccaggio nelle celle frigorifere.</p>
+            <p id="magazzinoHeaderSubtitle">Scegli una delle tre sezioni per gestire pesate, giacenze in cella frigorifera o lavorazioni ordini dal Commerciale.</p>
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -1401,6 +1401,38 @@
               </span>
               <span style="font-size:13.5px; font-weight:850; color:#34D399;">
                 Apri Pannello Frigorifero ➔
+              </span>
+            </div>
+          </button>
+
+          <!-- Grande Badge 3: Lavorazioni Ordini -->
+          <button type="button" onclick="openMagazzinoSection('lavorazioni')"
+            style="text-align:left; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(16,185,129,0.42); border-radius:18px; padding:28px 26px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:22px; min-height:240px; transition:all 0.22s ease; box-shadow:0 12px 32px rgba(0,0,0,0.38);"
+            onmouseenter="this.style.borderColor='#34D399'; this.style.transform='translateY(-3px)'; this.style.boxShadow='0 18px 40px rgba(16,185,129,0.22)';"
+            onmouseleave="this.style.borderColor='rgba(16,185,129,0.42)'; this.style.transform='translateY(0)'; this.style.boxShadow='0 12px 32px rgba(0,0,0,0.38)';"
+          >
+            <div style="display:flex; align-items:flex-start; gap:18px;">
+              <div style="width:64px; height:64px; flex-shrink:0; border-radius:16px; background:rgba(16,185,129,0.16); border:1.5px solid rgba(52,211,153,0.45); display:flex; align-items:center; justify-content:center; font-size:32px; box-shadow:0 6px 18px rgba(0,0,0,0.3);">
+                📦
+              </div>
+              <div style="min-width:0; flex:1;">
+                <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.35); padding:3px 9px; border-radius:6px; margin-bottom:8px;">
+                  Sezione 3 • Ordini Commerciale &amp; Spedizioni
+                </span>
+                <h3 style="margin:0 0 8px 0; font-size:22px; font-weight:900; color:#F8FAFC; letter-spacing:-0.3px;">
+                  📦 Lavorazioni
+                </h3>
+                <p style="margin:0; font-size:13.5px; color:#94A3B8; line-height:1.55;">
+                  Gestisci gli ordini per cliente inviati dal Commerciale su Telegram, verifica le giacenze in cella, registra lo scarto e prepara le pedane per la spedizione.
+                </p>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding-top:16px; border-top:1px solid rgba(255,255,255,0.08); flex-wrap:wrap;">
+              <span id="magHubBadge_lavorazioni" style="font-size:12px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:5px 11px; border-radius:8px;">
+                📦 0 da lavorare • 0 pronti
+              </span>
+              <span style="font-size:13.5px; font-weight:850; color:#34D399;">
+                Apri Pannello Lavorazioni ➔
               </span>
             </div>
           </button>
@@ -1557,7 +1589,12 @@
           </div>
         </div>
 
-        <!-- SOTTO-PANNELLO 3: SETUP PESI & TARE MEZZI DI TRASPORTO (3 LIVELLI) -->
+        <!-- SOTTO-PANNELLO 3: LAVORAZIONI ORDINI CLIENTE & SCARTO -->
+        <div id="magSub_lavorazioni" style="display:none;">
+          <div id="magLavorazioniContainer"></div>
+        </div>
+
+        <!-- SOTTO-PANNELLO 4: SETUP PESI & TARE MEZZI DI TRASPORTO (3 LIVELLI) -->
         <div id="magSub_setup" style="display:none;">
           <div id="magazzinoSetupContainer"></div>
         </div>
@@ -1685,6 +1722,8 @@
           <div class="kpi-sub">Pedane EPAL/LEGG • Cassoni diretti</div>
         </div>
       </div>
+
+      <div id="liveSpedizioniFromMagazzino" class="trucks-grid" style="margin-bottom:16px; display:none;"></div>
 
       <div class="trucks-grid">
         <div class="truck-card">

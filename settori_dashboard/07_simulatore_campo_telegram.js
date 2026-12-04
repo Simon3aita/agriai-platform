@@ -1023,6 +1023,25 @@ async function fetchLiveTelegramUpdates() {
           if (nextPesSig !== prevPesSig) hasChanges = true;
         }
 
+        if (Array.isArray(data.lavorazioniMagazzino)) {
+          const makeLavSig = (arr) => (arr || []).map(o => `${o.id || ''}:${o.stato || ''}:${o.pesoNettoLavoratoKg ?? ''}:${o.pesoScartoKg ?? ''}:${o.updatedAt || ''}`).join('|');
+          const prevLavSig = makeLavSig(window.lavorazioniMagazzino);
+          const nextLavSig = makeLavSig(data.lavorazioniMagazzino);
+          window.lavorazioniMagazzino = data.lavorazioniMagazzino;
+          if (nextLavSig !== prevLavSig) hasChanges = true;
+        }
+
+        if (Array.isArray(data.spedizioniLive)) {
+          const makeSpSig = (arr) => (arr || []).map(s => `${s.id || ''}:${s.stato || ''}:${s.pesoNettoKg ?? ''}:${s.updatedAt || ''}`).join('|');
+          const prevSpSig = makeSpSig(window.spedizioniLive);
+          const nextSpSig = makeSpSig(data.spedizioniLive);
+          window.spedizioniLive = data.spedizioniLive;
+          if (nextSpSig !== prevSpSig) {
+            hasChanges = true;
+            if (typeof applyTrucksUI === 'function') applyTrucksUI();
+          }
+        }
+
         if (Array.isArray(data.capisquadra) && data.capisquadra.length > 0) {
           window.capisquadra = data.capisquadra;
           localStorage.setItem('agri_capisquadra', JSON.stringify(data.capisquadra));

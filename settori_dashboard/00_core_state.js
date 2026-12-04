@@ -409,6 +409,8 @@ function buildFullJsonPayload() {
     telegramBots: window.telegramBots || null,
     lottiRaccolto: window.lottiRaccolto || [],
     pesateMagazzino: window.pesateMagazzino || [],
+    lavorazioniMagazzino: window.lavorazioniMagazzino || [],
+    spedizioniLive: window.spedizioniLive || [],
     telegramFeed: window.telegramFeed || [],
     personale: (typeof getPersonaleList === 'function') ? getPersonaleList() : (window.personale || []),
     magazzinoSetup: (typeof getMagazzinoSetupObj === 'function') ? getMagazzinoSetupObj() : (window.magazzinoSetup || null)
@@ -638,6 +640,15 @@ function applyLoadedState(data) {
   }
   if (Array.isArray(data.pesateMagazzino)) {
     window.pesateMagazzino = data.pesateMagazzino;
+  }
+  if (Array.isArray(data.lavorazioniMagazzino)) {
+    window.lavorazioniMagazzino = data.lavorazioniMagazzino;
+  }
+  if (Array.isArray(data.spedizioniLive)) {
+    window.spedizioniLive = data.spedizioniLive;
+    if (typeof renderLiveSpedizioniFromMagazzino === 'function') {
+      renderLiveSpedizioniFromMagazzino();
+    }
   }
   if (data.magazzinoSetup && typeof data.magazzinoSetup === 'object') {
     if (typeof applyMagazzinoSetupFromState === 'function') {

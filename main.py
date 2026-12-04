@@ -2441,6 +2441,95 @@ async def notify_supervisors_activation(company_state: dict, fallback_bot_token:
     await notify_supervisors_realtime(company_state, fallback_bot_token, text_msg)
 
 
+async def send_work_order_to_magazzino_telegram(company_state: dict, ordine_rec: dict) -> dict:
+    """Invia al Bot Telegram Magazzino (e agli operatori magazzino/mulettisti collegati) un ordine di lavorazione dal Commerciale."""
+    tb = company_state.get("telegramBots") or {}
+    mag_cfg = tb.get("botMagazzino") if isinstance(tb.get("botMagazzino"), dict) else {}
+    mag_tok = (mag_cfg.get("token") or "").strip()
+    if not mag_tok:
+        return {"sent": False, "recipients": 0, "reason": "missing_bot_token"}
+
+    chat_ids = set()
+    base_cid = str(mag_cfg.get("chatId") or "").strip()
+    if base_cid:
+        chat_ids.add(base_cid)
+    for p in (company_state.get("personale") or []):
+        if isinstance(p, dict) and p.get("attivo", True) is not False:
+            reparto_txt = f"{p.get('reparto') or ''} {p.get('ruolo') or ''} {p.get('role') or ''}".lower()
+            if "magazzin" in reparto_txt or "mulett" in reparto_txt:
+                cid = str(p.get("telegramChatId") or p.get("chatId") or "").strip()
+                if cid:
+                    chat_ids.add(cid)
+
+    if not chat_ids:
+        return {"sent": False, "recipients": 0, "reason": "no_recipients"}
+
+    righe = ordine_rec.get("righe") or []
+    righe_lines = []
+    for r in righe:
+        prod = r.get("prodotto") or r.get("coltura") or "Prodotto"
+        colli = r.get("colli") or r.get("quantita") or 0
+        imb = r.get("imballo") or r.get("tipo_imballo") or "colli"
+        kg = float(r.get("pesoRichiestoKg") or 0)
+        qli_str = f"{kg / 100:.2f}".replace(".", ",") if kg > 0 else "—"
+        colli_part = f"{int(colli) if float(colli).is_integer() else colli} {imb}" if colli else imb
+        righe_lines.append(f"  • <b>{prod}</b>: {colli_part} ({qli_str} Q.li)")
+
+    note_txt = (ordine_rec.get("note") or "").strip()
+    data_cons = (ordine_rec.get("dataConsegna") or "Oggi").strip()
+    cliente = (ordine_rec.get("cliente") or "Cliente").strip()
+    msg_html = (
+        f"📦 <b>NUOVO ORDINE DI LAVORAZIONE DAL COMMERCIALE</b>\n"
+        f"• <b>Cliente:</b> {cliente}\n"
+        f"• <b>Consegna prevista:</b> {data_cons}\n"
+        + ("\n".join(righe_lines) + "\n" if righe_lines else "")
+        + (f"• <b>Note:</b> {note_txt}\n" if note_txt else "")
+        + "\n<i>Rispondi in chat o vocale quando avvii (\"Iniziata lavorazione "
+        + f"{cliente}\") o chiudi (\"Finita lavorazione {cliente}: prelevati X kg, netto Y kg, scarto Z kg, N pedane\").</i>"
+    )
+
+    sent_ids = []
+    for cid in chat_ids:
+        try:
+            await send_telegram_message(mag_tok, cid, msg_html)
+            sent_ids.append(cid)
+        except Exception as e:
+            print(f"[MAGAZZINO LAVORAZIONE TG] Errore invio a chat_id={cid}: {e}")
+    return {"sent": len(sent_ids) > 0, "recipients": len(sent_ids)}
+
+
+def sync_lavorazione_to_spedizioni(company_state: dict, ordine_rec: dict):
+    """Sincronizza una lavorazione pronta per la spedizione dentro spedizioniLive."""
+    if str(ordine_rec.get("stato") or "") != "pronto_spedizione":
+        return
+    sp_list = company_state.setdefault("spedizioniLive", [])
+    lav_id = ordine_rec.get("id")
+    existing = next((s for s in sp_list if isinstance(s, dict) and s.get("lavorazioneId") == lav_id), None)
+    stato_sp = existing.get("stato", "prep") if existing else "prep"
+    rec = {
+        "id": existing.get("id") if existing else f"sp_{datetime.now().strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}",
+        "lavorazioneId": lav_id,
+        "cliente": ordine_rec.get("cliente") or "Cliente",
+        "dataConsegna": ordine_rec.get("dataConsegna") or datetime.now().strftime("%Y-%m-%d"),
+        "righe": ordine_rec.get("righe") or [],
+        "pedane": int(ordine_rec.get("pedane") or 1),
+        "mezzoTrasporto": ordine_rec.get("mezzoTrasporto") or "Pedana in EPAL",
+        "colli": int(ordine_rec.get("colli") or 0),
+        "pesoGrezzoKg": float(ordine_rec.get("pesoGrezzoPrelevatoKg") or 0),
+        "pesoNettoKg": float(ordine_rec.get("pesoNettoLavoratoKg") or ordine_rec.get("pesoRichiestoTotKg") or 0),
+        "pesoScartoKg": float(ordine_rec.get("pesoScartoKg") or 0),
+        "operatore": ordine_rec.get("operatore") or "Magazzino",
+        "note": ordine_rec.get("note") or "",
+        "stato": stato_sp,
+        "updatedAt": datetime.now().isoformat(),
+    }
+    if existing:
+        existing.update(rec)
+    else:
+        sp_list.insert(0, rec)
+        company_state["spedizioniLive"] = sp_list[:200]
+
+
 def resolve_authorized_sender(company_state: dict, role: str, user_id_str: str, username: str, sender_name: str):
     """
     Riconosce il mittente Telegram, verifica se è abilitato al canale corrente e determina la mansione.
@@ -3694,9 +3783,152 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             )
             await notify_supervisors_realtime(company_state, bot_token, notif_mag_sup, exclude_chat_id=user_id_str)
 
+        elif ai_result.get("intent") == "lavorazione_ordine" and ai_result.get("lavorazione"):
+            l_info = ai_result["lavorazione"]
+            lav_list = company_state.setdefault("lavorazioniMagazzino", [])
+            cli_raw = str(l_info.get("cliente") or "").strip()
+            cli_low = cli_raw.lower()
+            stato_raw = str(l_info.get("stato") or "in_lavorazione").strip().lower()
+            stato_norm = "pronto_spedizione" if ("pront" in stato_raw or "finit" in stato_raw or "complet" in stato_raw or "chius" in stato_raw) else "in_lavorazione"
+
+            target_ord = None
+            if cli_low:
+                target_ord = next(
+                    (o for o in lav_list if isinstance(o, dict) and o.get("stato") != "pronto_spedizione" and (cli_low in str(o.get("cliente") or "").lower() or str(o.get("cliente") or "").lower() in cli_low)),
+                    None,
+                )
+            if not target_ord:
+                target_ord = next((o for o in lav_list if isinstance(o, dict) and o.get("stato") == "in_lavorazione"), None)
+
+            prod_nome = str(l_info.get("prodotto") or "").strip()
+            g_kg = l_info.get("peso_grezzo_kg")
+            n_kg = l_info.get("peso_netto_kg")
+            s_kg = l_info.get("peso_scarto_kg")
+            g_val = float(g_kg) if g_kg is not None else None
+            n_val = float(n_kg) if n_kg is not None else None
+            s_val = float(s_kg) if s_kg is not None else None
+            if g_val is not None and n_val is not None and s_val is None:
+                s_val = round(max(0.0, g_val - n_val), 2)
+            elif n_val is not None and s_val is not None and g_val is None:
+                g_val = round(n_val + s_val, 2)
+            elif g_val is not None and s_val is not None and n_val is None:
+                n_val = round(max(0.0, g_val - s_val), 2)
+
+            if not target_ord:
+                target_ord = {
+                    "id": f"lav_{datetime.now().strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}",
+                    "cliente": cli_raw or "Ordine Telegram",
+                    "dataConsegna": datetime.now().strftime("%Y-%m-%d"),
+                    "canale": "Telegram Magazzino",
+                    "stato": stato_norm,
+                    "righe": [{"prodotto": prod_nome or "Ortofrutta", "colli": int(l_info.get("colli") or 0), "imballo": l_info.get("contenitore") or "colli", "pesoRichiestoKg": n_val or g_val or 0}],
+                    "pesoRichiestoTotKg": float(n_val or g_val or 0),
+                    "pesoGrezzoPrelevatoKg": float(g_val or 0),
+                    "pesoNettoLavoratoKg": float(n_val or 0),
+                    "pesoScartoKg": float(s_val or 0),
+                    "pedane": int(l_info.get("pedane") or 1),
+                    "mezzoTrasporto": l_info.get("mezzo_trasporto") or "Pedana in EPAL",
+                    "colli": int(l_info.get("colli") or 0),
+                    "operatore": f"{nome_ufficiale} ({mansione_label})",
+                    "note": str(l_info.get("note") or ai_result.get("italian_summary") or ""),
+                    "inviatoTelegram": True,
+                    "timestamp": now_iso,
+                    "updatedAt": now_iso,
+                }
+                lav_list.insert(0, target_ord)
+                company_state["lavorazioniMagazzino"] = lav_list[:200]
+            else:
+                target_ord["stato"] = stato_norm
+                if g_val is not None:
+                    target_ord["pesoGrezzoPrelevatoKg"] = g_val
+                if n_val is not None:
+                    target_ord["pesoNettoLavoratoKg"] = n_val
+                if s_val is not None:
+                    target_ord["pesoScartoKg"] = s_val
+                if l_info.get("pedane") is not None:
+                    target_ord["pedane"] = int(l_info.get("pedane") or 1)
+                if l_info.get("mezzo_trasporto"):
+                    target_ord["mezzoTrasporto"] = str(l_info["mezzo_trasporto"])
+                if l_info.get("colli") is not None:
+                    target_ord["colli"] = int(l_info.get("colli") or 0)
+                if l_info.get("note"):
+                    target_ord["note"] = str(l_info["note"])
+                target_ord["operatore"] = f"{nome_ufficiale} ({mansione_label})"
+                target_ord["updatedAt"] = now_iso
+
+            if target_ord["stato"] == "pronto_spedizione":
+                sync_lavorazione_to_spedizioni(company_state, target_ord)
+
+            net_q = f"{float(target_ord.get('pesoNettoLavoratoKg') or 0) / 100:.2f}".replace(".", ",")
+            grez_q = f"{float(target_ord.get('pesoGrezzoPrelevatoKg') or 0) / 100:.2f}".replace(".", ",")
+            scar_q = f"{float(target_ord.get('pesoScartoKg') or 0) / 100:.2f}".replace(".", ",")
+            scar_pct = (
+                f" ({(float(target_ord.get('pesoScartoKg') or 0) / float(target_ord.get('pesoGrezzoPrelevatoKg') or 1)) * 100:.1f}%)"
+                if float(target_ord.get("pesoGrezzoPrelevatoKg") or 0) > 0 else ""
+            )
+            stato_lbl = "✅ PRONTA PER SPEDIZIONE" if target_ord["stato"] == "pronto_spedizione" else "⚙️ IN LAVORAZIONE"
+            reply_text = (
+                f"{greeting_header}\n\n"
+                f"📦 <b>Lavorazione {stato_lbl}</b>\n"
+                f"• <b>Cliente:</b> {target_ord.get('cliente')}\n"
+                f"• <b>Grezzo prelevato:</b> {grez_q} Q.li\n"
+                f"• <b>Netto spedibile:</b> <b>{net_q} Q.li</b> ({target_ord.get('pedane', 1)} ped. • {target_ord.get('colli', 0)} colli)\n"
+                f"• <b>Scarto lavorazione:</b> {scar_q} Q.li{scar_pct}"
+            )
+            await notify_supervisors_realtime(company_state, bot_token, reply_text, exclude_chat_id=user_id_str)
+
     elif role == ROLE_COMMERCIALE:
         ora_str = datetime.now().strftime("%H:%M")
         sint_comm = ai_result.get("italian_summary") or text_content
+        if ai_result.get("intent") == "nuovo_ordine" and ai_result.get("ordine"):
+            ord_raw = ai_result["ordine"] or {}
+            cliente_ord = str(ord_raw.get("cliente") or "Cliente Telegram").strip()
+            data_cons = str(ord_raw.get("data_consegna") or datetime.now().strftime("%Y-%m-%d")).strip()
+            righe_norm = []
+            peso_tot = 0.0
+            colli_tot = 0
+            for r in (ord_raw.get("righe") or []):
+                if not isinstance(r, dict):
+                    continue
+                q_val = float(r.get("quantita") or 0)
+                colli_tot += int(q_val)
+                peso_riga = float(r.get("peso_kg") or (q_val * 2.0))
+                peso_tot += peso_riga
+                righe_norm.append({
+                    "prodotto": str(r.get("coltura") or r.get("prodotto") or "Ortofrutta").strip(),
+                    "colli": int(q_val) if q_val else 0,
+                    "imballo": str(r.get("tipo_imballo") or "colli").strip(),
+                    "pesoRichiestoKg": round(peso_riga, 2),
+                })
+            ordine_rec = {
+                "id": f"lav_{datetime.now().strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}",
+                "cliente": cliente_ord,
+                "dataConsegna": data_cons,
+                "canale": "Telegram Commerciale",
+                "stato": "da_lavorare",
+                "righe": righe_norm,
+                "pesoRichiestoTotKg": round(peso_tot, 2),
+                "pesoGrezzoPrelevatoKg": 0.0,
+                "pesoNettoLavoratoKg": 0.0,
+                "pesoScartoKg": 0.0,
+                "pedane": 1,
+                "mezzoTrasporto": "Pedana in EPAL",
+                "colli": colli_tot,
+                "operatore": f"{nome_ufficiale} ({mansione_label})",
+                "note": sint_comm,
+                "inviatoTelegram": True,
+                "timestamp": now_iso,
+                "updatedAt": now_iso,
+            }
+            lav_list = company_state.setdefault("lavorazioniMagazzino", [])
+            lav_list.insert(0, ordine_rec)
+            company_state["lavorazioniMagazzino"] = lav_list[:200]
+            tg_fwd = await send_work_order_to_magazzino_telegram(company_state, ordine_rec)
+            reply_text = (
+                f"{greeting_header}\n\n"
+                f"📤 <b>Ordine di lavorazione per {cliente_ord} registrato!</b>\n"
+                + (f"✅ Inoltrato su Telegram al Magazzino ({tg_fwd['recipients']} destinatari)." if tg_fwd.get("sent") else "⚠️ Salvato in dashboard Lavorazioni (Bot Magazzino non ancora collegato).")
+            )
         if sint_comm:
             notif_comm_sup = (
                 f"🚚 <b>AGGIORNAMENTO COMMERCIALE / SPEDIZIONI ({ora_str})</b>\n"
@@ -3787,9 +4019,140 @@ async def get_live_raccolte(request: Request):
         },
         "lottiRaccolto": lots_to_return,
         "pesateMagazzino": state.get("pesateMagazzino", []),
+        "lavorazioniMagazzino": state.get("lavorazioniMagazzino", []),
+        "spedizioniLive": state.get("spedizioniLive", []),
         "telegramFeed": feed_to_return,
         "personale": state.get("personale", []),
         "capisquadra": [p for p in state.get("personale", []) if p.get("reparto") == "campo"] or state.get("capisquadra", [])
+    })
+
+
+def _load_company_state_for_api(request: Request):
+    user = get_current_company(request)
+    azienda_id = user["id"] if user else "rossi"
+    state_file, _ = get_company_paths(azienda_id)
+    state = {}
+    if os.path.exists(state_file):
+        with open(state_file, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    elif os.path.exists(TEMPLATE_STATE_PATH):
+        with open(TEMPLATE_STATE_PATH, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    return azienda_id, state
+
+
+@app.post("/api/magazzino/lavorazioni/invia_telegram")
+async def invia_lavorazione_telegram(request: Request):
+    azienda_id, state = _load_company_state_for_api(request)
+    body = await request.json()
+    lav_list = state.setdefault("lavorazioniMagazzino", [])
+    order_id = str(body.get("id") or "").strip()
+    now_iso = datetime.now().isoformat()
+
+    existing = next((o for o in lav_list if isinstance(o, dict) and o.get("id") == order_id), None) if order_id else None
+    if existing:
+        ordine_rec = existing
+        ordine_rec["inviatoTelegram"] = True
+        ordine_rec["updatedAt"] = now_iso
+    else:
+        righe = body.get("righe") or []
+        if not righe and body.get("prodotto"):
+            righe = [{
+                "prodotto": str(body.get("prodotto")).strip(),
+                "colli": int(body.get("colli") or 0),
+                "imballo": str(body.get("imballo") or "colli").strip(),
+                "pesoRichiestoKg": float(body.get("pesoRichiestoKg") or 0),
+            }]
+        peso_tot = sum(float(r.get("pesoRichiestoKg") or 0) for r in righe) or float(body.get("pesoRichiestoKg") or 0)
+        colli_tot = sum(int(r.get("colli") or 0) for r in righe) or int(body.get("colli") or 0)
+        ordine_rec = {
+            "id": f"lav_{datetime.now().strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}",
+            "cliente": str(body.get("cliente") or "Cliente").strip(),
+            "dataConsegna": str(body.get("dataConsegna") or datetime.now().strftime("%Y-%m-%d")).strip(),
+            "canale": str(body.get("canale") or "Telegram Commerciale").strip(),
+            "stato": "da_lavorare",
+            "righe": righe,
+            "pesoRichiestoTotKg": round(peso_tot, 2),
+            "pesoGrezzoPrelevatoKg": 0.0,
+            "pesoNettoLavoratoKg": 0.0,
+            "pesoScartoKg": 0.0,
+            "pedane": int(body.get("pedane") or 1),
+            "mezzoTrasporto": str(body.get("mezzoTrasporto") or "Pedana in EPAL"),
+            "colli": colli_tot,
+            "operatore": str(body.get("operatore") or "Commerciale"),
+            "note": str(body.get("note") or "").strip(),
+            "inviatoTelegram": True,
+            "timestamp": now_iso,
+            "updatedAt": now_iso,
+        }
+        lav_list.insert(0, ordine_rec)
+        state["lavorazioniMagazzino"] = lav_list[:200]
+
+    tg_res = await send_work_order_to_magazzino_telegram(state, ordine_rec)
+    feed_item = {
+        "id": f"tg_lav_{int(datetime.now().timestamp())}_{secrets.token_hex(2)}",
+        "timestamp": now_iso,
+        "role": ROLE_MAGAZZINO,
+        "sender": "Reparto Commerciale",
+        "username": "",
+        "type": "text",
+        "text": f"Ordine di lavorazione inviato: {ordine_rec['cliente']} ({float(ordine_rec.get('pesoRichiestoTotKg') or 0)/100:.2f} Q.li)",
+        "aiSummary": ordine_rec.get("note") or "",
+        "intent": "lavorazione_ordine",
+        "reply": "📦 Ordine ricevuto sul Bot Magazzino" if tg_res.get("sent") else "📦 Ordine registrato in bacheca Lavorazioni",
+        "campo": ordine_rec["cliente"],
+        "prodotto": (ordine_rec["righe"][0]["prodotto"] if ordine_rec.get("righe") else ""),
+        "quantita": f"{ordine_rec.get('colli', 0)} colli",
+        "kg": ordine_rec.get("pesoRichiestoTotKg", 0),
+    }
+    state.setdefault("telegramFeed", []).insert(0, feed_item)
+    state["telegramFeed"] = state["telegramFeed"][:200]
+    save_company_state_file(azienda_id, state)
+    return JSONResponse(content={"ok": True, "ordine": ordine_rec, "telegram": tg_res, "lavorazioniMagazzino": state["lavorazioniMagazzino"]})
+
+
+@app.post("/api/magazzino/lavorazioni/aggiorna")
+async def aggiorna_lavorazione_magazzino(request: Request):
+    azienda_id, state = _load_company_state_for_api(request)
+    body = await request.json()
+    order_id = str(body.get("id") or "").strip()
+    action = str(body.get("action") or "update").strip()
+    lav_list = state.setdefault("lavorazioniMagazzino", [])
+
+    if action == "delete":
+        state["lavorazioniMagazzino"] = [o for o in lav_list if not (isinstance(o, dict) and o.get("id") == order_id)]
+        state["spedizioniLive"] = [s for s in state.get("spedizioniLive", []) if not (isinstance(s, dict) and s.get("lavorazioneId") == order_id)]
+        save_company_state_file(azienda_id, state)
+        return JSONResponse(content={"ok": True, "lavorazioniMagazzino": state["lavorazioniMagazzino"], "spedizioniLive": state["spedizioniLive"]})
+
+    target = next((o for o in lav_list if isinstance(o, dict) and o.get("id") == order_id), None)
+    if not target:
+        return JSONResponse(status_code=404, content={"ok": False, "error": "Ordine non trovato"})
+
+    for fld in ("stato", "mezzoTrasporto", "note", "operatore", "cliente", "dataConsegna"):
+        if body.get(fld) is not None:
+            target[fld] = str(body[fld])
+    for num_fld in ("pesoGrezzoPrelevatoKg", "pesoNettoLavoratoKg", "pesoScartoKg"):
+        if body.get(num_fld) is not None:
+            target[num_fld] = round(max(0.0, float(body[num_fld])), 2)
+    for int_fld in ("pedane", "colli"):
+        if body.get(int_fld) is not None:
+            target[int_fld] = max(0, int(body[int_fld]))
+
+    # Ricalcola scarto automaticamente se grezzo >= netto e scarto non forzato esplicitamente
+    if body.get("pesoScartoKg") is None and float(target.get("pesoGrezzoPrelevatoKg") or 0) > 0 and float(target.get("pesoNettoLavoratoKg") or 0) > 0:
+        target["pesoScartoKg"] = round(max(0.0, float(target["pesoGrezzoPrelevatoKg"]) - float(target["pesoNettoLavoratoKg"])), 2)
+
+    target["updatedAt"] = datetime.now().isoformat()
+    if target.get("stato") == "pronto_spedizione":
+        sync_lavorazione_to_spedizioni(state, target)
+
+    save_company_state_file(azienda_id, state)
+    return JSONResponse(content={
+        "ok": True,
+        "ordine": target,
+        "lavorazioniMagazzino": state["lavorazioniMagazzino"],
+        "spedizioniLive": state.get("spedizioniLive", []),
     })
 
 # --- ENDPOINT GESTIONE PERSONALE OPERATIVO & CAPISQUADRA TELEGRAM ---
