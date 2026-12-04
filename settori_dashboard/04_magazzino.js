@@ -1675,7 +1675,7 @@ function openMagazzinoSection(sectionKey) {
     openMagPesateProductsHub();
   } else if (key === 'frigo') {
     if (title) title.textContent = '❄️ Magazzino — Stoccaggio in Frigorifero';
-    if (sub) sub.textContent = 'Giacenze live nella cella frigorifera per prodotto e priorità freschezza FEFO.';
+    if (sub) sub.textContent = 'Giacenze live nella cella frigorifera per prodotto.';
   } else {
     if (title) title.textContent = '⚙️ Magazzino — Setup Pesi & Tare Trasporto';
     if (sub) sub.textContent = 'Livello 1: Pedana EPAL / Pedana Leggera / Bin • Livello 2: Cassetta o Cartone su pedana • Livello 3: Prodotto.';
