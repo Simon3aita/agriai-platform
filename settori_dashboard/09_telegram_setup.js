@@ -1588,7 +1588,124 @@ function _refreshCampoBadgesGrid() {
   if (grid) grid.innerHTML = _renderCampoBadgesGridHtml();
 }
 
+function _closeFloatingContactDropdown() {
+  const dd = document.getElementById('tgFloatingContactDropdown');
+  if (dd) dd.remove();
+  window._tgFloatingAnchorInput = null;
+}
+
+function _positionFloatingContactDropdown(anchorInput, dd) {
+  if (!anchorInput || !dd || !document.body.contains(anchorInput)) {
+    _closeFloatingContactDropdown();
+    return;
+  }
+  const rect = anchorInput.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) {
+    _closeFloatingContactDropdown();
+    return;
+  }
+  const margin = 8;
+  const maxH = 230;
+  const width = Math.min(Math.max(240, Math.round(rect.width)), window.innerWidth - margin * 2);
+  let left = Math.round(rect.left);
+  if (left + width > window.innerWidth - margin) {
+    left = Math.max(margin, window.innerWidth - margin - width);
+  }
+  if (left < margin) left = margin;
+
+  const spaceBelow = window.innerHeight - rect.bottom - margin;
+  const spaceAbove = rect.top - margin;
+
+  dd.style.width = `${width}px`;
+  dd.style.left = `${left}px`;
+  if (spaceBelow >= 150 || spaceBelow >= spaceAbove) {
+    dd.style.top = `${Math.round(rect.bottom + 4)}px`;
+    dd.style.bottom = 'auto';
+    dd.style.maxHeight = `${Math.max(100, Math.min(maxH, Math.floor(spaceBelow)))}px`;
+  } else {
+    dd.style.top = 'auto';
+    dd.style.bottom = `${Math.round(window.innerHeight - rect.top + 4)}px`;
+    dd.style.maxHeight = `${Math.max(100, Math.min(maxH, Math.floor(spaceAbove)))}px`;
+  }
+}
+
+function _ensureFloatingDropdownListeners() {
+  if (window._tgFloatingDropdownListenersBound) return;
+  window._tgFloatingDropdownListenersBound = true;
+  document.addEventListener('mousedown', (e) => {
+    const dd = document.getElementById('tgFloatingContactDropdown');
+    if (!dd) return;
+    const anchor = window._tgFloatingAnchorInput;
+    if (dd.contains(e.target) || (anchor && anchor.contains(e.target))) return;
+    _closeFloatingContactDropdown();
+  });
+  window.addEventListener('resize', () => {
+    const dd = document.getElementById('tgFloatingContactDropdown');
+    if (dd && window._tgFloatingAnchorInput) {
+      _positionFloatingContactDropdown(window._tgFloatingAnchorInput, dd);
+    }
+  });
+  document.addEventListener('scroll', (e) => {
+    const dd = document.getElementById('tgFloatingContactDropdown');
+    if (!dd) return;
+    if (e.target && (e.target === dd || (dd.contains && dd.contains(e.target)))) return;
+    if (window._tgFloatingAnchorInput) {
+      _positionFloatingContactDropdown(window._tgFloatingAnchorInput, dd);
+    }
+  }, true);
+}
+
+function _openFloatingContactDropdown(anchorInput, htmlContent) {
+  if (!anchorInput) return;
+  _ensureFloatingDropdownListeners();
+  let dd = document.getElementById('tgFloatingContactDropdown');
+  if (!dd) {
+    dd = document.createElement('div');
+    dd.id = 'tgFloatingContactDropdown';
+    dd.style.cssText = 'position:fixed; z-index:10080; background:#071A12; border:1.5px solid rgba(52,211,153,0.55); border-radius:10px; padding:6px; box-shadow:0 14px 36px rgba(0,0,0,0.72); display:flex; flex-direction:column; gap:4px; overflow-y:auto; box-sizing:border-box;';
+    document.body.appendChild(dd);
+  }
+  dd.innerHTML = htmlContent;
+  window._tgFloatingAnchorInput = anchorInput;
+  _positionFloatingContactDropdown(anchorInput, dd);
+}
+
+function _buildFloatingPickerRowsHtml(rawVal, matches, directPhone, directOnClickExpr, buildAssignOnClick) {
+  if (matches.length === 0 && !directPhone) {
+    return `<div style="font-size:11.5px; color:#94A3B8; padding:6px 8px;">Nessun contatto trovato in rubrica per "${_escapeAttrTg(rawVal)}".</div>`;
+  }
+  const directRow = directPhone ? `
+    <div onclick="${directOnClickExpr}"
+      style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.4); font-size:12px; color:#A7F3D0;">
+      <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+        📞 <strong>${_escapeAttrTg(directPhone)}</strong>
+      </div>
+      <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.22); border:1px solid rgba(52,211,153,0.5); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Aggiungi numero</span>
+    </div>
+  ` : '';
+  const rows = matches.map((c, mIdx) => {
+    const tel = String(c.telefono || '').trim();
+    const hasPhone = tel.replace(/\D/g, '').length >= 7;
+    return `
+      <div onclick="${buildAssignOnClick(mIdx)}"
+        style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(255,255,255,0.03); font-size:12px; color:#F8FAFC;"
+        onmouseenter="this.style.background='rgba(16,185,129,0.18)';"
+        onmouseleave="this.style.background='rgba(255,255,255,0.03)';">
+        <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+          <strong>${_escapeAttrTg(c.nome)}</strong>
+          ${hasPhone
+            ? `<span style="color:#94A3B8; font-size:10.5px; margin-left:6px;">${_escapeAttrTg(tel)}</span>`
+            : `<span style="color:#FCA5A5; font-size:10px; margin-left:6px;">(senza tel.)</span>`}
+        </div>
+        <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.18); border:1px solid rgba(52,211,153,0.45); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Assegna</span>
+      </div>
+    `;
+  }).join('');
+  return directRow + rows;
+}
+
 function togglePickerCaposquadraCampo(fIdx) {
+  _closeFloatingContactDropdown();
   const box = document.getElementById('campoPickerBox_' + fIdx);
   if (!box) return;
   const show = box.style.display === 'none';
@@ -1606,52 +1723,27 @@ function togglePickerCaposquadraCampo(fIdx) {
 function filtraRubricaPerCampo(fIdx, fieldName) {
   const inp = document.getElementById('campoPickerInput_' + fIdx);
   const res = document.getElementById('campoPickerResults_' + fIdx);
-  if (!inp || !res) return;
+  if (res) { res.style.display = 'none'; res.innerHTML = ''; }
+  if (!inp) return;
   const rawVal = (inp.value || '').trim();
   const q = rawVal.toLowerCase();
   if (!q) {
-    res.style.display = 'none';
-    res.innerHTML = '';
     window._campoSearchMatches[fIdx] = [];
+    _closeFloatingContactDropdown();
     return;
   }
   const matches = _searchRubricaContactsByName(q, 7);
   window._campoSearchMatches[fIdx] = { fieldName, matches };
   const isPhone = _looksLikePhoneQuery(rawVal);
   const directPhone = isPhone ? _normalizeDirectPhoneInput(rawVal) : null;
-
-  if (matches.length === 0 && !directPhone) {
-    res.style.display = 'block';
-    res.innerHTML = `<div style="font-size:11px; color:#94A3B8; padding:4px 6px;">Nessun contatto trovato in rubrica per "${_escapeAttrTg(rawVal)}".</div>`;
-    return;
-  }
-
-  const directRow = directPhone ? `
-    <div onclick="aggiungiNumeroDirettoACampo('${_escapeAttrTg(directPhone)}', '${_escapeAttrTg(fieldName)}')"
-      style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.4); font-size:12px; color:#A7F3D0;">
-      <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-        📞 <strong>${_escapeAttrTg(directPhone)}</strong>
-      </div>
-      <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.22); border:1px solid rgba(52,211,153,0.5); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Aggiungi numero</span>
-    </div>
-  ` : '';
-
-  res.style.display = 'flex';
-  res.innerHTML = directRow + matches.map((c, mIdx) => {
-    const hasPhone = String(c.telefono || '').replace(/\D/g, '').length >= 7;
-    return `
-      <div onclick="assegnaContattoACampo(${fIdx}, ${mIdx})"
-        style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(255,255,255,0.03); font-size:12px; color:#F8FAFC;"
-        onmouseenter="this.style.background='rgba(16,185,129,0.18)';"
-        onmouseleave="this.style.background='rgba(255,255,255,0.03)';">
-        <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-          <strong>${_escapeAttrTg(c.nome)}</strong>
-          ${!hasPhone ? `<span style="color:#FCA5A5; font-size:10px; margin-left:6px;">(senza tel.)</span>` : ''}
-        </div>
-        <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.18); border:1px solid rgba(52,211,153,0.45); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Assegna</span>
-      </div>
-    `;
-  }).join('');
+  const html = _buildFloatingPickerRowsHtml(
+    rawVal,
+    matches,
+    directPhone,
+    `aggiungiNumeroDirettoACampo('${_escapeAttrTg(directPhone || '')}', '${_escapeAttrTg(fieldName)}')`,
+    (mIdx) => `assegnaContattoACampo(${fIdx}, ${mIdx})`
+  );
+  _openFloatingContactDropdown(inp, html);
 }
 
 async function _assegnaOggettoContattoACampo(c, fieldName) {
@@ -1700,12 +1792,14 @@ async function _assegnaOggettoContattoACampo(c, fieldName) {
 }
 
 async function assegnaContattoACampo(fIdx, mIdx) {
+  _closeFloatingContactDropdown();
   const pack = window._campoSearchMatches[fIdx];
   if (!pack || !pack.matches || !pack.matches[mIdx]) return;
   await _assegnaOggettoContattoACampo(pack.matches[mIdx], pack.fieldName);
 }
 
 async function aggiungiNumeroDirettoACampo(rawPhone, fieldName) {
+  _closeFloatingContactDropdown();
   const contact = _buildDirectPhoneContact(rawPhone);
   if (!contact) {
     alert('Inserisci un numero di telefono valido (almeno 7 cifre, es. +39 340 1234567).');
@@ -1895,7 +1989,13 @@ function apriPopupInvitiCampoPerCampi() {
 
   document.body.appendChild(overlay);
   window._tgPopupEscHandler = (e) => {
-    if (e.key === 'Escape') chiudiPopupInvitiTelegram();
+    if (e.key === 'Escape') {
+      if (document.getElementById('tgFloatingContactDropdown')) {
+        _closeFloatingContactDropdown();
+      } else {
+        chiudiPopupInvitiTelegram();
+      }
+    }
   };
   document.addEventListener('keydown', window._tgPopupEscHandler);
   aggiornaStatoWhatsAppBridge(true);
@@ -2087,6 +2187,7 @@ function _refreshMagazzinoBadgesGrid() {
 }
 
 function togglePickerMagazzino(gIdx) {
+  _closeFloatingContactDropdown();
   const box = document.getElementById('magPickerBox_' + gIdx);
   if (!box) return;
   const show = box.style.display === 'none';
@@ -2104,51 +2205,26 @@ function togglePickerMagazzino(gIdx) {
 function filtraRubricaPerMagazzino(gIdx) {
   const inp = document.getElementById('magPickerInput_' + gIdx);
   const res = document.getElementById('magPickerResults_' + gIdx);
-  if (!inp || !res) return;
+  if (res) { res.style.display = 'none'; res.innerHTML = ''; }
+  if (!inp) return;
   const rawVal = (inp.value || '').trim();
   const q = rawVal.toLowerCase();
   if (!q) {
-    res.style.display = 'none';
-    res.innerHTML = '';
     window._magazzinoSearchMatches[gIdx] = [];
+    _closeFloatingContactDropdown();
     return;
   }
   const matches = _searchRubricaContactsByName(q, 7);
   window._magazzinoSearchMatches[gIdx] = matches;
   const directPhone = _looksLikePhoneQuery(rawVal) ? _normalizeDirectPhoneInput(rawVal) : null;
-
-  if (matches.length === 0 && !directPhone) {
-    res.style.display = 'block';
-    res.innerHTML = `<div style="font-size:11px; color:#94A3B8; padding:4px 6px;">Nessun contatto trovato in rubrica per "${_escapeAttrTg(rawVal)}".</div>`;
-    return;
-  }
-
-  const directRow = directPhone ? `
-    <div onclick="aggiungiNumeroDirettoAMagazzino(${gIdx}, '${_escapeAttrTg(directPhone)}')"
-      style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.4); font-size:12px; color:#A7F3D0;">
-      <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-        📞 <strong>${_escapeAttrTg(directPhone)}</strong>
-      </div>
-      <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.22); border:1px solid rgba(52,211,153,0.5); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Aggiungi numero</span>
-    </div>
-  ` : '';
-
-  res.style.display = 'flex';
-  res.innerHTML = directRow + matches.map((c, mIdx) => {
-    const hasPhone = String(c.telefono || '').replace(/\D/g, '').length >= 7;
-    return `
-      <div onclick="assegnaContattoAMagazzino(${gIdx}, ${mIdx})"
-        style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(255,255,255,0.03); font-size:12px; color:#F8FAFC;"
-        onmouseenter="this.style.background='rgba(16,185,129,0.18)';"
-        onmouseleave="this.style.background='rgba(255,255,255,0.03)';">
-        <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-          <strong>${_escapeAttrTg(c.nome)}</strong>
-          ${!hasPhone ? `<span style="color:#FCA5A5; font-size:10px; margin-left:6px;">(senza tel.)</span>` : ''}
-        </div>
-        <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.18); border:1px solid rgba(52,211,153,0.45); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Assegna</span>
-      </div>
-    `;
-  }).join('');
+  const html = _buildFloatingPickerRowsHtml(
+    rawVal,
+    matches,
+    directPhone,
+    `aggiungiNumeroDirettoAMagazzino(${gIdx}, '${_escapeAttrTg(directPhone || '')}')`,
+    (mIdx) => `assegnaContattoAMagazzino(${gIdx}, ${mIdx})`
+  );
+  _openFloatingContactDropdown(inp, html);
 }
 
 async function _assegnaOggettoContattoAMagazzino(gIdx, c) {
@@ -2198,6 +2274,7 @@ async function _assegnaOggettoContattoAMagazzino(gIdx, c) {
 }
 
 async function assegnaContattoAMagazzino(gIdx, mIdx) {
+  _closeFloatingContactDropdown();
   const matches = window._magazzinoSearchMatches[gIdx] || [];
   const c = matches[mIdx];
   if (!c) return;
@@ -2205,6 +2282,7 @@ async function assegnaContattoAMagazzino(gIdx, mIdx) {
 }
 
 async function aggiungiNumeroDirettoAMagazzino(gIdx, rawPhone) {
+  _closeFloatingContactDropdown();
   const contact = _buildDirectPhoneContact(rawPhone);
   if (!contact) {
     alert('Inserisci un numero di telefono valido (almeno 7 cifre, es. +39 340 1234567).');
@@ -2397,7 +2475,13 @@ function apriPopupInvitiMagazzino() {
 
   document.body.appendChild(overlay);
   window._tgPopupEscHandler = (e) => {
-    if (e.key === 'Escape') chiudiPopupInvitiTelegram();
+    if (e.key === 'Escape') {
+      if (document.getElementById('tgFloatingContactDropdown')) {
+        _closeFloatingContactDropdown();
+      } else {
+        chiudiPopupInvitiTelegram();
+      }
+    }
   };
   document.addEventListener('keydown', window._tgPopupEscHandler);
   aggiornaStatoWhatsAppBridge(true);
@@ -2602,6 +2686,7 @@ function _refreshCommercialeBadgesGrid() {
 }
 
 function togglePickerCommerciale(gIdx) {
+  _closeFloatingContactDropdown();
   const box = document.getElementById('commPickerBox_' + gIdx);
   if (!box) return;
   const show = box.style.display === 'none';
@@ -2619,51 +2704,26 @@ function togglePickerCommerciale(gIdx) {
 function filtraRubricaPerCommerciale(gIdx) {
   const inp = document.getElementById('commPickerInput_' + gIdx);
   const res = document.getElementById('commPickerResults_' + gIdx);
-  if (!inp || !res) return;
+  if (res) { res.style.display = 'none'; res.innerHTML = ''; }
+  if (!inp) return;
   const rawVal = (inp.value || '').trim();
   const q = rawVal.toLowerCase();
   if (!q) {
-    res.style.display = 'none';
-    res.innerHTML = '';
     window._commercialeSearchMatches[gIdx] = [];
+    _closeFloatingContactDropdown();
     return;
   }
   const matches = _searchRubricaContactsByName(q, 7);
   window._commercialeSearchMatches[gIdx] = matches;
   const directPhone = _looksLikePhoneQuery(rawVal) ? _normalizeDirectPhoneInput(rawVal) : null;
-
-  if (matches.length === 0 && !directPhone) {
-    res.style.display = 'block';
-    res.innerHTML = `<div style="font-size:11px; color:#94A3B8; padding:4px 6px;">Nessun contatto trovato in rubrica per "${_escapeAttrTg(rawVal)}".</div>`;
-    return;
-  }
-
-  const directRow = directPhone ? `
-    <div onclick="aggiungiNumeroDirettoACommerciale(${gIdx}, '${_escapeAttrTg(directPhone)}')"
-      style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.4); font-size:12px; color:#A7F3D0;">
-      <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-        📞 <strong>${_escapeAttrTg(directPhone)}</strong>
-      </div>
-      <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.22); border:1px solid rgba(52,211,153,0.5); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Aggiungi numero</span>
-    </div>
-  ` : '';
-
-  res.style.display = 'flex';
-  res.innerHTML = directRow + matches.map((c, mIdx) => {
-    const hasPhone = String(c.telefono || '').replace(/\D/g, '').length >= 7;
-    return `
-      <div onclick="assegnaContattoACommerciale(${gIdx}, ${mIdx})"
-        style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:rgba(255,255,255,0.03); font-size:12px; color:#F8FAFC;"
-        onmouseenter="this.style.background='rgba(16,185,129,0.18)';"
-        onmouseleave="this.style.background='rgba(255,255,255,0.03)';">
-        <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-          <strong>${_escapeAttrTg(c.nome)}</strong>
-          ${!hasPhone ? `<span style="color:#FCA5A5; font-size:10px; margin-left:6px;">(senza tel.)</span>` : ''}
-        </div>
-        <span style="font-size:10px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.18); border:1px solid rgba(52,211,153,0.45); padding:2px 7px; border-radius:5px; flex-shrink:0;">+ Assegna</span>
-      </div>
-    `;
-  }).join('');
+  const html = _buildFloatingPickerRowsHtml(
+    rawVal,
+    matches,
+    directPhone,
+    `aggiungiNumeroDirettoACommerciale(${gIdx}, '${_escapeAttrTg(directPhone || '')}')`,
+    (mIdx) => `assegnaContattoACommerciale(${gIdx}, ${mIdx})`
+  );
+  _openFloatingContactDropdown(inp, html);
 }
 
 async function _assegnaOggettoContattoACommerciale(gIdx, c) {
@@ -2713,6 +2773,7 @@ async function _assegnaOggettoContattoACommerciale(gIdx, c) {
 }
 
 async function assegnaContattoACommerciale(gIdx, mIdx) {
+  _closeFloatingContactDropdown();
   const matches = window._commercialeSearchMatches[gIdx] || [];
   const c = matches[mIdx];
   if (!c) return;
@@ -2720,6 +2781,7 @@ async function assegnaContattoACommerciale(gIdx, mIdx) {
 }
 
 async function aggiungiNumeroDirettoACommerciale(gIdx, rawPhone) {
+  _closeFloatingContactDropdown();
   const contact = _buildDirectPhoneContact(rawPhone);
   if (!contact) {
     alert('Inserisci un numero di telefono valido (almeno 7 cifre, es. +39 340 1234567).');
@@ -2912,7 +2974,13 @@ function apriPopupInvitiCommerciale() {
 
   document.body.appendChild(overlay);
   window._tgPopupEscHandler = (e) => {
-    if (e.key === 'Escape') chiudiPopupInvitiTelegram();
+    if (e.key === 'Escape') {
+      if (document.getElementById('tgFloatingContactDropdown')) {
+        _closeFloatingContactDropdown();
+      } else {
+        chiudiPopupInvitiTelegram();
+      }
+    }
   };
   document.addEventListener('keydown', window._tgPopupEscHandler);
   aggiornaStatoWhatsAppBridge(true);
@@ -3221,7 +3289,13 @@ function apriPopupInvitiTelegram(preselectRoleKey, lockChannel = false) {
 
   document.body.appendChild(overlay);
   window._tgPopupEscHandler = (e) => {
-    if (e.key === 'Escape') chiudiPopupInvitiTelegram();
+    if (e.key === 'Escape') {
+      if (document.getElementById('tgFloatingContactDropdown')) {
+        _closeFloatingContactDropdown();
+      } else {
+        chiudiPopupInvitiTelegram();
+      }
+    }
   };
   document.addEventListener('keydown', window._tgPopupEscHandler);
   // Controlla subito lo stato della sessione WhatsApp QR Code dell'azienda
@@ -4201,6 +4275,7 @@ function eliminaContattoExtraRubrica(contactId) {
 }
 
 function chiudiPopupInvitiTelegram() {
+  _closeFloatingContactDropdown();
   _stopWaStatusPolling();
   window._lockedInviteRoleKey = '';
   const modal = document.getElementById('telegramInvitesPopupModal');
