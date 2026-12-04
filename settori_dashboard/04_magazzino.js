@@ -365,26 +365,8 @@ function _renderMagPesateProductsHub() {
   if (!hubCont) return;
 
   const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
-  const globalStats = _getMagazzinoLiveStats(null);
 
   hubCont.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; padding:14px 18px; background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.3); border-radius:14px;">
-      <div>
-        <div style="font-size:15.5px; font-weight:850; color:#F8FAFC;">⚖️ Seleziona il Prodotto da Pesare</div>
-        <div style="font-size:12.5px; color:#94A3B8; margin-top:2px;">
-          Scegli il prodotto per aprire la sua scheda dedicata con il registro delle pesate ricevute via Telegram.
-        </div>
-      </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <button type="button" onclick="openMagazzinoSection('setup')" class="action-btn" style="font-size:12px; padding:7px 12px; background:rgba(16,185,129,0.12); border-color:rgba(52,211,153,0.38); color:#34D399;">
-          ⚙️ Setup Tare &amp; Mezzi
-        </button>
-        <button type="button" onclick="openMagPesateProductDetail('ALL')" class="btn-save-main" style="font-size:12px; padding:8px 14px;">
-          📋 Tutte le Pesate (${globalStats.pesate.length})
-        </button>
-      </div>
-    </div>
-
     ${cropList.length === 0 ? `
       <div class="card" style="text-align:center; padding:28px; color:#94A3B8;">
         Nessun prodotto configurato in azienda. Aggiungi i prodotti in <strong>Setup Azienda → Schede Parametri Raccolta</strong>.
