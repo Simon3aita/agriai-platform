@@ -705,6 +705,17 @@ function renderHarvestFieldDetail() {
               <span style="font-size:11px; background:rgba(16,185,129,0.18); color:#34D399; padding:2px 8px; border-radius:10px; font-weight:700;">${fieldLots.length} carichi</span>
             </h3>
           </div>
+          ${fieldLots.length > 0 ? `
+            <button type="button"
+              onclick="svuotaCarichiCampoCorrente('${String(currField.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")}', '${String(currField.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')"
+              title="Cancella tutti i carichi nel registro di ${currField.name}"
+              style="background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.45); color:#FCA5A5; border-radius:8px; padding:6px 12px; font-size:11.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.18s ease;"
+              onmouseenter="this.style.background='rgba(239,68,68,0.28)'; this.style.borderColor='#F87171'; this.style.color='#FFFFFF';"
+              onmouseleave="this.style.background='rgba(239,68,68,0.16)'; this.style.borderColor='rgba(239,68,68,0.45)'; this.style.color='#FCA5A5';">
+              <span>🗑️</span>
+              <span>Cancella tutto</span>
+            </button>
+          ` : ''}
         </div>
 
         <!-- Tabella Carichi Reali -->
@@ -1327,6 +1338,62 @@ async function svuotaTuttiCarichi() {
   }
 }
 
+async function svuotaCarichiCampoCorrente(fieldName, fieldId = '') {
+  const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, '').replace('@', '');
+  const fNorm = norm(fieldName);
+  const idNorm = norm(fieldId);
+  const lots = getRealHarvestLots() || [];
+  const isMatch = (l) => {
+    if (!l) return false;
+    const lc = norm(l.campo || l.fieldName);
+    if (fNorm && lc === fNorm) return true;
+    if (idNorm && (norm(l.fieldId) === idNorm || lc === idNorm)) return true;
+    return false;
+  };
+  const matching = lots.filter(isMatch);
+  if (matching.length === 0) {
+    if (typeof showToast === 'function') {
+      showToast('ℹ️ Nessun carico registrato per questo campo.');
+    }
+    return;
+  }
+
+  const ok = confirm(`Confermi di voler cancellare tutti i ${matching.length} carichi dal registro di "${fieldName}"?\n\nL'operazione azzererà i totali raccolti per questo campo.`);
+  if (!ok) return;
+
+  try {
+    const lotIds = matching.map(l => l.id).filter(Boolean);
+    const idSet = new Set(lotIds.map(String));
+    const current = Array.isArray(window.lottiRaccolto) ? window.lottiRaccolto : lots;
+    const updated = current.filter(l => !isMatch(l) && !(l && l.id && idSet.has(String(l.id))));
+    window.lottiRaccolto = updated;
+    localStorage.setItem('agri_lotti_raccolto', JSON.stringify(updated));
+
+    try {
+      await fetch('/api/raccolte/svuota', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          azione: 'svuota_campo',
+          campo: fieldName,
+          fieldId,
+          lotIds
+        })
+      });
+    } catch (e) {
+      console.warn('Avviso sincronizzazione server:', e);
+    }
+
+    renderFieldSimulatorSection();
+    if (typeof showToast === 'function') {
+      showToast(`🗑️ Registro di ${fieldName} svuotato (${matching.length} carichi eliminati).`);
+    }
+  } catch (err) {
+    console.error('Errore durante la cancellazione carichi campo:', err);
+    alert('Errore durante la cancellazione: ' + err.message);
+  }
+}
+
 // Inizializza al caricamento
 window.renderFieldSimulatorSection = renderFieldSimulatorSection;
 window.onHarvestFieldTabClick = onHarvestFieldTabClick;
@@ -1337,6 +1404,7 @@ window.closeQuickManualHarvestModal = closeQuickManualHarvestModal;
 window.submitQuickManualHarvest = submitQuickManualHarvest;
 window.exportHarvestLotsCsv = exportHarvestLotsCsv;
 window.svuotaTuttiCarichi = svuotaTuttiCarichi;
+window.svuotaCarichiCampoCorrente = svuotaCarichiCampoCorrente;
 window.apriModaleModificaCarico = apriModaleModificaCarico;
 window.chiudiModaleModificaCarico = chiudiModaleModificaCarico;
 window.aggiornaKgModificaAutomatica = aggiornaKgModificaAutomatica;
@@ -1464,6 +1532,7 @@ window.closeQuickManualHarvestModal = closeQuickManualHarvestModal;
 window.submitQuickManualHarvest = submitQuickManualHarvest;
 window.exportHarvestLotsCsv = exportHarvestLotsCsv;
 window.svuotaTuttiCarichi = svuotaTuttiCarichi;
+window.svuotaCarichiCampoCorrente = svuotaCarichiCampoCorrente;
 window.eliminaSingoloCarico = eliminaSingoloCarico;
 
 // Sincronizzazione immediata automatica all'avvio

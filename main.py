@@ -4988,14 +4988,17 @@ async def elimina_singolo_carico(request: Request):
 async def svuota_raccolte(request: Request):
     user = get_current_company(request)
     azienda_id = user["id"] if user else "rossi"
-    
-    # 1. Svuota il database persistente
     try:
-        database.clear_all_harvest_lots(azienda_id=azienda_id)
-    except Exception as e:
-        print(f"[DB] Errore svuotamento DB: {e}")
+        body = await request.json()
+        if not isinstance(body, dict):
+            body = {}
+    except Exception:
+        body = {}
 
-    # 2. Svuota mirror JSON
+    campo = str(body.get("campo") or "").strip()
+    field_id = str(body.get("fieldId") or "").strip()
+    lot_ids = [str(x).strip() for x in (body.get("lotIds") or []) if str(x or "").strip()] if isinstance(body.get("lotIds"), list) else []
+
     state_file, _ = get_company_paths(azienda_id)
     state = {}
     if os.path.exists(state_file):
@@ -5005,6 +5008,41 @@ async def svuota_raccolte(request: Request):
         with open(TEMPLATE_STATE_PATH, "r", encoding="utf-8") as f:
             state = json.load(f)
 
+    if campo or lot_ids:
+        try:
+            database.clear_harvest_lots_for_field(campo, azienda_id=azienda_id, lot_ids=lot_ids)
+        except Exception as e:
+            print(f"[DB] Errore svuotamento campo {campo}: {e}")
+
+        def _norm_f(val: Any) -> str:
+            return str(val or "").strip().lower().replace(" ", "").lstrip("@")
+
+        campo_norm = _norm_f(campo)
+        field_id_norm = _norm_f(field_id)
+        lot_id_set = set(lot_ids)
+
+        def _should_remove_lot(l: Any) -> bool:
+            if not isinstance(l, dict):
+                return False
+            if str(l.get("id") or "").strip() in lot_id_set:
+                return True
+            if campo_norm and _norm_f(l.get("campo") or l.get("fieldName")) == campo_norm:
+                return True
+            if field_id_norm and (_norm_f(l.get("fieldId")) == field_id_norm or _norm_f(l.get("campo")) == field_id_norm):
+                return True
+            return False
+
+        state["lottiRaccolto"] = [l for l in state.get("lottiRaccolto", []) if not _should_remove_lot(l)]
+        save_company_state_file(azienda_id, state)
+        return JSONResponse(content={"ok": True, "campo": campo, "message": f"Registro carichi di {campo} svuotato"})
+
+    # 1. Svuota il database persistente
+    try:
+        database.clear_all_harvest_lots(azienda_id=azienda_id)
+    except Exception as e:
+        print(f"[DB] Errore svuotamento DB: {e}")
+
+    # 2. Svuota mirror JSON
     state["lottiRaccolto"] = []
     state["telegramFeed"] = []
     save_company_state_file(azienda_id, state)

@@ -304,6 +304,39 @@ def clear_all_harvest_lots(azienda_id: str = "rossi") -> bool:
     conn.close()
     return True
 
+
+def clear_harvest_lots_for_field(
+    campo: str,
+    azienda_id: str = "rossi",
+    lot_ids: Optional[List[str]] = None,
+) -> int:
+    """Cancella tutti i lotti registrati per uno specifico campo dell'azienda."""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    deleted = 0
+
+    campo_norm = (campo or "").strip().lower().replace(" ", "").lstrip("@")
+    if campo_norm:
+        cursor.execute(
+            f"DELETE FROM carichi_raccolta WHERE azienda_id = {ph} AND LOWER(REPLACE(REPLACE(TRIM(campo), ' ', ''), '@', '')) = {ph}",
+            (azienda_id, campo_norm),
+        )
+        deleted += max(0, cursor.rowcount or 0)
+
+    clean_ids = [str(x).strip() for x in (lot_ids or []) if str(x or "").strip()]
+    if clean_ids:
+        placeholders = ",".join([ph] * len(clean_ids))
+        cursor.execute(
+            f"DELETE FROM carichi_raccolta WHERE azienda_id = {ph} AND id IN ({placeholders})",
+            tuple([azienda_id] + clean_ids),
+        )
+        deleted += max(0, cursor.rowcount or 0)
+
+    conn.commit()
+    conn.close()
+    return deleted
+
 def save_telegram_feed_message(m: Dict[str, Any], azienda_id: str = "rossi") -> bool:
     """Salva un messaggio o nota vocale nel log persistente"""
     conn, db_type = get_db_connection()
