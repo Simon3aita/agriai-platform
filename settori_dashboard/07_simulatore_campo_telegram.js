@@ -589,6 +589,14 @@ function renderHarvestFieldDetail() {
     return false;
   });
 
+  window._activeFieldChatClearContext = {
+    fieldName: currField.name || '',
+    fieldId: currField.id || '',
+    msgIds: filteredFeed.map(m => m && m.id).filter(Boolean).map(String),
+    timestamps: filteredFeed.map(m => m && m.timestamp).filter(Boolean).map(String),
+    count: filteredFeed.length
+  };
+
   // Aggiorna header: mostra freccia indietro prima del titolo dinamico del campo e rimuove il badge a destra
   const fieldName = (currField.name || '').trim();
   const fieldLabel = /^campo\b/i.test(fieldName) ? fieldName : `Campo ${fieldName}`.trim();
@@ -659,18 +667,30 @@ function renderHarvestFieldDetail() {
       <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,0.3); display:flex; flex-direction:column; height:100%; min-height:0;">
         
         <!-- Header Chat Telegram -->
-        <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:10px; flex-shrink:0;">
-          <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #0EA5E9, #2563EB); display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;">
-            💬
-          </div>
-          <div>
-            <div style="font-size:14px; font-weight:800; color:white;">
-              Chat ${fieldLabel}
+        <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0;">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #0EA5E9, #2563EB); display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;">
+              💬
             </div>
-            <div style="font-size:12px; color:#34D399; font-weight:600; margin-top:2px;">
-              ${capoNamesOnly}
+            <div style="min-width:0;">
+              <div style="font-size:14px; font-weight:800; color:white;">
+                Chat ${fieldLabel}
+              </div>
+              <div style="font-size:12px; color:#34D399; font-weight:600; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                ${capoNamesOnly}
+              </div>
             </div>
           </div>
+          ${filteredFeed.length > 0 ? `
+            <button type="button" onclick="svuotaChatCampoCorrente()"
+              title="Svuota i messaggi della chat di ${currField.name}"
+              style="background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.45); color:#FCA5A5; border-radius:8px; padding:5px 10px; font-size:11px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:5px; flex-shrink:0; transition:all 0.18s ease;"
+              onmouseenter="this.style.background='rgba(239,68,68,0.28)'; this.style.borderColor='#F87171'; this.style.color='#FFFFFF';"
+              onmouseleave="this.style.background='rgba(239,68,68,0.16)'; this.style.borderColor='rgba(239,68,68,0.45)'; this.style.color='#FCA5A5';">
+              <span>🗑️</span>
+              <span>Svuota chat</span>
+            </button>
+          ` : ''}
         </div>
 
         <!-- Area Scorrevole Feed Messaggi Reali -->
@@ -1394,6 +1414,55 @@ async function svuotaCarichiCampoCorrente(fieldName, fieldId = '') {
   }
 }
 
+async function svuotaChatCampoCorrente() {
+  const ctx = window._activeFieldChatClearContext || {};
+  if (!ctx.count) {
+    if (typeof showToast === 'function') {
+      showToast('ℹ️ Nessun messaggio in chat da svuotare.');
+    }
+    return;
+  }
+
+  const ok = confirm(`Confermi di voler svuotare la chat di "${ctx.fieldName}" (${ctx.count} messaggi)?\n\nI carichi presenti nel registro ufficiale non verranno cancellati.`);
+  if (!ok) return;
+
+  try {
+    const idSet = new Set((ctx.msgIds || []).map(String));
+    const tsSet = new Set((ctx.timestamps || []).map(String));
+    const currentFeed = Array.isArray(window.telegramFeed) ? window.telegramFeed : [];
+    const updatedFeed = currentFeed.filter(m => {
+      if (!m) return false;
+      if (m.id && idSet.has(String(m.id))) return false;
+      if (m.timestamp && tsSet.has(String(m.timestamp))) return false;
+      return true;
+    });
+    window.telegramFeed = updatedFeed;
+    localStorage.setItem('agri_telegram_feed', JSON.stringify(updatedFeed));
+
+    try {
+      await fetch('/api/raccolte/svuota-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          campo: ctx.fieldName,
+          msgIds: ctx.msgIds || [],
+          timestamps: ctx.timestamps || []
+        })
+      });
+    } catch (e) {
+      console.warn('Avviso sincronizzazione svuotamento chat:', e);
+    }
+
+    renderFieldSimulatorSection();
+    if (typeof showToast === 'function') {
+      showToast(`🗑️ Chat di ${ctx.fieldName} svuotata.`);
+    }
+  } catch (err) {
+    console.error('Errore durante lo svuotamento della chat:', err);
+    alert('Errore durante lo svuotamento della chat: ' + err.message);
+  }
+}
+
 // Inizializza al caricamento
 window.renderFieldSimulatorSection = renderFieldSimulatorSection;
 window.onHarvestFieldTabClick = onHarvestFieldTabClick;
@@ -1405,6 +1474,7 @@ window.submitQuickManualHarvest = submitQuickManualHarvest;
 window.exportHarvestLotsCsv = exportHarvestLotsCsv;
 window.svuotaTuttiCarichi = svuotaTuttiCarichi;
 window.svuotaCarichiCampoCorrente = svuotaCarichiCampoCorrente;
+window.svuotaChatCampoCorrente = svuotaChatCampoCorrente;
 window.apriModaleModificaCarico = apriModaleModificaCarico;
 window.chiudiModaleModificaCarico = chiudiModaleModificaCarico;
 window.aggiornaKgModificaAutomatica = aggiornaKgModificaAutomatica;
@@ -1533,6 +1603,7 @@ window.submitQuickManualHarvest = submitQuickManualHarvest;
 window.exportHarvestLotsCsv = exportHarvestLotsCsv;
 window.svuotaTuttiCarichi = svuotaTuttiCarichi;
 window.svuotaCarichiCampoCorrente = svuotaCarichiCampoCorrente;
+window.svuotaChatCampoCorrente = svuotaChatCampoCorrente;
 window.eliminaSingoloCarico = eliminaSingoloCarico;
 
 // Sincronizzazione immediata automatica all'avvio

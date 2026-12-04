@@ -337,6 +337,44 @@ def clear_harvest_lots_for_field(
     conn.close()
     return deleted
 
+
+def clear_telegram_feed_messages(
+    azienda_id: str = "rossi",
+    msg_ids: Optional[List[str]] = None,
+    campo: str = "",
+) -> int:
+    """Cancella i messaggi della chat Telegram dal database (filtrati per id/campo o tutti se non specificato)."""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    deleted = 0
+
+    clean_ids = [str(x).strip() for x in (msg_ids or []) if str(x or "").strip()]
+    campo_norm = (campo or "").strip().lower().replace(" ", "").lstrip("@")
+
+    if clean_ids:
+        placeholders = ",".join([ph] * len(clean_ids))
+        cursor.execute(
+            f"DELETE FROM telegram_messaggi WHERE azienda_id = {ph} AND id IN ({placeholders})",
+            tuple([azienda_id] + clean_ids),
+        )
+        deleted += max(0, cursor.rowcount or 0)
+
+    if campo_norm:
+        cursor.execute(
+            f"DELETE FROM telegram_messaggi WHERE azienda_id = {ph} AND LOWER(REPLACE(REPLACE(TRIM(campo), ' ', ''), '@', '')) = {ph}",
+            (azienda_id, campo_norm),
+        )
+        deleted += max(0, cursor.rowcount or 0)
+
+    if not clean_ids and not campo_norm:
+        cursor.execute(f"DELETE FROM telegram_messaggi WHERE azienda_id = {ph}", (azienda_id,))
+        deleted += max(0, cursor.rowcount or 0)
+
+    conn.commit()
+    conn.close()
+    return deleted
+
 def save_telegram_feed_message(m: Dict[str, Any], azienda_id: str = "rossi") -> bool:
     """Salva un messaggio o nota vocale nel log persistente"""
     conn, db_type = get_db_connection()

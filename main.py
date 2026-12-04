@@ -5063,6 +5063,62 @@ async def svuota_raccolte(request: Request):
     save_company_state_file(azienda_id, state)
     return JSONResponse(content={"ok": True, "message": "Registro carichi svuotato"})
 
+
+@app.post("/api/raccolte/svuota-chat")
+async def svuota_chat_raccolte(request: Request):
+    user = get_current_company(request)
+    azienda_id = user["id"] if user else "rossi"
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            body = {}
+    except Exception:
+        body = {}
+
+    campo = str(body.get("campo") or "").strip()
+    msg_ids = [str(x).strip() for x in (body.get("msgIds") or []) if str(x or "").strip()] if isinstance(body.get("msgIds"), list) else []
+    timestamps = [str(x).strip() for x in (body.get("timestamps") or []) if str(x or "").strip()] if isinstance(body.get("timestamps"), list) else []
+
+    deleted = 0
+    try:
+        deleted = database.clear_telegram_feed_messages(azienda_id=azienda_id, msg_ids=msg_ids, campo=campo)
+    except Exception as e:
+        print(f"[DB] Errore svuotamento chat Telegram: {e}")
+
+    state_file, _ = get_company_paths(azienda_id)
+    state = {}
+    if os.path.exists(state_file):
+        with open(state_file, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    elif os.path.exists(TEMPLATE_STATE_PATH):
+        with open(TEMPLATE_STATE_PATH, "r", encoding="utf-8") as f:
+            state = json.load(f)
+
+    if msg_ids or timestamps or campo:
+        id_set = set(msg_ids)
+        ts_set = set(timestamps)
+        campo_norm = campo.lower().replace(" ", "").lstrip("@")
+
+        def _should_remove_msg(m: Any) -> bool:
+            if not isinstance(m, dict):
+                return False
+            if str(m.get("id") or "").strip() in id_set:
+                return True
+            if str(m.get("timestamp") or "").strip() in ts_set:
+                return True
+            if campo_norm:
+                m_campo = str(m.get("campo") or "").strip().lower().replace(" ", "").lstrip("@")
+                if m_campo and m_campo == campo_norm:
+                    return True
+            return False
+
+        state["telegramFeed"] = [m for m in state.get("telegramFeed", []) if not _should_remove_msg(m)]
+    else:
+        state["telegramFeed"] = []
+
+    save_company_state_file(azienda_id, state)
+    return JSONResponse(content={"ok": True, "deleted": deleted, "campo": campo})
+
 # Endpoint per generare link di invito personale monouso + link diretto WhatsApp
 @app.post("/api/telegram/genera-invito-whatsapp")
 async def api_genera_invito_whatsapp(request: Request):
