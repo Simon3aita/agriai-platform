@@ -343,7 +343,7 @@ function renderHarvestFieldsOverview() {
               </div>
 
               <!-- 4. Contenitori Raccolti Oggi -->
-              <div style="background:rgba(0,0,0,0.35); border:1px solid rgba(52,211,153,0.22); border-radius:12px; padding:12px 14px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+              <div style="background:rgba(0,0,0,0.35); border:1px solid rgba(52,211,153,0.22); border-radius:12px; padding:12px 14px; margin-bottom:0; display:flex; justify-content:space-between; align-items:center; gap:10px;">
                 <div>
                   <div style="font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#34D399;">
                     Raccolto Oggi
@@ -357,33 +357,6 @@ function renderHarvestFieldsOverview() {
                 </div>
               </div>
             </div>
-
-            <!-- 5. Pulsante di Azione -->
-            <button type="button" 
-              onclick="event.stopPropagation(); apriDettaglioCampo('${ff.id}')"
-              style="
-                width: 100%;
-                background: linear-gradient(135deg, rgba(16,185,129,0.22) 0%, rgba(5,150,105,0.38) 100%);
-                border: 1.5px solid #10B981;
-                color: #ECFDF5;
-                font-weight: 800;
-                font-size: 13px;
-                padding: 10px 16px;
-                border-radius: 10px;
-                cursor: pointer;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                gap: 8px;
-                transition: all 0.2s ease;
-                margin-top: 4px;
-              "
-              onmouseenter="this.style.background='#10B981'; this.style.color='#042F2E';"
-              onmouseleave="this.style.background='linear-gradient(135deg, rgba(16,185,129,0.22) 0%, rgba(5,150,105,0.38) 100%)'; this.style.color='#ECFDF5';"
-            >
-              <span>Entra nella Scheda Campo</span>
-              <span>➔</span>
-            </button>
           </div>
         `;
       }).join('')}
