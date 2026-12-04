@@ -1191,14 +1191,19 @@ function _looksLikePhoneQuery(raw) {
 async function _syncPersonaleListToServer(list) {
   _markTelegramLocalMutation();
   window.personale = Array.isArray(list) ? list : [];
+  let resData = null;
   try {
-    await fetch('/api/personale', {
+    const res = await fetch('/api/personale', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ personale: window.personale })
     });
+    if (res && res.ok) {
+      resData = await res.json();
+    }
   } catch (e) {}
   _persistPersonaleAfterChannelChange();
+  return resData;
 }
 
 function _isContactRevoked(contact, roleKey) {
@@ -1744,10 +1749,12 @@ async function rimuoviCaposquadraDaCampo(personId, fieldName) {
     _recordChannelRevocation(tb, 'botCampo', target);
   }
 
-  await _syncPersonaleListToServer(remaining);
+  const resData = await _syncPersonaleListToServer(remaining);
   _refreshCampoBadgesGrid();
+  _refreshTelegramRoleCardBadges();
+  const notifiedCount = Array.isArray(resData?.notifiedRemoved) ? resData.notifiedRemoved.length : 0;
   if (typeof showToast === 'function') {
-    showToast(`🗑️ ${target.nome} rimosso da ${fieldName}.`);
+    showToast(`🗑️ ${target.nome} rimosso da ${fieldName}.${notifiedCount > 0 ? ' (avviso inviato su Telegram)' : ''}`);
   }
 }
 
@@ -2240,10 +2247,12 @@ async function rimuoviOperatoreMagazzino(personId, nome) {
     _recordChannelRevocation(tb, 'botMagazzino', target);
   }
 
-  await _syncPersonaleListToServer(remaining);
+  const resData = await _syncPersonaleListToServer(remaining);
   _refreshMagazzinoBadgesGrid();
+  _refreshTelegramRoleCardBadges();
+  const notifiedCount = Array.isArray(resData?.notifiedRemoved) ? resData.notifiedRemoved.length : 0;
   if (typeof showToast === 'function') {
-    showToast(`🗑️ ${nome} rimosso dal Magazzino.`);
+    showToast(`🗑️ ${nome} rimosso dal Magazzino.${notifiedCount > 0 ? ' (avviso inviato su Telegram)' : ''}`);
   }
 }
 
@@ -2753,10 +2762,12 @@ async function rimuoviOperatoreCommerciale(personId, nome) {
     _recordChannelRevocation(tb, 'botCommerciale', target);
   }
 
-  await _syncPersonaleListToServer(remaining);
+  const resData = await _syncPersonaleListToServer(remaining);
   _refreshCommercialeBadgesGrid();
+  _refreshTelegramRoleCardBadges();
+  const notifiedCount = Array.isArray(resData?.notifiedRemoved) ? resData.notifiedRemoved.length : 0;
   if (typeof showToast === 'function') {
-    showToast(`🗑️ ${nome} rimosso dal reparto Commerciale / Spedizioni.`);
+    showToast(`🗑️ ${nome} rimosso dal reparto Commerciale / Spedizioni.${notifiedCount > 0 ? ' (avviso inviato su Telegram)' : ''}`);
   }
 }
 
@@ -3455,17 +3466,23 @@ async function rimuoviSupervisore(supId) {
   }
   _recordChannelRevocation(tb, 'botTitolare', target);
 
+  let supResData = null;
   try {
-    await fetch('/api/telegram/supervisori', {
+    const supRes = await fetch('/api/telegram/supervisori', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ supervisori: tb.supervisori })
     });
+    if (supRes && supRes.ok) {
+      supResData = await supRes.json();
+    }
   } catch (e) {}
   if (typeof saveHarvests === 'function') saveHarvests();
   const cont = document.getElementById('tgSupervisoriListContainer');
   if (cont) cont.innerHTML = _renderSupervisoriRows();
-  if (typeof showToast === 'function') showToast(`🗑️ Supervisore "${target.nome}" rimosso.`);
+  _refreshTelegramRoleCardBadges();
+  const notifiedCount = Array.isArray(supResData?.notifiedRemoved) ? supResData.notifiedRemoved.length : 0;
+  if (typeof showToast === 'function') showToast(`🗑️ Supervisore "${target.nome}" rimosso.${notifiedCount > 0 ? ' (avviso inviato su Telegram)' : ''}`);
 }
 
 window._waBridgeConnected = false;
@@ -4090,6 +4107,7 @@ async function rimuoviContattoDalCanale(source, contactId, roleKey) {
   const tb = _ensureTelegramContactsStore();
   let targetName = 'questo contatto';
 
+  let notifiedCount = 0;
   if (source === 'personale') {
     const list = (typeof getPersonaleList === 'function') ? getPersonaleList() : _getPersonaleForInvites();
     const p = list.find(x => String(x.id) === String(contactId));
@@ -4103,7 +4121,8 @@ async function rimuoviContattoDalCanale(source, contactId, roleKey) {
 
     const remaining = list.filter(x => String(x.id) !== String(contactId));
     _recordChannelRevocation(tb, roleKey, p);
-    await _syncPersonaleListToServer(remaining);
+    const resData = await _syncPersonaleListToServer(remaining);
+    notifiedCount = Array.isArray(resData?.notifiedRemoved) ? resData.notifiedRemoved.length : 0;
   } else {
     const c = tb.extraContacts.find(x => String(x.id) === String(contactId));
     if (!c) return;
@@ -4121,9 +4140,10 @@ async function rimuoviContattoDalCanale(source, contactId, roleKey) {
   }
 
   _refreshPopupContactsList();
+  _refreshTelegramRoleCardBadges();
 
   if (typeof showToast === 'function') {
-    showToast(`🗑️ ${targetName} rimosso dal ${roleMeta.shortLabel}.`);
+    showToast(`🗑️ ${targetName} rimosso dal ${roleMeta.shortLabel}.${notifiedCount > 0 ? ' (avviso inviato su Telegram)' : ''}`);
   }
 }
 

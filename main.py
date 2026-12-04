@@ -1196,6 +1196,73 @@ async def send_telegram_message(token: str, chat_id: Any, text: str, reply_marku
     except Exception as e:
         print(f"[TELEGRAM] Errore invio messaggio su bot: {e}")
 
+
+async def _notify_telegram_role_removed(state: dict, removed_records: list, forced_reparto: Optional[str] = None) -> list:
+    import html as _html
+    token = get_central_bot_token(state)
+    if not token or not removed_records:
+        return []
+    company_name = (state.get("companyProfile") or {}).get("ragioneSociale") or "AiGrario"
+    tb = state.get("telegramBots") if isinstance(state.get("telegramBots"), dict) else {}
+
+    def _chat_has_remaining_active_role(cid: str) -> bool:
+        for p in state.get("personale", []) if isinstance(state.get("personale"), list) else []:
+            if not isinstance(p, dict):
+                continue
+            if p.get("attivo") is False or p.get("canaleRevocato") is True:
+                continue
+            if str(p.get("telegramChatId") or p.get("chatId") or "").strip() == cid:
+                return True
+        for s in tb.get("supervisori", []) if isinstance(tb.get("supervisori"), list) else []:
+            if not isinstance(s, dict):
+                continue
+            if s.get("attivo") is False:
+                continue
+            if str(s.get("telegramChatId") or s.get("chatId") or "").strip() == cid:
+                return True
+        return False
+
+    notified = []
+    for rec in removed_records:
+        if not isinstance(rec, dict):
+            continue
+        cid = str(rec.get("telegramChatId") or rec.get("chatId") or "").strip()
+        if not cid:
+            continue
+        nome = (rec.get("nome") or "Operatore").strip()
+        rep = (forced_reparto or rec.get("reparto") or "").strip().lower()
+        ruolo_raw = (rec.get("ruolo") or "").strip()
+        campo = (rec.get("campoAssegnato") or rec.get("assegnazione") or "").strip()
+
+        if rep == "campo":
+            role_desc = f"🌾 Caposquadra — {campo}" if campo else "🌾 Campo & Raccolta"
+        elif rep == "magazzino":
+            role_desc = f"📦 Magazzino — {ruolo_raw or 'Addetto Magazzino'}"
+        elif rep in ("ordini", "commerciale", "spedizioni"):
+            role_desc = f"💼 Commerciale & Spedizioni — {ruolo_raw or 'Addetto Commerciale'}"
+        elif rep in ("supervisore", "titolare", "direzione"):
+            role_desc = f"👑 Direzione / Supervisore — {ruolo_raw}" if ruolo_raw else "👑 Direzione / Supervisore"
+        else:
+            role_desc = ruolo_raw or "Operatore"
+
+        has_other_roles = _chat_has_remaining_active_role(cid)
+        footer = (
+            "Restano comunque attivi gli altri ruoli che ti sono stati assegnati."
+            if has_other_roles
+            else "Il tuo accesso al bot è stato disattivato finché la direzione non ti assegnerà un nuovo ruolo."
+        )
+        msg = (
+            f"ℹ️ <b>Aggiornamento Ruolo — {_html.escape(company_name)}</b>\n\n"
+            f"Ciao <b>{_html.escape(nome)}</b>,\n"
+            f"sei stato rimosso dal ruolo:\n"
+            f"• <b>{_html.escape(role_desc)}</b>\n\n"
+            f"{footer}"
+        )
+        await send_telegram_message(token, cid, msg)
+        print(f"[TELEGRAM] Notifica rimozione ruolo inviata a {nome} (chat_id={cid}, ruolo={role_desc})")
+        notified.append({"nome": nome, "chatId": cid, "ruolo": role_desc})
+    return notified
+
 async def answer_telegram_callback_query(token: str, callback_query_id: str, text: Optional[str] = None):
     url = f"https://api.telegram.org/bot{token}/answerCallbackQuery"
     body = {"callback_query_id": callback_query_id}
@@ -4473,11 +4540,15 @@ async def save_personale(request: Request):
 
     # Supporto sostituzione lista completa: { "personale": [...] }
     if isinstance(body, dict) and isinstance(body.get("personale"), list):
+        old_personale = [p for p in state.get("personale", []) if isinstance(p, dict)]
         clean_list = [p for p in body["personale"] if isinstance(p, dict) and not ("personale" in p and "nome" not in p)]
+        new_ids = {str(p.get("id") or "") for p in clean_list if p.get("id")}
+        removed_records = [p for p in old_personale if p.get("id") and str(p.get("id")) not in new_ids]
         state["personale"] = clean_list
         state["capisquadra"] = [p for p in clean_list if p.get("reparto") == "campo"]
         save_company_state_file(azienda_id, state)
-        return JSONResponse(content={"ok": True, "personale": state["personale"], "capisquadra": state["capisquadra"]})
+        notified = await _notify_telegram_role_removed(state, removed_records) if removed_records else []
+        return JSONResponse(content={"ok": True, "personale": state["personale"], "capisquadra": state["capisquadra"], "notifiedRemoved": notified})
 
     # Pulizia preventiva di eventuali record malformati precedenti
     state["personale"] = [p for p in state["personale"] if isinstance(p, dict) and not ("personale" in p and "nome" not in p)]
@@ -4588,10 +4659,12 @@ async def elimina_personale(request: Request):
             
     body = await request.json()
     target_id = body.get("id") or body.get("caposquadraId")
+    removed_records = [p for p in state.get("personale", []) if isinstance(p, dict) and p.get("id") == target_id]
     state["personale"] = [p for p in state.get("personale", []) if p.get("id") != target_id]
     state["capisquadra"] = [cs for cs in state.get("capisquadra", []) if cs.get("id") != target_id]
     save_company_state_file(azienda_id, state)
-    return JSONResponse(content={"ok": True, "personale": state["personale"], "capisquadra": state["capisquadra"]})
+    notified = await _notify_telegram_role_removed(state, removed_records) if removed_records else []
+    return JSONResponse(content={"ok": True, "personale": state["personale"], "capisquadra": state["capisquadra"], "notifiedRemoved": notified})
 
 @app.post("/api/personale/notifica-turno")
 async def notifica_inizio_turno(request: Request):
@@ -5298,9 +5371,13 @@ async def api_save_supervisori(request: Request):
     with open(state_file, "r", encoding="utf-8") as f:
         state = json.load(f)
     tb = state.setdefault("telegramBots", {})
+    old_sups = [s for s in tb.get("supervisori", []) if isinstance(s, dict)]
+    new_ids = {str(s.get("id") or "") for s in supervisori if isinstance(s, dict) and s.get("id")}
+    removed_sups = [s for s in old_sups if s.get("id") and str(s.get("id")) not in new_ids]
     tb["supervisori"] = supervisori
     save_company_state_file(azienda_id, state)
-    return {"success": True, "supervisori": supervisori}
+    notified = await _notify_telegram_role_removed(state, removed_sups, forced_reparto="supervisore") if removed_sups else []
+    return {"success": True, "supervisori": supervisori, "notifiedRemoved": notified}
 
 
 BOT_BRANDING_META = {
