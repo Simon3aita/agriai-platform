@@ -195,18 +195,10 @@ function renderAnagraficaSubView(cp) {
 
       <div style="font-size:13.5px; font-weight:800; color:#34D399; text-transform:uppercase; letter-spacing:0.5px; margin:24px 0 14px 0; display:flex; align-items:center; gap:8px;">
         <span>🏦</span>
-        <span>Inquadramento Fiscale &amp; Coordinate Bancarie</span>
+        <span>Coordinate Bancarie</span>
       </div>
 
       <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:16px; margin-bottom:10px;">
-        <div class="modal-field" style="margin-bottom:0;">
-          <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Codice ATECO Agricolo</label>
-          <input type="text" id="af_ateco" value="${cp.ateco || ''}" style="width:100%; font-size:13px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
-        </div>
-        <div class="modal-field" style="margin-bottom:0;">
-          <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Regime Fiscale IVA</label>
-          <input type="text" id="af_regimeFiscale" value="${cp.regimeFiscale || ''}" style="width:100%; font-size:13px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
-        </div>
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-bottom:4px; display:block;">Istituto Bancario</label>
           <input type="text" id="af_banca" value="${cp.banca || ''}" style="width:100%; font-size:13px; font-weight:400; color:#CBD5E1; background:#041009; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 12px;">
