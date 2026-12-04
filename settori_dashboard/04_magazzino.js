@@ -381,7 +381,6 @@ function _renderMagPesateProductsHub() {
             ? 'Diretto nel Bin'
             : (bd && bd.imballo ? bd.imballo.nome : (crop.harvestContainer || 'Colli'));
           const qliTodayTxt = _formatMagQli(st.todayPesateKg);
-          const pesateCountLabel = `${st.todayPesate.length} ${st.todayPesate.length === 1 ? 'pesata' : 'pesate'}`;
           const hasActivity = st.todayPesate.length > 0;
 
           return `
@@ -405,11 +404,9 @@ function _renderMagPesateProductsHub() {
               </div>
 
               <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.25); border-radius:12px; padding:10px 14px;">
+                <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#6EE7B7; margin-bottom:4px;">Oggi</div>
                 <div style="font-size:28px; font-weight:900; color:#34D399; line-height:1.1;">
                   ${qliTodayTxt}
-                </div>
-                <div style="font-size:11.5px; font-weight:750; color:#6EE7B7; margin-top:4px;">
-                  Oggi • ⚖️ ${pesateCountLabel}
                 </div>
               </div>
 
