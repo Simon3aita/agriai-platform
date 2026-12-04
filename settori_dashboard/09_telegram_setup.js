@@ -373,15 +373,24 @@ function renderTelegramSetupSection() {
 
   container.innerHTML = `
     <!-- Header informativo e pulsanti principali -->
-    <div class="card" style="margin-bottom:18px; background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1px solid var(--border);">
+    <div class="card" style="margin-bottom:20px; background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1px solid var(--border);">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
-        <div style="flex:1; min-width:260px;">
-          <h3 style="color:#38BDF8; display:flex; align-items:center; gap:10px; margin-bottom:6px; font-size:18px;">
-            🤖 Bot Telegram Centrale &amp; Controllo Ruoli Autorizzati
-          </h3>
-          <p style="font-size:13px; color:#94A3B8; line-height:1.5; max-width:690px; margin:0;">
-            L'azienda utilizza <strong>un unico Bot Telegram centrale</strong>: identifica automaticamente il mittente, verifica il suo ruolo autorizzato e filtra i messaggi non pertinenti. Il <strong>Titolare</strong> ha accesso completo su tutti i reparti.
-          </p>
+        <div style="flex:1; min-width:260px; display:flex; align-items:flex-start; gap:14px;">
+          ${_renderBotAvatarBadgeHtml(centralCardCfg, 52, 12)}
+          <div style="min-width:0;">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:6px;">
+              <h3 style="color:#38BDF8; margin:0; font-size:18px;">
+                Bot Telegram Centrale &amp; Controllo Ruoli Autorizzati
+              </h3>
+              <div id="status_botCentrale">${_getBotStatusBadgeHtml(centralCfg)}</div>
+            </div>
+            <p style="font-size:13px; color:#94A3B8; line-height:1.5; max-width:660px; margin:0 0 6px 0;">
+              L'azienda utilizza <strong>un unico Bot Telegram centrale</strong>: identifica automaticamente il mittente, verifica il suo ruolo autorizzato e filtra i messaggi non pertinenti. Il <strong>Titolare</strong> ha accesso completo su tutti i reparti.
+            </p>
+            <div style="font-size:12.5px; font-weight:800; color:${centralHandle ? '#38BDF8' : '#64748B'}; font-family:monospace;">
+              ${centralHandle ? '🤖 @' + _escapeAttrTg(centralHandle) : 'Nessun bot configurato — clicca su Configura Telegram'}
+            </div>
+          </div>
         </div>
         <div style="display:flex; flex-direction:column; gap:8px; align-items:stretch; flex-shrink:0; margin-left:auto; min-width:230px;">
           <button type="button" id="btnOpenWaConnectPopup" onclick="apriPopupCollegaWhatsApp()"
@@ -391,6 +400,15 @@ function renderTelegramSetupSection() {
           >
             <span>📲</span>
             <span id="btnOpenWaConnectLabel">Collega WhatsApp</span>
+          </button>
+          <button type="button" id="btnTopConfigTelegram" onclick="apriPopupConfigBot('botCentrale', false)"
+            title="Configura Username, Token @BotFather e Webhook del Bot Telegram Centrale"
+            style="padding:9px 16px; font-size:13px; font-weight:850; color:#042014; background:linear-gradient(135deg, #38BDF8 0%, #0EA5E9 100%); border:1px solid #7DD3FC; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(56,189,248,0.28); transition:all 0.2s ease; white-space:nowrap;"
+            onmouseenter="this.style.filter='brightness(1.08)'; this.style.transform='translateY(-1px)';"
+            onmouseleave="this.style.filter='none'; this.style.transform='translateY(0)';"
+          >
+            <span>⚙️</span>
+            <span>Configura Telegram</span>
           </button>
           <button type="button" id="btnTopImportContacts" onclick="document.getElementById('tgTopImportContactsInput').click()"
             title="Importa contatti dalla rubrica (.vcf, .csv o Telegram .json)"
@@ -402,37 +420,6 @@ function renderTelegramSetupSection() {
             <span>Importa Rubrica Contatti</span>
           </button>
           <input type="file" id="tgTopImportContactsInput" accept=".json,.vcf,.csv" style="display:none;" onchange="importaContattiDaFileTelegram(event)">
-        </div>
-      </div>
-    </div>
-
-    <!-- Card Principale Unico Bot Telegram Centrale -->
-    <div class="card" role="button" tabindex="0" onclick="apriPopupConfigBot('botCentrale', false)"
-      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriPopupConfigBot('botCentrale', false);}"
-      style="margin-bottom:22px; border:1.5px solid rgba(56,189,248,0.45); background:linear-gradient(135deg, rgba(10,36,56,0.9) 0%, rgba(14,38,27,0.95) 100%); border-radius:15px; padding:20px 24px; cursor:pointer; transition:all 0.2s ease; box-shadow:0 8px 24px rgba(0,0,0,0.28);"
-      onmouseenter="this.style.borderColor='#38BDF8'; this.style.transform='translateY(-2px)';"
-      onmouseleave="this.style.borderColor='rgba(56,189,248,0.45)'; this.style.transform='translateY(0)';"
-    >
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
-        <div style="display:flex; align-items:center; gap:14px; min-width:0;">
-          ${_renderBotAvatarBadgeHtml(centralCardCfg, 54, 13)}
-          <div style="min-width:0;">
-            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
-              <h4 style="font-size:16.5px; color:#F8FAFC; margin:0; font-weight:850;">${centralCardCfg.title}</h4>
-              <div id="status_botCentrale">${_getBotStatusBadgeHtml(centralCfg)}</div>
-            </div>
-            <div style="font-size:12.5px; color:#94A3B8; line-height:1.4;">
-              ${centralCardCfg.subtitle}
-            </div>
-            <div style="font-size:13px; font-weight:800; color:${centralHandle ? '#38BDF8' : '#64748B'}; font-family:monospace; margin-top:5px;">
-              ${centralHandle ? '@' + _escapeAttrTg(centralHandle) : 'Nessun bot configurato — clicca per inserire Token e Username'}
-            </div>
-          </div>
-        </div>
-        <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
-          <span style="font-size:12.5px; font-weight:850; color:#042014; background:linear-gradient(135deg, #38BDF8 0%, #0EA5E9 100%); padding:9px 16px; border-radius:9px; white-space:nowrap; box-shadow:0 4px 12px rgba(56,189,248,0.3);">
-            ⚙️ Configura Bot &amp; Webhook →
-          </span>
         </div>
       </div>
     </div>
@@ -461,7 +448,7 @@ function renderTelegramSetupSection() {
       <ol style="margin-left:20px; font-size:12.5px; color:#94A3B8; line-height:1.6;">
         <li>Apri Telegram e cerca l'utente ufficiale <code>@BotFather</code>.</li>
         <li>Invia <code>/newbot</code> una sola volta scegliendo il nome aziendale (es. <em>Azienda Rossi Bot</em>) e uno username che termina con <em>_bot</em>.</li>
-        <li>Clicca su <strong>⚙️ Configura Bot &amp; Webhook</strong> qui sopra per inserire Username, Token e attivare il webhook centrale.</li>
+        <li>Clicca su <strong>⚙️ Configura Telegram</strong> in alto a destra per inserire Username, Token e attivare il webhook centrale.</li>
         <li>Collega <strong>📲 Collega WhatsApp</strong> e usa i 4 riquadri ruolo qui sotto per abilitare e invitare Capisquadra, Magazzinieri, Commerciali e Supervisori: il bot filtrerà automaticamente i messaggi in base al ruolo di ciascuno!</li>
       </ol>
     </div>
