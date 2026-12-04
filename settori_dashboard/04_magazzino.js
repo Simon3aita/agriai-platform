@@ -375,51 +375,62 @@ function _renderMagPesateProductsHub() {
         Nessun prodotto configurato in azienda. Aggiungi i prodotti in <strong>Setup Azienda → Schede Parametri Raccolta</strong>.
       </div>
     ` : `
-      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:16px;">
-        ${cropList.map(crop => {
-          const st = _getMagazzinoLiveStats(crop);
-          const bd = (typeof computeProductLoadBreakdown === 'function') ? computeProductLoadBreakdown(crop.id) : null;
-          const mezzoLabel = bd && bd.mezzo ? bd.mezzo.nome : 'Pedana';
-          const imbLabel = bd && bd.isBin
-            ? 'Diretto nel Bin'
-            : (bd && bd.imballo ? bd.imballo.nome : (crop.harvestContainer || 'Colli'));
-          const qliTodayTxt = _formatMagQli(st.todayPesateKg);
-          const hasActivity = st.todayPesate.length > 0;
+      <!-- Tabella Prodotti Magazzino -->
+      <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
+        <table style="width: 100%; border-collapse: collapse; min-width: 700px; text-align: left;">
+          <thead>
+            <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
+              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Prodotto</th>
+              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Supporto</th>
+              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Imballaggio</th>
+              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Oggi</th>
+              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Registro</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${cropList.map(crop => {
+              const st = _getMagazzinoLiveStats(crop);
+              const bd = (typeof computeProductLoadBreakdown === 'function') ? computeProductLoadBreakdown(crop.id) : null;
+              const mezzoLabel = bd && bd.mezzo ? bd.mezzo.nome : 'Pedana';
+              const imbLabel = bd && bd.isBin
+                ? 'Diretto nel Bin'
+                : (bd && bd.imballo ? bd.imballo.nome : (crop.harvestContainer || 'Colli'));
+              const qliTodayTxt = _formatMagQli(st.todayPesateKg);
+              const hasActivity = st.todayPesate.length > 0;
+              const baseBg = hasActivity ? 'rgba(52,211,153,0.05)' : 'transparent';
 
-          return `
-            <button type="button" onclick="openMagPesateProductDetail('${_escapeMagHtml(crop.id)}')"
-              style="text-align:left; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid ${hasActivity ? 'rgba(52,211,153,0.62)' : 'rgba(16,185,129,0.34)'}; border-radius:16px; padding:18px 20px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:14px; transition:all 0.18s ease; box-shadow:0 8px 24px rgba(0,0,0,0.28);"
-              onmouseenter="this.style.borderColor='#34D399'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 14px 30px rgba(16,185,129,0.2)';"
-              onmouseleave="this.style.borderColor='${hasActivity ? 'rgba(52,211,153,0.62)' : 'rgba(16,185,129,0.34)'}'; this.style.transform='translateY(0)'; this.style.boxShadow='0 8px 24px rgba(0,0,0,0.28)';"
-            >
-              <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">
-                <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-                  <div style="width:46px; height:46px; flex-shrink:0; border-radius:12px; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.4); display:flex; align-items:center; justify-content:center; font-size:24px;">
-                    ${_escapeMagHtml(crop.icon || '🌱')}
-                  </div>
-                  <div style="min-width:0;">
-                    <div style="font-size:16px; font-weight:850; color:#F8FAFC; line-height:1.25;">${_escapeMagHtml(crop.name || crop.id)}</div>
-                    <div style="font-size:11.5px; color:#94A3B8; margin-top:3px; line-height:1.35;">
-                      ${_escapeMagHtml(mezzoLabel)} • ${_escapeMagHtml(imbLabel)}
+              return `
+                <tr
+                  onclick="openMagPesateProductDetail('${_escapeMagHtml(crop.id)}')"
+                  style="cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.06); background: ${baseBg}; transition: background 0.18s ease;"
+                  onmouseenter="this.style.background='rgba(52,211,153,0.10)';"
+                  onmouseleave="this.style.background='${baseBg}';"
+                >
+                  <td style="padding: 13px 16px; white-space: nowrap;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">
+                        ${_escapeMagHtml(crop.icon || '🌱')}
+                      </div>
+                      <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">${_escapeMagHtml(crop.name || crop.id)}</span>
                     </div>
-                  </div>
-                </div>
-              </div>
-
-              <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.25); border-radius:12px; padding:10px 14px;">
-                <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#6EE7B7; margin-bottom:4px;">Oggi</div>
-                <div style="font-size:28px; font-weight:900; color:#34D399; line-height:1.1;">
-                  ${qliTodayTxt}
-                </div>
-              </div>
-
-              <div style="display:flex; justify-content:space-between; align-items:center; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08); font-size:12.5px; font-weight:850; color:#34D399;">
-                <span>Apri Registro Pesate</span>
-                <span>➔</span>
-              </div>
-            </button>
-          `;
-        }).join('')}
+                  </td>
+                  <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">
+                    ${_escapeMagHtml(mezzoLabel)}
+                  </td>
+                  <td style="padding: 13px 16px; font-size: 13px; color: #94A3B8; white-space: nowrap;">
+                    ${_escapeMagHtml(imbLabel)}
+                  </td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                    <span style="font-size: 17px; font-weight: 900; color: #34D399;">${qliTodayTxt}</span>
+                  </td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                    <span style="font-size: 12px; font-weight: 800; color: #34D399; display: inline-flex; align-items: center; gap: 5px;">Apri Registro Pesate <span>➔</span></span>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
       </div>
     `}
   `;
