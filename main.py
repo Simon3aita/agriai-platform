@@ -1173,6 +1173,7 @@ async def get_planting_params(request: Request):
 import httpx
 from ai_engine import (
     process_user_input,
+    contains_weight_mention,
     ROLE_CAMPO,
     ROLE_MAGAZZINO,
     ROLE_COMMERCIALE,
@@ -2888,10 +2889,11 @@ def build_out_of_scope_message(
     lang_code: str = "it",
     requested_role: str = "",
     ai_reply: str = "",
+    reason_code: str = "",
 ) -> str:
     """Costruisce il messaggio di avviso quando l'operatore invia una richiesta non pertinente al ruolo assegnato."""
     role_desc_it = {
-        ROLE_CAMPO: "Campo & Raccolta (puoi inviare solo carichi raccolti dal campo, modifiche/annullamento dell'ultimo carico e segnalazioni dal campo)",
+        ROLE_CAMPO: "Campo & Raccolta (puoi inviare solo carichi in cassette, cartoni o cassoni (bins), modifiche/annullamento dell'ultimo carico e segnalazioni dal campo — i pesi in kg possono essere inviati solo dal Mulettista / Magazzino)",
         ROLE_MAGAZZINO: "Magazzino & Bilancia (puoi inviare solo pesature alla bilancia, stoccaggi in cella frigo e avanzamento lavorazioni)",
         ROLE_COMMERCIALE: "Commerciale & Ordini (puoi inviare solo nuovi ordini clienti B2B e richieste disponibilità)",
     }.get(active_role, "il tuo reparto assegnato")
@@ -2904,6 +2906,30 @@ def build_out_of_scope_message(
     }.get(requested_role, "un altro reparto")
 
     lc = (lang_code or "it").strip().lower()[:2]
+    if active_role == ROLE_CAMPO and reason_code == "peso_non_consentito":
+        if lc == "it":
+            return (
+                f"⛔ <b>Invio pesi non consentito per il ruolo Caposquadra</b>\n\n"
+                f"Ciao <b>{mansione_label} {nome}</b>, non puoi inviare pesi (kg / quintali): la comunicazione dei pesi è riservata esclusivamente al <b>Mulettista / Magazzino</b>.\n\n"
+                f"🎯 <b>Puoi inviare solo carichi espressi in:</b>\n"
+                f"• <b>Cassette</b>\n"
+                f"• <b>Cartoni</b>\n"
+                f"• <b>Cassoni (bins)</b>\n\n"
+                f"<i>Esempio: \"40 cassette di fragole\", \"100 cartoni\", \"2 cassoni (bins)\".</i>"
+            )
+        if ai_reply:
+            return f"⛔ <b>{ai_reply}</b>\n\n👤 <b>{mansione_label} {nome}</b>"
+        fallback_i18n = {
+            "en": "Weights (kg) can only be submitted by the Forklift Operator / Warehouse. As Team Leader, please send only quantities in crates (cassette), cartons (cartoni), or bins (cassoni).",
+            "ro": "Greutățile (kg) pot fi trimise doar de stivuitorist / depozit. Ca șef de echipă, trimite doar cantități în lădițe (cassette), cartoane (cartoni) sau containere (cassoni/bins).",
+            "es": "Los pesos (kg) solo pueden ser enviados por el carretillero / almacén. Como jefe de cuadrilla, envía solo cantidades en cajas (cassette), cartones (cartoni) o bins (cassoni).",
+            "fr": "Les poids (kg) ne peuvent être envoyés que par le cariste / entrepôt. En tant que chef d'équipe, envoyez uniquement des quantités en caisses (cassette), cartons (cartoni) ou pallox (cassoni/bins).",
+        }.get(
+            lc,
+            "Weights (kg) can only be submitted by the Forklift Operator / Warehouse. As Team Leader, please send only quantities in crates (cassette), cartons (cartoni), or bins (cassoni).",
+        )
+        return f"⛔ <b>{fallback_i18n}</b>\n\n👤 <b>{mansione_label} {nome}</b>"
+
     if lc != "it" and ai_reply:
         return f"⛔ <b>{ai_reply}</b>\n\n👤 <b>{mansione_label} {nome}</b>"
     if ai_reply and lc == "it":
@@ -3756,6 +3782,33 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         intent_ai = "fuori_competenza"
         ai_result["requested_role"] = ROLE_TITOLARE
 
+    # Guardrail deterministico Caposquadra: solo cassette, cartoni e cassoni (bins); mai pesi
+    if (
+        role == ROLE_CAMPO
+        and ROLE_TITOLARE not in allowed_roles
+        and ROLE_MAGAZZINO not in allowed_roles
+        and intent_ai in ("raccolto", "modifica_ultimo_carico")
+    ):
+        user_spoken_text = " ".join([str(text_content or ""), str(ai_result.get("transcription") or "")]).strip()
+        cont_chk = str(
+            (ai_result.get("raccolto") or {}).get("tipo_contenitore")
+            or (ai_result.get("modifica_carico") or {}).get("tipo_contenitore")
+            or ""
+        ).strip().lower()
+        is_forbidden_unit = cont_chk in (
+            "kg", "kilo", "kilos", "kili", "chili", "chilo",
+            "chilogrammi", "chilogrammo", "kilogrammi", "kilograms",
+            "peso", "quintali", "quintale", "q.li", "qli",
+            "tonnellate", "tonnellata", "grammi", "grammo",
+            "lb", "lbs", "libbre", "pedane", "pedana", "pallet",
+        )
+        if contains_weight_mention(user_spoken_text) or is_forbidden_unit:
+            intent_ai = "fuori_competenza"
+            ai_result["intent"] = "fuori_competenza"
+            ai_result["requested_role"] = ROLE_MAGAZZINO
+            ai_result["reason_code"] = "peso_non_consentito"
+            ai_reply_raw = ""
+
     # --- FILTRO MESSAGGI IN INGRESSO PER RUOLO AUTORIZZATO ---
     if role != ROLE_TITOLARE and intent_ai != "errore" and (
         intent_ai == "fuori_competenza" or intent_ai not in ROLE_ALLOWED_INTENTS.get(role, set())
@@ -3767,6 +3820,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             lang_code=lang_code,
             requested_role=str(ai_result.get("requested_role") or ""),
             ai_reply=ai_reply_raw,
+            reason_code=str(ai_result.get("reason_code") or ""),
         )
         await send_telegram_message(bot_token, chat_id, out_msg, reply_markup={"remove_keyboard": True})
         blocked_feed = {

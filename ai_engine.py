@@ -1,4 +1,5 @@
 import os
+import re
 import json
 from typing import Optional, Dict, Any
 
@@ -10,6 +11,22 @@ ROLE_MAGAZZINO = "magazzino"
 ROLE_COMMERCIALE = "commerciale"
 ROLE_TITOLARE = "titolare"
 ROLE_ALL = "all"
+
+CAMPO_WEIGHT_PATTERN = re.compile(
+    r"(?:"
+    r"\b\d+(?:[.,]\d+)?\s*(?:kg|kilo|kilos|kili|chili|chilo|chilogramm[io]|kilograms?|kilogramm[ei]?|quintal[ei]|q\.?li|tonnellat[ae]|tonnes?|lbs?|pounds?|libbr[ae]|gramm[io]|grams?)\b"
+    r"|\b(?:chilogramm[io]|kilograms?|kilogramm[ei]?|quintal[ei]|tonnellat[ae]|peso\s+lordo|peso\s+netto|pesat[aeio]|bilancia|tara)\b"
+    r"|\bpesa(?:no|va)?\s+\d+"
+    r"|\b(?:cento|duecento|trecento|quattrocento|cinquecento|mille|dieci|venti|trenta|quaranta|cinquanta|sessanta|settanta|ottanta|novanta|mezzo|un|uno|due|tre|quattro|cinque|sei|sette|otto|nove)\s*(?:kg|chili|chilo|kilo|kilos|quintali)\b"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def contains_weight_mention(text: str) -> bool:
+    if not text:
+        return False
+    return bool(CAMPO_WEIGHT_PATTERN.search(str(text)))
 
 
 def _build_magazzino_tare_block(company_context: Dict[str, Any], crops_map: Dict[str, Any]) -> str:
@@ -156,12 +173,19 @@ Se il messaggio riguarda operazioni NON pertinenti al suo ruolo di Campo & Racco
 - richieste di riepilogo aziendale generale, statistiche direzionali, report giornata ("requested_role": "titolare")
 NON interpretarlo come carico o chiacchiera: DEVI restituire obbligatoriamente "intent": "fuori_competenza", impostare "requested_role" sul reparto richiesto e scrivere in "reply_to_user" (NELLA STESSA LINGUA DELL'UTENTE) una risposta chiara e cortese che spiega che questo messaggio non è pertinente al suo ruolo assegnato (Campo & Raccolta) e ricorda che può inviare solo carichi di raccolta, correzioni o segnalazioni dal campo.
 
-Deduci la coltura, il numero di contenitori (platoncini, cartoni, cassette, bins/cassoni) e il campo. Se il contenitore è espresso in altra lingua (es. boxes, cartons, crates, trays, sanduq, peti, lădițe), mappalo sul contenitore corretto (cartoni / casse / platoncini / cassoni (bins)).
+REGOLA TASSATIVA CONTENITORI AMMESSI & DIVIETO PESI:
+- Il Caposquadra può inviare carichi di raccolta ESCLUSIVAMENTE in **cassette** (casse), **cartoni** (platoncini) o **cassoni (bins)**.
+- **NON PUÒ MAI inviare pesi** (kg, chili, chilogrammi, quintali, tonnellate, grammi, libbre, peso lordo/netto, tare, pesate in bilancia): i pesi possono essere inviati **SOLO dal Mulettista / Magazzino**.
+- **DIVIETO ASSOLUTO DI CONVERSIONE PESO → CONTENITORI**: se il Caposquadra scrive o pronuncia un peso (es. "200 kg di fragole", "150 chili", "2 quintali", "200 kilos"), NON convertirlo mai in cartoni/cassette e NON restituire intent = "raccolto". Restituisci obbligatoriamente "intent": "fuori_competenza", "requested_role": "magazzino", "reason_code": "peso_non_consentito", e in "reply_to_user" (NELLA STESSA LINGUA DELL'UTENTE) spiega che come Caposquadra può inviare solo **cassette, cartoni o cassoni (bins)** e che i pesi possono essere inviati solo dal **Mulettista / Magazzino**.
+- Se esprime il carico con unità non consentite (es. pedane pesate), restituisci ugualmente "intent": "fuori_competenza" indicando i 3 contenitori ammessi (`cassette`, `cartoni`, `cassoni (bins)`).
+
+Deduci la coltura, il numero di contenitori (SOLO `cassette`, `cartoni` oppure `cassoni (bins)`) e il campo. Se il contenitore è espresso in altra lingua (es. boxes, cartons, crates, trays, sanduq, peti, lădițe), mappalo sempre sul tipo normalizzato corretto: "cassette", "cartoni" oppure "cassoni (bins)".
 
 Devi restituire un JSON con questa struttura esatta:
 {
   "intent": "raccolto" oppure "modifica_ultimo_carico" oppure "problema_campo" oppure "chiacchiera" oppure "fuori_competenza",
   "requested_role": null oppure "magazzino" / "commerciale" / "titolare" (solo se intent = fuori_competenza),
+  "reason_code": null oppure "peso_non_consentito",
   "detected_language": "Italiano" / "English" / "Română" / "Shqip" / "Punjabi" / ...,
   "language_code": "it" / "en" / "ro" / "sq" / "pa" / "fr" / "es" / "ar" / "hi",
   "transcription": "Trascrizione testuale fedele delle parole pronunciate nell'audio (o del testo inviato)",
@@ -172,7 +196,7 @@ Devi restituire un JSON con questa struttura esatta:
     "coltura_id": "fragole",
     "coltura_nome": "Fragole",
     "unita_raccolte": 40,
-    "tipo_contenitore": "cartoni",
+    "tipo_contenitore": "cassette" | "cartoni" | "cassoni (bins)",
     "kg_stimati": 80.0
   },
   "modifica_carico": {
@@ -386,26 +410,25 @@ def extract_harvest_fallback(
     Riconoscimento semantico deterministico immediato per messaggi di raccolta sul campo.
     Attivo come paracadute di sicurezza garantita al 100% in caso di ritardi di rete con l'API esterna.
     """
-    if not text:
+    if not text or contains_weight_mention(text):
         return None
-    import re
     
-    # 1. Estrazione numero e tipologia contenitori
+    # 1. Estrazione numero e tipologia contenitori ammessi per Caposquadra (SOLO cassette, cartoni, cassoni/bins)
     # es: "123 casse", "fatte 123 cassette", "caricate 40 cassette", "30 cartoni", "2 bins"
-    m_qty = re.search(r'(\d+)\s*(casse|cassett[ae]|carton[ie]|bins?|casson[ie]|colli|sacchi|scatole|pedane|q\.?li|quintali)', text, re.IGNORECASE)
+    m_qty = re.search(r'(\d+)\s*(casse|cassett[ae]|carton[ie]|platoncin[io]|bins?|casson[ie])', text, re.IGNORECASE)
     if not m_qty:
         # Cerca un qualsiasi numero presente nel messaggio
         m_num = re.search(r'(\d+)', text)
         if not m_num:
             return None
         units = int(m_num.group(1))
-        container = "casse"
+        container = "cassette"
     else:
         units = int(m_qty.group(1))
         raw_c = m_qty.group(2).lower()
         if "cassett" in raw_c or "casse" in raw_c:
-            container = "casse"
-        elif "carton" in raw_c:
+            container = "cassette"
+        elif "carton" in raw_c or "platoncin" in raw_c:
             container = "cartoni"
         elif "bin" in raw_c or "casson" in raw_c:
             container = "cassoni (bins)"
@@ -489,6 +512,17 @@ async def process_user_input(
 
     # Fallback dimostrativo / deterministico se la chiave API Gemini non è impostata
     if not client:
+        if role == ROLE_CAMPO and text_content and contains_weight_mention(text_content):
+            return {
+                "intent": "fuori_competenza",
+                "requested_role": ROLE_MAGAZZINO,
+                "reason_code": "peso_non_consentito",
+                "detected_language": "Italiano",
+                "language_code": "it",
+                "transcription": text_content,
+                "reply_to_user": "Non puoi inviare pesi dal ruolo Caposquadra: puoi inviare solo carichi in cassette, cartoni o cassoni (bins). I pesi sono riservati al Mulettista / Magazzino.",
+                "italian_summary": f"Richiesta peso bloccata per ruolo Campo: {text_content}",
+            }
         if text_content and _can_fallback_harvest(text_content):
             fb = extract_harvest_fallback(text_content, active_field_context, company_context)
             if fb:
