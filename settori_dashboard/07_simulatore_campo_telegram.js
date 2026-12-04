@@ -215,151 +215,106 @@ function renderHarvestFieldsOverview() {
   const totalQliAll = (totalKgAll / 100).toFixed(2).replace('.', ',');
 
   let html = `
-    <!-- Griglia Schede Campi -->
-    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px; align-items:stretch;">
-      ${farmFields.map(ff => {
-        // Lotti del campo
-        const fieldLots = allLots.filter(l => (fieldMatches(l.campo, ff) || l.fieldId === ff.id));
-        
-        // Raccolti Oggi
-        const todayLots = fieldLots.filter(l => {
-          if (!l.timestamp) return false;
-          const d = new Date(l.timestamp);
-          if (isNaN(d.getTime())) return false;
-          const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-          return ds === todayStr;
-        });
-        const todayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+    <!-- Tabella Campi Aziendali -->
+    <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
+      <table style="width: 100%; border-collapse: collapse; min-width: 720px; text-align: left;">
+        <thead>
+          <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Campo</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Tipologia &amp; Superficie</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Destinato a</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Caposquadra</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Raccolto Oggi</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${farmFields.length === 0 ? `
+            <tr>
+              <td colspan="5" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun campo configurato.</td>
+            </tr>
+          ` : farmFields.map(ff => {
+            // Lotti del campo
+            const fieldLots = allLots.filter(l => (fieldMatches(l.campo, ff) || l.fieldId === ff.id));
+            
+            // Raccolti Oggi
+            const todayLots = fieldLots.filter(l => {
+              if (!l.timestamp) return false;
+              const d = new Date(l.timestamp);
+              if (isNaN(d.getTime())) return false;
+              const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+              return ds === todayStr;
+            });
+            const todayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
 
-        // Raccolti Ultima Settimana
-        const weekLots = fieldLots.filter(l => {
-          if (!l.timestamp) return true;
-          const t = new Date(l.timestamp).getTime();
-          return !isNaN(t) && t >= sevenDaysAgo;
-        });
-        const weekUnits = weekLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+            // Coltura e Contenitore
+            const cyc = (ff.harvestCycles && ff.harvestCycles.length > 0) ? ff.harvestCycles[0] : null;
+            let crp = cyc ? harvests.find(h => h.id === cyc.cropId) : null;
+            const colturaInfo = window.getColturaInfoPerCampo ? window.getColturaInfoPerCampo(ff.name) : null;
+            if (!crp && colturaInfo && colturaInfo.nome) {
+              crp = harvests.find(h => h.name.toLowerCase().includes(colturaInfo.nome.toLowerCase()) || colturaInfo.nome.toLowerCase().includes(h.name.toLowerCase()));
+            }
+            if (!crp) {
+              crp = harvests[0] || { icon: '🌱', name: 'Ortaggi' };
+            }
+            const cropIcon = (colturaInfo && colturaInfo.icon) ? colturaInfo.icon : (crp.icon || '🌱');
+            const cropName = (colturaInfo && colturaInfo.nome) ? colturaInfo.nome : (crp.name || 'Coltura');
+            const containerName = crp.harvestContainer || 'casse';
 
-        // Raccolti Complessivamente
-        const totalUnits = fieldLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+            // Caposquadra assegnato
+            const capis = getCapisquadraForField(ff);
+            const capoDisplay = capis.length > 0 ? capis.map(c => c.nome).join(', ') : 'Da assegnare';
+            const isBotConnected = capis.some(c => !!(c.chatId || c.telegramChatId));
 
-        // Coltura e Contenitore
-        const cyc = (ff.harvestCycles && ff.harvestCycles.length > 0) ? ff.harvestCycles[0] : null;
-        let crp = cyc ? harvests.find(h => h.id === cyc.cropId) : null;
-        const colturaInfo = window.getColturaInfoPerCampo ? window.getColturaInfoPerCampo(ff.name) : null;
-        if (!crp && colturaInfo && colturaInfo.nome) {
-          crp = harvests.find(h => h.name.toLowerCase().includes(colturaInfo.nome.toLowerCase()) || colturaInfo.nome.toLowerCase().includes(h.name.toLowerCase()));
-        }
-        if (!crp) {
-          crp = harvests[0] || { icon: '🌱', name: 'Ortaggi' };
-        }
-        const cropIcon = (colturaInfo && colturaInfo.icon) ? colturaInfo.icon : (crp.icon || '🌱');
-        const cropName = (colturaInfo && colturaInfo.nome) ? colturaInfo.nome : (crp.name || 'Coltura');
-        const containerName = crp.harvestContainer || 'casse';
+            const capoBadgeStyle = capis.length > 0
+              ? (isBotConnected
+                  ? 'background:rgba(56,189,248,0.16); color:#7DD3FC; border:1px solid rgba(56,189,248,0.38);'
+                  : 'background:rgba(234,179,8,0.16); color:#FDE047; border:1px solid rgba(234,179,8,0.38);')
+              : 'background:rgba(255,255,255,0.06); color:#94A3B8; border:1px solid rgba(255,255,255,0.12);';
 
-        // Calcolo Peso Presunto del Raccolto (stima resa agronomica allineata)
-        let plantStats = { estKg: 1000 };
-        if (typeof computePlantingStats === 'function' && crp) {
-          plantStats = computePlantingStats(crp, ff.sqm);
-        }
-        const estYieldKg = Math.max(1, plantStats.estKg || 1000);
-        const estYieldQli = (estYieldKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+            const capoTooltip = capis.length === 0
+              ? 'Nessun caposquadra assegnato'
+              : (isBotConnected ? `${capoDisplay} • Attivo su Telegram` : `${capoDisplay} • In attesa di attivazione`);
 
-        // Calcolo Pesi Effettivi Registrati (Oggi, Ultimi 7 giorni, Totale)
-        const unitW = Number(crp.harvestContainerWeight || crp.unitWeight || 2);
-        const calcLotKg = (l) => {
-          if (l.kgStimati && Number(l.kgStimati) > 0) return Number(l.kgStimati);
-          if (l.totalKg && Number(l.totalKg) > 0) return Number(l.totalKg);
-          return (Number(l.unita || l.count || 0) * unitW);
-        };
-        const todayKg = todayLots.reduce((sum, l) => sum + calcLotKg(l), 0);
-        const weekKg = weekLots.reduce((sum, l) => sum + calcLotKg(l), 0);
-        const totalLotsKg = fieldLots.reduce((sum, l) => sum + calcLotKg(l), 0);
-
-        const formatKgDisplay = (kg) => {
-          if (!kg || kg === 0) return '0 kg';
-          if (kg >= 100) return (kg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' Q.li';
-          return kg.toLocaleString('it-IT') + ' kg';
-        };
-
-        // Caposquadra assegnato
-        const capis = getCapisquadraForField(ff);
-        const capoDisplay = capis.length > 0 ? capis.map(c => c.nome).join(', ') : 'Da assegnare';
-        const capoTelegram = capis.length > 0 && (capis[0].username || capis[0].telegramUsername) ? `@${(capis[0].username || capis[0].telegramUsername).replace('@','')}` : '';
-        const isBotConnected = capis.some(c => !!(c.chatId || c.telegramChatId));
-
-        return `
-          <div 
-            onclick="apriDettaglioCampo('${ff.id}')"
-            style="
-              background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%);
-              border: 1.5px solid rgba(52, 211, 153, 0.25);
-              border-radius: 16px;
-              padding: 20px;
-              display: flex;
-              flex-direction: column;
-              justify-content: space-between;
-              gap: 16px;
-              cursor: pointer;
-              transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-              box-shadow: 0 8px 24px rgba(0,0,0,0.35);
-              position: relative;
-            "
-            onmouseenter="this.style.borderColor='#34D399'; this.style.transform='translateY(-3px)'; this.style.boxShadow='0 12px 30px rgba(52,211,153,0.2)';"
-            onmouseleave="this.style.borderColor='rgba(52, 211, 153, 0.25)'; this.style.transform='translateY(0)'; this.style.boxShadow='0 8px 24px rgba(0,0,0,0.35)';"
-          >
-            <div>
-              <!-- 1. Header Scheda: Nome Campo + Tipologia -->
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
-                <div style="display:flex; align-items:center; gap:10px;">
-                  <div style="width:42px; height:42px; flex-shrink:0; border-radius:12px; overflow:hidden; background:rgba(52,211,153,0.12); border:1.5px solid rgba(52,211,153,0.35); display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,0.28);">
-                    <img src="/bot_avatars/icon_campo.jpg" alt="Campo" style="width:100%; height:100%; object-fit:cover; display:block;"
-                      onerror="this.style.display='none'; this.parentElement.textContent='🌾';">
-                  </div>
-                  <div>
-                    <h3 style="font-size:17.5px; font-weight:850; color:white; margin:0;">
-                      ${ff.name}
-                    </h3>
-                    <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
-                      ${ff.type || 'Serra'} • ${ff.sqm ? ff.sqm.toLocaleString('it-IT') + ' mq' : 'Appezzamento'}
+            return `
+              <tr
+                onclick="apriDettaglioCampo('${ff.id}')"
+                style="cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;"
+                onmouseenter="this.style.background='rgba(52,211,153,0.08)';"
+                onmouseleave="this.style.background='transparent';"
+              >
+                <td style="padding: 13px 16px; white-space: nowrap;">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; overflow: hidden; background: rgba(52,211,153,0.12); border: 1.5px solid rgba(52,211,153,0.35); display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(0,0,0,0.28);">
+                      <img src="/bot_avatars/icon_campo.jpg" alt="Campo" style="width: 100%; height: 100%; object-fit: cover; display: block;"
+                        onerror="this.style.display='none'; this.parentElement.textContent='🌾';">
                     </div>
+                    <span style="font-size: 15px; font-weight: 850; color: #FFFFFF;">${ff.name}</span>
                   </div>
-                </div>
-
-                <span title="${capis.length === 0 ? 'Nessun caposquadra assegnato' : (isBotConnected ? `${capoDisplay} • Attivo su Telegram` : `${capoDisplay} • In attesa di attivazione`)}" style="font-size:11px; font-weight:800; padding:4px 10px; border-radius:8px; display:inline-flex; align-items:center; gap:5px; max-width:175px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; ${capis.length > 0 ? (isBotConnected ? 'background:rgba(56,189,248,0.16); color:#7DD3FC; border:1px solid rgba(56,189,248,0.38);' : 'background:rgba(234,179,8,0.16); color:#FDE047; border:1px solid rgba(234,179,8,0.38);') : 'background:rgba(255,255,255,0.06); color:#94A3B8; border:1px solid rgba(255,255,255,0.12);'}">
-                  <span>👤</span>
-                  <span style="overflow:hidden; text-overflow:ellipsis;">${capoDisplay}</span>
-                </span>
-              </div>
-
-              <!-- 2. A cosa è destinato (Coltura) -->
-              <div style="background:rgba(0,0,0,0.32); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 12px; margin-bottom:10px;">
-                <div style="font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#94A3B8; margin-bottom:4px;">
-                  Destinato a:
-                </div>
-                <div style="font-size:13.5px; font-weight:800; color:#34D399; display:flex; align-items:center; gap:6px;">
-                  <span style="font-size:16px;">${cropIcon}</span>
-                  <span>${cropName}</span>
-                </div>
-              </div>
-
-              <!-- 4. Contenitori Raccolti Oggi -->
-              <div style="background:rgba(0,0,0,0.35); border:1px solid rgba(52,211,153,0.22); border-radius:12px; padding:12px 14px; margin-bottom:0; display:flex; justify-content:space-between; align-items:center; gap:10px;">
-                <div>
-                  <div style="font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#34D399;">
-                    Raccolto Oggi
+                </td>
+                <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">
+                  ${ff.type || 'Serra'} <span style="color:#64748B;">•</span> <span style="color:#94A3B8;">${ff.sqm ? ff.sqm.toLocaleString('it-IT') + ' mq' : 'Appezzamento'}</span>
+                </td>
+                <td style="padding: 13px 16px; white-space: nowrap;">
+                  <div style="display:inline-flex; align-items:center; gap:7px; font-size:13.5px; font-weight:800; color:#34D399;">
+                    <span style="font-size:16px;">${cropIcon}</span>
+                    <span>${cropName}</span>
                   </div>
-                  <div style="font-size:11.5px; color:#94A3B8; font-weight:600; margin-top:2px;">
-                    Contenitori (${containerName})
-                  </div>
-                </div>
-                <div style="font-size:24px; font-weight:900; color:#F8FAFC; letter-spacing:-0.3px;">
-                  ${todayUnits.toLocaleString('it-IT')}
-                </div>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('')}
+                </td>
+                <td style="padding: 13px 16px; white-space: nowrap;">
+                  <span title="${capoTooltip}" style="font-size:11.5px; font-weight:800; padding:4px 10px; border-radius:8px; display:inline-flex; align-items:center; gap:5px; max-width:210px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; ${capoBadgeStyle}">
+                    <span>👤</span>
+                    <span style="overflow:hidden; text-overflow:ellipsis;">${capoDisplay}</span>
+                  </span>
+                </td>
+                <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                  <span style="font-size: 18px; font-weight: 900; color: #F8FAFC;">${todayUnits.toLocaleString('it-IT')}</span>
+                  <div style="font-size: 11px; color: #94A3B8; font-weight: 600; margin-top: 1px;">Contenitori (${containerName})</div>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
     </div>
   `;
 
