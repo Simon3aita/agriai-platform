@@ -35,7 +35,10 @@ function onModalFieldTypeChange() {
   const badge = document.getElementById('newFieldTypeSpecBadge');
   const wTip = document.getElementById('newFieldWidthTip');
 
-  let curSqm = Math.max(50, parseInt(sqmInput.value) || 3000);
+  updateModalHaPreview();
+  if (!widthInput || !lengthInput || !badge || !wTip) return;
+
+  let curSqm = Math.max(50, parseInt(sqmInput?.value) || 3000);
 
   if (type === 'Serra / Tunnel') {
     badge.innerHTML = '🏠 Modulo Tunnel (Campate standard 8m)';
@@ -75,36 +78,51 @@ function onModalFieldTypeChange() {
 }
 
 function onModalDimensionInput(which) {
-  const w = Math.max(1, parseFloat(document.getElementById('newFieldWidth').value) || 1);
-  const l = Math.max(1, parseFloat(document.getElementById('newFieldLength').value) || 1);
+  const widthEl = document.getElementById('newFieldWidth');
+  const lengthEl = document.getElementById('newFieldLength');
+  if (!widthEl || !lengthEl) {
+    updateModalHaPreview();
+    return;
+  }
+  const w = Math.max(1, parseFloat(widthEl.value) || 1);
+  const l = Math.max(1, parseFloat(lengthEl.value) || 1);
   const sqm = Math.round(w * l);
-  document.getElementById('newFieldSqm').value = sqm;
+  const sqmEl = document.getElementById('newFieldSqm');
+  if (sqmEl) sqmEl.value = sqm;
   updateModalHaPreview();
   updateModalDimensionsCalc();
 }
 
 function onModalSqmInput() {
-  const sqm = Math.max(50, parseInt(document.getElementById('newFieldSqm').value) || 1000);
-  const w = Math.max(1, parseFloat(document.getElementById('newFieldWidth').value) || 50);
-  const l = Math.max(1, Math.round(sqm / w));
-  document.getElementById('newFieldLength').value = l;
+  const sqmEl = document.getElementById('newFieldSqm');
+  const widthEl = document.getElementById('newFieldWidth');
+  const lengthEl = document.getElementById('newFieldLength');
+  const sqm = Math.max(50, parseInt(sqmEl?.value) || 1000);
+  if (widthEl && lengthEl) {
+    const w = Math.max(1, parseFloat(widthEl.value) || 50);
+    lengthEl.value = Math.max(1, Math.round(sqm / w));
+  }
   updateModalHaPreview();
   updateModalDimensionsCalc();
 }
 
 function updateModalHaPreview() {
-  const sqm = Math.max(0, parseFloat(document.getElementById('newFieldSqm').value) || 0);
+  const sqm = Math.max(0, parseFloat(document.getElementById('newFieldSqm')?.value) || 0);
   const prev = document.getElementById('newFieldHaPreview');
   if (prev) prev.textContent = `(${(sqm / 10000).toFixed(2).replace('.', ',')} ha)`;
 }
 
 function updateModalDimensionsCalc() {
-  const type = document.getElementById('newFieldType').value;
-  const w = Math.max(1, parseFloat(document.getElementById('newFieldWidth').value) || 1);
-  const l = Math.max(1, parseFloat(document.getElementById('newFieldLength').value) || 1);
-  const sqm = Math.round(w * l);
+  const typeEl = document.getElementById('newFieldType');
+  const widthEl = document.getElementById('newFieldWidth');
+  const lengthEl = document.getElementById('newFieldLength');
   const lTip = document.getElementById('newFieldLengthTip');
-  if (!lTip) return;
+  if (!lTip || !widthEl || !lengthEl || !typeEl) return;
+
+  const type = typeEl.value;
+  const w = Math.max(1, parseFloat(widthEl.value) || 1);
+  const l = Math.max(1, parseFloat(lengthEl.value) || 1);
+  const sqm = Math.round(w * l);
 
   if (type === 'Serra / Tunnel') {
     const campate8m = Math.max(1, Math.round(w / 8));
@@ -128,9 +146,9 @@ function addNewFarmField() {
     nameEl.focus();
     return;
   }
-  const widthM = Math.max(1, parseFloat(widthEl.value) || 50);
-  const lengthM = Math.max(1, parseFloat(lengthEl.value) || 60);
-  const sqm = Math.max(50, parseInt(sqmEl.value) || Math.round(widthM * lengthM));
+  const sqm = Math.max(50, parseInt(sqmEl?.value) || 3000);
+  const widthM = widthEl ? Math.max(1, parseFloat(widthEl.value) || 50) : 50;
+  const lengthM = lengthEl ? Math.max(1, parseFloat(lengthEl.value) || 60) : Math.max(1, Math.round(sqm / widthM));
   const id = 'ff_' + Date.now();
 
   farmFields.push({
@@ -149,7 +167,7 @@ function addNewFarmField() {
   saveHarvests();
   markUnsavedChanges();
   renderAll();
-  showToast(`Campo "${name}" (${widthM}×${lengthM}m = ${sqm.toLocaleString('it-IT')} m²) aggiunto! Clicca "Salva Modifiche" per memorizzare.`);
+  showToast(`Campo "${name}" (${sqm.toLocaleString('it-IT')} m²) aggiunto! Clicca "Salva Modifiche" per memorizzare.`);
 }
 
 // ========================================================
@@ -163,8 +181,10 @@ function openEditFieldModal(fieldId) {
   document.getElementById('editFieldId').value = ff.id;
   document.getElementById('editFieldName').value = ff.name;
   document.getElementById('editFieldType').value = ff.type || 'Pieno Campo';
-  document.getElementById('editFieldWidth').value = ff.widthM;
-  document.getElementById('editFieldLength').value = ff.lengthM;
+  const editWEl = document.getElementById('editFieldWidth');
+  const editLEl = document.getElementById('editFieldLength');
+  if (editWEl) editWEl.value = ff.widthM;
+  if (editLEl) editLEl.value = ff.lengthM;
   document.getElementById('editFieldSqm').value = ff.sqm;
   document.getElementById('editFieldNotes').value = ff.notes || '';
   document.getElementById('editFieldModalTitle').innerHTML = `✏️ Modifica Parametri: <strong>${ff.name}</strong>`;
@@ -186,14 +206,19 @@ function closeEditFieldModal() {
 }
 
 function onEditModalFieldTypeChange() {
-  const type = document.getElementById('editFieldType').value;
+  const typeEl = document.getElementById('editFieldType');
+  if (!typeEl) return;
+  const type = typeEl.value;
   const sqmInput = document.getElementById('editFieldSqm');
   const widthInput = document.getElementById('editFieldWidth');
   const lengthInput = document.getElementById('editFieldLength');
   const badge = document.getElementById('editFieldTypeSpecBadge');
   const wTip = document.getElementById('editFieldWidthTip');
 
-  let curSqm = Math.max(50, parseInt(sqmInput.value) || 3000);
+  updateEditModalHaPreview();
+  if (!widthInput || !lengthInput || !badge || !wTip) return;
+
+  let curSqm = Math.max(50, parseInt(sqmInput?.value) || 3000);
 
   if (type === 'Serra / Tunnel') {
     badge.innerHTML = '🏠 Modulo Tunnel (Campate standard 8m)';
@@ -233,36 +258,51 @@ function onEditModalFieldTypeChange() {
 }
 
 function onEditModalDimensionInput(which) {
-  const w = Math.max(1, parseFloat(document.getElementById('editFieldWidth').value) || 1);
-  const l = Math.max(1, parseFloat(document.getElementById('editFieldLength').value) || 1);
+  const widthEl = document.getElementById('editFieldWidth');
+  const lengthEl = document.getElementById('editFieldLength');
+  if (!widthEl || !lengthEl) {
+    updateEditModalHaPreview();
+    return;
+  }
+  const w = Math.max(1, parseFloat(widthEl.value) || 1);
+  const l = Math.max(1, parseFloat(lengthEl.value) || 1);
   const sqm = Math.round(w * l);
-  document.getElementById('editFieldSqm').value = sqm;
+  const sqmEl = document.getElementById('editFieldSqm');
+  if (sqmEl) sqmEl.value = sqm;
   updateEditModalHaPreview();
   updateEditModalDimensionsCalc();
 }
 
 function onEditModalSqmInput() {
-  const sqm = Math.max(50, parseInt(document.getElementById('editFieldSqm').value) || 1000);
-  const w = Math.max(1, parseFloat(document.getElementById('editFieldWidth').value) || 50);
-  const l = Math.max(1, Math.round(sqm / w));
-  document.getElementById('editFieldLength').value = l;
+  const sqmEl = document.getElementById('editFieldSqm');
+  const widthEl = document.getElementById('editFieldWidth');
+  const lengthEl = document.getElementById('editFieldLength');
+  const sqm = Math.max(50, parseInt(sqmEl?.value) || 1000);
+  if (widthEl && lengthEl) {
+    const w = Math.max(1, parseFloat(widthEl.value) || 50);
+    lengthEl.value = Math.max(1, Math.round(sqm / w));
+  }
   updateEditModalHaPreview();
   updateEditModalDimensionsCalc();
 }
 
 function updateEditModalHaPreview() {
-  const sqm = Math.max(0, parseFloat(document.getElementById('editFieldSqm').value) || 0);
+  const sqm = Math.max(0, parseFloat(document.getElementById('editFieldSqm')?.value) || 0);
   const prev = document.getElementById('editFieldHaPreview');
   if (prev) prev.textContent = `(${(sqm / 10000).toFixed(2).replace('.', ',')} ha)`;
 }
 
 function updateEditModalDimensionsCalc() {
-  const type = document.getElementById('editFieldType').value;
-  const w = Math.max(1, parseFloat(document.getElementById('editFieldWidth').value) || 1);
-  const l = Math.max(1, parseFloat(document.getElementById('editFieldLength').value) || 1);
-  const sqm = Math.round(w * l);
+  const typeEl = document.getElementById('editFieldType');
+  const widthEl = document.getElementById('editFieldWidth');
+  const lengthEl = document.getElementById('editFieldLength');
   const lTip = document.getElementById('editFieldLengthTip');
-  if (!lTip) return;
+  if (!lTip || !widthEl || !lengthEl || !typeEl) return;
+
+  const type = typeEl.value;
+  const w = Math.max(1, parseFloat(widthEl.value) || 1);
+  const l = Math.max(1, parseFloat(lengthEl.value) || 1);
+  const sqm = Math.round(w * l);
 
   if (type === 'Serra / Tunnel') {
     const campate8m = Math.max(1, Math.round(w / 8));
@@ -284,9 +324,11 @@ function saveEditedFarmField() {
     return;
   }
   const type = document.getElementById('editFieldType').value;
-  const widthM = Math.max(1, parseFloat(document.getElementById('editFieldWidth').value) || 50);
-  const lengthM = Math.max(1, parseFloat(document.getElementById('editFieldLength').value) || 60);
-  const sqm = Math.max(50, parseInt(document.getElementById('editFieldSqm').value) || Math.round(widthM * lengthM));
+  const wEl = document.getElementById('editFieldWidth');
+  const lEl = document.getElementById('editFieldLength');
+  const sqm = Math.max(50, parseInt(document.getElementById('editFieldSqm')?.value) || ff.sqm || 3000);
+  const widthM = wEl ? Math.max(1, parseFloat(wEl.value) || 50) : (ff.widthM || 50);
+  const lengthM = lEl ? Math.max(1, parseFloat(lEl.value) || 60) : Math.max(1, Math.round(sqm / widthM));
   const notes = (document.getElementById('editFieldNotes').value || '').trim();
 
   ff.name = name;
