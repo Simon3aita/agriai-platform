@@ -269,13 +269,15 @@ function _escapeMagHtml(val) {
     .replace(/"/g, '&quot;');
 }
 
+function _formatMagQli(kg) {
+  const qli = (Number(kg) || 0) / 100;
+  return `${qli.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Q.li`;
+}
+
 function _formatMagKg(kg) {
   const n = Number(kg) || 0;
-  if (n <= 0) return '0 kg';
-  if (n >= 100) {
-    return `${(n / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Q.li (${Math.round(n).toLocaleString('it-IT')} kg)`;
-  }
-  return `${n.toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`;
+  if (n <= 0) return '0,00 Q.li';
+  return _formatMagQli(n);
 }
 
 function _matchesMagCrop(rawText, crop) {
@@ -396,10 +398,8 @@ function _renderMagPesateProductsHub() {
           const imbLabel = bd && bd.isBin
             ? 'Diretto nel Bin'
             : (bd && bd.imballo ? bd.imballo.nome : (crop.harvestContainer || 'Colli'));
-          const pesoTodayTxt = st.todayPesateKg > 0
-            ? `${Math.round(st.todayPesateKg).toLocaleString('it-IT')} kg oggi`
-            : '0 kg oggi';
-          const hasActivity = st.todayPesate.length > 0 || st.todayLoads.length > 0;
+          const pesoTodayTxt = `${_formatMagQli(st.todayPesateKg)} oggi`;
+          const hasActivity = st.todayPesate.length > 0;
 
           return `
             <button type="button" onclick="openMagPesateProductDetail('${_escapeMagHtml(crop.id)}')"
@@ -425,11 +425,8 @@ function _renderMagPesateProductsHub() {
                 <span style="font-size:11px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.32); padding:3px 8px; border-radius:6px;">
                   ⚖️ ${st.todayPesate.length} pesate (${pesoTodayTxt})
                 </span>
-                <span style="font-size:11px; font-weight:750; color:#6EE7B7; background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.22); padding:3px 8px; border-radius:6px;">
-                  🚚 ${st.todayLoads.length} carichi campo
-                </span>
                 <span style="font-size:11px; font-weight:700; color:#CBD5E1; background:rgba(255,255,255,0.05); padding:3px 8px; border-radius:6px;">
-                  📁 ${st.pesate.length} totali
+                  📁 ${st.pesate.length} totali (${_formatMagQli(st.totalPesateKg)})
                 </span>
               </div>
 
@@ -452,9 +449,7 @@ function _renderMagPesateLivePanel() {
   const hubPesateBadge = document.getElementById('magHubBadge_pesate');
   if (hubPesateBadge) {
     if (globalStats.todayPesate.length > 0) {
-      hubPesateBadge.textContent = `⚖️ ${globalStats.todayPesate.length} pesate oggi (${Math.round(globalStats.todayPesateKg).toLocaleString('it-IT')} kg) • ${globalStats.todayLoads.length} carichi campo`;
-    } else if (globalStats.todayLoads.length > 0) {
-      hubPesateBadge.textContent = `⚖️ ${globalStats.todayLoads.length} carichi oggi dai campi • in attesa pesata Telegram`;
+      hubPesateBadge.textContent = `⚖️ ${globalStats.todayPesate.length} pesate oggi (${_formatMagQli(globalStats.todayPesateKg)})`;
     } else {
       hubPesateBadge.textContent = `⚖️ Pesate via Telegram Live`;
     }
@@ -536,18 +531,7 @@ function _renderMagPesateLivePanel() {
 
   const kKgOggi = document.getElementById('kpiMagKgOggi');
   if (kKgOggi) {
-    kKgOggi.textContent = todayPesateKg >= 100
-      ? `${(todayPesateKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Q.li`
-      : `${todayPesateKg.toLocaleString('it-IT', { maximumFractionDigits: 1 })} kg`;
-  }
-
-  const kCarichi = document.getElementById('kpiMagCarichiOggi');
-  if (kCarichi) kCarichi.textContent = String(todayLoads.length);
-  const kCarichiSub = document.getElementById('kpiMagCarichiOggiSub');
-  if (kCarichiSub) {
-    kCarichiSub.textContent = todayLoads.length > 0
-      ? `~${Math.round(todayLoadsKg).toLocaleString('it-IT')} kg stimati dichiarati in campo`
-      : 'Nessun carico dichiarato oggi dai campi';
+    kKgOggi.textContent = _formatMagQli(todayPesateKg);
   }
 
   const kTotPesate = document.getElementById('kpiMagPesateTotali');
@@ -555,7 +539,7 @@ function _renderMagPesateLivePanel() {
   const kTotPesateSub = document.getElementById('kpiMagPesateTotaliSub');
   if (kTotPesateSub) {
     kTotPesateSub.textContent = pesate.length > 0
-      ? `Totale registrato: ${_formatMagKg(totalPesateKg)}`
+      ? `Totale registrato: ${_formatMagQli(totalPesateKg)}`
       : 'Storico comunicazioni Telegram Magazzino';
   }
 
@@ -634,12 +618,12 @@ function _renderMagPesateLivePanel() {
                 const dt = p.timestamp ? new Date(p.timestamp) : null;
                 const ora = (dt && !isNaN(dt.getTime())) ? dt.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '--:--';
                 const data = (dt && !isNaN(dt.getTime())) ? dt.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
-                const netto = p.pesoNetto != null ? `${Number(p.pesoNetto).toLocaleString('it-IT', { maximumFractionDigits: 1 })} kg` : '—';
+                const netto = p.pesoNetto != null ? _formatMagQli(p.pesoNetto) : '—';
                 const taraBreakdown = (p.taraMezzo != null || p.taraImballi != null)
-                  ? ` (Mezzo ${Number(p.taraMezzo || 0).toLocaleString('it-IT', { maximumFractionDigits: 1 })} + Imb. ${Number(p.taraImballi || 0).toLocaleString('it-IT', { maximumFractionDigits: 1 })})`
+                  ? ` (Mezzo ${_formatMagQli(p.taraMezzo || 0)} + Imb. ${_formatMagQli(p.taraImballi || 0)})`
                   : '';
                 const lordoSub = p.pesoLordo != null
-                  ? `<div style="font-size:10.5px; color:#94A3B8;">Lordo ${Number(p.pesoLordo).toLocaleString('it-IT', { maximumFractionDigits: 1 })} kg${p.tara != null ? ` • Tara ${Number(p.tara).toLocaleString('it-IT', { maximumFractionDigits: 1 })} kg${taraBreakdown}` : ''}</div>`
+                  ? `<div style="font-size:10.5px; color:#94A3B8;">Lordo ${_formatMagQli(p.pesoLordo)}${p.tara != null ? ` • Tara ${_formatMagQli(p.tara)}${taraBreakdown}` : ''}</div>`
                   : '';
                 const mezzoStr = p.mezzoTrasporto
                   ? `${p.numeroMezzi && Number(p.numeroMezzi) > 1 ? `${p.numeroMezzi}× ` : ''}${_escapeMagHtml(p.mezzoTrasporto)}`
@@ -699,11 +683,11 @@ function _renderMagPesateLivePanel() {
             const unita = Number(l.unita || l.count || 0);
             const contName = _escapeMagHtml(l.contenitore || 'cartoni');
             const kg = Number(l.kgStimati || l.totalKg || 0);
-            const kgTxt = kg > 0 ? ` (~${kg.toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg stimati)` : '';
+            const kgTxt = kg > 0 ? ` (~${_formatMagQli(kg)} stimati)` : '';
             const capo = _escapeMagHtml(l.operaio || l.caposquadra || 'Caposquadra');
             const hasPesoReale = l.pesoNettoReale != null && Number(l.pesoNettoReale) > 0;
             const badgeHtml = hasPesoReale
-              ? `<span class="badge b-green" style="white-space:nowrap;">✅ Pesato: ${Number(l.pesoNettoReale).toLocaleString('it-IT')} kg</span>`
+              ? `<span class="badge b-green" style="white-space:nowrap;">✅ Pesato: ${_formatMagQli(l.pesoNettoReale)}</span>`
               : `<span class="badge b-amber" style="white-space:nowrap;">⏳ In attesa messaggio pesata</span>`;
             return `
               <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 12px;">
