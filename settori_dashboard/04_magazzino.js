@@ -19,6 +19,7 @@ window._magImballiFilter = 'all';
 window._magShowAddMezzoForm = false;
 window._magShowAddImballoForm = false;
 window._magLavFilter = 'all';
+window._selectedMagLavSub = null;
 window._magShowNewOrdineForm = false;
 
 const DEFAULT_MAGAZZINO_SETUP = {
@@ -1791,6 +1792,16 @@ async function deleteMagLavOrder(orderId) {
 }
 window.deleteMagLavOrder = deleteMagLavOrder;
 
+function _renderMagLavEmptyBox(icon, title, subtitle) {
+  return `
+    <div style="text-align:center; padding:42px 20px; background:rgba(9,30,21,0.75); border:1.5px dashed rgba(52,211,153,0.32); border-radius:16px; color:#94A3B8;">
+      <div style="font-size:32px; margin-bottom:8px;">${icon}</div>
+      <div style="font-size:15px; font-weight:800; color:#F8FAFC;">${title}</div>
+      <div style="font-size:12.5px; margin-top:6px; max-width:560px; margin-inline:auto; line-height:1.5;">${subtitle}</div>
+    </div>
+  `;
+}
+
 function renderMagLavorazioniPanel() {
   const cont = document.getElementById('magLavorazioniContainer');
   _updateMagLavorazioniBadge();
@@ -1799,15 +1810,187 @@ function renderMagLavorazioniPanel() {
   const list = _getMagLavorazioniList();
   const stockMap = _getMagCellaStockByProduct();
   const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
-  const activeFilter = window._magLavFilter || 'all';
 
-  const nTodo = list.filter(o => (o.stato || 'da_lavorare') === 'da_lavorare').length;
-  const nProg = list.filter(o => o.stato === 'in_lavorazione').length;
+  const prepList = list.filter(o => (o.stato || 'da_lavorare') !== 'pronto_spedizione');
+  const nTodo = prepList.filter(o => (o.stato || 'da_lavorare') === 'da_lavorare').length;
+  const nProg = prepList.filter(o => o.stato === 'in_lavorazione').length;
+  const prepReqKg = prepList.reduce((acc, o) => acc + (Number(o.pesoRichiestoTotKg) || 0), 0);
+
   const readyList = list.filter(o => o.stato === 'pronto_spedizione');
   const readyNettoKg = readyList.reduce((acc, o) => acc + (Number(o.pesoNettoLavoratoKg) || Number(o.pesoRichiestoTotKg) || 0), 0);
-  const totalScartoKg = list.reduce((acc, o) => acc + (Number(o.pesoScartoKg) || 0), 0);
+  const readyScartoKg = readyList.reduce((acc, o) => acc + (Number(o.pesoScartoKg) || 0), 0);
 
-  const filtered = list.filter(o => {
+  // HUB A 2 CARD: 1) Lavorazioni in Preparazione | 2) Lavorazioni Pronte per la Spedizione
+  if (window._selectedMagLavSub === null) {
+    cont.innerHTML = `
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:22px; margin-top:8px;">
+        <button type="button" onclick="openMagLavorazioniSub('preparazione')"
+          style="text-align:left; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(16,185,129,0.42); border-radius:18px; padding:28px 26px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:22px; min-height:240px; transition:all 0.22s ease; box-shadow:0 12px 32px rgba(0,0,0,0.38);"
+          onmouseenter="this.style.borderColor='#34D399'; this.style.transform='translateY(-3px)'; this.style.boxShadow='0 18px 40px rgba(16,185,129,0.22)';"
+          onmouseleave="this.style.borderColor='rgba(16,185,129,0.42)'; this.style.transform='translateY(0)'; this.style.boxShadow='0 12px 32px rgba(0,0,0,0.38)';"
+        >
+          <div style="display:flex; align-items:flex-start; gap:18px;">
+            <div style="width:64px; height:64px; flex-shrink:0; border-radius:16px; background:rgba(16,185,129,0.16); border:1.5px solid rgba(52,211,153,0.45); display:flex; align-items:center; justify-content:center; font-size:32px; box-shadow:0 6px 18px rgba(0,0,0,0.3);">
+              ⚙️
+            </div>
+            <div style="min-width:0; flex:1;">
+              <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.35); padding:3px 9px; border-radius:6px; margin-bottom:8px;">
+                Sottosezione 1 • Linea &amp; Confezionamento
+              </span>
+              <h3 style="margin:0 0 8px 0; font-size:22px; font-weight:900; color:#F8FAFC; letter-spacing:-0.3px;">
+                ⚙️ Lavorazioni in Preparazione
+              </h3>
+              <p style="margin:0; font-size:13.5px; color:#94A3B8; line-height:1.55;">
+                Ordini ricevuti dal Commerciale su Telegram da lavorare o in corso, con verifica giacenza Cella Frigo, grezzo prelevato, netto lavorato e scarto.
+              </p>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding-top:16px; border-top:1px solid rgba(255,255,255,0.08); flex-wrap:wrap;">
+            <span style="font-size:12px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:5px 11px; border-radius:8px;">
+              ⚙️ ${prepList.length} ${prepList.length === 1 ? 'ordine' : 'ordini'} (${_formatMagQli(prepReqKg)})
+            </span>
+            <span style="font-size:13.5px; font-weight:850; color:#34D399;">
+              Apri In Preparazione ➔
+            </span>
+          </div>
+        </button>
+
+        <button type="button" onclick="openMagLavorazioniSub('pronte')"
+          style="text-align:left; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(16,185,129,0.42); border-radius:18px; padding:28px 26px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:22px; min-height:240px; transition:all 0.22s ease; box-shadow:0 12px 32px rgba(0,0,0,0.38);"
+          onmouseenter="this.style.borderColor='#34D399'; this.style.transform='translateY(-3px)'; this.style.boxShadow='0 18px 40px rgba(16,185,129,0.22)';"
+          onmouseleave="this.style.borderColor='rgba(16,185,129,0.42)'; this.style.transform='translateY(0)'; this.style.boxShadow='0 12px 32px rgba(0,0,0,0.38)';"
+        >
+          <div style="display:flex; align-items:flex-start; gap:18px;">
+            <div style="width:64px; height:64px; flex-shrink:0; border-radius:16px; background:rgba(16,185,129,0.16); border:1.5px solid rgba(52,211,153,0.45); display:flex; align-items:center; justify-content:center; font-size:32px; box-shadow:0 6px 18px rgba(0,0,0,0.3);">
+              ✅
+            </div>
+            <div style="min-width:0; flex:1;">
+              <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.35); padding:3px 9px; border-radius:6px; margin-bottom:8px;">
+                Sottosezione 2 • Banchina &amp; Carico Mezzi
+              </span>
+              <h3 style="margin:0 0 8px 0; font-size:22px; font-weight:900; color:#F8FAFC; letter-spacing:-0.3px;">
+                ✅ Lavorazioni Pronte per la Spedizione
+              </h3>
+              <p style="margin:0; font-size:13.5px; color:#94A3B8; line-height:1.55;">
+                Ordini per cliente completati e pallettizzati in banchina, con peso netto spedibile, scarto registrato e collegamento diretto a Spedizioni.
+              </p>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding-top:16px; border-top:1px solid rgba(255,255,255,0.08); flex-wrap:wrap;">
+            <span style="font-size:12px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:5px 11px; border-radius:8px;">
+              ✅ ${readyList.length} ${readyList.length === 1 ? 'ordine pronto' : 'ordini pronti'} (${_formatMagQli(readyNettoKg)})
+            </span>
+            <span style="font-size:13.5px; font-weight:850; color:#34D399;">
+              Apri Pronte Spedizione ➔
+            </span>
+          </div>
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  // SOTTOSEZIONE 2: LAVORAZIONI PRONTE PER LA SPEDIZIONE
+  if (window._selectedMagLavSub === 'pronte') {
+    const spedList = Array.isArray(window.spedizioniLive) ? window.spedizioniLive : [];
+    cont.innerHTML = `
+      <div class="kpi-grid" style="margin-bottom:16px;">
+        <div class="kpi green">
+          <div class="kpi-lbl">Ordini Pronti in Banchina</div>
+          <div class="kpi-num">${readyList.length}</div>
+          <div class="kpi-sub">Collegati al Settore Spedizioni</div>
+        </div>
+        <div class="kpi teal">
+          <div class="kpi-lbl">Peso Netto Spedibile</div>
+          <div class="kpi-num">${_formatMagQli(readyNettoKg)}</div>
+          <div class="kpi-sub">Totale merce pronta per carico mezzi</div>
+        </div>
+        <div class="kpi green">
+          <div class="kpi-lbl">Scarto di Lavorazione</div>
+          <div class="kpi-num" style="color:#FCA5A5;">${_formatMagQli(readyScartoKg)}</div>
+          <div class="kpi-sub">Scarto cumulato sulle lavorazioni chiuse</div>
+        </div>
+      </div>
+
+      ${readyList.length === 0 ? _renderMagLavEmptyBox(
+        '✅',
+        'Nessuna lavorazione pronta per la spedizione',
+        'Quando completi un ordine in "Lavorazioni in Preparazione" (da dashboard o dal Bot Telegram Magazzino), apparirà qui pronto per la spedizione.'
+      ) : `
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:16px;">
+          ${readyList.map(ord => {
+            const grezzoVal = Number(ord.pesoGrezzoPrelevatoKg) || 0;
+            const nettoVal = Number(ord.pesoNettoLavoratoKg) || Number(ord.pesoRichiestoTotKg) || 0;
+            const scartoVal = Number(ord.pesoScartoKg) || 0;
+            const scartoPct = grezzoVal > 0 ? ` (${((scartoVal / grezzoVal) * 100).toFixed(1)}%)` : '';
+            const spItem = spedList.find(s => s && s.lavorazioneId === ord.id);
+            const spState = spItem ? (spItem.stato || 'prep') : 'prep';
+            const spBadge = spState === 'done'
+              ? '<span class="badge b-green">🟢 Consegnato</span>'
+              : (spState === 'transit'
+                ? '<span class="badge b-blue">🚚 In Consegna</span>'
+                : '<span class="badge b-amber">📦 Pronto in Banchina</span>');
+            const righeHtml = (Array.isArray(ord.righe) ? ord.righe : []).map(r => `
+              <span style="display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:#E2E8F0; background:rgba(255,255,255,0.06); padding:4px 9px; border-radius:7px;">
+                <strong>${_escapeMagHtml(r.prodotto || 'Prodotto')}</strong>: ${r.colli ? `${r.colli} ${_escapeMagHtml(r.imballo || 'colli')}` : _escapeMagHtml(r.imballo || '')}
+              </span>
+            `).join('');
+
+            return `
+              <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.58); border-radius:16px; padding:18px 20px; display:flex; flex-direction:column; gap:12px; box-shadow:0 8px 24px rgba(0,0,0,0.28);">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
+                  <div>
+                    <div style="font-size:16.5px; font-weight:900; color:#F8FAFC;">${_escapeMagHtml(ord.cliente || 'Cliente')}</div>
+                    <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
+                      Consegna: <strong style="color:#E2E8F0;">${_escapeMagHtml(ord.dataConsegna || 'Oggi')}</strong> • Mezzo: <strong style="color:#6EE7B7;">${ord.pedane || 1}× ${_escapeMagHtml(ord.mezzoTrasporto || 'Pedana in EPAL')}</strong> (${ord.colli || 0} colli)
+                    </div>
+                  </div>
+                  ${spBadge}
+                </div>
+
+                ${righeHtml ? `<div style="display:flex; flex-wrap:wrap; gap:6px;">${righeHtml}</div>` : ''}
+
+                <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; background:rgba(0,0,0,0.24); border:1px solid rgba(52,211,153,0.25); border-radius:12px; padding:12px 14px;">
+                  <div>
+                    <div style="font-size:10px; font-weight:700; color:#94A3B8; text-transform:uppercase;">Grezzo Cella</div>
+                    <div style="font-size:16px; font-weight:850; color:#F8FAFC; margin-top:2px;">${_formatMagQli(grezzoVal)}</div>
+                  </div>
+                  <div>
+                    <div style="font-size:10px; font-weight:700; color:#6EE7B7; text-transform:uppercase;">Netto Spedibile</div>
+                    <div style="font-size:16px; font-weight:900; color:#34D399; margin-top:2px;">${_formatMagQli(nettoVal)}</div>
+                  </div>
+                  <div>
+                    <div style="font-size:10px; font-weight:700; color:#FCA5A5; text-transform:uppercase;">Scarto</div>
+                    <div style="font-size:16px; font-weight:850; color:#FCA5A5; margin-top:2px;">${_formatMagQli(scartoVal)}${scartoPct}</div>
+                  </div>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:11.5px; color:#94A3B8;">
+                  <span>Operatore: <strong style="color:#E2E8F0;">${_escapeMagHtml(ord.operatore || 'Magazzino')}</strong></span>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
+                  <button type="button" onclick="updateMagLavOrder('${_escapeMagHtml(ord.id)}', 'in_lavorazione')" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; padding:6px 11px; border-radius:8px; font-size:11.5px; font-weight:750; cursor:pointer;">
+                    ↩️ Riapri in Preparazione
+                  </button>
+                  <button type="button" onclick="document.querySelector('[data-sec=&quot;spedizioni&quot;]') ? document.querySelector('[data-sec=&quot;spedizioni&quot;]').click() : (document.querySelector('[data-sector=&quot;spedizioni&quot;]') && document.querySelector('[data-sector=&quot;spedizioni&quot;]').click())" style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:7px 13px; border-radius:8px; font-size:12px; font-weight:900; cursor:pointer;">
+                    🚚 Vedi in Spedizioni ➔
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `}
+    `;
+    return;
+  }
+
+  // SOTTOSEZIONE 1: LAVORAZIONI IN PREPARAZIONE
+  const activeFilter = (window._magLavFilter === 'da_lavorare' || window._magLavFilter === 'in_lavorazione')
+    ? window._magLavFilter
+    : 'all';
+  const filteredPrep = prepList.filter(o => {
     const st = o.stato || 'da_lavorare';
     if (activeFilter === 'all') return true;
     return st === activeFilter;
@@ -1836,26 +2019,17 @@ function renderMagLavorazioniPanel() {
         <div class="kpi-sub">Confezionamento &amp; pallettizzazione attivi</div>
       </div>
       <div class="kpi green">
-        <div class="kpi-lbl">Pronti Spedizione &amp; Scarto</div>
-        <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:8px;">
-          <div>
-            <div style="font-size:11px; color:var(--muted); font-weight:600;">Netto pronto (${readyList.length} ordini)</div>
-            <div class="kpi-num" style="margin:2px 0 0 0; font-size:24px;">${_formatMagQli(readyNettoKg)}</div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:11px; color:var(--muted); font-weight:600;">Scarto lavorazione</div>
-            <div class="kpi-num" style="margin:2px 0 0 0; font-size:24px; color:#FCA5A5;">${_formatMagQli(totalScartoKg)}</div>
-          </div>
-        </div>
+        <div class="kpi-lbl">Richiesto in Preparazione</div>
+        <div class="kpi-num">${_formatMagQli(prepReqKg)}</div>
+        <div class="kpi-sub">Volume totale ordini ancora da chiudere</div>
       </div>
     </div>
 
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        ${pillBtn('all', 'Tutti gli Ordini', list.length)}
+        ${pillBtn('all', 'Tutte in Preparazione', prepList.length)}
         ${pillBtn('da_lavorare', 'Da Lavorare', nTodo)}
         ${pillBtn('in_lavorazione', 'In Lavorazione', nProg)}
-        ${pillBtn('pronto_spedizione', 'Pronti per Spedizione', readyList.length)}
       </div>
       <button type="button" onclick="toggleMagNewOrdineForm()"
         style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:9px 16px; border-radius:10px; font-size:12.5px; font-weight:900; cursor:pointer; box-shadow:0 6px 18px rgba(16,185,129,0.28);">
@@ -1905,17 +2079,13 @@ function renderMagLavorazioniPanel() {
       </div>
     ` : ''}
 
-    ${filtered.length === 0 ? `
-      <div style="text-align:center; padding:42px 20px; background:rgba(9,30,21,0.75); border:1.5px dashed rgba(52,211,153,0.32); border-radius:16px; color:#94A3B8;">
-        <div style="font-size:32px; margin-bottom:8px;">📦</div>
-        <div style="font-size:15px; font-weight:800; color:#F8FAFC;">Nessun ordine di lavorazione presente</div>
-        <div style="font-size:12.5px; margin-top:6px; max-width:560px; margin-inline:auto; line-height:1.5;">
-          Gli ordini inviati dal Reparto Commerciale via Telegram appaiono qui automaticamente con verifica della giacenza in Cella Frigorifera, registrazione dello scarto di lavorazione e passaggio diretto a Spedizioni.
-        </div>
-      </div>
-    ` : `
+    ${filteredPrep.length === 0 ? _renderMagLavEmptyBox(
+      '⚙️',
+      'Nessuna lavorazione in preparazione',
+      'Gli ordini inviati dal Reparto Commerciale via Telegram appaiono qui per il controllo giacenza Cella Frigo, il confezionamento e la registrazione dello scarto.'
+    ) : `
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(400px, 1fr)); gap:16px;">
-        ${filtered.map(ord => {
+        ${filteredPrep.map(ord => {
           const st = ord.stato || 'da_lavorare';
           const avail = _evalOrderCellaAvailability(ord, stockMap);
           const reqQli = _formatMagQli(ord.pesoRichiestoTotKg || 0);
@@ -1923,11 +2093,9 @@ function renderMagLavorazioniPanel() {
           const nettoVal = Number(ord.pesoNettoLavoratoKg) || 0;
           const scartoVal = Number(ord.pesoScartoKg) || 0;
           const scartoPct = grezzoVal > 0 ? ` (${((scartoVal / grezzoVal) * 100).toFixed(1)}%)` : '';
-          const stBadge = st === 'pronto_spedizione'
-            ? '<span class="badge b-green">✅ Pronto per Spedizione</span>'
-            : (st === 'in_lavorazione'
-              ? '<span class="badge b-blue">⚙️ In Lavorazione</span>'
-              : '<span class="badge b-amber">⏳ Da Lavorare</span>');
+          const stBadge = st === 'in_lavorazione'
+            ? '<span class="badge b-blue">⚙️ In Lavorazione</span>'
+            : '<span class="badge b-amber">⏳ Da Lavorare</span>';
           const righeHtml = (Array.isArray(ord.righe) ? ord.righe : []).map(r => `
             <span style="display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:#E2E8F0; background:rgba(255,255,255,0.06); padding:4px 9px; border-radius:7px;">
               <strong>${_escapeMagHtml(r.prodotto || 'Prodotto')}</strong>: ${r.colli ? `${r.colli} ${_escapeMagHtml(r.imballo || 'colli')}` : _escapeMagHtml(r.imballo || '')} • ${_formatMagQli(r.pesoRichiestoKg || 0)}
@@ -1935,7 +2103,7 @@ function renderMagLavorazioniPanel() {
           `).join('');
 
           return `
-            <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid ${st === 'pronto_spedizione' ? 'rgba(52,211,153,0.6)' : 'rgba(16,185,129,0.34)'}; border-radius:16px; padding:18px 20px; display:flex; flex-direction:column; gap:12px; box-shadow:0 8px 24px rgba(0,0,0,0.28);">
+            <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(16,185,129,0.34); border-radius:16px; padding:18px 20px; display:flex; flex-direction:column; gap:12px; box-shadow:0 8px 24px rgba(0,0,0,0.28);">
               <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
                 <div>
                   <div style="font-size:16.5px; font-weight:900; color:#F8FAFC;">${_escapeMagHtml(ord.cliente || 'Cliente')}</div>
@@ -2004,15 +2172,9 @@ function renderMagLavorazioniPanel() {
                       ▶ Avvia Lavorazione
                     </button>
                   ` : ''}
-                  ${st !== 'pronto_spedizione' ? `
-                    <button type="button" onclick="updateMagLavOrder('${_escapeMagHtml(ord.id)}', 'pronto_spedizione')" style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:7px 13px; border-radius:8px; font-size:12px; font-weight:900; cursor:pointer;">
-                      ✅ Pronto per Spedizione
-                    </button>
-                  ` : `
-                    <button type="button" onclick="document.querySelector('[data-sec=&quot;spedizioni&quot;]') && document.querySelector('[data-sec=&quot;spedizioni&quot;]').click()" style="background:rgba(16,185,129,0.18); border:1px solid rgba(52,211,153,0.45); color:#34D399; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:850; cursor:pointer;">
-                      🚚 Vedi in Spedizioni ➔
-                    </button>
-                  `}
+                  <button type="button" onclick="updateMagLavOrder('${_escapeMagHtml(ord.id)}', 'pronto_spedizione')" style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:7px 13px; border-radius:8px; font-size:12px; font-weight:900; cursor:pointer;">
+                    ✅ Pronto per Spedizione
+                  </button>
                 </div>
               </div>
             </div>
@@ -2039,6 +2201,7 @@ function _ensureMagazzinoLivePolling() {
 function openMagazzinoHub() {
   window._activeMagazzinoSection = 'hub';
   window._selectedMagPesateCropId = null;
+  window._selectedMagLavSub = null;
   const hub = document.getElementById('magazzinoHubView');
   const detail = document.getElementById('magazzinoDetailView');
   const backBtn = document.getElementById('magazzinoHeaderBackBtn');
@@ -2054,9 +2217,9 @@ function openMagazzinoHub() {
   }
   if (saveBtn) saveBtn.style.display = 'none';
   if (title) title.textContent = '📦 Settore Magazzino';
-  if (sub) sub.textContent = 'Scegli una delle due sezioni per gestire le pesate comunicate via Telegram oppure lo stoccaggio nelle celle frigorifere.';
+  if (sub) sub.textContent = 'Scegli una delle tre sezioni per gestire pesate, giacenze in cella frigorifera o lavorazioni ordini dal Commerciale.';
 
-  ['pesate', 'frigo', 'setup'].forEach(k => {
+  ['pesate', 'frigo', 'lavorazioni', 'setup'].forEach(k => {
     const p = document.getElementById('magSub_' + k);
     if (p) p.style.display = 'none';
   });
@@ -2065,6 +2228,42 @@ function openMagazzinoHub() {
   _ensureMagazzinoLivePolling();
 }
 window.openMagazzinoHub = openMagazzinoHub;
+
+function openMagLavorazioniHub() {
+  window._selectedMagLavSub = null;
+  const backBtn = document.getElementById('magazzinoHeaderBackBtn');
+  const title = document.getElementById('magazzinoHeaderTitle');
+  const sub = document.getElementById('magazzinoHeaderSubtitle');
+  if (backBtn) {
+    backBtn.style.display = 'inline-flex';
+    backBtn.textContent = '◀ Torna al Magazzino';
+  }
+  if (title) title.textContent = '📦 Magazzino — Lavorazioni';
+  if (sub) sub.textContent = 'Scegli una sottosezione: gestisci gli ordini in preparazione oppure controlla le lavorazioni pronte per la spedizione.';
+  renderMagLavorazioniPanel();
+}
+window.openMagLavorazioniHub = openMagLavorazioniHub;
+
+function openMagLavorazioniSub(subKey) {
+  window._selectedMagLavSub = (subKey === 'pronte') ? 'pronte' : 'preparazione';
+  const backBtn = document.getElementById('magazzinoHeaderBackBtn');
+  const title = document.getElementById('magazzinoHeaderTitle');
+  const sub = document.getElementById('magazzinoHeaderSubtitle');
+  if (backBtn) {
+    backBtn.style.display = 'inline-flex';
+    backBtn.textContent = '◀ Torna a Lavorazioni';
+  }
+  if (window._selectedMagLavSub === 'pronte') {
+    if (title) title.textContent = '✅ Lavorazioni — Pronte per la Spedizione';
+    if (sub) sub.textContent = 'Ordini completati in banchina, pronti per il carico mezzi e collegati al Settore Spedizioni.';
+  } else {
+    if (title) title.textContent = '⚙️ Lavorazioni — In Preparazione';
+    if (sub) sub.textContent = 'Ordini ricevuti dal Commerciale via Telegram con verifica Cella Frigo, lavorazione e registrazione scarto.';
+  }
+  renderMagLavorazioniPanel();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+window.openMagLavorazioniSub = openMagLavorazioniSub;
 
 function openMagPesateProductsHub() {
   window._selectedMagPesateCropId = null;
@@ -2122,6 +2321,8 @@ window.openMagPesateProductDetail = openMagPesateProductDetail;
 function handleMagazzinoHeaderBack() {
   if (window._activeMagazzinoSection === 'pesate' && window._selectedMagPesateCropId !== null) {
     openMagPesateProductsHub();
+  } else if (window._activeMagazzinoSection === 'lavorazioni' && window._selectedMagLavSub !== null) {
+    openMagLavorazioniHub();
   } else {
     openMagazzinoHub();
   }
@@ -2158,9 +2359,7 @@ function openMagazzinoSection(sectionKey) {
     if (title) title.textContent = '❄️ Magazzino — Stoccaggio in Frigorifero';
     if (sub) sub.textContent = 'Giacenze live nella cella frigorifera per prodotto.';
   } else if (key === 'lavorazioni') {
-    if (title) title.textContent = '📦 Magazzino — Lavorazioni Ordini';
-    if (sub) sub.textContent = 'Ordini ricevuti dal Commerciale via Telegram, controllo giacenza Cella Frigo, scarto di lavorazione e passaggio a Spedizioni.';
-    renderMagLavorazioniPanel();
+    openMagLavorazioniHub();
   } else {
     if (title) title.textContent = '⚙️ Magazzino — Setup Pesi & Tare Trasporto';
     if (sub) sub.textContent = 'Livello 1: Pedana EPAL / Pedana Leggera / Bin • Livello 2: Cassetta o Cartone su pedana • Livello 3: Prodotto.';
