@@ -342,25 +342,6 @@ function renderHarvestFieldsOverview() {
                 </div>
               </div>
 
-              <!-- 3. Caposquadra Responsabile -->
-              <div style="background:rgba(0,0,0,0.32); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 12px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
-                <div>
-                  <div style="font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#94A3B8; margin-bottom:3px;">
-                    Caposquadra:
-                  </div>
-                  <div style="font-size:13px; font-weight:800; color:white; display:flex; align-items:center; gap:5px;">
-                    <span>👤</span>
-                    <span>${capoDisplay}</span>
-                    ${capoTelegram ? `<span style="font-size:11px; color:#38BDF8; font-weight:600;">${capoTelegram}</span>` : ''}
-                  </div>
-                </div>
-                <div>
-                  <span style="font-size:10px; font-weight:800; padding:3px 8px; border-radius:6px; ${isBotConnected ? 'background:rgba(52,211,153,0.15); color:#34D399; border:1px solid rgba(52,211,153,0.3);' : 'background:rgba(234,179,8,0.15); color:#FDE047; border:1px solid rgba(234,179,8,0.3);'}">
-                    ${isBotConnected ? '🟢 Canale Attivo' : '🟡 In attesa'}
-                  </span>
-                </div>
-              </div>
-
               <!-- 4. Contenitori Raccolti Oggi -->
               <div style="background:rgba(0,0,0,0.35); border:1px solid rgba(52,211,153,0.22); border-radius:12px; padding:12px 14px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
                 <div>
