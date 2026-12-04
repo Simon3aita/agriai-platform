@@ -470,7 +470,6 @@ function renderFarmFieldsSection() {
   tbody.innerHTML = farmFields.map((ff, i) => {
     ensureFieldDimensions(ff);
     const safeName = String(ff.name).replace(/"/g, '&quot;');
-    const safeNotes = String(ff.notes || '').replace(/"/g, '&quot;');
 
     let typeHelper = '';
     let typeColor = 'var(--teal)';
@@ -503,9 +502,6 @@ function renderFarmFieldsSection() {
         <td>${typeBadgeHtml}</td>
         <td>
           <span style="font-weight:800; color:var(--teal); font-size:13.5px; background:rgba(20,184,166,0.12); padding:3px 9px; border-radius:6px; border:1px solid rgba(20,184,166,0.25); display:inline-block;">${ff.sqm.toLocaleString('it-IT')} m²</span>
-        </td>
-        <td>
-          <span style="color:${safeNotes ? '#CBD5E1' : 'var(--muted)'}; font-size:12.5px;">${safeNotes || '<em style="opacity:0.35;">—</em>'}</span>
         </td>
         <td>
           <div style="display:flex; align-items:center; gap:6px;">
