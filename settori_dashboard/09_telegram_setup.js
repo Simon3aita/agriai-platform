@@ -3452,13 +3452,13 @@ async function salvaNuovoSupervisore() {
 }
 
 async function rimuoviSupervisore(supId) {
-  _markTelegramLocalMutation();
   const tb = _ensureTelegramContactsStore();
   if (!Array.isArray(tb.supervisori)) return;
   const target = tb.supervisori.find(s => String(s.id) === String(supId));
   if (!target) return;
   if (!confirm(`Rimuovere "${target.nome}" dai Supervisori?\n\nVerrà eliminato subito dalla lista e non riceverà più notifiche dal canale Direzione finché non verrà riaggiunto e riattivato.`)) return;
 
+  _markTelegramLocalMutation();
   const targetChat = String(target.telegramChatId || target.chatId || '').trim();
   const targetUser = _cleanTgHandle(target.telegramUsername || target.username || '').toLowerCase();
   tb.supervisori = tb.supervisori.filter(s => String(s.id) !== String(supId));
@@ -3484,6 +3484,7 @@ async function rimuoviSupervisore(supId) {
       supResData = await supRes.json();
     }
   } catch (e) {}
+  _markTelegramLocalMutation();
   if (typeof saveHarvests === 'function') saveHarvests();
   const cont = document.getElementById('tgSupervisoriListContainer');
   if (cont) cont.innerHTML = _renderSupervisoriRows();
