@@ -4443,7 +4443,15 @@ async def get_personale(request: Request):
             state = json.load(f)
     personale = state.get("personale", [])
     capisquadra = [p for p in personale if p.get("reparto") == "campo"] or state.get("capisquadra", [])
-    return JSONResponse(content={"ok": True, "personale": personale, "capisquadra": capisquadra})
+    tb = state.get("telegramBots") if isinstance(state.get("telegramBots"), dict) else {}
+    return JSONResponse(content={
+        "ok": True,
+        "personale": personale,
+        "capisquadra": capisquadra,
+        "supervisori": tb.get("supervisori", []) if isinstance(tb.get("supervisori"), list) else [],
+        "ownerTelegram": tb.get("ownerTelegram", ""),
+        "revokedContacts": tb.get("revokedContacts", []) if isinstance(tb.get("revokedContacts"), list) else [],
+    })
 
 @app.post("/api/personale")
 @app.post("/api/capisquadra")

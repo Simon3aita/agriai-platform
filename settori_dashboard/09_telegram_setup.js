@@ -322,6 +322,238 @@ function _countAuthorizedForRole(roleKey) {
   return { total: active.length, connected };
 }
 
+function _markTelegramLocalMutation() {
+  window._tgLastLocalMutationAt = Date.now();
+}
+
+function _refreshTelegramRoleCardBadges() {
+  ['botCampo', 'botMagazzino', 'botCommerciale', 'botTitolare'].forEach(roleKey => {
+    const badgeEl = document.getElementById(`roleCardCountBadge_${roleKey}`);
+    if (!badgeEl) return;
+    const counts = _countAuthorizedForRole(roleKey);
+    badgeEl.textContent = counts.total > 0 ? `${counts.connected}/${counts.total} Attivi` : 'Nessun addetto';
+    if (counts.connected > 0) {
+      badgeEl.style.background = 'rgba(16,185,129,0.2)';
+      badgeEl.style.color = '#34D399';
+      badgeEl.style.border = '1px solid rgba(16,185,129,0.4)';
+    } else {
+      badgeEl.style.background = 'rgba(148,163,184,0.14)';
+      badgeEl.style.color = '#94A3B8';
+      badgeEl.style.border = '1px solid rgba(148,163,184,0.28)';
+    }
+  });
+}
+
+function _buildTelegramActivationSignature(personale, supervisori, ownerTelegram, revokedContacts) {
+  const persSig = (Array.isArray(personale) ? personale : [])
+    .map(p => [
+      String(p?.id || ''),
+      String(p?.reparto || '').toLowerCase(),
+      String(p?.campoAssegnato || p?.assegnazione || '').trim(),
+      String(p?.telegramChatId || p?.chatId || '').trim(),
+      String(p?.telegramUsername || p?.username || '').trim().toLowerCase(),
+      p?.canaleRevocato === true ? '1' : '0',
+      p?.attivo === false ? '0' : '1'
+    ].join('|'))
+    .sort()
+    .join(';');
+  const supSig = (Array.isArray(supervisori) ? supervisori : [])
+    .map(s => [
+      String(s?.id || ''),
+      String(s?.telegramChatId || s?.chatId || '').trim(),
+      String(s?.telegramUsername || s?.username || '').trim().toLowerCase(),
+      s?.attivo === false ? '0' : '1'
+    ].join('|'))
+    .sort()
+    .join(';');
+  const revSig = (Array.isArray(revokedContacts) ? revokedContacts : [])
+    .map(r => [
+      String(r?.roleKey || ''),
+      String(r?.contactId || ''),
+      String(r?.telefono || '')
+    ].join('|'))
+    .sort()
+    .join(';');
+  return `${persSig}#${supSig}#${String(ownerTelegram || '').trim().toLowerCase()}#${revSig}`;
+}
+
+function _hasFocusedInputInside(containerId) {
+  const container = document.getElementById(containerId);
+  const active = document.activeElement;
+  if (!container || !active) return false;
+  if (!container.contains(active)) return false;
+  const tag = String(active.tagName || '').toUpperCase();
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+function _stopTelegramActivationPolling() {
+  if (window._tgActivationPollTimer) {
+    clearInterval(window._tgActivationPollTimer);
+    window._tgActivationPollTimer = null;
+  }
+  window._tgActivationPollIntervalMs = 0;
+}
+
+function _isElementVisibleInDom(el) {
+  return Boolean(el && (el.offsetParent !== null || (el.getClientRects && el.getClientRects().length > 0)));
+}
+
+async function syncTelegramActivationsLive(options = {}) {
+  const force = Boolean(options && options.force);
+  const isInitial = Boolean(options && options.isInitial);
+  if (window._tgActivationSyncInFlight) return;
+  if (document.hidden && !force) return;
+
+  const popupOpen = Boolean(document.getElementById('telegramInvitesPopupModal'));
+  const tgSecVisible = _isElementVisibleInDom(document.getElementById('telegramSetupContainer'));
+  const persSecVisible = _isElementVisibleInDom(document.getElementById('personaleSetupContainer'));
+  if (!force && !popupOpen && !tgSecVisible && !persSecVisible) {
+    return;
+  }
+
+  window._tgActivationSyncInFlight = true;
+  const startedAt = Date.now();
+  try {
+    const tb = _ensureTelegramContactsStore();
+    const prevPers = _getPersonaleForInvites();
+    const prevSups = Array.isArray(tb.supervisori) ? tb.supervisori : [];
+    const prevConnectedIds = new Set();
+    prevPers.forEach(p => {
+      if (p && p.id && String(p.telegramChatId || p.chatId || '').trim()) {
+        prevConnectedIds.add('p:' + String(p.id));
+      }
+    });
+    prevSups.forEach(s => {
+      if (s && s.id && String(s.telegramChatId || s.chatId || '').trim()) {
+        prevConnectedIds.add('s:' + String(s.id));
+      }
+    });
+
+    const prevSig = _buildTelegramActivationSignature(prevPers, prevSups, tb.ownerTelegram || '', tb.revokedContacts || []);
+
+    const res = await fetch('/api/personale', { cache: 'no-store', credentials: 'same-origin' });
+    if (!res || !res.ok) return;
+    const data = await res.json();
+    if (!data || !data.ok || !Array.isArray(data.personale)) return;
+
+    if ((window._tgLastLocalMutationAt || 0) >= startedAt - 500) {
+      return;
+    }
+
+    const serverPers = data.personale;
+    const serverSups = Array.isArray(data.supervisori) ? data.supervisori : prevSups;
+    const serverOwner = typeof data.ownerTelegram === 'string' ? data.ownerTelegram : (tb.ownerTelegram || '');
+    const serverRevoked = Array.isArray(data.revokedContacts) ? data.revokedContacts : (tb.revokedContacts || []);
+
+    const newSig = _buildTelegramActivationSignature(serverPers, serverSups, serverOwner, serverRevoked);
+    if (newSig === prevSig) return;
+
+    if (
+      _hasFocusedInputInside('campoBadgesGridContainer') ||
+      _hasFocusedInputInside('magazzinoBadgesGridContainer') ||
+      _hasFocusedInputInside('commercialeBadgesGridContainer')
+    ) {
+      return;
+    }
+
+    window.personale = serverPers;
+    try {
+      localStorage.setItem('agri_personale', JSON.stringify(serverPers));
+    } catch (e) {}
+
+    tb.supervisori = serverSups;
+    tb.ownerTelegram = serverOwner;
+    tb.revokedContacts = serverRevoked;
+    if (!window.telegramBots || typeof window.telegramBots !== 'object') {
+      window.telegramBots = {};
+    }
+    Object.assign(window.telegramBots, tb);
+    try {
+      localStorage.setItem('agri_telegram_bots', JSON.stringify(window.telegramBots));
+    } catch (e) {}
+
+    if (!isInitial && typeof showToast === 'function') {
+      const newlyActivated = [];
+      serverPers.forEach(p => {
+        if (p && p.id && String(p.telegramChatId || p.chatId || '').trim() && !prevConnectedIds.has('p:' + String(p.id))) {
+          newlyActivated.push(p.nome || 'Operatore');
+        }
+      });
+      serverSups.forEach(s => {
+        if (s && s.id && String(s.telegramChatId || s.chatId || '').trim() && !prevConnectedIds.has('s:' + String(s.id))) {
+          newlyActivated.push(s.nome || 'Supervisore');
+        }
+      });
+      if (newlyActivated.length > 0) {
+        showToast(`🟢 ${newlyActivated.join(', ')} ha attivato Telegram!`);
+      }
+    }
+
+    _refreshTelegramRoleCardBadges();
+
+    if (document.getElementById('campoBadgesGridContainer')) {
+      _refreshCampoBadgesGrid();
+    }
+    if (document.getElementById('magazzinoBadgesGridContainer')) {
+      _refreshMagazzinoBadgesGrid();
+    }
+    if (document.getElementById('commercialeBadgesGridContainer')) {
+      _refreshCommercialeBadgesGrid();
+    }
+    const supCont = document.getElementById('tgSupervisoriListContainer');
+    if (supCont) {
+      supCont.innerHTML = _renderSupervisoriRows();
+    }
+    if (document.getElementById('tgPopupContactsListContainer')) {
+      _refreshPopupContactsList();
+    }
+
+    const pModal = document.getElementById('personaleModal');
+    const isPModalOpen = Boolean(pModal && pModal.style.display && pModal.style.display !== 'none');
+    if (typeof updatePersonaleBadge === 'function') {
+      updatePersonaleBadge();
+    }
+    if (persSecVisible && !isPModalOpen && typeof renderPersonaleSetupSection === 'function') {
+      renderPersonaleSetupSection();
+    }
+  } catch (e) {
+    // Ignora errori temporanei di rete in background
+  } finally {
+    window._tgActivationSyncInFlight = false;
+  }
+}
+
+function _startTelegramActivationPolling(intervalMs = 3000) {
+  const targetMs = Math.max(1500, Number(intervalMs) || 3000);
+  if (window._tgActivationPollTimer && window._tgActivationPollIntervalMs === targetMs) {
+    return;
+  }
+  _stopTelegramActivationPolling();
+  window._tgActivationPollIntervalMs = targetMs;
+  window._tgActivationPollTimer = setInterval(() => {
+    const popupOpen = Boolean(document.getElementById('telegramInvitesPopupModal'));
+    const tgSecVisible = _isElementVisibleInDom(document.getElementById('telegramSetupContainer'));
+    const persSecVisible = _isElementVisibleInDom(document.getElementById('personaleSetupContainer'));
+    if (!popupOpen && !tgSecVisible && !persSecVisible) {
+      _stopTelegramActivationPolling();
+      return;
+    }
+    syncTelegramActivationsLive();
+  }, targetMs);
+}
+
+if (!window._tgActivationVisibilityBound) {
+  window._tgActivationVisibilityBound = true;
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      syncTelegramActivationsLive();
+    }
+  });
+  window.addEventListener('focus', () => {
+    syncTelegramActivationsLive();
+  });
+}
+
 function renderTelegramSetupSection() {
   const container = document.getElementById('telegramSetupContainer');
   if (!container) return;
@@ -356,7 +588,7 @@ function renderTelegramSetupSection() {
               <span style="font-size:11.5px; color:#94A3B8; display:block;">${cfg.subtitle}</span>
             </div>
           </div>
-          <span style="font-size:11px; padding:3px 9px; border-radius:6px; font-weight:750; white-space:nowrap; ${badgeStyle}">${badgeLabel}</span>
+          <span id="roleCardCountBadge_${roleKey}" style="font-size:11px; padding:3px 9px; border-radius:6px; font-weight:750; white-space:nowrap; ${badgeStyle}">${badgeLabel}</span>
         </div>
       </div>
     `;
@@ -447,6 +679,8 @@ function renderTelegramSetupSection() {
 
   updateTelegramBadge();
   aggiornaStatoWhatsAppBridge(true);
+  _startTelegramActivationPolling(6000);
+  syncTelegramActivationsLive({ isInitial: true });
 }
 
 function apriPopupCollegaWhatsApp() {
@@ -955,6 +1189,7 @@ function _looksLikePhoneQuery(raw) {
 }
 
 async function _syncPersonaleListToServer(list) {
+  _markTelegramLocalMutation();
   window.personale = Array.isArray(list) ? list : [];
   try {
     await fetch('/api/personale', {
@@ -1661,6 +1896,8 @@ function apriPopupInvitiCampoPerCampi() {
   };
   document.addEventListener('keydown', window._tgPopupEscHandler);
   aggiornaStatoWhatsAppBridge(true);
+  _startTelegramActivationPolling(3000);
+  syncTelegramActivationsLive({ isInitial: true, force: true });
 }
 
 window.apriPopupInvitiCampoPerCampi = apriPopupInvitiCampoPerCampi;
@@ -2159,6 +2396,8 @@ function apriPopupInvitiMagazzino() {
   };
   document.addEventListener('keydown', window._tgPopupEscHandler);
   aggiornaStatoWhatsAppBridge(true);
+  _startTelegramActivationPolling(3000);
+  syncTelegramActivationsLive({ isInitial: true, force: true });
 }
 
 window.apriPopupInvitiMagazzino = apriPopupInvitiMagazzino;
@@ -2670,6 +2909,8 @@ function apriPopupInvitiCommerciale() {
   };
   document.addEventListener('keydown', window._tgPopupEscHandler);
   aggiornaStatoWhatsAppBridge(true);
+  _startTelegramActivationPolling(3000);
+  syncTelegramActivationsLive({ isInitial: true, force: true });
 }
 
 window.apriPopupInvitiCommerciale = apriPopupInvitiCommerciale;
@@ -2978,6 +3219,8 @@ function apriPopupInvitiTelegram(preselectRoleKey, lockChannel = false) {
   document.addEventListener('keydown', window._tgPopupEscHandler);
   // Controlla subito lo stato della sessione WhatsApp QR Code dell'azienda
   aggiornaStatoWhatsAppBridge();
+  _startTelegramActivationPolling(3000);
+  syncTelegramActivationsLive({ isInitial: true, force: true });
 }
 
 function toggleAddTelegramContactForm(forceState) {
@@ -3149,6 +3392,7 @@ function toggleAddSupervisoreForm(force) {
 }
 
 async function salvaNuovoSupervisore() {
+  _markTelegramLocalMutation();
   const rawNome = (document.getElementById('tgSupNome')?.value || '').trim();
   const ruolo = (document.getElementById('tgSupRuolo')?.value || '').trim() || 'Supervisore';
   const rawTel = (document.getElementById('tgSupTel')?.value || '').trim();
@@ -3197,6 +3441,7 @@ async function salvaNuovoSupervisore() {
 }
 
 async function rimuoviSupervisore(supId) {
+  _markTelegramLocalMutation();
   const tb = _ensureTelegramContactsStore();
   if (!Array.isArray(tb.supervisori)) return;
   const target = tb.supervisori.find(s => String(s.id) === String(supId));
@@ -3512,6 +3757,7 @@ window.avviaCollegamentoWhatsAppQR = avviaCollegamentoWhatsAppQR;
 window.disconnettiWhatsAppQR = disconnettiWhatsAppQR;
 
 async function _eseguiInvitoWhatsApp(payload) {
+  _markTelegramLocalMutation();
   _setWaDirectFeedback('', 'info');
   try {
     const res = await fetch('/api/telegram/genera-invito-whatsapp', {
@@ -3938,6 +4184,12 @@ function chiudiPopupInvitiTelegram() {
   if (window._tgPopupEscHandler) {
     document.removeEventListener('keydown', window._tgPopupEscHandler);
     window._tgPopupEscHandler = null;
+  }
+  _refreshTelegramRoleCardBadges();
+  if (document.getElementById('telegramSetupContainer')) {
+    _startTelegramActivationPolling(6000);
+  } else {
+    _stopTelegramActivationPolling();
   }
 }
 
