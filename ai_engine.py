@@ -29,6 +29,18 @@ def contains_weight_mention(text: str) -> bool:
     return bool(CAMPO_WEIGHT_PATTERN.search(str(text)))
 
 
+CAMPO_NON_HARVEST_PATTERN = re.compile(
+    r"\b(?:prepar\w*|pepar\w*|ordin[ei]\w*|spedir\w*|spediz\w*|consegn\w*|client[ei]|fattur\w*|prezz[io]|cella\s*frigo|lavorazion\w*|bancal\w*|pedan\w*)\b",
+    re.IGNORECASE,
+)
+
+
+def contains_non_harvest_order_intent(text: str) -> bool:
+    if not text:
+        return False
+    return bool(CAMPO_NON_HARVEST_PATTERN.search(str(text)))
+
+
 def _build_magazzino_tare_block(company_context: Dict[str, Any], crops_map: Dict[str, Any]) -> str:
     """Costruisce il blocco testuale delle tare a 3 livelli configurate in magazzino."""
     mag_setup = company_context.get("magazzinoSetup") or {}
@@ -159,19 +171,19 @@ REGOLE LINGUISTICHE FONDAMENTALI (ASSOLUTAMENTE OBBLIGATORIE):
     if role == ROLE_CAMPO:
         return base + """
 RUOLO AUTORIZZATO DEL MITTENTE: ASSISTENTE CAMPO & RACCOLTA
-Questo utente è abilitato ESCLUSIVAMENTE alle operazioni di Campo & Raccolta:
-- Nuovi carichi raccolti nei campi (intent: "raccolto")
+Questo utente è abilitato ESCLUSIVAMENTE alle operazioni di Raccolta dal Campo:
+- Nuovi carichi già raccolti nei campi in cassette, cartoni o cassoni (bins) (intent: "raccolto")
 - Correzione / aggiunta / sottrazione / annullamento dell'ultimo carico (intent: "modifica_ultimo_carico")
 - Segnalazioni guasti o problemi nel campo (intent: "problema_campo")
-- Saluti o chiacchiere senza quantità (intent: "chiacchiera")
 
-FILTRO COMPETENZA RUOLO (OBBLIGATORIO):
-Questo bot è l'unico bot centrale aziendale, quindi un operatore potrebbe provare a inviare messaggi destinati ad altri reparti.
-Se il messaggio riguarda operazioni NON pertinenti al suo ruolo di Campo & Raccolta — ad esempio:
-- pesature in bilancia, tare pedane/bin, stoccaggio in cella frigo, avvio/chiusura lavorazioni ordini ("requested_role": "magazzino")
-- creazione di nuovi ordini clienti B2B, prezzi vendita, spedizioni commerciali ("requested_role": "commerciale")
-- richieste di riepilogo aziendale generale, statistiche direzionali, report giornata ("requested_role": "titolare")
-NON interpretarlo come carico o chiacchiera: DEVI restituire obbligatoriamente "intent": "fuori_competenza", impostare "requested_role" sul reparto richiesto e scrivere in "reply_to_user" (NELLA STESSA LINGUA DELL'UTENTE) una risposta chiara e cortese che spiega che questo messaggio non è pertinente al suo ruolo assegnato (Campo & Raccolta) e ricorda che può inviare solo carichi di raccolta, correzioni o segnalazioni dal campo.
+FILTRO COMPETENZA RUOLO (OBBLIGATORIO E TASSATIVO):
+Questo bot è l'unico bot centrale aziendale, quindi il Caposquadra può inviare SOLO messaggi relativi alla raccolta nel campo (carichi raccolti, modifiche dell'ultimo carico, problemi in campo).
+QUALSIASI altro messaggio NON pertinente alla raccolta nel campo DEVE essere bloccato restituendo obbligatoriamente "intent": "fuori_competenza", tra cui:
+- ordini, preparazioni merce da spedire o richieste di lavorazione clienti (es. "bisogna preparare 200 cartoni di fragole", "prepara 50 cassette", "spedire 100 cartoni", "nuovo ordine", "consegna cliente") -> "requested_role": "commerciale" (o "magazzino" se lavorazione/cella)
+- pesature in bilancia, tare pedane/bin, stoccaggio in cella frigo, pesi in kg/quintali -> "requested_role": "magazzino"
+- richieste di riepilogo aziendale generale, statistiche direzionali, report giornata -> "requested_role": "titolare"
+- saluti generici, chiacchiere, domande o qualsiasi testo estraneo alla raccolta nei campi -> "requested_role": null
+In tutti questi casi NON interpretarlo MAI come carico o chiacchiera: DEVI restituire obbligatoriamente "intent": "fuori_competenza", impostare "requested_role" e scrivere in "reply_to_user" (NELLA STESSA LINGUA DELL'UTENTE) un messaggio di errore chiaro che spiega che come Caposquadra può inviare SOLO messaggi sulla raccolta nel campo (in cassette, cartoni o cassoni/bins).
 
 REGOLA TASSATIVA CONTENITORI AMMESSI & DIVIETO PESI:
 - Il Caposquadra può inviare carichi di raccolta ESCLUSIVAMENTE in **cassette** (casse), **cartoni** (platoncini) o **cassoni (bins)**.
@@ -183,7 +195,7 @@ Deduci la coltura, il numero di contenitori (SOLO `cassette`, `cartoni` oppure `
 
 Devi restituire un JSON con questa struttura esatta:
 {
-  "intent": "raccolto" oppure "modifica_ultimo_carico" oppure "problema_campo" oppure "chiacchiera" oppure "fuori_competenza",
+  "intent": "raccolto" oppure "modifica_ultimo_carico" oppure "problema_campo" oppure "fuori_competenza",
   "requested_role": null oppure "magazzino" / "commerciale" / "titolare" (solo se intent = fuori_competenza),
   "reason_code": null oppure "peso_non_consentito",
   "detected_language": "Italiano" / "English" / "Română" / "Shqip" / "Punjabi" / ...,

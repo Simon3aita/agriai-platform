@@ -1174,6 +1174,7 @@ import httpx
 from ai_engine import (
     process_user_input,
     contains_weight_mention,
+    contains_non_harvest_order_intent,
     ROLE_CAMPO,
     ROLE_MAGAZZINO,
     ROLE_COMMERCIALE,
@@ -1606,7 +1607,7 @@ ROLE_CHANNEL_NAMES = {
 }
 
 ROLE_ALLOWED_INTENTS = {
-    ROLE_CAMPO: {"raccolto", "modifica_ultimo_carico", "problema_campo", "chiacchiera"},
+    ROLE_CAMPO: {"raccolto", "modifica_ultimo_carico", "problema_campo"},
     ROLE_MAGAZZINO: {"pesatura_stoccaggio", "lavorazione_ordine", "richiesta_giacenza", "generico"},
     ROLE_COMMERCIALE: {"nuovo_ordine", "controllo_giacenze", "generico"},
     ROLE_TITOLARE: {
@@ -2814,6 +2815,15 @@ def resolve_authorized_sender(company_state: dict, user_id_str: str, username: s
             active_entries.append((src_name, cs))
 
     if is_owner_match:
+        is_titolare_revoked = is_in_revoked(
+            {"telegramChatId": user_id_str, "telegramUsername": user_handle, "nome": sender_name},
+            "botTitolare",
+        )
+        has_active_titolare_entry = any(infer_role_from_person(cs) == ROLE_TITOLARE for _, cs in active_entries)
+        if is_titolare_revoked and not has_active_titolare_entry:
+            is_owner_match = False
+
+    if is_owner_match:
         owner_person = None
         for _, cs in active_entries:
             if infer_role_from_person(cs) == ROLE_TITOLARE:
@@ -3807,6 +3817,11 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             ai_result["intent"] = "fuori_competenza"
             ai_result["requested_role"] = ROLE_MAGAZZINO
             ai_result["reason_code"] = "peso_non_consentito"
+            ai_reply_raw = ""
+        elif intent_ai == "raccolto" and contains_non_harvest_order_intent(user_spoken_text):
+            intent_ai = "fuori_competenza"
+            ai_result["intent"] = "fuori_competenza"
+            ai_result["requested_role"] = ROLE_COMMERCIALE
             ai_reply_raw = ""
 
     # --- FILTRO MESSAGGI IN INGRESSO PER RUOLO AUTORIZZATO ---
@@ -5370,6 +5385,19 @@ def _ensure_whatsapp_owner_supervisor(azienda_id: str, phone_raw: str, push_name
                 found["chatId"] = tit_chat_id
                 changed = True
         else:
+            revoked_list = tb.get("revokedContacts") if isinstance(tb.get("revokedContacts"), list) else []
+            wa_sup_id = f"sup_wa_{phone_digits}"
+            already_revoked = any(
+                isinstance(r, dict)
+                and (not r.get("roleKey") or r.get("roleKey") == "botTitolare")
+                and (
+                    (r.get("telefono") and phones_match(r.get("telefono"), phone_digits))
+                    or str(r.get("contactId") or "").strip() == wa_sup_id
+                )
+                for r in revoked_list
+            )
+            if already_revoked:
+                return sups
             owner_handle = str(tb.get("ownerTelegram") or "").strip().lstrip("@")
             sups.insert(0, {
                 "id": f"sup_wa_{phone_digits}",
@@ -5466,6 +5494,47 @@ async def api_save_supervisori(request: Request):
     old_sups = [s for s in tb.get("supervisori", []) if isinstance(s, dict)]
     new_ids = {str(s.get("id") or "") for s in supervisori if isinstance(s, dict) and s.get("id")}
     removed_sups = [s for s in old_sups if s.get("id") and str(s.get("id")) not in new_ids]
+    if removed_sups:
+        rev_list = tb.setdefault("revokedContacts", [])
+        if not isinstance(rev_list, list):
+            rev_list = []
+            tb["revokedContacts"] = rev_list
+        now_rev_iso = datetime.now().astimezone().isoformat(timespec="seconds")
+        for rem in removed_sups:
+            rem_chat = str(rem.get("telegramChatId") or rem.get("chatId") or "").strip()
+            rem_user = str(rem.get("telegramUsername") or rem.get("username") or "").strip().lstrip("@").lower()
+            rem_tel = str(rem.get("telefono") or "").strip()
+            rem_id = str(rem.get("id") or "").strip()
+            rem_nome = str(rem.get("nome") or "").strip()
+
+            if rem_chat:
+                if isinstance(tb.get("botTitolare"), dict) and str(tb["botTitolare"].get("chatId") or "").strip() == rem_chat:
+                    tb["botTitolare"]["chatId"] = ""
+                if isinstance(tb.get("botCentrale"), dict) and str(tb["botCentrale"].get("chatId") or "").strip() == rem_chat:
+                    tb["botCentrale"]["chatId"] = ""
+            if rem_user and str(tb.get("ownerTelegram") or "").strip().lstrip("@").lower() == rem_user:
+                tb["ownerTelegram"] = ""
+
+            exists_rev = any(
+                isinstance(r, dict)
+                and str(r.get("roleKey") or "") == "botTitolare"
+                and (
+                    (rem_id and str(r.get("contactId") or "").strip() == rem_id)
+                    or (rem_chat and str(r.get("chatId") or "").strip() == rem_chat)
+                    or (rem_tel and r.get("telefono") and phones_match(r.get("telefono"), rem_tel))
+                )
+                for r in rev_list
+            )
+            if not exists_rev:
+                rev_list.append({
+                    "contactId": rem_id,
+                    "nome": rem_nome,
+                    "username": rem_user,
+                    "telefono": rem_tel,
+                    "chatId": rem_chat,
+                    "roleKey": "botTitolare",
+                    "revokedAt": now_rev_iso,
+                })
     tb["supervisori"] = supervisori
     save_company_state_file(azienda_id, state)
     notified = await _notify_telegram_role_removed(state, removed_sups, forced_reparto="supervisore") if removed_sups else []

@@ -3460,9 +3460,16 @@ async function rimuoviSupervisore(supId) {
   if (!confirm(`Rimuovere "${target.nome}" dai Supervisori?\n\nVerrà eliminato subito dalla lista e non riceverà più notifiche dal canale Direzione finché non verrà riaggiunto e riattivato.`)) return;
 
   const targetChat = String(target.telegramChatId || target.chatId || '').trim();
+  const targetUser = _cleanTgHandle(target.telegramUsername || target.username || '').toLowerCase();
   tb.supervisori = tb.supervisori.filter(s => String(s.id) !== String(supId));
   if (targetChat && tb.botTitolare && String(tb.botTitolare.chatId || '').trim() === targetChat) {
     tb.botTitolare.chatId = '';
+  }
+  if (targetChat && tb.botCentrale && String(tb.botCentrale.chatId || '').trim() === targetChat) {
+    tb.botCentrale.chatId = '';
+  }
+  if (targetUser && _cleanTgHandle(tb.ownerTelegram || '').toLowerCase() === targetUser) {
+    tb.ownerTelegram = '';
   }
   _recordChannelRevocation(tb, 'botTitolare', target);
 
