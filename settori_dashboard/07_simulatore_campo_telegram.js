@@ -185,7 +185,11 @@ function renderHarvestFieldsOverview() {
   if (btnBack) btnBack.style.display = 'none';
   const pageTitle = document.getElementById('harvestPageTitle');
   if (pageTitle) {
-    pageTitle.textContent = 'Raccolta nei Campi Aziendali';
+    pageTitle.style.display = 'inline-flex';
+    pageTitle.style.alignItems = 'center';
+    pageTitle.style.gap = '10px';
+    pageTitle.style.flexWrap = 'wrap';
+    pageTitle.innerHTML = `<span>Raccolta nei Campi Aziendali</span><span style="font-size:12px; background:rgba(52,211,153,0.18); color:#34D399; border:1px solid rgba(52,211,153,0.32); padding:3px 11px; border-radius:999px; font-weight:800;">${farmFields.length} ${farmFields.length === 1 ? 'Campo Attivo' : 'Campi Attivi'}</span>`;
     pageTitle.style.cursor = 'default';
     pageTitle.onclick = null;
     pageTitle.title = '';
@@ -211,22 +215,6 @@ function renderHarvestFieldsOverview() {
   const totalQliAll = (totalKgAll / 100).toFixed(2).replace('.', ',');
 
   let html = `
-    <!-- Header Panoramica Campi -->
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
-      <div>
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span style="font-size:22px;">🌾</span>
-          <span style="font-size:17px; font-weight:850; color:white;">Panoramica Campi Aziendali & Monitoraggio Raccolta</span>
-          <span style="font-size:11px; background:rgba(52,211,153,0.18); color:#34D399; padding:3px 10px; border-radius:12px; font-weight:800;">
-            ${farmFields.length} Campi Attivi
-          </span>
-        </div>
-        <div style="font-size:12px; color:var(--muted); margin-top:3px;">
-          Clicca su una scheda per entrare nello storico chat Telegram del caposquadra e nel registro carichi dedicato del campo.
-        </div>
-      </div>
-    </div>
-
     <!-- Griglia Schede Campi -->
     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px; align-items:stretch;">
       ${farmFields.map(ff => {
