@@ -944,11 +944,7 @@ function apriPopupConfigBot(roleKey = 'botCentrale', fromHub = false) {
         </button>
         <button type="button" onclick="attivaWebhookBot('${roleKey}', this)"
           style="width:100%; background:${cfg.btnBg}; border:1px solid ${cfg.btnBorder}; color:${cfg.accent}; font-weight:800; font-size:13px; padding:10px 14px; border-radius:9px; cursor:pointer;">
-          🔗 Attiva Webhook &amp; Applica Identità Bot
-        </button>
-        <button type="button" onclick="applicaIdentitaBot('${roleKey}', this)"
-          style="width:100%; background:rgba(255,255,255,0.05); border:1px solid rgba(52,211,153,0.32); color:#A7F3D0; font-weight:750; font-size:12px; padding:8px 12px; border-radius:9px; cursor:pointer;">
-          ✨ Aggiorna Solo Icona, Nome e Descrizione su Telegram
+          🔗 Attiva Webhook &amp; Aggiorna Icona/Identità Bot
         </button>
       </div>
     </div>
@@ -4579,7 +4575,7 @@ async function attivaWebhookBot(roleKey = 'botCentrale', btnEl) {
   } finally {
     if (btnEl) {
       btnEl.disabled = false;
-      btnEl.innerHTML = btnEl.dataset.prevHtml || '🔗 Attiva Webhook &amp; Applica Identità Bot';
+      btnEl.innerHTML = btnEl.dataset.prevHtml || '🔗 Attiva Webhook &amp; Aggiorna Icona/Identità Bot';
     }
   }
 }
