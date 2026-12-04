@@ -1324,7 +1324,7 @@
         <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
           <div>
             <h2 id="magazzinoHeaderTitle">📦 Settore Magazzino</h2>
-            <p id="magazzinoHeaderSubtitle">Gestisci pesate via Telegram, stoccaggio in frigorifero e il setup pesi/tare dei mezzi di trasporto (Pedana EPAL, Pedana Leggera, Bin, Cassette/Cartoni e Prodotti).</p>
+            <p id="magazzinoHeaderSubtitle">Scegli una delle due sezioni per gestire le pesate comunicate via Telegram oppure lo stoccaggio nelle celle frigorifere.</p>
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -1337,9 +1337,9 @@
         </div>
       </div>
 
-      <!-- VISTA PRINCIPALE HUB MAGAZZINO: 3 GRANDI BADGE -->
+      <!-- VISTA PRINCIPALE HUB MAGAZZINO: 2 GRANDI BADGE -->
       <div id="magazzinoHubView" style="display:block;">
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:22px; margin-top:8px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:22px; margin-top:8px;">
           <!-- Grande Badge 1: Pesate -->
           <button type="button" onclick="openMagazzinoSection('pesate')"
             style="text-align:left; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(16,185,129,0.42); border-radius:18px; padding:28px 26px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:22px; min-height:240px; transition:all 0.22s ease; box-shadow:0 12px 32px rgba(0,0,0,0.38);"
@@ -1401,38 +1401,6 @@
               </span>
               <span style="font-size:13.5px; font-weight:850; color:#34D399;">
                 Apri Pannello Frigorifero ➔
-              </span>
-            </div>
-          </button>
-
-          <!-- Grande Badge 3: Setup Pesi & Tare Mezzi di Trasporto -->
-          <button type="button" onclick="openMagazzinoSection('setup')"
-            style="text-align:left; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(16,185,129,0.42); border-radius:18px; padding:28px 26px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:22px; min-height:240px; transition:all 0.22s ease; box-shadow:0 12px 32px rgba(0,0,0,0.38);"
-            onmouseenter="this.style.borderColor='#34D399'; this.style.transform='translateY(-3px)'; this.style.boxShadow='0 18px 40px rgba(16,185,129,0.22)';"
-            onmouseleave="this.style.borderColor='rgba(16,185,129,0.42)'; this.style.transform='translateY(0)'; this.style.boxShadow='0 12px 32px rgba(0,0,0,0.38)';"
-          >
-            <div style="display:flex; align-items:flex-start; gap:18px;">
-              <div style="width:64px; height:64px; flex-shrink:0; border-radius:16px; background:rgba(16,185,129,0.16); border:1.5px solid rgba(52,211,153,0.45); display:flex; align-items:center; justify-content:center; font-size:32px; box-shadow:0 6px 18px rgba(0,0,0,0.3);">
-                ⚙️
-              </div>
-              <div style="min-width:0; flex:1;">
-                <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:#34D399; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.35); padding:3px 9px; border-radius:6px; margin-bottom:8px;">
-                  Sezione 3 • Setup 3 Livelli Pesi &amp; Tare
-                </span>
-                <h3 style="margin:0 0 8px 0; font-size:22px; font-weight:900; color:#F8FAFC; letter-spacing:-0.3px;">
-                  ⚙️ Setup Pesi &amp; Tare Trasporto
-                </h3>
-                <p style="margin:0; font-size:13.5px; color:#94A3B8; line-height:1.55;">
-                  Configura i pesi a 3 livelli per il calcolo automatico del peso netto: <strong>1) Pedana EPAL, Pedana Leggera e Bin</strong>, <strong>2) Cassetta o Cartone</strong> caricati su pedana, <strong>3) Prodotto</strong>.
-                </p>
-              </div>
-            </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding-top:16px; border-top:1px solid rgba(255,255,255,0.08); flex-wrap:wrap;">
-              <span id="magHubBadge_setup" style="font-size:12px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:5px 11px; border-radius:8px;">
-                ⚙️ 3 Mezzi • 4 Imballi • 11 Prodotti
-              </span>
-              <span style="font-size:13.5px; font-weight:850; color:#34D399;">
-                Configura Pesi &amp; Tare ➔
               </span>
             </div>
           </button>

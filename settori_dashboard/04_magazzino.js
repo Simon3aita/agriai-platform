@@ -1510,7 +1510,7 @@ function openMagazzinoHub() {
   if (backBtn) backBtn.style.display = 'none';
   if (saveBtn) saveBtn.style.display = 'none';
   if (title) title.textContent = '📦 Settore Magazzino';
-  if (sub) sub.textContent = 'Gestisci pesate via Telegram, stoccaggio in frigorifero e il setup pesi/tare dei mezzi di trasporto (Pedana EPAL, Pedana Leggera, Bin, Cassette/Cartoni e Prodotti).';
+  if (sub) sub.textContent = 'Scegli una delle due sezioni per gestire le pesate comunicate via Telegram oppure lo stoccaggio nelle celle frigorifere.';
 
   ['pesate', 'frigo', 'setup'].forEach(k => {
     const p = document.getElementById('magSub_' + k);
