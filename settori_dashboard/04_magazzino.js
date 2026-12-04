@@ -1506,32 +1506,11 @@ window.openMagazzinoSetupFromAnywhere = openMagazzinoSetupFromAnywhere;
 
 function _renderMagFrigoFilters() {
   const filtersEl = document.getElementById('magFrigoCellFilters');
+  if (filtersEl) filtersEl.innerHTML = '';
   const tbody = document.getElementById('magFrigoTableBody');
-  if (!filtersEl || !tbody) return;
-
-  const rows = Array.from(tbody.querySelectorAll('tr[data-cella]'));
-  const cells = ['ALL'];
-  rows.forEach(tr => {
-    const c = tr.getAttribute('data-cella');
-    if (c && !cells.includes(c)) cells.push(c);
-  });
-
-  filtersEl.innerHTML = cells.map(c => {
-    const active = window._selectedMagFrigoCell === c;
-    const label = c === 'ALL' ? 'Tutte le Celle' : c;
-    return `
-      <button type="button" onclick="filtraCellaFrigoMagazzino('${_escapeMagHtml(c)}')"
-        style="padding:5px 11px; border-radius:8px; font-size:11.5px; font-weight:800; cursor:pointer; transition:all 0.15s ease; ${active
-          ? 'background:rgba(16,185,129,0.22); border:1px solid #34D399; color:#6EE7B7;'
-          : 'background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.14); color:#94A3B8;'}">
-        ${_escapeMagHtml(label)}
-      </button>
-    `;
-  }).join('');
-
-  rows.forEach(tr => {
-    const c = tr.getAttribute('data-cella');
-    tr.style.display = (window._selectedMagFrigoCell === 'ALL' || c === window._selectedMagFrigoCell) ? '' : 'none';
+  if (!tbody) return;
+  Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
+    tr.style.display = '';
   });
 }
 
@@ -1673,7 +1652,7 @@ function openMagazzinoSection(sectionKey) {
     openMagPesateProductsHub();
   } else if (key === 'frigo') {
     if (title) title.textContent = '❄️ Magazzino — Stoccaggio in Frigorifero';
-    if (sub) sub.textContent = 'Giacenze live suddivise per cella frigorifera e prodotto, ingombro pedane/bins e priorità freschezza FEFO.';
+    if (sub) sub.textContent = 'Giacenze live nella cella frigorifera per prodotto e priorità freschezza FEFO.';
   } else {
     if (title) title.textContent = '⚙️ Magazzino — Setup Pesi & Tare Trasporto';
     if (sub) sub.textContent = 'Livello 1: Pedana EPAL / Pedana Leggera / Bin • Livello 2: Cassetta o Cartone su pedana • Livello 3: Prodotto.';

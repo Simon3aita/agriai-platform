@@ -3612,7 +3612,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             campo_prov_raw = p_info.get("campo_provenienza") or (lotti[0].get("campo") if lotti else "")
             campo_prov = normalize_field_name(campo_prov_raw, company_state) if campo_prov_raw else "Magazzino"
             prodotto_pesato = p_info.get("prodotto") or (get_crop_for_field(campo_prov, company_state) if campo_prov_raw else "")
-            dest_stocc = p_info.get("destinazione_stoccaggio") or "Da assegnare"
+            dest_stocc = p_info.get("destinazione_stoccaggio") or "Cella Frigorifera"
 
             tare_res = resolve_magazzino_tare_breakdown(p_info, company_state, prodotto_pesato)
             p_lordo = tare_res["peso_lordo_kg"]
