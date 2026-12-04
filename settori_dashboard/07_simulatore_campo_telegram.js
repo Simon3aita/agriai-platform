@@ -325,7 +325,7 @@ function renderHarvestFieldsOverview() {
                   </div>
                 </div>
 
-                <span title="${capoDisplay}" style="font-size:11px; font-weight:800; padding:4px 10px; border-radius:8px; display:inline-flex; align-items:center; gap:5px; max-width:175px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; ${capis.length > 0 ? 'background:rgba(56,189,248,0.14); color:#7DD3FC; border:1px solid rgba(56,189,248,0.32);' : 'background:rgba(255,255,255,0.06); color:#94A3B8; border:1px solid rgba(255,255,255,0.12);'}">
+                <span title="${capis.length === 0 ? 'Nessun caposquadra assegnato' : (isBotConnected ? `${capoDisplay} • Attivo su Telegram` : `${capoDisplay} • In attesa di attivazione`)}" style="font-size:11px; font-weight:800; padding:4px 10px; border-radius:8px; display:inline-flex; align-items:center; gap:5px; max-width:175px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; ${capis.length > 0 ? (isBotConnected ? 'background:rgba(56,189,248,0.16); color:#7DD3FC; border:1px solid rgba(56,189,248,0.38);' : 'background:rgba(234,179,8,0.16); color:#FDE047; border:1px solid rgba(234,179,8,0.38);') : 'background:rgba(255,255,255,0.06); color:#94A3B8; border:1px solid rgba(255,255,255,0.12);'}">
                   <span>👤</span>
                   <span style="overflow:hidden; text-overflow:ellipsis;">${capoDisplay}</span>
                 </span>
@@ -548,8 +548,9 @@ function renderHarvestFieldDetail() {
     const cropBadgeHtml = activeCropName
       ? `<span style="font-size:13px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.3); padding:4px 12px; border-radius:999px; display:inline-flex; align-items:center; gap:5px;">${activeCropIcon ? `<span>${activeCropIcon}</span>` : ''}<span>${activeCropName}</span></span>`
       : '';
+    const isCapoActive = capisquadraDelCampo.some(c => !!(c.chatId || c.telegramChatId));
     const capoBadgeHtml = capisquadraDelCampo.length > 0
-      ? `<span style="font-size:13px; font-weight:800; color:#7DD3FC; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.3); padding:4px 12px; border-radius:999px; display:inline-flex; align-items:center; gap:5px;"><span>👤</span><span>${capoNamesOnly}</span></span>`
+      ? `<span title="${isCapoActive ? 'Attivo su Telegram' : 'In attesa di attivazione'}" style="font-size:13px; font-weight:800; ${isCapoActive ? 'color:#7DD3FC; background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.38);' : 'color:#FDE047; background:rgba(234,179,8,0.16); border:1px solid rgba(234,179,8,0.38);'} padding:4px 12px; border-radius:999px; display:inline-flex; align-items:center; gap:5px;"><span>👤</span><span>${capoNamesOnly}</span></span>`
       : '';
     pageTitle.style.display = 'inline-flex';
     pageTitle.style.alignItems = 'center';
