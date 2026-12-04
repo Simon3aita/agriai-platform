@@ -5298,7 +5298,7 @@ async def api_save_supervisori(request: Request):
 BOT_BRANDING_META = {
     "botCentrale": {
         "suffix": "AiGrario",
-        "avatar": "logo_aigrario.png",
+        "avatar": "bot_centrale.jpg",
         "short_desc": "Bot Centrale AiGrario di {company} • Campo, Magazzino, Commerciale e Direzione con riconoscimento ruolo",
         "desc": (
             "🤖 Bot Ufficiale Aziendale — {company}\n\n"

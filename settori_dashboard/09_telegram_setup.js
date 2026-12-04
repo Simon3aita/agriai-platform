@@ -227,7 +227,7 @@ const UNIFIED_BOT_STYLE = {
 const BOT_CARD_CONFIG = {
   botCentrale: {
     icon: '🤖',
-    avatarUrl: '/bot_avatars/logo_aigrario.png',
+    avatarUrl: '/bot_avatars/bot_centrale.jpg?v=2',
     brandSuffix: 'AiGrario',
     title: 'Bot Telegram Centrale Aziendale',
     subtitle: 'Unico bot per tutti i reparti con riconoscimento automatico mittente e filtro per ruolo',
