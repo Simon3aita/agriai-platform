@@ -516,6 +516,10 @@ async function syncTelegramActivationsLive(options = {}) {
     if (persSecVisible && !isPModalOpen && typeof renderPersonaleSetupSection === 'function') {
       renderPersonaleSetupSection();
     }
+    const simPage = document.getElementById('sector-simulatore-campo');
+    if (simPage && simPage.classList.contains('active') && typeof renderFieldSimulatorSection === 'function') {
+      renderFieldSimulatorSection();
+    }
   } catch (e) {
     // Ignora errori temporanei di rete in background
   } finally {

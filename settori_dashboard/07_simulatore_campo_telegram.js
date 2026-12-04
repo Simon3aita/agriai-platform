@@ -907,14 +907,17 @@ async function manualSyncRealtimeTelegram() {
   renderFieldSimulatorSection();
 }
 
-// Polling in tempo reale (ogni 4 secondi)
+// Polling in tempo reale (ogni 3 secondi)
 async function fetchLiveTelegramUpdates() {
+  const startedAt = Date.now();
   try {
     const res = await fetch('/api/raccolte/live', { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       if (data && data.ok) {
         let hasChanges = false;
+        let hasNewLot = false;
+        let hasStaffChange = false;
         
         if (Array.isArray(data.lottiRaccolto)) {
           const makeLotsSig = (arr) => (arr || []).map(l => `${l.id || ''}:${l.unita || l.count || 0}:${l.kgStimati || 0}:${l.timestamp || ''}`).join('|');
@@ -923,7 +926,10 @@ async function fetchLiveTelegramUpdates() {
             const nextSig = makeLotsSig(data.lottiRaccolto);
             window.lottiRaccolto = data.lottiRaccolto;
             localStorage.setItem('agri_lotti_raccolto', JSON.stringify(data.lottiRaccolto));
-            if (nextSig !== prevSig) hasChanges = true;
+            if (nextSig !== prevSig) {
+              hasChanges = true;
+              hasNewLot = true;
+            }
           } else {
             // Protezione anti-azzeramento: se il server si è riavviato vuoto (es. redeploy Render),
             // preserva i carichi già salvati nel browser
@@ -933,7 +939,10 @@ async function fetchLiveTelegramUpdates() {
                 const parsed = JSON.parse(localSaved);
                 if (Array.isArray(parsed) && parsed.length > 0) {
                   window.lottiRaccolto = parsed;
-                  if (makeLotsSig(parsed) !== prevSig) hasChanges = true;
+                  if (makeLotsSig(parsed) !== prevSig) {
+                    hasChanges = true;
+                    hasNewLot = true;
+                  }
                 }
               } catch(e) {}
             }
@@ -947,7 +956,10 @@ async function fetchLiveTelegramUpdates() {
             const nextFeedSig = makeFeedSig(data.telegramFeed);
             window.telegramFeed = data.telegramFeed;
             localStorage.setItem('agri_telegram_feed', JSON.stringify(data.telegramFeed));
-            if (nextFeedSig !== prevFeedSig) hasChanges = true;
+            if (nextFeedSig !== prevFeedSig) {
+              hasChanges = true;
+              hasNewLot = true;
+            }
           } else {
             const localFeed = localStorage.getItem('agri_telegram_feed');
             if (localFeed) {
@@ -989,11 +1001,45 @@ async function fetchLiveTelegramUpdates() {
           }
         }
 
-        if (Array.isArray(data.capisquadra) && data.capisquadra.length > 0) {
-          window.capisquadra = data.capisquadra;
-          localStorage.setItem('agri_capisquadra', JSON.stringify(data.capisquadra));
+        const makePersSig = (arr) => (Array.isArray(arr) ? arr : [])
+          .map(p => [
+            String(p?.id || ''),
+            String(p?.reparto || '').toLowerCase(),
+            String(p?.campoAssegnato || p?.assegnazione || '').trim(),
+            String(p?.nome || '').trim(),
+            String(p?.telegramChatId || p?.chatId || '').trim(),
+            String(p?.telegramUsername || p?.username || '').trim().toLowerCase(),
+            p?.canaleRevocato === true ? '1' : '0',
+            p?.attivo === false ? '0' : '1'
+          ].join('|'))
+          .sort()
+          .join(';');
+
+        if ((window._tgLastLocalMutationAt || 0) < startedAt - 1000) {
+          if (Array.isArray(data.personale)) {
+            const prevPersSig = makePersSig(window.personale);
+            const nextPersSig = makePersSig(data.personale);
+            if (nextPersSig !== prevPersSig) {
+              window.personale = data.personale;
+              localStorage.setItem('agri_personale', JSON.stringify(data.personale));
+              hasStaffChange = true;
+              hasChanges = true;
+            }
+          }
+          if (Array.isArray(data.capisquadra)) {
+            const prevCapSig = makePersSig(window.capisquadra);
+            const nextCapSig = makePersSig(data.capisquadra);
+            if (nextCapSig !== prevCapSig) {
+              window.capisquadra = data.capisquadra;
+              localStorage.setItem('agri_capisquadra', JSON.stringify(data.capisquadra));
+              hasStaffChange = true;
+              hasChanges = true;
+            }
+          }
         }
 
+        harvestMonitorState._lastSyncHadNewLot = hasNewLot;
+        harvestMonitorState._lastSyncHadStaffChange = hasStaffChange;
         harvestMonitorState.lastSyncTime = new Date();
         return hasChanges;
       }
@@ -1002,22 +1048,37 @@ async function fetchLiveTelegramUpdates() {
   return false;
 }
 
-function ensureRealtimeTelegramPolling() {
-  if (harvestMonitorState.pollingInterval) return;
-  
-  harvestMonitorState.pollingInterval = setInterval(async () => {
-    // Polling solo se la pagina Raccolta nei Campi è visibile
-    const page = document.getElementById('sector-simulatore-campo');
-    if (!page || !page.classList.contains('active')) return;
-
+async function _runFieldLiveSyncTick() {
+  const page = document.getElementById('sector-simulatore-campo');
+  if (!page || !page.classList.contains('active') || document.hidden) return;
+  if (harvestMonitorState._liveSyncInFlight) return;
+  harvestMonitorState._liveSyncInFlight = true;
+  try {
     const hasNewData = await fetchLiveTelegramUpdates();
     if (hasNewData) {
       renderFieldSimulatorSection();
-      if (typeof showToast === 'function') {
+      if (harvestMonitorState._lastSyncHadNewLot && typeof showToast === 'function') {
         showToast('🔔 Nuovo carico registrato da Telegram!');
       }
     }
-  }, 4000);
+  } finally {
+    harvestMonitorState._liveSyncInFlight = false;
+  }
+}
+
+function ensureRealtimeTelegramPolling() {
+  if (!window._harvestLiveVisibilityBound) {
+    window._harvestLiveVisibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) _runFieldLiveSyncTick();
+    });
+    window.addEventListener('focus', () => {
+      _runFieldLiveSyncTick();
+    });
+  }
+  if (harvestMonitorState.pollingInterval) return;
+
+  harvestMonitorState.pollingInterval = setInterval(_runFieldLiveSyncTick, 3000);
 }
 
 // Modal per registrare manualmente un carico o fare test
