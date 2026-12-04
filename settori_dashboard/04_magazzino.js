@@ -701,10 +701,6 @@ function renderMagazzinoSetupPanel() {
               <input type="number" id="magNewMezzoPeso" step="0.1" min="0" value="25" style="width:100%;">
             </div>
             <div>
-              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Dimensioni (opzionale)</label>
-              <input type="text" id="magNewMezzoDim" placeholder="Es. 100 × 120 cm" style="width:100%;">
-            </div>
-            <div>
               <button type="button" onclick="addCustomMagMezzo()" class="btn-save-main" style="width:100%; justify-content:center;">
                 ✅ Aggiungi Mezzo
               </button>
@@ -749,21 +745,13 @@ function renderMagazzinoSetupPanel() {
                 `}
               </div>
 
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:end; background:rgba(0,0,0,0.22); border-radius:10px; padding:11px 12px;">
-                <div>
-                  <label style="display:block; font-size:11px; font-weight:800; color:${accent}; text-transform:uppercase; margin-bottom:4px;">Peso Tara (kg)</label>
-                  <div style="display:flex; align-items:center; gap:6px;">
-                    <input type="number" step="0.1" min="0" value="${Number(m.pesoTaraKg || 0)}"
-                      oninput="updateMagMezzoField('${_escapeMagHtml(m.id)}', 'pesoTaraKg', this.value)"
-                      style="width:100%; font-size:18px; font-weight:900; color:#FFFFFF; padding:7px 10px; border-color:${accent}66;">
-                    <span style="font-size:12px; font-weight:800; color:#94A3B8;">kg</span>
-                  </div>
-                </div>
-                <div>
-                  <label style="display:block; font-size:11px; font-weight:700; color:#94A3B8; margin-bottom:4px;">Dimensioni</label>
-                  <input type="text" value="${_escapeMagHtml(m.dimensioni || '')}" placeholder="Es. 80 × 120 cm"
-                    onchange="updateMagMezzoField('${_escapeMagHtml(m.id)}', 'dimensioni', this.value)"
-                    style="width:100%; font-size:12px; padding:8px 9px;">
+              <div style="background:rgba(0,0,0,0.22); border-radius:10px; padding:11px 12px;">
+                <label style="display:block; font-size:11px; font-weight:800; color:${accent}; text-transform:uppercase; margin-bottom:4px;">Peso Tara (kg)</label>
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <input type="number" step="0.1" min="0" value="${Number(m.pesoTaraKg || 0)}"
+                    oninput="updateMagMezzoField('${_escapeMagHtml(m.id)}', 'pesoTaraKg', this.value)"
+                    style="width:100%; font-size:18px; font-weight:900; color:#FFFFFF; padding:7px 10px; border-color:${accent}66;">
+                  <span style="font-size:12px; font-weight:800; color:#94A3B8;">kg</span>
                 </div>
               </div>
 
@@ -1205,7 +1193,6 @@ function addCustomMagMezzo() {
   const cat = document.getElementById('magNewMezzoCat')?.value || 'pedana_epal';
   const nome = (document.getElementById('magNewMezzoNome')?.value || '').trim();
   const peso = Math.max(0, parseFloat(document.getElementById('magNewMezzoPeso')?.value) || 0);
-  const dim = (document.getElementById('magNewMezzoDim')?.value || '').trim();
 
   if (!nome) {
     if (typeof showToast === 'function') showToast('Inserisci il nome del mezzo di trasporto.');
@@ -1224,7 +1211,6 @@ function addCustomMagMezzo() {
     icon,
     pesoTaraKg: peso,
     supportaImballi,
-    dimensioni: dim || (cat === 'bin' ? '100 × 120 cm' : '80 × 120 cm'),
     note: supportaImballi ? 'Supporto pedana personalizzato — ospita cassette o cartoni' : 'Bin personalizzato — carico diretto prodotto'
   });
 
