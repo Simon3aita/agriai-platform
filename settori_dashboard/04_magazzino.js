@@ -372,7 +372,7 @@ function _renderMagPesateProductsHub() {
       <div>
         <div style="font-size:15.5px; font-weight:850; color:#F8FAFC;">⚖️ Seleziona il Prodotto da Pesare</div>
         <div style="font-size:12.5px; color:#94A3B8; margin-top:2px;">
-          Scegli il prodotto per aprire la sua scheda dedicata con il registro delle pesate ricevute via Telegram e i carichi dai campi.
+          Scegli il prodotto per aprire la sua scheda dedicata con il registro delle pesate ricevute via Telegram.
         </div>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
@@ -424,9 +424,6 @@ function _renderMagPesateProductsHub() {
               <div style="display:flex; flex-wrap:wrap; gap:6px;">
                 <span style="font-size:11px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.32); padding:3px 8px; border-radius:6px;">
                   ⚖️ ${st.todayPesate.length} pesate (${pesoTodayTxt})
-                </span>
-                <span style="font-size:11px; font-weight:700; color:#CBD5E1; background:rgba(255,255,255,0.05); padding:3px 8px; border-radius:6px;">
-                  📁 ${st.pesate.length} totali (${_formatMagQli(st.totalPesateKg)})
                 </span>
               </div>
 
@@ -532,15 +529,6 @@ function _renderMagPesateLivePanel() {
   const kKgOggi = document.getElementById('kpiMagKgOggi');
   if (kKgOggi) {
     kKgOggi.textContent = _formatMagQli(todayPesateKg);
-  }
-
-  const kTotPesate = document.getElementById('kpiMagPesateTotali');
-  if (kTotPesate) kTotPesate.textContent = String(pesate.length);
-  const kTotPesateSub = document.getElementById('kpiMagPesateTotaliSub');
-  if (kTotPesateSub) {
-    kTotPesateSub.textContent = pesate.length > 0
-      ? `Totale registrato: ${_formatMagQli(totalPesateKg)}`
-      : 'Storico comunicazioni Telegram Magazzino';
   }
 
   const countPill = document.getElementById('magPesateCountPill');
@@ -656,53 +644,6 @@ function _renderMagPesateLivePanel() {
               }).join('')}
             </tbody>
           </table>
-        </div>
-      `;
-    }
-  }
-
-  // 3. Carichi dichiarati oggi dai campi (riferimento per il magazziniere)
-  const carichiCont = document.getElementById('magCarichiCampiOggiContainer');
-  if (carichiCont) {
-    if (todayLoads.length === 0) {
-      carichiCont.innerHTML = `
-        <div style="text-align:center; padding:16px 12px; background:rgba(0,0,0,0.2); border-radius:9px; color:#94A3B8; font-size:12.5px;">
-          Nessun carico dichiarato oggi dai campi.
-        </div>
-      `;
-    } else {
-      carichiCont.innerHTML = `
-        <div style="display:flex; flex-direction:column; gap:8px;">
-          ${todayLoads.slice().reverse().map(l => {
-            const dt = l.timestamp ? new Date(l.timestamp) : null;
-            const timeStr = (dt && !isNaN(dt.getTime()))
-              ? dt.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
-              : '--:--';
-            const campo = _escapeMagHtml(l.campo || 'Campo');
-            const coltura = _escapeMagHtml(l.coltura || 'Prodotto');
-            const unita = Number(l.unita || l.count || 0);
-            const contName = _escapeMagHtml(l.contenitore || 'cartoni');
-            const kg = Number(l.kgStimati || l.totalKg || 0);
-            const kgTxt = kg > 0 ? ` (~${_formatMagQli(kg)} stimati)` : '';
-            const capo = _escapeMagHtml(l.operaio || l.caposquadra || 'Caposquadra');
-            const hasPesoReale = l.pesoNettoReale != null && Number(l.pesoNettoReale) > 0;
-            const badgeHtml = hasPesoReale
-              ? `<span class="badge b-green" style="white-space:nowrap;">✅ Pesato: ${_formatMagQli(l.pesoNettoReale)}</span>`
-              : `<span class="badge b-amber" style="white-space:nowrap;">⏳ In attesa messaggio pesata</span>`;
-            return `
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 12px;">
-                <div style="min-width:0; flex:1;">
-                  <div style="font-size:12.5px; font-weight:800; color:#F8FAFC;">
-                    🚚 ${campo} • ${coltura} <span style="color:#34D399;">(${unita} ${contName}${kgTxt})</span>
-                  </div>
-                  <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
-                    Caposquadra: ${capo} • Ore ${timeStr}
-                  </div>
-                </div>
-                ${badgeHtml}
-              </div>
-            `;
-          }).join('')}
         </div>
       `;
     }
@@ -1741,7 +1682,7 @@ function openMagPesateProductDetail(cropId) {
   }
   if (crop) {
     if (title) title.textContent = `⚖️ Pesate — ${crop.icon || '🌱'} ${crop.name}`;
-    if (sub) sub.textContent = `Registro delle pesate comunicate via Telegram e carichi dai campi per ${crop.name}.`;
+    if (sub) sub.textContent = `Registro delle pesate comunicate via Telegram per ${crop.name}.`;
   } else {
     if (title) title.textContent = '⚖️ Pesate — Tutti i Prodotti';
     if (sub) sub.textContent = 'Registro complessivo di tutte le pesate comunicate via Telegram dai magazzinieri e mulettisti.';
