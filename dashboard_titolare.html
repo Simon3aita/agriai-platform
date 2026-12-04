@@ -1335,7 +1335,7 @@
 
       <!-- VISTA PRINCIPALE HUB MAGAZZINO: 2 GRANDI BADGE -->
       <div id="magazzinoHubView" style="display:block;">
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:22px; margin-top:8px;">
+        <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:22px; margin-top:8px;">
           <!-- Grande Badge 1: Pesate -->
           <button type="button" onclick="openMagazzinoSection('pesate')"
             style="text-align:left; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(16,185,129,0.42); border-radius:18px; padding:28px 26px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:22px; min-height:240px; transition:all 0.22s ease; box-shadow:0 12px 32px rgba(0,0,0,0.38);"
@@ -1403,7 +1403,7 @@
 
           <!-- Grande Badge 3: Lavorazioni Ordini -->
           <button type="button" onclick="openMagazzinoSection('lavorazioni')"
-            style="text-align:left; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(16,185,129,0.42); border-radius:18px; padding:28px 26px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:22px; min-height:240px; transition:all 0.22s ease; box-shadow:0 12px 32px rgba(0,0,0,0.38);"
+            style="grid-column:1 / -1; text-align:left; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(16,185,129,0.42); border-radius:18px; padding:28px 26px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:22px; min-height:240px; transition:all 0.22s ease; box-shadow:0 12px 32px rgba(0,0,0,0.38);"
             onmouseenter="this.style.borderColor='#34D399'; this.style.transform='translateY(-3px)'; this.style.boxShadow='0 18px 40px rgba(16,185,129,0.22)';"
             onmouseleave="this.style.borderColor='rgba(16,185,129,0.42)'; this.style.transform='translateY(0)'; this.style.boxShadow='0 12px 32px rgba(0,0,0,0.38)';"
           >
