@@ -380,7 +380,8 @@ function _renderMagPesateProductsHub() {
           const imbLabel = bd && bd.isBin
             ? 'Diretto nel Bin'
             : (bd && bd.imballo ? bd.imballo.nome : (crop.harvestContainer || 'Colli'));
-          const pesoTodayTxt = `${_formatMagQli(st.todayPesateKg)} oggi`;
+          const qliTodayTxt = _formatMagQli(st.todayPesateKg);
+          const pesateCountLabel = `${st.todayPesate.length} ${st.todayPesate.length === 1 ? 'pesata' : 'pesate'}`;
           const hasActivity = st.todayPesate.length > 0;
 
           return `
@@ -403,10 +404,13 @@ function _renderMagPesateProductsHub() {
                 </div>
               </div>
 
-              <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                <span style="font-size:11px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.32); padding:3px 8px; border-radius:6px;">
-                  ⚖️ ${st.todayPesate.length} pesate (${pesoTodayTxt})
-                </span>
+              <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.25); border-radius:12px; padding:10px 14px;">
+                <div style="font-size:28px; font-weight:900; color:#34D399; line-height:1.1;">
+                  ${qliTodayTxt}
+                </div>
+                <div style="font-size:11.5px; font-weight:750; color:#6EE7B7; margin-top:4px;">
+                  Oggi • ⚖️ ${pesateCountLabel}
+                </div>
               </div>
 
               <div style="display:flex; justify-content:space-between; align-items:center; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08); font-size:12.5px; font-weight:850; color:#34D399;">
