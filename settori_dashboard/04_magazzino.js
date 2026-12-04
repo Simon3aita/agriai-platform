@@ -473,49 +473,6 @@ function _renderMagPesateLivePanel() {
     totalPesateKg
   } = _getMagazzinoLiveStats(selectedCrop);
 
-  // Barra contesto prodotto selezionato
-  const ctxBar = document.getElementById('magPesateProductContextBar');
-  if (ctxBar) {
-    if (selectedCrop) {
-      const bd = (typeof computeProductLoadBreakdown === 'function') ? computeProductLoadBreakdown(selectedCrop.id) : null;
-      const tareTxt = bd
-        ? `Mezzo: ${bd.mezzo ? bd.mezzo.nome : '—'} (${_formatItNum(bd.taraMezzo, 1, 1)} kg)` +
-          (bd.isBin ? ' • Carico diretto nel Bin' : ` • Imballo: ${bd.imballo ? bd.imballo.nome : '—'} (${_formatItNum(bd.taraSingoloImballo, 2, 2)} kg/pz)`)
-        : '';
-      ctxBar.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 16px; background:rgba(16,185,129,0.10); border:1px solid rgba(52,211,153,0.35); border-radius:12px;">
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <span style="font-size:22px;">${_escapeMagHtml(selectedCrop.icon || '🌱')}</span>
-            <div>
-              <div style="font-size:14.5px; font-weight:850; color:#F8FAFC;">Registro Pesate Telegram: ${_escapeMagHtml(selectedCrop.name)}</div>
-              <div style="font-size:11.5px; color:#6EE7B7;">${_escapeMagHtml(tareTxt)}</div>
-            </div>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" onclick="openMagPesateProductsHub()" class="action-btn" style="font-size:11.5px; padding:6px 11px;">
-              ◀ Cambia Prodotto
-            </button>
-            <button type="button" onclick="openMagPesateProductDetail('ALL')" class="action-btn" style="font-size:11.5px; padding:6px 11px; color:#34D399; border-color:rgba(52,211,153,0.35);">
-              📋 Vedi Tutti i Prodotti
-            </button>
-          </div>
-        </div>
-      `;
-    } else {
-      ctxBar.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 16px; background:rgba(16,185,129,0.10); border:1px solid rgba(52,211,153,0.35); border-radius:12px;">
-          <div>
-            <div style="font-size:14.5px; font-weight:850; color:#F8FAFC;">📋 Riepilogo Pesate Telegram — Tutti i Prodotti</div>
-            <div style="font-size:11.5px; color:#6EE7B7;">Visualizzazione complessiva di tutte le pesate ricevute in magazzino.</div>
-          </div>
-          <button type="button" onclick="openMagPesateProductsHub()" class="action-btn" style="font-size:11.5px; padding:6px 11px;">
-            ◀ Scegli Singolo Prodotto
-          </button>
-        </div>
-      `;
-    }
-  }
-
   // KPIs
   const kPesateOggi = document.getElementById('kpiMagPesateOggi');
   if (kPesateOggi) kPesateOggi.textContent = String(todayPesate.length);
