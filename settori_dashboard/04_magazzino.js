@@ -458,135 +458,161 @@ function _renderMagPesateLivePanel() {
 
   // KPIs
   const kPesateOggi = document.getElementById('kpiMagPesateOggi');
-  if (kPesateOggi) kPesateOggi.textContent = String(todayPesate.length);
-  const kPesateOggiSub = document.getElementById('kpiMagPesateOggiSub');
-  if (kPesateOggiSub) {
-    kPesateOggiSub.textContent = todayPesate.length > 0
-      ? 'Comunicate oggi via Telegram dai magazzinieri / mulettisti'
-      : 'In attesa di messaggi sul Bot Magazzino';
-  }
+  if (kPesateOggi) kPesateOggi.textContent = todayPesate.length.toLocaleString('it-IT');
 
   const kKgOggi = document.getElementById('kpiMagKgOggi');
-  if (kKgOggi) {
-    kKgOggi.textContent = _formatMagQli(todayPesateKg);
+  if (kKgOggi) kKgOggi.textContent = _formatMagQli(todayPesateKg);
+
+  const kPesateTot = document.getElementById('kpiMagPesateTot');
+  if (kPesateTot) kPesateTot.textContent = pesate.length.toLocaleString('it-IT');
+
+  const kKgTot = document.getElementById('kpiMagKgTot');
+  if (kKgTot) kKgTot.textContent = _formatMagQli(totalPesateKg);
+
+  // Header dinamici Chat & Registro (stile Raccolta Campo)
+  const cropTitleSuffix = selectedCrop ? ` • ${selectedCrop.name || selectedCrop.id}` : '';
+  const chatTitleEl = document.getElementById('magChatTitle');
+  if (chatTitleEl) chatTitleEl.textContent = `Chat Magazzino${cropTitleSuffix}`;
+
+  const chatSubEl = document.getElementById('magChatSubtitle');
+  if (chatSubEl) {
+    const staffList = Array.isArray(window.personaleAziendale) ? window.personaleAziendale : [];
+    const magNames = staffList
+      .filter(p => p && /magazzin|mulett/i.test(`${p.ruolo || ''} ${p.reparto || ''} ${p.role || ''}`))
+      .map(p => String(p.nome || p.name || '').trim())
+      .filter(Boolean);
+    chatSubEl.textContent = magNames.length > 0 ? magNames.join(', ') : 'Bot Magazzino';
   }
+
+  const tableTitleEl = document.getElementById('magPesateTableTitle');
+  if (tableTitleEl) tableTitleEl.textContent = `Registro Pesate Ufficiali${cropTitleSuffix}`;
 
   const countPill = document.getElementById('magPesateCountPill');
   if (countPill) {
     countPill.textContent = `${pesate.length} ${pesate.length === 1 ? 'pesata' : 'pesate'}`;
   }
 
-  // 1. Colonna sinistra: Chat Messaggi Telegram Magazzino
+  // 1. Colonna sinistra: Chat Messaggi Telegram Magazzino (bolle stile Raccolta Campo)
   const chatCont = document.getElementById('magTelegramChatContainer');
   if (chatCont) {
     if (allMagMsgs.length === 0) {
       chatCont.innerHTML = `
-        <div style="text-align:center; padding:26px 16px; background:rgba(0,0,0,0.22); border:1px dashed rgba(52,211,153,0.28); border-radius:10px; color:#94A3B8; font-size:12.5px; line-height:1.55;">
-          <div style="font-size:26px; margin-bottom:6px;">💬</div>
-          Nessun messaggio ricevuto sul <strong>Bot Magazzino</strong>.<br>
-          Quando un magazziniere o mulettista invia una nota vocale o un messaggio Telegram con la pesata (es. <em>"Pesata 1 pedana EPAL con 60 cartoni fragole Campo 1, peso lordo 172 kg in Cella 1"</em>), apparirà qui con il calcolo automatico delle tare.
+        <div style="text-align:center; padding:40px 18px; color:#94A3B8;">
+          <div style="font-size:32px; margin-bottom:10px;">📡</div>
+          <div style="font-size:14px; font-weight:800; color:white;">In attesa di messaggi sul Bot Magazzino</div>
+          <div style="font-size:11.5px; margin-top:6px; line-height:1.5; color:#94A3B8;">
+            I messaggi testuali e le note vocali inviate dai magazzinieri o mulettisti${selectedCrop ? ` per <b>${_escapeMagHtml(selectedCrop.name || selectedCrop.id)}</b>` : ''} appariranno qui in tempo reale con trascrizione e calcolo automatico delle tare.
+          </div>
         </div>
       `;
     } else {
-      chatCont.innerHTML = `
-        <div style="display:flex; flex-direction:column; gap:10px; max-height:460px; overflow-y:auto; padding-right:4px;">
-          ${allMagMsgs.slice(0, 25).map(m => {
-            const dt = m.timestamp ? new Date(m.timestamp) : null;
-            const timeStr = (dt && !isNaN(dt.getTime()))
-              ? `${dt.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} • ${dt.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}`
-              : '';
-            const isVoice = m.type === 'voice';
-            const sender = _escapeMagHtml(m.sender || 'Magazziniere');
-            const txt = _escapeMagHtml(m.text || m.aiSummary || 'Messaggio magazzino');
-            const summary = m.aiSummary && m.aiSummary !== m.text ? _escapeMagHtml(m.aiSummary) : '';
-            return `
-              <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.28); border-radius:11px; padding:10px 12px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:5px; flex-wrap:wrap;">
-                  <span style="font-size:11.5px; font-weight:800; color:#6EE7B7;">
-                    👤 ${sender} ${isVoice ? '• 🎙️ Nota Vocale' : '• 💬 Messaggio'}
-                  </span>
-                  <span style="font-size:10.5px; color:#94A3B8;">${timeStr}</span>
-                </div>
-                <div style="font-size:12.5px; color:#F8FAFC; line-height:1.45;">${txt}</div>
-                ${summary ? `<div style="font-size:11px; color:#94A3B8; margin-top:5px; padding-top:5px; border-top:1px solid rgba(255,255,255,0.06);">🤖 ${summary}</div>` : ''}
+      chatCont.innerHTML = allMagMsgs.slice(0, 30).map(m => {
+        const dt = m.timestamp ? new Date(m.timestamp) : null;
+        const timeStr = (dt && !isNaN(dt.getTime()))
+          ? dt.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+          : '--:--';
+        const isVoice = m.type === 'voice';
+        const sender = _escapeMagHtml(m.sender || 'Magazziniere');
+        const usernameStr = m.username ? `@${_escapeMagHtml(String(m.username).replace('@', ''))}` : '';
+        const msgText = _escapeMagHtml(m.text || m.rawText || m.aiSummary || 'Messaggio magazzino');
+        const botReplyRaw = m.reply || (m.aiSummary && m.aiSummary !== m.text ? m.aiSummary : '');
+        const botReply = botReplyRaw ? _escapeMagHtml(botReplyRaw) : '';
+        return `
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <div style="align-self:flex-end; max-width:90%; background:#2B5278; color:white; border-radius:12px 12px 2px 12px; padding:10px 14px; box-shadow:0 2px 6px rgba(0,0,0,0.25);">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px; font-size:10.5px; color:#93C5FD; font-weight:700;">
+                <span>👤 ${sender}${usernameStr ? ` ${usernameStr}` : ''}</span>
+                <span>${isVoice ? '🎙️ Nota Vocale' : '💬 Testo'}</span>
               </div>
-            `;
-          }).join('')}
-        </div>
-      `;
+              <div style="font-size:12.5px; line-height:1.4; word-break:break-word;">${msgText}</div>
+              <div style="font-size:10px; text-align:right; color:#93C5FD; margin-top:4px; font-weight:700;">
+                ${timeStr} • <span>✓✓</span>
+              </div>
+            </div>
+            ${botReply ? `
+              <div style="align-self:flex-start; max-width:90%; background:#182533; border:1px solid rgba(56,189,248,0.3); color:white; border-radius:12px 12px 12px 2px; padding:10px 14px; box-shadow:0 2px 6px rgba(0,0,0,0.25);">
+                <div style="font-size:10.5px; font-weight:800; color:#38BDF8; margin-bottom:4px; display:flex; align-items:center; gap:4px;">
+                  <span>🤖 AiGrario Bot</span>
+                  ${m.campo ? `<span style="font-size:10px; color:#94A3B8; font-weight:600;">[${_escapeMagHtml(m.campo)}]</span>` : ''}
+                </div>
+                <div style="font-size:12px; line-height:1.4; word-break:break-word;">${botReply}</div>
+                <div style="font-size:10px; text-align:right; color:#94A3B8; margin-top:4px;">
+                  ${timeStr}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
     }
   }
 
-  // 2. Colonna destra: Registro Pesate Comunicate via Telegram
+  // 2. Colonna destra: Registro Pesate Ufficiali Telegram (tabella sticky stile Raccolta Campo)
   const tblWrap = document.getElementById('magPesateTableWrap');
   if (tblWrap) {
-    if (pesate.length === 0) {
-      tblWrap.innerHTML = `
-        <div style="text-align:center; padding:26px 16px; background:rgba(0,0,0,0.22); border:1px dashed rgba(52,211,153,0.28); border-radius:10px; color:#94A3B8; font-size:12.5px; line-height:1.55;">
-          <div style="font-size:26px; margin-bottom:6px;">⚖️</div>
-          Nessuna pesata ancora registrata.<br>
-          Tutte le pesate inviate via Telegram dai magazzinieri e mulettisti verranno elencate automaticamente qui con scomputo tara Mezzo (Liv. 1) + Cassetta/Cartone (Liv. 2) ➔ Netto Prodotto (Liv. 3).
-        </div>
-      `;
-    } else {
-      tblWrap.innerHTML = `
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>Ora / Data</th>
-                <th>Operatore</th>
-                <th>Prodotto &amp; Mezzo</th>
-                <th>Peso Netto / Tare</th>
-                <th>Stoccaggio</th>
+    tblWrap.innerHTML = `
+      <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
+        <thead style="position:sticky; top:0; z-index:2;">
+          <tr style="background:#0F172A; color:#94A3B8; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); font-size:11px; text-transform:uppercase; letter-spacing:0.4px;">
+            <th style="padding:10px 12px;">Ora / Data</th>
+            <th style="padding:10px 12px;">Operatore</th>
+            <th style="padding:10px 12px;">Mezzo / Colli</th>
+            <th style="padding:10px 12px;">Lordo / Tara</th>
+            <th style="padding:10px 12px;">Peso Netto</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${pesate.length === 0 ? `
+            <tr>
+              <td colspan="5" style="text-align:center; padding:32px 16px; color:#94A3B8;">
+                <div style="font-size:24px; margin-bottom:6px;">⚖️</div>
+                <div style="font-weight:700; color:white; font-size:13px;">Nessuna pesata registrata${selectedCrop ? ` per ${_escapeMagHtml(selectedCrop.name || selectedCrop.id)}` : ''}</div>
+                <div style="font-size:11.5px; margin-top:3px; color:#94A3B8;">Quando il magazziniere o mulettista invia un messaggio o nota vocale a Telegram, la pesata apparirà qui.</div>
+              </td>
+            </tr>
+          ` : pesate.slice(0, 40).map((p, idx) => {
+            const dt = p.timestamp ? new Date(p.timestamp) : null;
+            const ora = (dt && !isNaN(dt.getTime())) ? dt.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '--:--';
+            const data = (dt && !isNaN(dt.getTime())) ? dt.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
+            const rawOper = String(p.operatore || 'Magazziniere').trim();
+            const cleanOper = _escapeMagHtml(rawOper.replace(/\s*\(.*?\)\s*/g, ' ').trim() || rawOper);
+            const mezzoStr = p.mezzoTrasporto
+              ? `${p.numeroMezzi && Number(p.numeroMezzi) > 1 ? `${p.numeroMezzi}× ` : ''}${_escapeMagHtml(p.mezzoTrasporto)}`
+              : '';
+            const colliStr = p.unita
+              ? `${p.unita} ${_escapeMagHtml(p.contenitore || 'colli')}`
+              : '';
+            const mezzoColliMain = [mezzoStr, colliStr].filter(Boolean).join(' • ') || _escapeMagHtml(p.prodotto || 'Merce');
+            const campoOrigin = p.campo ? `<div style="font-size:10.5px; color:#94A3B8;">${_escapeMagHtml(p.campo)}</div>` : '';
+            const lordoTxt = p.pesoLordo != null ? _formatMagQli(p.pesoLordo) : '—';
+            const taraTxt = p.tara != null ? `Tara ${_formatMagQli(p.tara)}` : '';
+            const netto = p.pesoNetto != null ? _formatMagQli(p.pesoNetto) : '—';
+            return `
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.05); background:${idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)'};">
+                <td style="padding:10px 12px; font-weight:700; color:white;">
+                  <div>${ora}</div>
+                  <div style="font-size:10.5px; color:#94A3B8;">${data}</div>
+                </td>
+                <td style="padding:10px 12px; font-weight:700; color:white;">
+                  ${cleanOper}
+                </td>
+                <td style="padding:10px 12px; font-weight:800; color:white;">
+                  <div>${mezzoColliMain}</div>
+                  ${campoOrigin}
+                </td>
+                <td style="padding:10px 12px; color:#CBD5E1;">
+                  <div style="font-weight:700;">Lordo ${lordoTxt}</div>
+                  ${taraTxt ? `<div style="font-size:10.5px; color:#94A3B8;">${taraTxt}</div>` : ''}
+                </td>
+                <td style="padding:10px 12px; font-weight:800; color:#FCD34D; white-space:nowrap;">
+                  ${netto}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              ${pesate.slice(0, 40).map(p => {
-                const dt = p.timestamp ? new Date(p.timestamp) : null;
-                const ora = (dt && !isNaN(dt.getTime())) ? dt.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '--:--';
-                const data = (dt && !isNaN(dt.getTime())) ? dt.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
-                const netto = p.pesoNetto != null ? _formatMagQli(p.pesoNetto) : '—';
-                const taraBreakdown = (p.taraMezzo != null || p.taraImballi != null)
-                  ? ` (Mezzo ${_formatMagQli(p.taraMezzo || 0)} + Imb. ${_formatMagQli(p.taraImballi || 0)})`
-                  : '';
-                const lordoSub = p.pesoLordo != null
-                  ? `<div style="font-size:10.5px; color:#94A3B8;">Lordo ${_formatMagQli(p.pesoLordo)}${p.tara != null ? ` • Tara ${_formatMagQli(p.tara)}${taraBreakdown}` : ''}</div>`
-                  : '';
-                const mezzoStr = p.mezzoTrasporto
-                  ? `${p.numeroMezzi && Number(p.numeroMezzi) > 1 ? `${p.numeroMezzi}× ` : ''}${_escapeMagHtml(p.mezzoTrasporto)}`
-                  : '';
-                const colliStr = p.unita
-                  ? `${p.unita} ${_escapeMagHtml(p.contenitore || 'colli')}`
-                  : '';
-                const subDet = [mezzoStr, colliStr].filter(Boolean).join(' • ');
-                const colliSub = subDet
-                  ? `<div style="font-size:10.5px; color:#FBBF24; margin-top:2px;">${subDet}</div>`
-                  : '';
-                return `
-                  <tr>
-                    <td>
-                      <div style="font-weight:800; color:#F8FAFC;">${ora}</div>
-                      <div style="font-size:10.5px; color:#94A3B8;">${data}</div>
-                    </td>
-                    <td><strong>${_escapeMagHtml(p.operatore || 'Magazziniere')}</strong></td>
-                    <td>
-                      <div style="font-weight:750; color:#F8FAFC;">${_escapeMagHtml(p.campo || 'Magazzino')} • ${_escapeMagHtml(p.prodotto || 'Merce')}</div>
-                      ${colliSub}
-                    </td>
-                    <td>
-                      <span class="badge b-green">⚖️ ${netto}</span>
-                      ${lordoSub}
-                    </td>
-                    <td><span class="badge b-blue">❄️ ${_escapeMagHtml(p.cellaStoccaggio || 'Da assegnare')}</span></td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
-    }
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
   }
 }
 

@@ -1417,46 +1417,71 @@
 
           <!-- Sottosezione Dettaglio: Registro Pesate del Prodotto Selezionato -->
           <div id="magPesateDetailPanel" style="display:none;">
-            <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));">
+            <div class="kpi-grid" style="margin-bottom:16px;">
               <div class="kpi green">
-                <div class="kpi-lbl">Pesate Comunicate Oggi</div>
-                <div class="kpi-num" id="kpiMagPesateOggi">0</div>
-                <div class="kpi-sub" id="kpiMagPesateOggiSub">Comunicate via Telegram da magazzinieri / mulettisti</div>
+                <div class="kpi-lbl">Pesato di Oggi</div>
+                <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-top:10px;">
+                  <div>
+                    <div style="font-size:11px; color:var(--muted); font-weight:600;">Pesate</div>
+                    <div class="kpi-num" id="kpiMagPesateOggi" style="margin:3px 0 0 0; font-size:25px; white-space:nowrap;">0</div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div style="font-size:11px; color:var(--muted); font-weight:600;">Peso netto</div>
+                    <div class="kpi-num" id="kpiMagKgOggi" style="margin:3px 0 0 0; font-size:25px; color:#A7F3D0; white-space:nowrap;">0,00 Q.li</div>
+                  </div>
+                </div>
               </div>
-              <div class="kpi green">
-                <div class="kpi-lbl">Peso Netto Registrato Oggi (Q.li)</div>
-                <div class="kpi-num" id="kpiMagKgOggi">0,00 Q.li</div>
-                <div class="kpi-sub">Somma pesate ricevute oggi sul Bot Magazzino</div>
+
+              <div class="kpi teal">
+                <div class="kpi-lbl">Pesato Totale</div>
+                <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-top:10px;">
+                  <div>
+                    <div style="font-size:11px; color:var(--muted); font-weight:600;">Pesate</div>
+                    <div class="kpi-num" id="kpiMagPesateTot" style="margin:3px 0 0 0; font-size:25px; white-space:nowrap;">0</div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div style="font-size:11px; color:var(--muted); font-weight:600;">Peso netto</div>
+                    <div class="kpi-num" id="kpiMagKgTot" style="margin:3px 0 0 0; font-size:25px; color:#99F6E4; white-space:nowrap;">0,00 Q.li</div>
+                  </div>
+                </div>
               </div>
             </div>
 
             <!-- Layout a 2 colonne: Chat Telegram Magazzino + Registro Pesate Ufficiali -->
-            <div style="display:grid; grid-template-columns:minmax(320px, 1fr) minmax(380px, 1.35fr); gap:18px; align-items:start; margin-bottom:20px;">
-              <!-- Colonna Sinistra: Comunicazioni Telegram Magazziniere / Mulettista -->
-              <div class="card" style="margin-bottom:0;">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-                  <h3 style="margin:0;">💬 Messaggi Telegram Magazzino</h3>
-                  <span style="font-size:11px; color:#34D399; font-weight:800; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.35); padding:3px 8px; border-radius:6px;">
-                    🎙️ Vocale / Testo Live
-                  </span>
-                </div>
-                <div id="magTelegramChatContainer"></div>
-              </div>
-
-              <!-- Colonna Destra: Registro Pesate Comunicate -->
-              <div class="card" style="margin-bottom:0;">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-                  <h3 style="margin:0;">⚖️ Registro Pesate Comunicate via Telegram</h3>
-                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <button type="button" onclick="openMagazzinoSection('setup')" style="background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.4); color:#34D399; border-radius:7px; padding:4px 10px; font-size:11px; font-weight:800; cursor:pointer;">
-                      ⚙️ Setup Tare &amp; Mezzi
-                    </button>
-                    <span id="magPesateCountPill" style="font-size:11px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.35); padding:3px 9px; border-radius:6px;">
-                      0 pesate
-                    </span>
+            <div style="display:grid; grid-template-columns: 420px minmax(0, 1fr); gap:20px; align-items:stretch; height:calc(100vh - 264px); min-height:260px;">
+              <!-- Colonna Sinistra: Storico Chat & Feed Telegram Magazzino -->
+              <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,0.3); display:flex; flex-direction:column; height:100%; min-height:0;">
+                <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:10px; flex-shrink:0;">
+                  <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #0EA5E9, #2563EB); display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;">
+                    💬
+                  </div>
+                  <div>
+                    <div id="magChatTitle" style="font-size:14px; font-weight:800; color:white;">Chat Magazzino</div>
+                    <div id="magChatSubtitle" style="font-size:12px; color:#34D399; font-weight:600; margin-top:2px;">Bot Magazzino</div>
                   </div>
                 </div>
-                <div id="magPesateTableWrap"></div>
+
+                <div id="magTelegramChatContainer" style="padding:14px 16px; overflow-y:auto; flex:1; min-height:0; display:flex; flex-direction:column; gap:12px; background:#0E1621;"></div>
+
+                <div style="background:#17212B; padding:10px 16px; border-top:1px solid rgba(255,255,255,0.08); font-size:11px; color:#94A3B8; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; flex-shrink:0;">
+                  <span>Trascrizione ed estrazione pesate in tempo reale</span>
+                  <span style="font-size:10px; background:rgba(52,211,153,0.15); color:#34D399; padding:2px 7px; border-radius:6px; font-weight:700;">Canale Attivo</span>
+                </div>
+              </div>
+
+              <!-- Colonna Destra: Registro Pesate Ufficiali Telegram -->
+              <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; padding:16px 18px; box-shadow:0 4px 18px rgba(0,0,0,0.3); min-width:0; display:flex; flex-direction:column; height:100%; min-height:0; overflow:hidden;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px; flex-shrink:0;">
+                  <div>
+                    <h3 style="font-size:16px; font-weight:800; color:white; margin:0; display:flex; align-items:center; gap:8px;">
+                      <span>📋</span>
+                      <span id="magPesateTableTitle">Registro Pesate Ufficiali</span>
+                      <span id="magPesateCountPill" style="font-size:11px; background:rgba(16,185,129,0.18); color:#34D399; padding:2px 8px; border-radius:10px; font-weight:700;">0 pesate</span>
+                    </h3>
+                  </div>
+                </div>
+
+                <div id="magPesateTableWrap" style="flex:1; min-height:0; overflow:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.08);"></div>
               </div>
             </div>
           </div>
