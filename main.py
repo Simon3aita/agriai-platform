@@ -4667,6 +4667,7 @@ async def get_live_raccolte(request: Request):
         "pesateMagazzino": state.get("pesateMagazzino", []),
         "lavorazioniMagazzino": state.get("lavorazioniMagazzino", []),
         "spedizioniLive": state.get("spedizioniLive", []),
+        "frigoRettifiche": state.get("frigoRettifiche", {"campo": {}, "lavorato": {}}),
         "telegramFeed": feed_to_return,
         "personale": state.get("personale", []),
         "capisquadra": [p for p in state.get("personale", []) if p.get("reparto") == "campo"] or state.get("capisquadra", [])
@@ -4820,6 +4821,24 @@ async def aggiorna_lavorazione_magazzino(request: Request):
         "lavorazioniMagazzino": state["lavorazioniMagazzino"],
         "spedizioniLive": state.get("spedizioniLive", []),
     })
+
+
+@app.post("/api/magazzino/frigo/aggiorna")
+async def aggiorna_frigo_magazzino(request: Request):
+    azienda_id, state = _load_company_state_for_api(request)
+    body = await request.json()
+    tipo = "lavorato" if str(body.get("tipo") or "").strip().lower() == "lavorato" else "campo"
+    crop_id = str(body.get("cropId") or "").strip()
+    if not crop_id:
+        return JSONResponse(status_code=400, content={"ok": False, "error": "cropId mancante"})
+    target_kg = max(0.0, float(body.get("targetKg") or 0))
+    raw_kg = max(0.0, float(body.get("currentRawKg") or 0))
+    rett = state.setdefault("frigoRettifiche", {"campo": {}, "lavorato": {}})
+    if not isinstance(rett.get(tipo), dict):
+        rett[tipo] = {}
+    rett[tipo][crop_id] = round(target_kg - raw_kg, 2)
+    save_company_state_file(azienda_id, state)
+    return JSONResponse(content={"ok": True, "frigoRettifiche": rett})
 
 # --- ENDPOINT GESTIONE PERSONALE OPERATIVO & CAPISQUADRA TELEGRAM ---
 

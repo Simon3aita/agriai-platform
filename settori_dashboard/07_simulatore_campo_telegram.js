@@ -945,6 +945,13 @@ async function fetchLiveTelegramUpdates() {
           if (nextLavSig !== prevLavSig) hasChanges = true;
         }
 
+        if (data.frigoRettifiche && typeof data.frigoRettifiche === 'object') {
+          const prevFrigoSig = JSON.stringify(window.frigoRettifiche || {});
+          const nextFrigoSig = JSON.stringify(data.frigoRettifiche);
+          window.frigoRettifiche = data.frigoRettifiche;
+          if (nextFrigoSig !== prevFrigoSig) hasChanges = true;
+        }
+
         if (Array.isArray(data.spedizioniLive)) {
           const makeSpSig = (arr) => (arr || []).map(s => `${s.id || ''}:${s.stato || ''}:${s.pesoNettoKg ?? ''}:${s.updatedAt || ''}`).join('|');
           const prevSpSig = makeSpSig(window.spedizioniLive);

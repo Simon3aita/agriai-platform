@@ -1552,7 +1552,15 @@ function _computeMagFrigoInventory() {
 
     prelevatoKg = Number(prelevatoKg.toFixed(2));
     lavoratoKg = Number(lavoratoKg.toFixed(2));
-    const campoKg = Math.max(0, Number((pesatoKg - prelevatoKg).toFixed(2)));
+    const rett = (window.frigoRettifiche && typeof window.frigoRettifiche === 'object') ? window.frigoRettifiche : {};
+    const campoKgRaw = Math.max(0, Number((pesatoKg - prelevatoKg).toFixed(2)));
+    const campoOff = Number((rett.campo && rett.campo[crop.id]) || 0);
+    const campoKg = Math.max(0, Number((campoKgRaw + campoOff).toFixed(2)));
+
+    const lavoratoKgRaw = lavoratoKg;
+    const lavOff = Number((rett.lavorato && rett.lavorato[crop.id]) || 0);
+    lavoratoKg = Math.max(0, Number((lavoratoKgRaw + lavOff).toFixed(2)));
+    if (lavoratoKg <= 0) lavoratoBatches = 0;
 
     totCampoKg += campoKg;
     totLavoratoKg += lavoratoKg;
@@ -1577,9 +1585,11 @@ function _computeMagFrigoInventory() {
       unitCampoW,
       pesatoKg,
       prelevatoKg,
+      campoKgRaw,
       campoKg,
       campoColli,
       formatoVendita,
+      lavoratoKgRaw,
       lavoratoKg,
       lavoratoBatches
     };
@@ -1677,12 +1687,36 @@ function renderMagFrigoPanel() {
   }
 
   const thStyle = 'font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;';
+  const editRow = window._magFrigoEditRow || null;
+  const actBtnBase = 'padding: 6px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;';
+  const editBtnStyle = `${actBtnBase} background: rgba(52,211,153,0.14); border: 1px solid rgba(52,211,153,0.38); color: #34D399;`;
+  const zeroBtnStyle = `${actBtnBase} background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.34); color: #FCA5A5;`;
+
+  const renderQtyOrEdit = (tipo, cropId, qtyKg, rawKg) => {
+    const isEd = editRow && editRow.tipo === tipo && editRow.cropId === cropId;
+    const cid = _escapeMagHtml(cropId);
+    if (isEd) {
+      return `
+        <div style="display:inline-flex; align-items:center; gap:6px; justify-content:flex-end;">
+          <input id="magFrigoQtyInput_${tipo}_${cid}" type="number" min="0" step="0.5" value="${Number(qtyKg || 0)}"
+            onkeydown="if(event.key==='Enter'){saveMagFrigoQty('${tipo}','${cid}',${rawKg});}else if(event.key==='Escape'){cancelEditMagFrigoQty();}"
+            style="width:88px; background:#06140D; border:1.5px solid #34D399; color:#34D399; padding:5px 8px; border-radius:8px; font-size:13.5px; font-weight:900; text-align:right;">
+          <span style="font-size:11.5px; color:#94A3B8; font-weight:700;">kg</span>
+          <button type="button" onclick="saveMagFrigoQty('${tipo}','${cid}',${rawKg})" title="Salva" style="background:#10B981; border:none; color:#041E14; padding:5px 9px; border-radius:7px; font-size:12px; font-weight:900; cursor:pointer;">✓</button>
+          <button type="button" onclick="cancelEditMagFrigoQty()" title="Annulla" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#CBD5E1; padding:5px 8px; border-radius:7px; font-size:12px; font-weight:800; cursor:pointer;">✕</button>
+        </div>
+      `;
+    }
+    return qtyKg > 0
+      ? `<span style="font-size: 16.5px; font-weight: 900; color: #34D399;">${_formatMagQli(qtyKg)}</span> <span style="font-size: 12px; font-weight: 600; color: #94A3B8;">(${Math.round(qtyKg).toLocaleString('it-IT')} kg)</span>`
+      : `<span style="font-size: 14.5px; font-weight: 800; color: #64748B;">0,00 Q.li</span>`;
+  };
 
   // SOTTOSEZIONE 1: TABELLA PRODOTTO PESATO DIRETTAMENTE DAL CAMPO
   if (window._selectedMagFrigoSub === 'campo') {
     cont.innerHTML = `
       <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
-        <table style="width: 100%; border-collapse: collapse; min-width: 700px; text-align: left;">
+        <table style="width: 100%; border-collapse: collapse; min-width: 780px; text-align: left;">
           <thead>
             <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
               <th style="${thStyle}">Prodotto</th>
@@ -1690,15 +1724,18 @@ function renderMagFrigoPanel() {
               <th style="${thStyle} text-align: right;">Pesato da Campo</th>
               <th style="${thStyle} text-align: right;">Prelevato Lavorazioni</th>
               <th style="${thStyle} text-align: right;">Giacenza</th>
+              <th style="${thStyle} text-align: right;">Azioni</th>
             </tr>
           </thead>
           <tbody>
             ${inv.items.length === 0 ? `
               <tr>
-                <td colspan="5" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato in azienda.</td>
+                <td colspan="6" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato in azienda.</td>
               </tr>
             ` : inv.items.map(it => {
               const hasStock = it.campoKg > 0;
+              const cid = _escapeMagHtml(it.crop.id);
+              const cname = _escapeMagHtml(it.crop.name || it.crop.id);
               return `
                 <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); background: ${hasStock ? 'rgba(52,211,153,0.04)' : 'transparent'}; transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.09)';" onmouseleave="this.style.background='${hasStock ? 'rgba(52,211,153,0.04)' : 'transparent'}';">
                   <td style="padding: 13px 16px; white-space: nowrap;">
@@ -1706,7 +1743,7 @@ function renderMagFrigoPanel() {
                       <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">
                         ${_escapeMagHtml(it.crop.icon || '🌱')}
                       </div>
-                      <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">${_escapeMagHtml(it.crop.name || it.crop.id)}</span>
+                      <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">${cname}</span>
                     </div>
                   </td>
                   <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">
@@ -1719,9 +1756,13 @@ function renderMagFrigoPanel() {
                     ${it.prelevatoKg > 0 ? `− ${_formatMagQli(it.prelevatoKg)}` : '—'}
                   </td>
                   <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
-                    ${hasStock
-                      ? `<span style="font-size: 16.5px; font-weight: 900; color: #34D399;">${_formatMagQli(it.campoKg)}</span> <span style="font-size: 12px; font-weight: 600; color: #94A3B8;">(${Math.round(it.campoKg).toLocaleString('it-IT')} kg)</span>`
-                      : `<span style="font-size: 14.5px; font-weight: 800; color: #64748B;">0,00 Q.li</span>`}
+                    ${renderQtyOrEdit('campo', it.crop.id, it.campoKg, it.campoKgRaw)}
+                  </td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                    <div style="display:inline-flex; gap:6px; align-items:center;">
+                      <button type="button" onclick="startEditMagFrigoQty('campo','${cid}')" style="${editBtnStyle}" title="Modifica quantità in cella">✏️ Modifica</button>
+                      <button type="button" onclick="resetMagFrigoQty('campo','${cid}',${it.campoKgRaw},'${cname.replace(/'/g, "\\'")}')" style="${zeroBtnStyle}" title="Azzera quantità">↺ Azzera</button>
+                    </div>
                   </td>
                 </tr>
               `;
@@ -1736,22 +1777,25 @@ function renderMagFrigoPanel() {
   // SOTTOSEZIONE 2: TABELLA PRODOTTO LAVORATO PRONTO PER LA VENDITA
   cont.innerHTML = `
     <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
-      <table style="width: 100%; border-collapse: collapse; min-width: 680px; text-align: left;">
+      <table style="width: 100%; border-collapse: collapse; min-width: 760px; text-align: left;">
         <thead>
           <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
             <th style="${thStyle}">Prodotto</th>
             <th style="${thStyle}">Formato Vendita</th>
             <th style="${thStyle} text-align: right;">Lotti Pronti</th>
             <th style="${thStyle} text-align: right;">Giacenza</th>
+            <th style="${thStyle} text-align: right;">Azioni</th>
           </tr>
         </thead>
         <tbody>
           ${inv.items.length === 0 ? `
             <tr>
-              <td colspan="4" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato in azienda.</td>
+              <td colspan="5" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato in azienda.</td>
             </tr>
           ` : inv.items.map(it => {
             const hasReady = it.lavoratoKg > 0;
+            const cid = _escapeMagHtml(it.crop.id);
+            const cname = _escapeMagHtml(it.crop.name || it.crop.id);
             return `
               <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); background: ${hasReady ? 'rgba(52,211,153,0.04)' : 'transparent'}; transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.09)';" onmouseleave="this.style.background='${hasReady ? 'rgba(52,211,153,0.04)' : 'transparent'}';">
                 <td style="padding: 13px 16px; white-space: nowrap;">
@@ -1759,7 +1803,7 @@ function renderMagFrigoPanel() {
                     <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">
                       ${_escapeMagHtml(it.crop.icon || '🌱')}
                     </div>
-                    <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">${_escapeMagHtml(it.crop.name || it.crop.id)}</span>
+                    <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">${cname}</span>
                   </div>
                 </td>
                 <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">
@@ -1769,9 +1813,13 @@ function renderMagFrigoPanel() {
                   ${it.lavoratoBatches > 0 ? `<span style="color:#34D399;">${it.lavoratoBatches} ${it.lavoratoBatches === 1 ? 'lotto' : 'lotti'}</span>` : '—'}
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
-                  ${hasReady
-                    ? `<span style="font-size: 16.5px; font-weight: 900; color: #34D399;">${_formatMagQli(it.lavoratoKg)}</span> <span style="font-size: 12px; font-weight: 600; color: #94A3B8;">(${Math.round(it.lavoratoKg).toLocaleString('it-IT')} kg)</span>`
-                    : `<span style="font-size: 14.5px; font-weight: 800; color: #64748B;">0,00 Q.li</span>`}
+                  ${renderQtyOrEdit('lavorato', it.crop.id, it.lavoratoKg, it.lavoratoKgRaw)}
+                </td>
+                <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                  <div style="display:inline-flex; gap:6px; align-items:center;">
+                    <button type="button" onclick="startEditMagFrigoQty('lavorato','${cid}')" style="${editBtnStyle}" title="Modifica quantità in cella">✏️ Modifica</button>
+                    <button type="button" onclick="resetMagFrigoQty('lavorato','${cid}',${it.lavoratoKgRaw},'${cname.replace(/'/g, "\\'")}')" style="${zeroBtnStyle}" title="Azzera quantità">↺ Azzera</button>
+                  </div>
                 </td>
               </tr>
             `;
@@ -1781,6 +1829,53 @@ function renderMagFrigoPanel() {
     </div>
   `;
 }
+
+function startEditMagFrigoQty(tipo, cropId) {
+  window._magFrigoEditRow = { tipo, cropId };
+  renderMagFrigoPanel();
+  setTimeout(() => {
+    const inp = document.getElementById(`magFrigoQtyInput_${tipo}_${cropId}`);
+    if (inp) { inp.focus(); inp.select(); }
+  }, 20);
+}
+window.startEditMagFrigoQty = startEditMagFrigoQty;
+
+function cancelEditMagFrigoQty() {
+  window._magFrigoEditRow = null;
+  renderMagFrigoPanel();
+}
+window.cancelEditMagFrigoQty = cancelEditMagFrigoQty;
+
+async function _persistMagFrigoQty(tipo, cropId, rawKg, targetKg, toastMsg) {
+  try {
+    const resp = await fetch('/api/magazzino/frigo/aggiorna', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tipo, cropId, currentRawKg: Number(rawKg) || 0, targetKg: Math.max(0, Number(targetKg) || 0) })
+    });
+    const data = await resp.json();
+    if (data && data.ok) {
+      window.frigoRettifiche = data.frigoRettifiche || { campo: {}, lavorato: {} };
+      window._magFrigoEditRow = null;
+      renderMagFrigoPanel();
+      if (typeof showToast === 'function') showToast(toastMsg);
+    }
+  } catch (err) {
+    console.error('Errore aggiornamento giacenza frigo:', err);
+  }
+}
+
+function saveMagFrigoQty(tipo, cropId, rawKg) {
+  const inp = document.getElementById(`magFrigoQtyInput_${tipo}_${cropId}`);
+  const val = Math.max(0, parseFloat(inp ? inp.value : 0) || 0);
+  _persistMagFrigoQty(tipo, cropId, rawKg, val, `Giacenza aggiornata a ${_formatMagQli(val)} (${Math.round(val)} kg)`);
+}
+window.saveMagFrigoQty = saveMagFrigoQty;
+
+function resetMagFrigoQty(tipo, cropId, rawKg, cropName) {
+  _persistMagFrigoQty(tipo, cropId, rawKg, 0, `Quantità azzerata per ${cropName || cropId}`);
+}
+window.resetMagFrigoQty = resetMagFrigoQty;
 
 function openMagFrigoHub() {
   window._selectedMagFrigoSub = null;
@@ -2757,7 +2852,7 @@ function refreshMagazzinoUI() {
   _updateMagFrigoBadge();
   _updateMagSetupBadges();
   _updateMagLavorazioniBadge();
-  if (window._activeMagazzinoSection === 'frigo') {
+  if (window._activeMagazzinoSection === 'frigo' && !window._magFrigoEditRow) {
     renderMagFrigoPanel();
   }
   if (window._activeMagazzinoSection === 'lavorazioni') {

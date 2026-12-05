@@ -644,6 +644,9 @@ function applyLoadedState(data) {
   if (Array.isArray(data.lavorazioniMagazzino)) {
     window.lavorazioniMagazzino = data.lavorazioniMagazzino;
   }
+  if (data.frigoRettifiche && typeof data.frigoRettifiche === 'object') {
+    window.frigoRettifiche = data.frigoRettifiche;
+  }
   if (Array.isArray(data.spedizioniLive)) {
     window.spedizioniLive = data.spedizioniLive;
     if (typeof renderLiveSpedizioniFromMagazzino === 'function') {
