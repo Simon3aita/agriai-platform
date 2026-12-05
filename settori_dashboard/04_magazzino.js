@@ -2195,7 +2195,7 @@ function openMagazzinoHub() {
   if (detail) detail.style.display = 'none';
   if (backBtn) {
     backBtn.style.display = 'none';
-    backBtn.textContent = '◀ Torna al Magazzino';
+    backBtn.title = 'Torna al Magazzino';
   }
   if (saveBtn) saveBtn.style.display = 'none';
   if (title) title.textContent = '📦 Settore Magazzino';
@@ -2218,7 +2218,7 @@ function openMagLavorazioniHub() {
   const sub = document.getElementById('magazzinoHeaderSubtitle');
   if (backBtn) {
     backBtn.style.display = 'inline-flex';
-    backBtn.textContent = '◀ Torna al Magazzino';
+    backBtn.title = 'Torna al Magazzino';
   }
   if (title) title.textContent = '📦 Magazzino — Lavorazioni';
   if (sub) sub.textContent = 'Scegli una sottosezione: gestisci gli ordini in preparazione oppure controlla le lavorazioni pronte per la spedizione.';
@@ -2233,7 +2233,7 @@ function openMagLavorazioniSub(subKey) {
   const sub = document.getElementById('magazzinoHeaderSubtitle');
   if (backBtn) {
     backBtn.style.display = 'inline-flex';
-    backBtn.textContent = '◀ Torna a Lavorazioni';
+    backBtn.title = 'Torna a Lavorazioni';
   }
   if (window._selectedMagLavSub === 'pronte') {
     if (title) title.textContent = '✅ Lavorazioni — Pronte per la Spedizione';
@@ -2259,7 +2259,7 @@ function openMagPesateProductsHub() {
   if (prodDetail) prodDetail.style.display = 'none';
   if (backBtn) {
     backBtn.style.display = 'inline-flex';
-    backBtn.textContent = '◀ Torna al Magazzino';
+    backBtn.title = 'Torna al Magazzino';
   }
   if (title) title.textContent = '⚖️ Magazzino — Pesate per Prodotto';
   if (sub) sub.textContent = 'Seleziona il prodotto da pesare per aprire il registro delle pesate ricevute via Telegram.';
@@ -2285,7 +2285,7 @@ function openMagPesateProductDetail(cropId) {
   if (prodDetail) prodDetail.style.display = 'block';
   if (backBtn) {
     backBtn.style.display = 'inline-flex';
-    backBtn.textContent = '◀ Torna ai Prodotti da Pesare';
+    backBtn.title = 'Torna ai Prodotti da Pesare';
   }
   if (crop) {
     if (title) title.textContent = `⚖️ Pesate — ${crop.icon || '🌱'} ${crop.name}`;
@@ -2326,7 +2326,7 @@ function openMagazzinoSection(sectionKey) {
   if (detail) detail.style.display = 'block';
   if (backBtn) {
     backBtn.style.display = 'inline-flex';
-    backBtn.textContent = '◀ Torna al Magazzino';
+    backBtn.title = 'Torna al Magazzino';
   }
   if (saveBtn) saveBtn.style.display = (key === 'setup') ? 'inline-flex' : 'none';
 

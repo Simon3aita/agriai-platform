@@ -887,6 +887,9 @@ function apriPopupConfigBot(roleKey = 'botCentrale', fromHub = false) {
     <div style="width:100%; max-width:520px; background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid ${cfg.borderHover}; border-radius:16px; padding:22px; box-shadow:0 24px 64px rgba(0,0,0,0.65); position:relative;">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08);">
         <div style="display:flex; align-items:center; gap:12px;">
+          ${fromHub ? `<button type="button" class="btn-back-setup" onclick="chiudiPopupConfigBot(); apriHubCanaleBot('${roleKey}');" title="Torna indietro" aria-label="Torna indietro">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+          </button>` : ''}
           ${_renderBotAvatarBadgeHtml(cfg, 46, 11)}
           <div>
             <h3 style="font-size:16.5px; color:#F8FAFC; margin:0 0 3px 0; font-weight:850;">${cfg.title}</h3>
@@ -894,10 +897,6 @@ function apriPopupConfigBot(roleKey = 'botCentrale', fromHub = false) {
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-          ${fromHub ? `<button type="button" onclick="chiudiPopupConfigBot(); apriHubCanaleBot('${roleKey}');" title="Torna ai 2 badge del canale"
-            style="height:32px; padding:0 10px; border-radius:8px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.16); color:#CBD5E1; font-size:11.5px; font-weight:750; cursor:pointer;">
-            ← Indietro
-          </button>` : ''}
           <button type="button" onclick="chiudiPopupConfigBot()" title="Chiudi"
             style="width:32px; height:32px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); color:#E2E8F0; font-size:15px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">
             ✕

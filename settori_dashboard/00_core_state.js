@@ -993,6 +993,17 @@ function openSetupDedicated(tabId) {
 }
 window.openSetupDedicated = openSetupDedicated;
 
+function handleSetupHeaderBack() {
+  if (activeSetupTab === 'personale' && typeof window.isPersonaleRepartoDetailOpen === 'function' && window.isPersonaleRepartoDetailOpen()) {
+    if (typeof chiudiDettaglioReparto === 'function') {
+      chiudiDettaglioReparto();
+      return;
+    }
+  }
+  openSetupHub();
+}
+window.handleSetupHeaderBack = handleSetupHeaderBack;
+
 function switchSetupTab(subTabId) {
   if (subTabId === 'hub') {
     openSetupHub();
