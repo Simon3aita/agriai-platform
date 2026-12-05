@@ -1234,21 +1234,7 @@
 
         <!-- Sotto-Pannello 2: Schede Parametri di Raccolta -->
         <div id="setupSub_piantumazione" class="setup-sub-panel" style="display:none;">
-          <!-- Layout Schede al Centro/Sinistra e Colonna Prodotti a Destra -->
-          <div class="planting-layout-wrap">
-            <div class="planting-cards-main">
-              <div class="harvest-cards-grid" id="plantingCardsContainer"></div>
-            </div>
-            <aside class="planting-sidebar-right">
-              <div class="planting-sidebar-box">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid var(--border);">
-                  <span style="font-size:11.5px; font-weight:800; text-transform:uppercase; color:var(--teal); letter-spacing:0.5px;">🌿 Prodotti Aziendali</span>
-                  <span class="badge b-teal" id="plantingSideBadge">11 schede</span>
-                </div>
-                <div id="plantingFilterPills" style="display:flex; flex-direction:column; gap:6px;"></div>
-              </div>
-            </aside>
-          </div>
+          <div id="plantingCardsContainer"></div>
         </div>
 
         <!-- Sotto-Pannello 3: Pianificazione Raccolti per Campo -->
@@ -1891,7 +1877,7 @@
       <div id="cropPlantingModalBody"></div>
       <div class="modal-footer">
         <button class="action-btn" onclick="closeCropPlantingModal()">Annulla</button>
-        <button class="action-btn teal" onclick="saveCropPlantingModal()" style="background:var(--teal); color:#042F2E; border-color:var(--teal); padding:9px 18px; font-weight:800;">💾 Applica Parametri</button>
+        <button class="action-btn teal" id="cropPlantingModalSaveBtn" onclick="saveCropPlantingModal()" style="background:var(--teal); color:#042F2E; border-color:var(--teal); padding:9px 18px; font-weight:800;">💾 Applica Parametri</button>
       </div>
     </div>
   </div>
@@ -1911,7 +1897,7 @@
        ======================================================== -->
   <script src="settori_dashboard/00_core_state.js?v=3.3"></script>
   <script src="settori_dashboard/01_campi_azienda.js?v=3.4"></script>
-  <script src="settori_dashboard/02_schede_parametri_raccolta.js?v=3.3"></script>
+  <script src="settori_dashboard/02_schede_parametri_raccolta.js?v=3.4"></script>
   <script src="settori_dashboard/03_per_prodotto.js?v=3.2"></script>
   <script src="settori_dashboard/04_magazzino.js?v=3.4"></script>
   <script src="settori_dashboard/05_commerciale.js?v=3.2"></script>

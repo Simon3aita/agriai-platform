@@ -204,89 +204,86 @@ function jumpToPlantingCard(cropId) {
 }
 
 // ========================================================
-// MODALE POP-UP: MODIFICA TUTTI I PARAMETRI DEL PRODOTTO
+// ORDINAMENTO ALFABETICO & HELPER UI PRODOTTI
 // ========================================================
-function openPlantingModal(cropId) {
-  const crop = harvests.find(c => c.id === cropId);
-  if (!crop) return;
-  const p = getPlantingObj(crop);
-  const isSeed = (p.method === 'seme');
+const PRODUCT_ICON_CHOICES = [
+  '🌱', '🍓', '🍅', '🥬', '🥒', '🍆', '🫑', '🥕', '🥔', '🧅', '🧄', '🥦', '🌽',
+  '🍉', '🍈', '🍋', '🍊', '🍎', '🍑', '🍒', '🍇', '🍐', '🥝', '🫒', '🌾', '🥫'
+];
 
+function _escProdHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sortHarvestsAlphabetically() {
+  if (!Array.isArray(harvests)) return;
+  harvests.sort((a, b) => String((a && a.name) || '').localeCompare(String((b && b.name) || ''), 'it', { sensitivity: 'base' }));
+}
+window.sortHarvestsAlphabetically = sortHarvestsAlphabetically;
+
+// ========================================================
+// MODALE POP-UP: CREA NUOVO PRODOTTO O MODIFICA PARAMETRI
+// ========================================================
+function _renderProductModalForm({ isNew, cropId, name, icon, weeks, container, weight }) {
   const idIn = document.getElementById('modalCropId');
-  if (idIn) idIn.value = crop.id;
+  if (idIn) idIn.value = isNew ? '__NEW__' : cropId;
+
   const titleEl = document.getElementById('cropPlantingModalTitle');
-  if (titleEl) titleEl.innerHTML = `${crop.icon} Imposta Parametri: <strong>${crop.name}</strong>`;
+  if (titleEl) {
+    titleEl.innerHTML = isNew
+      ? '➕ Nuovo Prodotto Aziendale'
+      : `${_escProdHtml(icon)} Imposta Parametri: <strong>${_escProdHtml(name)}</strong>`;
+  }
+
+  const saveBtn = document.getElementById('cropPlantingModalSaveBtn');
+  if (saveBtn) {
+    saveBtn.textContent = isNew ? '➕ Crea Prodotto' : '💾 Applica Parametri';
+  }
 
   const bodyEl = document.getElementById('cropPlantingModalBody');
   if (!bodyEl) return;
 
-  const currentWeeks = crop.harvestWeeks || (p && p.harvestWeeks) || 8;
-  const currentContainer = crop.harvestContainer || 'Cartone';
-  const currentWeight = crop.harvestContainerWeight || 2;
+  const currentIcon = PRODUCT_ICON_CHOICES.includes(icon) ? icon : '🌱';
+  const iconOptionsHtml = PRODUCT_ICON_CHOICES.map(ic =>
+    `<option value="${ic}" ${ic === currentIcon ? 'selected' : ''}>${ic}</option>`
+  ).join('');
 
-  let plantingFieldsHtml = '';
-  if (isSeed) {
-    plantingFieldsHtml = `
-      <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:12px;">
-        <span style="font-size:11px; font-weight:800; text-transform:uppercase; color:#34D399; letter-spacing:0.5px; display:block; margin-bottom:4px;">🌱 Metodo di Coltivazione</span>
-        <div style="font-size:13px; font-weight:700; color:#FFFFFF;">Semina Diretta in Pieno Campo / Serra</div>
+  bodyEl.innerHTML = `
+    <!-- SEZIONE 1: IDENTITA PRODOTTO -->
+    <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px;">
+      <div style="font-size:11.5px; font-weight:800; text-transform:uppercase; color:#34D399; letter-spacing:0.5px; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+        <span>🌿</span>
+        <span>Identità Prodotto</span>
       </div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:12px;">
+      <div style="display:grid; grid-template-columns: 96px 1fr; gap:12px;">
         <div class="modal-field" style="margin-bottom:0;">
-          <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Dose Seme (kg per 1.000 m²) *</label>
-          <input type="number" id="modalPlantSeedKg" value="${p.seedKg1000 || 1.5}" min="0.1" step="0.1" oninput="onModalPlantingInput()" style="width:100%; font-weight:800; font-size:14px; color:#FFFFFF;">
-          <div id="modalSeedPerHaTip" style="font-size:10.5px; color:#94A3B8; margin-top:3px;">${((p.seedKg1000 || 1.5) * 10).toFixed(1)} kg seme / ha</div>
-        </div>
-        <div class="modal-field" style="margin-bottom:0;">
-          <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Resa Attesa al m² (kg/m²) *</label>
-          <input type="number" id="modalPlantYieldVal" value="${p.yieldVal || 1.2}" min="0.05" step="0.1" oninput="onModalPlantingInput()" style="width:100%; font-weight:800; font-size:14px; color:#FFFFFF;">
-          <div id="modalYieldPerHaTip" style="font-size:10.5px; color:#94A3B8; margin-top:3px;">~${((p.yieldVal || 1.2) * 100).toFixed(0)} Q.li/ha stimati</div>
-        </div>
-      </div>
-    `;
-  } else {
-    plantingFieldsHtml = `
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:12px;">
-        <div class="modal-field" style="margin-bottom:0;">
-          <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Interfila / Larghezza Baule (cm) *</label>
-          <input type="number" id="modalPlantRowCm" value="${p.rowCm || 120}" min="20" step="5" oninput="onModalPlantingInput()" style="width:100%; font-weight:800; font-size:14px; color:#FFFFFF;">
-          <div style="font-size:10.5px; color:#94A3B8; margin-top:3px;">Distanza centro baule o interfila</div>
-        </div>
-        <div class="modal-field" style="margin-bottom:0;">
-          <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Distanza Piantine sulla Fila (cm) *</label>
-          <input type="number" id="modalPlantPlantCm" value="${p.plantCm || 30}" min="5" step="5" oninput="onModalPlantingInput()" style="width:100%; font-weight:800; font-size:14px; color:#FFFFFF;">
-          <div style="font-size:10.5px; color:#94A3B8; margin-top:3px;">Passo tra piante sulla fila</div>
-        </div>
-      </div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:12px;">
-        <div class="modal-field" style="margin-bottom:0;">
-          <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Disposizione File per Baule *</label>
-          <select id="modalPlantRowsBed" onchange="onModalPlantingInput()" style="width:100%; font-weight:700; font-size:13px; color:#FFFFFF;">
-            <option value="1" ${p.rowsPerBed === 1 ? 'selected' : ''}>1 fila singola</option>
-            <option value="2" ${p.rowsPerBed === 2 ? 'selected' : ''}>2 file bina</option>
-            <option value="3" ${p.rowsPerBed === 3 ? 'selected' : ''}>3 file</option>
+          <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Icona</label>
+          <select id="modalCropIcon" style="width:100%; font-size:20px; text-align:center; padding:5px 6px; color:#FFFFFF;">
+            ${iconOptionsHtml}
           </select>
         </div>
         <div class="modal-field" style="margin-bottom:0;">
-          <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Resa Attesa per Piantina (kg) *</label>
-          <input type="number" id="modalPlantYieldVal" value="${p.yieldVal || 1.5}" min="0.05" step="0.1" oninput="onModalPlantingInput()" style="width:100%; font-weight:800; font-size:14px; color:#FFFFFF;">
-          <div style="font-size:10.5px; color:#94A3B8; margin-top:3px;">Produzione stimata per singola pianta</div>
+          <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Nome Prodotto *</label>
+          <input type="text" id="modalCropName" value="${_escProdHtml(name)}" placeholder="Es. Angurie, Lattuga, Carciofi..." style="width:100%; font-weight:700; font-size:14px; color:#FFFFFF; padding:7px 10px;">
         </div>
       </div>
-    `;
-  }
+    </div>
 
-  bodyEl.innerHTML = `
-    <!-- SEZIONE 1: DURATA PERIODO DI RACCOLTA -->
+    <!-- SEZIONE 2: DURATA PERIODO DI RACCOLTA -->
     <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px;">
       <div style="font-size:11.5px; font-weight:800; text-transform:uppercase; color:#34D399; letter-spacing:0.5px; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
         <span>⏱️</span>
         <span>Durata Periodo di Raccolta</span>
       </div>
       <div style="display:flex; align-items:center; gap:10px;">
-        <input type="number" id="modalHarvestWeeks" value="${currentWeeks}" min="1" max="52" step="1" oninput="onModalHarvestWeeksChange(this.value)" style="width:85px; font-size:15px; font-weight:900; color:#FFFFFF; text-align:center; padding:6px 10px;">
+        <input type="number" id="modalHarvestWeeks" value="${weeks}" min="1" max="52" step="1" oninput="onModalHarvestWeeksChange(this.value)" style="width:85px; font-size:15px; font-weight:900; color:#FFFFFF; text-align:center; padding:6px 10px;">
         <span style="font-size:13px; font-weight:800; color:#FFFFFF;">settimane</span>
-        <span id="modalHarvestDaysTip" style="font-size:11.5px; color:#94A3B8; font-weight:600;">(~${currentWeeks * 7} giorni di raccolta continua)</span>
+        <span id="modalHarvestDaysTip" style="font-size:11.5px; color:#94A3B8; font-weight:600;">(~${weeks * 7} giorni di raccolta continua)</span>
       </div>
     </div>
 
@@ -300,25 +297,57 @@ function openPlantingModal(cropId) {
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Contenitore di Raccolta / Stoccaggio</label>
           <select id="modalHarvestContainer" style="width:100%; font-weight:700; font-size:13px; padding:6px 10px; color:#FFFFFF;">
-            <option value="Cartone" ${currentContainer === 'Cartone' ? 'selected' : ''}>📦 Cartone</option>
-            <option value="Cassa" ${currentContainer === 'Cassa' ? 'selected' : ''}>🍅 Cassa (Plastica)</option>
-            <option value="Cassetta" ${currentContainer === 'Cassetta' ? 'selected' : ''}>🧺 Cassetta</option>
-            <option value="Platoncino" ${currentContainer === 'Platoncino' ? 'selected' : ''}>🍓 Platoncino</option>
-            <option value="Cassone (Bins)" ${currentContainer === 'Cassone (Bins)' ? 'selected' : ''}>🥬 Cassone (Bins)</option>
+            <option value="Cartone" ${container === 'Cartone' ? 'selected' : ''}>📦 Cartone</option>
+            <option value="Cassa" ${container === 'Cassa' ? 'selected' : ''}>🍅 Cassa (Plastica)</option>
+            <option value="Cassetta" ${container === 'Cassetta' ? 'selected' : ''}>🧺 Cassetta</option>
+            <option value="Platoncino" ${container === 'Platoncino' ? 'selected' : ''}>🍓 Platoncino</option>
+            <option value="Cassone (Bins)" ${container === 'Cassone (Bins)' ? 'selected' : ''}>🥬 Cassone (Bins)</option>
           </select>
         </div>
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Peso Netto Contenitore (kg)</label>
-          <input type="number" id="modalHarvestContainerWeight" value="${currentWeight}" min="0.1" step="0.5" style="width:100%; font-weight:800; font-size:14px; color:#FFFFFF; padding:6px 10px;">
+          <input type="number" id="modalHarvestContainerWeight" value="${weight}" min="0.1" step="0.5" style="width:100%; font-weight:800; font-size:14px; color:#FFFFFF; padding:6px 10px;">
         </div>
       </div>
     </div>
   `;
 
-  onModalPlantingInput();
-
   const overlay = document.getElementById('cropPlantingModalOverlay');
   if (overlay) overlay.classList.add('open');
+
+  if (isNew) {
+    setTimeout(() => {
+      const nameIn = document.getElementById('modalCropName');
+      if (nameIn) nameIn.focus();
+    }, 40);
+  }
+}
+
+function openNewProductModal() {
+  _renderProductModalForm({
+    isNew: true,
+    cropId: '__NEW__',
+    name: '',
+    icon: '🌱',
+    weeks: 8,
+    container: 'Cassetta',
+    weight: 10
+  });
+}
+
+function openPlantingModal(cropId) {
+  const crop = harvests.find(c => c.id === cropId);
+  if (!crop) return;
+  const p = getPlantingObj(crop);
+  _renderProductModalForm({
+    isNew: false,
+    cropId: crop.id,
+    name: crop.name || '',
+    icon: crop.icon || '🌱',
+    weeks: crop.harvestWeeks || (p && p.harvestWeeks) || 8,
+    container: crop.harvestContainer || 'Cartone',
+    weight: crop.harvestContainerWeight || 2
+  });
 }
 
 function onModalHarvestWeeksChange(val) {
@@ -329,46 +358,7 @@ function onModalHarvestWeeksChange(val) {
 window.onModalHarvestWeeksChange = onModalHarvestWeeksChange;
 
 function onModalPlantingInput() {
-  const cropId = document.getElementById('modalCropId').value;
-  const crop = harvests.find(c => c.id === cropId);
-  if (!crop) return;
-  const p = getPlantingObj(crop);
-
-  const prevText = document.getElementById('modalPlantingPreviewText');
-  if (!prevText) return;
-
-  if (p.method === 'seme') {
-    const sIn = document.getElementById('modalPlantSeedKg');
-    const yIn = document.getElementById('modalPlantYieldVal');
-    const sKg = Math.max(0.1, parseFloat(sIn ? sIn.value : 1.5) || 1.5);
-    const yVal = Math.max(0.05, parseFloat(yIn ? yIn.value : 1.2) || 1.2);
-    const tipSeed = document.getElementById('modalSeedPerHaTip');
-    if (tipSeed) tipSeed.textContent = `${(sKg * 10).toFixed(1)} kg seme / ha`;
-    const tipYield = document.getElementById('modalYieldPerHaTip');
-    if (tipYield) tipYield.textContent = `~${((yVal * 100).toFixed(0))} Q.li/ha stimati`;
-    prevText.innerHTML = `<strong>Dose:</strong> ${sKg} kg / 1.000 m² (${(sKg * 10).toFixed(1)} kg/ha) • <strong>Resa attesa:</strong> ${yVal} kg/m² (~${((yVal * 100).toFixed(0))} Q.li/ha)`;
-  } else {
-    const rIn = document.getElementById('modalPlantRowCm');
-    const pIn = document.getElementById('modalPlantPlantCm');
-    const bIn = document.getElementById('modalPlantRowsBed');
-    const yIn = document.getElementById('modalPlantYieldVal');
-
-    const rowCm = Math.max(10, parseInt(rIn ? rIn.value : 120, 10) || 120);
-    const plantCm = Math.max(5, parseInt(pIn ? pIn.value : 30, 10) || 30);
-    const rowsBed = Math.max(1, parseInt(bIn ? bIn.value : 1, 10) || 1);
-    const yieldPlant = Math.max(0.05, parseFloat(yIn ? yIn.value : 1.5) || 1.5);
-
-    const baseM2 = (rowCm / 100) * (plantCm / 100);
-    const plantsPerM2 = baseM2 > 0 ? (rowsBed / baseM2) : 0;
-    const plantsPerHa = Math.round(10000 * plantsPerM2);
-    const yieldHaQli = ((plantsPerHa * yieldPlant) / 100).toFixed(1);
-
-    prevText.innerHTML = `
-      <span style="color:#94A3B8;">Sesto:</span> <strong style="color:#FFFFFF;">${p.bedType === 'baule' ? 'Baule' : 'Interfila'} ${rowCm} cm × ${plantCm} cm (${rowsBed} ${rowsBed === 1 ? 'fila' : 'file'})</strong><br>
-      <span style="color:#94A3B8;">Densità d'impianto:</span> <strong style="color:#FFFFFF;">${plantsPerM2.toFixed(2).replace('.', ',')} p/m²</strong> <span style="color:#94A3B8;">(${plantsPerHa.toLocaleString('it-IT')} piante/ha)</span><br>
-      <span style="color:#94A3B8;">Resa potenziale stimata:</span> <strong style="color:#FFFFFF;">~${yieldHaQli} Q.li/ha</strong> <span style="color:#94A3B8;">(${yieldPlant} kg/pianta)</span>
-    `;
-  }
+  // Mantenuta per compatibilità
 }
 
 function closeCropPlantingModal() {
@@ -376,56 +366,144 @@ function closeCropPlantingModal() {
   if (overlay) overlay.classList.remove('open');
 }
 
+function _buildUniqueProductSlug(name) {
+  const base = String(name || 'prodotto')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '') || 'prodotto';
+  if (!harvests.some(c => c.id === base)) return base;
+  let idx = 2;
+  while (harvests.some(c => c.id === `${base}_${idx}`)) idx += 1;
+  return `${base}_${idx}`;
+}
+
 function saveCropPlantingModal() {
-  const cropId = document.getElementById('modalCropId').value;
+  const cropId = (document.getElementById('modalCropId')?.value || '').trim();
+  const name = (document.getElementById('modalCropName')?.value || '').trim();
+  const icon = (document.getElementById('modalCropIcon')?.value || '🌱').trim() || '🌱';
+
+  if (!name) {
+    showToast('Inserisci il nome del prodotto.');
+    const nameIn = document.getElementById('modalCropName');
+    if (nameIn) nameIn.focus();
+    return;
+  }
+
+  const weeks = Math.max(1, parseInt(document.getElementById('modalHarvestWeeks')?.value, 10) || 8);
+  const container = document.getElementById('modalHarvestContainer')?.value || 'Cassetta';
+  const weight = Math.max(0.1, parseFloat(document.getElementById('modalHarvestContainerWeight')?.value) || 5);
+
+  const duplicate = harvests.find(c =>
+    c.id !== cropId && String(c.name || '').trim().toLowerCase() === name.toLowerCase()
+  );
+  if (duplicate) {
+    showToast(`Esiste già un prodotto chiamato "${duplicate.name}".`);
+    return;
+  }
+
+  if (cropId === '__NEW__') {
+    const startDate = '2026-09-15';
+    const newCrop = {
+      id: _buildUniqueProductSlug(name),
+      name,
+      icon,
+      color: '#10B981',
+      planting: {
+        method: 'piantina',
+        bedType: 'baule',
+        rowCm: 120,
+        plantCm: 30,
+        rowsPerBed: 1,
+        seedKg1000: 1.5,
+        yieldVal: 2.0,
+        plantDate: startDate,
+        harvestWeeks: weeks
+      },
+      harvestWeeks: weeks,
+      harvestContainer: container,
+      harvestContainerWeight: weight,
+      saleContainer: container,
+      saleContainerWeight: weight,
+      salePackage: 'Sfuso',
+      salePackageWeight: 1.0,
+      container,
+      unitWeight: weight,
+      salePack: 'Sfuso',
+      priceKg: 1.50,
+      startDate,
+      endDate: addWeeksToDate(startDate, weeks),
+      fields: []
+    };
+    ensureCropPackagingParams(newCrop);
+    harvests.push(newCrop);
+    sortHarvestsAlphabetically();
+    closeCropPlantingModal();
+    markUnsavedChanges();
+    saveHarvests();
+    renderAll();
+    showToast(`✅ Prodotto "${name}" creato!`);
+    return;
+  }
+
   const crop = harvests.find(c => c.id === cropId);
   if (!crop) return;
   const p = getPlantingObj(crop);
 
-  // 1. Salva Durata Settimane Raccolta
-  const hwIn = document.getElementById('modalHarvestWeeks');
-  if (hwIn) {
-    const weeks = Math.max(1, parseInt(hwIn.value, 10) || 8);
-    crop.harvestWeeks = weeks;
-    if (p) p.harvestWeeks = weeks;
-    if (crop.startDate) {
-      crop.endDate = addWeeksToDate(crop.startDate, weeks);
-    }
+  crop.name = name;
+  crop.icon = icon;
+  crop.harvestWeeks = weeks;
+  if (p) p.harvestWeeks = weeks;
+  if (crop.startDate) {
+    crop.endDate = addWeeksToDate(crop.startDate, weeks);
   }
+  crop.harvestContainer = container;
+  crop.container = container;
+  crop.harvestContainerWeight = weight;
+  crop.unitWeight = weight;
 
-  // 2. Salva Parametri Piantumazione (solo se presenti nel DOM)
-  if (p.method === 'seme') {
-    const sIn = document.getElementById('modalPlantSeedKg');
-    const yIn = document.getElementById('modalPlantYieldVal');
-    if (sIn) p.seedKg1000 = Math.max(0.1, parseFloat(sIn.value) || 1.5);
-    if (yIn) p.yieldVal = Math.max(0.05, parseFloat(yIn.value) || 1.2);
-  } else {
-    const rIn = document.getElementById('modalPlantRowCm');
-    const pIn = document.getElementById('modalPlantPlantCm');
-    const bIn = document.getElementById('modalPlantRowsBed');
-    const yIn = document.getElementById('modalPlantYieldVal');
-
-    if (rIn) p.rowCm = Math.max(10, parseInt(rIn.value, 10) || 120);
-    if (pIn) p.plantCm = Math.max(5, parseInt(pIn.value, 10) || 30);
-    if (bIn) p.rowsPerBed = Math.max(1, parseInt(bIn.value, 10) || 1);
-    if (yIn) p.yieldVal = Math.max(0.05, parseFloat(yIn.value) || 1.5);
-  }
-
-  // 3. Salva Contenitore & Peso
-  const contIn = document.getElementById('modalHarvestContainer');
-  if (contIn) crop.harvestContainer = contIn.value;
-  const wIn = document.getElementById('modalHarvestContainerWeight');
-  if (wIn) crop.harvestContainerWeight = Math.max(0.1, parseFloat(wIn.value) || 2);
-
+  sortHarvestsAlphabetically();
   closeCropPlantingModal();
   markUnsavedChanges();
   saveHarvests();
   renderAll();
   showToast(`Parametri aggiornati per ${crop.name}.`);
 }
+
+function deleteCropProduct(cropId) {
+  if (!Array.isArray(harvests) || harvests.length <= 1) {
+    showToast('Deve rimanere almeno un prodotto configurato in azienda.');
+    return;
+  }
+  const crop = harvests.find(c => c.id === cropId);
+  if (!crop) return;
+  if (!confirm(`Vuoi eliminare il prodotto "${crop.name}" dall'anagrafica aziendale?`)) {
+    return;
+  }
+  harvests = harvests.filter(c => c.id !== cropId);
+  if (Array.isArray(farmFields)) {
+    farmFields.forEach(ff => {
+      if (Array.isArray(ff.harvestCycles)) {
+        ff.harvestCycles = ff.harvestCycles.filter(cy => cy.cropId !== cropId);
+      }
+    });
+  }
+  if (typeof syncAssignedFieldsWithRegistry === 'function') {
+    syncAssignedFieldsWithRegistry();
+  }
+  sortHarvestsAlphabetically();
+  markUnsavedChanges();
+  saveHarvests();
+  renderAll();
+  showToast(`🗑️ Prodotto "${crop.name}" eliminato.`);
+}
+
+window.openNewProductModal = openNewProductModal;
 window.openPlantingModal = openPlantingModal;
 window.closeCropPlantingModal = closeCropPlantingModal;
 window.saveCropPlantingModal = saveCropPlantingModal;
+window.deleteCropProduct = deleteCropProduct;
 window.onModalPlantingInput = onModalPlantingInput;
 
 function updatePlantingParam(cropId, prop, val) {
@@ -584,104 +662,79 @@ window.flushActiveCardInputs = flushActiveCardInputs;
 // RENDERING SCHEDE PARAMETRI DI RACCOLTA (SECTOR-PIANTUMAZIONE)
 // ========================================================
 function renderPlantingSection() {
+  sortHarvestsAlphabetically();
+
   const badgePlanting = document.getElementById('navBadgePlanting');
-  if (badgePlanting) badgePlanting.textContent = `${harvests.length} schede`;
-
-  // Filtri per singolo prodotto nella sezione Piantumazione (Colonna a Destra o Barra Superiore)
-  const pBox = document.getElementById('plantingFilterPills');
-  if (pBox) {
-    let pHtml = `<button class="f-pill-v ${activePlantingFilter === 'all' ? 'active' : ''}" onclick="setPlantingFilter('all')">
-      <span style="display:flex; align-items:center; gap:8px;">
-        <span>🌐</span>
-        <span>Tutte le Schede</span>
-      </span>
-      <span style="font-size:11px; font-weight:700; opacity:0.8;">(${harvests.length})</span>
-    </button>`;
-    harvests.forEach(c => {
-      const act = (activePlantingFilter === 'prod:' + c.id);
-      const containerBadge = `<span id="pillContBadge_${c.id}" style="font-size:10px; padding:2px 6px; border-radius:4px; background:rgba(167,139,250,0.18); color:var(--purple); font-weight:700; white-space:nowrap;">📦 ${c.harvestContainer || 'Cassa'}</span>`;
-      pHtml += `<button class="f-pill-v ${act ? 'active' : ''}" onclick="setPlantingFilter('prod:${c.id}')" title="${c.name}">
-        <span style="display:flex; align-items:center; gap:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;">
-          <span style="font-size:14px; flex-shrink:0;">${c.icon}</span>
-          <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${c.name}</span>
-        </span>
-        ${containerBadge}
-      </button>`;
-    });
-    pBox.innerHTML = pHtml;
-  }
-
-  const sideBadge = document.getElementById('plantingSideBadge');
-  if (sideBadge) sideBadge.textContent = `${harvests.length} schede`;
-
-  const filtered = activePlantingFilter === 'all'
-    ? harvests
-    : harvests.filter(c => ('prod:' + c.id) === activePlantingFilter);
+  if (badgePlanting) badgePlanting.textContent = `${harvests.length} prodotti`;
 
   const container = document.getElementById('plantingCardsContainer');
   if (!container) return;
 
-  container.innerHTML = filtered.map(c => {
-    const p = getPlantingObj(c);
-    const cropSqm = c.fields.reduce((s, f) => s + (Number(f.sqm) || 0), 0);
-    const calc = computePlantingStats(c, cropSqm);
-    const period = computeCropHarvestPeriod(c);
+  container.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+      <span style="font-size:12px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.28); padding:5px 12px; border-radius:999px;">🌿 ${harvests.length} Prodotti in ordine alfabetico</span>
+      <button type="button" onclick="openNewProductModal()" style="background:linear-gradient(135deg, #10B981, #059669); color:#042F2E; border:none; border-radius:10px; padding:9px 16px; font-size:13px; font-weight:850; cursor:pointer; display:inline-flex; align-items:center; gap:7px; box-shadow:0 4px 14px rgba(16,185,129,0.28);">
+        <span>➕</span>
+        <span>Nuovo Prodotto</span>
+      </button>
+    </div>
 
-    return `
-      <div class="harvest-card" id="harvestCard_${c.id}" style="border: 1px solid rgba(255, 255, 255, 0.08); border-left: 4px solid #10B981; border-radius: 16px; padding: 22px 24px; background: var(--surface); margin-bottom: 20px;">
-        <div class="hc-top" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; padding-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.08); margin-bottom:16px;">
-          <div class="hc-title-wrap" style="display:flex; align-items:center; gap:14px;">
-            <div class="hc-icon" style="font-size:32px; width:48px; height:48px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.04); border-radius:12px; border:1px solid rgba(255,255,255,0.08);">${c.icon}</div>
-            <div class="hc-title">
-              <h3 style="font-size:20px; font-weight:800; color:#FFFFFF; margin:0 0 4px 0;">${c.name}</h3>
-              <div class="hc-meta" id="hcMeta_${c.id}" style="font-size:12.5px; color:#94A3B8;">
-                <span>Contenitore: <strong style="color:#FFFFFF;">${c.harvestContainer} (${c.harvestContainerWeight} kg)</strong></span>
-              </div>
-            </div>
-          </div>
-          <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
-            <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:8px 14px; min-width:0;">
-              <div style="font-size:10.5px; color:#94A3B8; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:2px;">
-                Durata Periodo di Raccolta
-              </div>
-              <div style="display:flex; align-items:baseline; gap:6px;">
-                <span style="font-size:15px; font-weight:800; color:#FFFFFF;">${c.harvestWeeks || 8} settimane</span>
-                <span id="spanHarvestDays_${c.id}" style="font-size:11.5px; color:#94A3B8; font-weight:500;">(~${(c.harvestWeeks || 8) * 7} gg)</span>
-              </div>
-            </div>
-            <button type="button" class="action-btn" onclick="openPlantingModal('${c.id}')" style="padding:8px 14px; font-size:12.5px; font-weight:700; display:inline-flex; align-items:center; gap:6px; cursor:pointer; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#FFFFFF; border-radius:8px;" title="Imposta tutti i parametri di questo prodotto nel pop-up">
-              <span>⚙️</span>
-              <span>Imposta Parametri</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Sezione 2: Parametri di Raccolta in Campo & Stoccaggio Magazzino -->
-        <div style="background:rgba(6,20,13,0.5); border:1px solid rgba(255,255,255,0.07); border-radius:12px; padding:16px; margin-bottom:0;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-            <div style="font-size:12px; font-weight:800; text-transform:uppercase; color:#34D399; letter-spacing:0.5px;">
-              🌾 Parametri di Raccolta in Campo &amp; Stoccaggio Magazzino
-            </div>
-            <div style="font-size:11px; color:#94A3B8;">
-              Utilizzati per le squadre in campo e l'ingresso stoccaggio
-            </div>
-          </div>
-
-          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:12px;">
-            <!-- CONTENITORE DI RACCOLTA / STOCCAGGIO -->
-            <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">
-              <div style="font-size:10.5px; color:#94A3B8; font-weight:700; margin-bottom:3px; text-transform:uppercase;">Contenitore di Raccolta / Stoccaggio</div>
-              <div style="font-size:15px; font-weight:800; color:#FFFFFF;">📦 ${c.harvestContainer}</div>
-            </div>
-
-            <!-- PESO CONTENITORE RACCOLTA -->
-            <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">
-              <div style="font-size:10.5px; color:#94A3B8; font-weight:700; margin-bottom:3px; text-transform:uppercase;">Peso Netto Contenitore</div>
-              <div style="font-size:15px; font-weight:800; color:#FFFFFF;">${c.harvestContainerWeight} kg <span style="font-size:11.5px; color:#94A3B8; font-weight:500;">/ collo</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-  }).join('');
+    <!-- Tabella Prodotti e Parametri Raccolta -->
+    <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
+      <table style="width: 100%; border-collapse: collapse; min-width: 720px; text-align: left;">
+        <thead>
+          <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Prodotto</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Contenitore Raccolta / Stoccaggio</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Peso Netto Contenitore</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Durata Raccolta</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Azioni</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${harvests.length === 0 ? `
+            <tr>
+              <td colspan="5" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato in azienda.</td>
+            </tr>
+          ` : harvests.map(c => {
+            ensureCropPackagingParams(c);
+            const weeks = Number(c.harvestWeeks) || 8;
+            const safeId = _escProdHtml(c.id);
+            return `
+              <tr
+                onclick="openPlantingModal('${safeId}')"
+                style="cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;"
+                onmouseenter="this.style.background='rgba(52,211,153,0.08)';"
+                onmouseleave="this.style.background='transparent';"
+              >
+                <td style="padding: 13px 16px; white-space: nowrap;">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">
+                      ${_escProdHtml(c.icon || '🌱')}
+                    </div>
+                    <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">${_escProdHtml(c.name || c.id)}</span>
+                  </div>
+                </td>
+                <td style="padding: 13px 16px; font-size: 13.5px; font-weight: 700; color: #CBD5E1; white-space: nowrap;">
+                  📦 ${_escProdHtml(c.harvestContainer)}
+                </td>
+                <td style="padding: 13px 16px; white-space: nowrap;">
+                  <span style="font-size: 14.5px; font-weight: 850; color: #34D399;">${c.harvestContainerWeight} kg</span>
+                  <span style="font-size: 12px; color: #94A3B8;"> / collo</span>
+                </td>
+                <td style="padding: 13px 16px; white-space: nowrap;">
+                  <span style="font-size: 14px; font-weight: 800; color: #F8FAFC;">${weeks} settimane</span>
+                  <span style="font-size: 12px; color: #94A3B8;"> (~${weeks * 7} gg)</span>
+                </td>
+                <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                  <button type="button" onclick="event.stopPropagation(); openPlantingModal('${safeId}')" style="padding: 6px 12px; font-size: 12px; font-weight: 750; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #F8FAFC; border-radius: 8px; cursor: pointer;" title="Modifica parametri di ${_escProdHtml(c.name)}">⚙️ Imposta Parametri</button>
+                  <button type="button" onclick="event.stopPropagation(); deleteCropProduct('${safeId}')" style="margin-left: 6px; padding: 6px 9px; font-size: 12px; background: rgba(239,68,68,0.10); border: 1px solid rgba(239,68,68,0.28); color: #FB7185; border-radius: 8px; cursor: pointer;" title="Elimina prodotto">🗑️</button>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
 }
