@@ -2067,6 +2067,7 @@ function renderMagLavorazioniPanel() {
   const nTodo = prepList.filter(o => (o.stato || 'da_lavorare') === 'da_lavorare').length;
   const nProg = prepList.filter(o => o.stato === 'in_lavorazione').length;
   const prepReqKg = prepList.reduce((acc, o) => acc + (Number(o.pesoRichiestoTotKg) || 0), 0);
+  const readyList = list.filter(o => o.stato === 'pronto_spedizione' && !o.speditoCompletato);
 
   // --- VISTA PRINCIPALE (window._selectedMagLavCropId == null): TABELLA UNICA "LAVORAZIONI PRONTE" CLICCABILE PER APRIRE IL REGISTRO DEL PRODOTTO ---
   const sortedCropsAll = [...cropList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
