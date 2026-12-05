@@ -49,6 +49,7 @@ RUNTIME_FILES = [
     "dati_azienda_agriagent.json",
     "parametri_piantumazione.json",
     "requirements.txt",
+    "ensure_funnel.sh",
 ]
 
 
@@ -133,7 +134,14 @@ def main():
     print(res.get("stdout", ""))
 
     if not args.no_restart:
-        r2 = rpi_exec("sudo systemctl is-enabled aigrario.service >/dev/null 2>&1 && sudo systemctl restart aigrario.service && sleep 4 && curl -s http://127.0.0.1:8090/health || echo 'SERVICE_NOT_CONFIGURED_YET'")
+        r2 = rpi_exec(
+            "chmod +x /home/pi/aigrario/ensure_funnel.sh "
+            "&& sudo /bin/bash /home/pi/aigrario/ensure_funnel.sh "
+            "&& sudo systemctl is-enabled aigrario.service >/dev/null 2>&1 "
+            "&& sudo systemctl restart aigrario.service "
+            "&& sleep 4 "
+            "&& curl -s http://127.0.0.1:8090/health || echo 'SERVICE_NOT_CONFIGURED_YET'"
+        )
         print(r2.get("stdout", ""))
         if r2.get("stderr"):
             print(r2.get("stderr"), file=sys.stderr)
