@@ -1662,13 +1662,20 @@ function renderMagFrigoPanel() {
 
   cont.innerHTML = `
     <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
-      <table style="width: 100%; border-collapse: collapse; min-width: 820px; text-align: left;">
+      <table style="width: 100%; border-collapse: collapse; min-width: 780px; table-layout: fixed; text-align: left; font-variant-numeric: tabular-nums;">
+        <colgroup>
+          <col style="width: 28%;">
+          <col style="width: 21%;">
+          <col style="width: 16%;">
+          <col style="width: 21%;">
+          <col style="width: 14%;">
+        </colgroup>
         <thead>
           <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
             <th style="${thStyle}">Prodotto</th>
-            <th style="${thStyle} text-align: right;">Pesato dal Campo</th>
-            <th style="${thStyle} text-align: right;">In lavorazione</th>
-            <th style="${thStyle} text-align: right;">Confezionato</th>
+            <th style="${thStyle} text-align: center;">Pesato dal Campo</th>
+            <th style="${thStyle} text-align: center;">In lavorazione</th>
+            <th style="${thStyle} text-align: center;">Confezionato</th>
             <th style="${thStyle} text-align: right;">Scarto</th>
           </tr>
         </thead>
@@ -1682,23 +1689,23 @@ function renderMagFrigoPanel() {
             const cname = it.crop.name || it.crop.id;
             return `
               <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); background: ${hasAny ? 'rgba(52,211,153,0.04)' : 'transparent'}; transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.09)';" onmouseleave="this.style.background='${hasAny ? 'rgba(52,211,153,0.04)' : 'transparent'}';">
-                <td style="padding: 13px 16px; white-space: nowrap;">
-                  <div style="display: flex; align-items: center; gap: 10px;">
+                <td style="padding: 13px 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                  <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
                     <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">
                       ${_escapeMagHtml(it.crop.icon || '🌱')}
                     </div>
-                    <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">${_escapeMagHtml(cname)}</span>
+                    <span style="font-size: 15px; font-weight: 850; color: #F8FAFC; overflow: hidden; text-overflow: ellipsis;">${_escapeMagHtml(cname)}</span>
                   </div>
                 </td>
-                <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                <td style="padding: 13px 12px; text-align: center; white-space: nowrap;">
                   ${renderEditableCell('campo', it.crop.id, cname, it.campoKg, it.campoKgRaw, '#34D399')}
                 </td>
-                <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                <td style="padding: 13px 12px; text-align: center; white-space: nowrap;">
                   ${it.inLavorazioneKg > 0
                     ? `<span style="font-size:15.5px; font-weight:900; color:#7DD3FC;">${_formatMagQli(it.inLavorazioneKg)}</span> <span style="font-size:11.5px; font-weight:600; color:#94A3B8;">(${Math.round(it.inLavorazioneKg).toLocaleString('it-IT')} kg)</span>`
                     : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
                 </td>
-                <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                <td style="padding: 13px 12px; text-align: center; white-space: nowrap;">
                   ${renderEditableCell('lavorato', it.crop.id, cname, it.lavoratoKg, it.lavoratoKgRaw, '#34D399')}
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
