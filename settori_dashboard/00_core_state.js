@@ -1098,10 +1098,13 @@ function renderAll() {
     if (typeof openSetupDedicated === 'function') openSetupDedicated(savedSub);
   }
 
-  // Imposta come pannello iniziale all'avvio: Raccolta nei Campi
-  const btnSimulatore = document.querySelector('.sector-btn[data-sector="simulatore-campo"]');
-  if (btnSimulatore && typeof openSector === 'function') {
-    openSector('simulatore-campo', btnSimulatore);
+  // Imposta come pannello iniziale solo al primo avvio pagina: Raccolta nei Campi
+  if (!window._initialSectorInitialized) {
+    window._initialSectorInitialized = true;
+    const btnSimulatore = document.querySelector('.sector-btn[data-sector="simulatore-campo"]');
+    if (btnSimulatore && typeof openSector === 'function') {
+      openSector('simulatore-campo', btnSimulatore);
+    }
   }
 }
 
