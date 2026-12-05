@@ -74,218 +74,128 @@ function renderHarvestCards() {
 
   if (filteredFields.length === 0) {
     container.innerHTML = `
-      <div class="card" style="text-align:center; color:var(--muted); padding:32px;">
-        <div style="font-size:28px; margin-bottom:8px;">🗺️</div>
-        <div>Nessun campo corrisponde al filtro selezionato.</div>
-        <button class="action-btn" onclick="setActiveFieldTab('all')" style="margin-top:12px;">Mostra Tutti i Campi</button>
+      <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; padding: 32px 16px; text-align: center; color: #94A3B8;">
+        Nessun campo disponibile.
       </div>
     `;
     return;
   }
 
+  const sortedHarvests = [...harvests].sort((a, b) =>
+    String((a && a.name) || '').localeCompare(String((b && b.name) || ''), 'it', { sensitivity: 'base' })
+  );
+
   container.innerHTML = filteredFields.map(ff => {
     ensureFieldDimensions(ff);
     ensureFieldHarvestCycles(ff);
     const cycles = ff.harvestCycles || [];
-    const safeName = String(ff.name).replace(/"/g, '&quot;');
-    const haVal = (ff.sqm / 10000).toFixed(2).replace('.', ',');
+    const safeName = String(ff.name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-    let typeHelper = '';
     let typeBadgeHtml = '';
     if (ff.type === 'Serra / Tunnel') {
-      const campate8m = Math.max(1, Math.round(ff.widthM / 8));
-      typeHelper = `~${campate8m} campate (8m) × ${ff.lengthM}m`;
-      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:6px; font-size:11.5px; font-weight:700; background:rgba(52,211,153,0.12); color:#34D399; border:1px solid rgba(52,211,153,0.25);">🏠 Serra / Tunnel</span>`;
+      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:8px; font-size:12px; font-weight:750; background:rgba(96,165,250,0.14); color:#93C5FD; border:1px solid rgba(96,165,250,0.32);">🏠 Serra / Tunnel</span>`;
     } else if (ff.type === 'Irriguo') {
-      typeHelper = `Settore ${ff.widthM}m × ${ff.lengthM}m`;
-      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:6px; font-size:11.5px; font-weight:700; background:rgba(52,211,153,0.12); color:#34D399; border:1px solid rgba(52,211,153,0.25);">💧 Irriguo</span>`;
+      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:8px; font-size:12px; font-weight:750; background:rgba(56,189,248,0.14); color:#7DD3FC; border:1px solid rgba(56,189,248,0.32);">💧 Irriguo</span>`;
     } else if (ff.type === 'Rete / Ombraio') {
-      typeHelper = `Ombraio ${ff.widthM}m × ${ff.lengthM}m`;
-      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:6px; font-size:11.5px; font-weight:700; background:rgba(52,211,153,0.12); color:#34D399; border:1px solid rgba(52,211,153,0.25);">⛺ Rete / Ombraio</span>`;
+      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:8px; font-size:12px; font-weight:750; background:rgba(251,191,36,0.14); color:#FCD34D; border:1px solid rgba(251,191,36,0.32);">⛺ Rete / Ombraio</span>`;
     } else {
-      typeHelper = `Appezz. ${ff.widthM}m × ${ff.lengthM}m`;
-      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:6px; font-size:11.5px; font-weight:700; background:rgba(52,211,153,0.12); color:#34D399; border:1px solid rgba(52,211,153,0.25);">🌤️ Pieno Campo</span>`;
-    }
-
-    // Calcolo totali annui del campo
-    let fieldTotKg = 0;
-    let fieldTotUnits = 0;
-    const cropIcons = [];
-
-    cycles.forEach(cy => {
-      const crop = harvests.find(c => c.id === cy.cropId);
-      if (crop) {
-        if (!cropIcons.includes(crop.icon)) cropIcons.push(crop.icon);
-        const calc = computePlantingStats(crop, ff.sqm);
-        fieldTotKg += calc.estKg;
-        fieldTotUnits += (calc.estHarvestUnits || calc.estUnits);
-      }
-    });
-
-    // Barra Timeline / Sequenza Colturale Annua (se ci sono 2 o più cicli)
-    let timelineHtml = '';
-    if (cycles.length > 1) {
-      timelineHtml = `
-        <div style="background:rgba(6,20,13,0.5); border:1px solid rgba(255,255,255,0.07); border-radius:12px; padding:10px 14px; margin-bottom:14px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span style="font-size:11px; font-weight:800; color:#34D399; text-transform:uppercase; letter-spacing:0.5px; display:flex; align-items:center; gap:5px;">
-            <span>🔄</span>
-            <span>Successione Annua Raccolti (${cycles.length}):</span>
-          </span>
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            ${cycles.map((cy, idx) => {
-              const crop = harvests.find(c => c.id === cy.cropId);
-              const cName = crop ? `${crop.icon} ${crop.name}` : 'Coltura';
-              const pEnd = cy.endDate || addWeeksToDate(cy.startDate, cy.harvestWeeks);
-              return `
-                <div style="display:inline-flex; align-items:center; gap:6px;">
-                  <span style="background:rgba(10,28,19,0.7); border:1px solid rgba(255,255,255,0.08); border-radius:6px; padding:3px 9px; font-size:12px; font-weight:700; color:#FFFFFF; white-space:nowrap;">
-                    <strong style="color:#34D399;">${idx + 1}°</strong> ${cName} <span style="font-size:10.5px; color:#94A3B8;">(${formatDateIt(cy.startDate)} ➔ ${formatDateIt(pEnd)})</span>
-                  </span>
-                  ${idx < cycles.length - 1 ? '<span style="color:#34D399; font-weight:900; font-size:13px;">➔</span>' : ''}
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    // Corpo: Lista dei Raccolti Pianificati nel corso dell'anno
-    let cyclesBodyHtml = '';
-    if (cycles.length === 0) {
-      cyclesBodyHtml = `
-        <div style="padding:22px; background:rgba(6,20,13,0.5); border:1px dashed rgba(255,255,255,0.1); border-radius:12px; font-size:13px; color:#94A3B8; text-align:center; margin-bottom:14px;">
-          <div style="font-size:26px; margin-bottom:6px;">🟢</div>
-          <div style="color:#FFFFFF; font-weight:800; font-size:14px; margin-bottom:4px;">${safeName} è attualmente libero per l'intero anno</div>
-          <div style="font-size:12px; margin-bottom:14px; max-width:540px; margin-left:auto; margin-right:auto; line-height:1.4; color:#94A3B8;">
-            Puoi pianificare molteplici raccolti nel corso dell'anno (es. Fragole in primavera, Pomodoro in estate, Finocchi in autunno).
-          </div>
-          <button type="button" class="action-btn" onclick="addFieldCycle('${ff.id}')" style="padding:7px 16px; font-weight:700; font-size:13px; display:inline-flex; align-items:center; gap:6px; background:#10B981; border:none; color:#FFFFFF; border-radius:8px; cursor:pointer;">
-            <span>➕</span>
-            <span>Pianifica 1° Raccolto su ${safeName}</span>
-          </button>
-        </div>
-      `;
-    } else {
-      cyclesBodyHtml = `
-        <div style="margin-bottom:14px;">
-          ${cycles.map((cy, idx) => {
-            const crop = harvests.find(c => c.id === cy.cropId) || harvests[0];
-            const calc = computePlantingStats(crop, ff.sqm);
-            const periodEnd = cy.endDate || addWeeksToDate(cy.startDate, cy.harvestWeeks);
-
-            return `
-              <div style="background:rgba(6,20,13,0.5); border:1px solid rgba(255,255,255,0.08); border-left:3px solid #10B981; border-radius:12px; padding:16px; margin-bottom:14px;">
-                <!-- Testata del Ciclo: Ordinale, Selezione Coltura e Controlli -->
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.06);">
-                  <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                    <span style="font-size:11.5px; font-weight:800; text-transform:uppercase; color:#34D399; background:rgba(52,211,153,0.1); border:1px solid rgba(52,211,153,0.25); border-radius:6px; padding:3px 9px; letter-spacing:0.5px;">
-                      🌾 ${idx + 1}° Raccolto Annuo
-                    </span>
-                    <div style="display:flex; align-items:center; gap:6px;">
-                      <label style="font-size:11.5px; font-weight:600; color:#94A3B8;">Coltura Destinata:</label>
-                      <select onchange="updateFieldCycleCrop('${ff.id}', '${cy.id}', this.value)" style="font-size:13px; font-weight:700; padding:5px 10px; border-radius:8px; background:var(--surface); color:#FFFFFF; border:1px solid rgba(255,255,255,0.15); min-width:200px;">
-                        ${harvests.map(h => `<option value="${h.id}" ${h.id === crop.id ? 'selected' : ''}>${h.icon} ${h.name} (${h.harvestWeeks || 8} sett. • ${h.harvestContainer})</option>`).join('')}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <button type="button" class="action-btn" style="padding:5px 12px; font-size:11.5px; font-weight:700; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#FFFFFF; border-radius:6px; cursor:pointer;" onclick="openPlantingModal('${crop.id}')" title="Modifica sesto d'impianto o resa di ${crop.name}">⚙️ Parametri ${crop.name}</button>
-                    <button type="button" class="action-btn" style="padding:5px 12px; font-size:11.5px; font-weight:700; background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.25); color:#F87171; border-radius:6px; cursor:pointer;" onclick="removeFieldCycle('${ff.id}', '${cy.id}')" title="Rimuovi questo raccolto dal campo">🗑️ Rimuovi</button>
-                  </div>
-                </div>
-
-                <!-- Finestra Temporale di Raccolta del Ciclo -->
-                <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px 14px; margin-bottom:12px;">
-                  <div style="display:flex; align-items:center; gap:8px;">
-                    <span style="font-size:11.5px; color:#94A3B8; font-weight:600;">📅 Inizio Raccolta:</span>
-                    <input type="date" value="${cy.startDate || '2027-03-15'}" onchange="updateFieldCycleDate('${ff.id}', '${cy.id}', 'startDate', this.value)" style="font-size:12.5px; font-weight:700; padding:4px 8px; border-radius:6px; background:var(--surface); color:#FFFFFF; border:1px solid rgba(255,255,255,0.15);">
-                  </div>
-                  <div style="display:flex; align-items:center; gap:6px;">
-                    <span style="font-size:11.5px; color:#94A3B8; font-weight:600;">⏱️ Durata:</span>
-                    <input type="number" min="1" max="52" value="${cy.harvestWeeks || 8}" onchange="updateFieldCycleDate('${ff.id}', '${cy.id}', 'harvestWeeks', this.value)" style="width:55px; font-size:12.5px; font-weight:800; padding:4px 6px; text-align:center; border-radius:6px; background:var(--surface); color:#FFFFFF; border:1px solid rgba(255,255,255,0.15);">
-                    <span style="font-size:11.5px; font-weight:500; color:#94A3B8;">settimane (~${(cy.harvestWeeks || 8) * 7} gg)</span>
-                  </div>
-                  <div style="display:flex; align-items:center; gap:6px;">
-                    <span style="font-size:11.5px; color:#94A3B8; font-weight:600;">🏁 Fine Raccolta Stimata:</span>
-                    <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${formatDateIt(periodEnd)}</span>
-                  </div>
-                </div>
-
-                <!-- 4 Card delle Previsioni Agronomiche del Ciclo sul Campo -->
-                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap:10px;">
-                  <!-- Fabbisogno Piantine / Seme -->
-                  <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px 12px;">
-                    <div style="font-size:10.5px; color:#34D399; font-weight:700; margin-bottom:3px; text-transform:uppercase; letter-spacing:0.5px;">🌱 Fabbisogno Impianto</div>
-                    <div style="font-size:14px; color:#FFFFFF; font-weight:800;">${calc.reqText}</div>
-                    <div style="font-size:10.5px; color:#94A3B8; margin-top:2px;">${calc.sestoLabel}</div>
-                  </div>
-
-                  <!-- Resa Stimata -->
-                  <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px 12px;">
-                    <div style="font-size:10.5px; color:#34D399; font-weight:700; margin-bottom:3px; text-transform:uppercase; letter-spacing:0.5px;">⚖️ Resa Stimata Ciclo</div>
-                    <div style="font-size:14px; color:#FFFFFF; font-weight:800;">${(calc.estKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Q.li</div>
-                    <div style="font-size:10.5px; color:#94A3B8; margin-top:2px;">${calc.estKg.toLocaleString('it-IT')} kg attesi</div>
-                  </div>
-
-                  <!-- Colli di Raccolta Previsti -->
-                  <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px 12px;">
-                    <div style="font-size:10.5px; color:#34D399; font-weight:700; margin-bottom:3px; text-transform:uppercase; letter-spacing:0.5px;">📦 Colli Raccolta / Stoccaggio</div>
-                    <div style="font-size:14px; color:#FFFFFF; font-weight:800;">~${calc.estHarvestUnits.toLocaleString('it-IT')} colli</div>
-                    <div style="font-size:10.5px; color:#94A3B8; margin-top:2px;">${crop.harvestContainer} da ${crop.harvestContainerWeight} kg</div>
-                  </div>
-
-                  <!-- Parametri Agronomici & Densità -->
-                  <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px 12px;">
-                    <div style="font-size:10.5px; color:#34D399; font-weight:700; margin-bottom:3px; text-transform:uppercase; letter-spacing:0.5px;">🌾 Parametri Agronomici</div>
-                    <div style="font-size:14px; color:#FFFFFF; font-weight:800;">${crop.planting ? (crop.planting.method === 'seme' ? 'Semina Diretta' : 'Trapianto Piantina') : 'Standard'}</div>
-                    <div style="font-size:10.5px; color:#94A3B8; margin-top:2px;">${calc.densityText}</div>
-                  </div>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
+      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:8px; font-size:12px; font-weight:750; background:rgba(52,211,153,0.14); color:#6EE7B7; border:1px solid rgba(52,211,153,0.32);">🌤️ Pieno Campo</span>`;
     }
 
     return `
-      <div class="harvest-card" id="fieldCard_${ff.id}" style="border: 1px solid rgba(255, 255, 255, 0.08); border-left: 4px solid #10B981; border-radius: 16px; padding: 22px 24px; background: var(--surface); margin-bottom: 20px;">
-        <div class="hc-top" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; padding-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.08); margin-bottom:16px;">
-          <div class="hc-title-wrap">
-            <div class="hc-title">
-              <h3 style="font-size:20px; font-weight:800; color:#FFFFFF; margin:0 0 4px 0;">${safeName}</h3>
-              <div class="hc-meta" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:12.5px; color:#94A3B8;">
-                ${typeBadgeHtml}
-                <span>${typeHelper}</span>
-                <span>📐 <strong style="color:#FFFFFF;">${ff.sqm.toLocaleString('it-IT')} m²</strong> (${haVal} ha)</span>
-              </div>
-            </div>
+      <div id="fieldCard_${ff.id}">
+        <!-- Barra Azione Superiore -->
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span style="font-size:16px; font-weight:850; color:#F8FAFC;">${safeName}</span>
+            ${typeBadgeHtml}
+            <span style="font-size:13px; font-weight:750; color:#34D399;">${ff.sqm.toLocaleString('it-IT')} m²</span>
           </div>
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="action-btn" onclick="addFieldCycle('${ff.id}')" style="padding:7px 14px; font-size:12px; font-weight:700; display:inline-flex; align-items:center; gap:6px; cursor:pointer; background:#10B981; border:none; color:#FFFFFF; border-radius:8px;" title="Aggiungi un nuovo raccolto o ciclo colturale nel corso dell'anno su ${safeName}">
-              <span>➕</span>
-              <span>Aggiungi Raccolto</span>
-            </button>
-            <button type="button" class="action-btn" onclick="openSectorById('campi')" style="padding:7px 14px; font-size:12px; font-weight:700; display:inline-flex; align-items:center; gap:6px; cursor:pointer; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#FFFFFF; border-radius:8px;" title="Gestisci anagrafica e dimensioni in Campi Azienda">🗺️ Campi Azienda</button>
-          </div>
+          <button type="button" onclick="addFieldCycle('${ff.id}')" style="background:linear-gradient(135deg, #10B981, #059669); color:#042F2E; border:none; border-radius:10px; padding:9px 16px; font-size:13px; font-weight:850; cursor:pointer; display:inline-flex; align-items:center; gap:7px; box-shadow:0 4px 14px rgba(16,185,129,0.28);">
+            <span>➕</span>
+            <span>Aggiungi Raccolto</span>
+          </button>
         </div>
 
-        ${timelineHtml}
-        ${cyclesBodyHtml}
+        <!-- Tabella Semplificata Pianificazione Raccolti -->
+        <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
+          <table style="width: 100%; border-collapse: collapse; min-width: 720px; text-align: left;">
+            <thead>
+              <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
+                <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Coltura Destinata</th>
+                <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Data Inizio</th>
+                <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Durata</th>
+                <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Fine Raccolto</th>
+                <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Azioni</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${cycles.length === 0 ? `
+                <tr>
+                  <td colspan="5" style="padding: 30px 16px; text-align: center; color: #94A3B8; font-size: 13.5px;">
+                    Nessun raccolto pianificato su <strong style="color:#F8FAFC;">${safeName}</strong>. Clicca su <strong>➕ Aggiungi Raccolto</strong> per iniziare.
+                  </td>
+                </tr>
+              ` : cycles.map((cy, idx) => {
+                const crop = harvests.find(c => c.id === cy.cropId) || sortedHarvests[0] || { id: '', icon: '🌱', name: 'Coltura' };
+                const weeks = Math.max(1, parseInt(cy.harvestWeeks, 10) || 8);
+                const startVal = cy.startDate || '2027-03-15';
+                const periodEnd = cy.endDate || addWeeksToDate(startVal, weeks);
 
-        <!-- Barra Riepilogo Totale Annuo del Campo -->
-        <div style="background:rgba(6,20,13,0.5); border:1px solid rgba(255,255,255,0.07); border-radius:12px; padding:12px 16px; margin-top:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-          <div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;">
-            <span style="font-size:12.5px; color:#94A3B8; font-weight:600;">Totale Produzione Annua Stimata (${cycles.length} ${cycles.length === 1 ? 'raccolto' : 'raccolti'}):</span>
-            <strong style="color:#FFFFFF; font-size:16px; font-weight:800;">${(fieldTotKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Q.li</strong>
-            <span style="font-size:11.5px; color:#94A3B8;">(${fieldTotKg.toLocaleString('it-IT')} kg attesi • ~${fieldTotUnits.toLocaleString('it-IT')} colli raccolta)</span>
-          </div>
-          <button type="button" class="action-btn" onclick="addFieldCycle('${ff.id}')" style="font-weight:700; font-size:12px; padding:7px 14px; display:inline-flex; align-items:center; gap:6px; background:#10B981; border:none; color:#FFFFFF; border-radius:8px; cursor:pointer;">
-            <span>➕</span>
-            <span>Aggiungi Successivo Raccolto al Campo</span>
-          </button>
+                return `
+                  <tr
+                    style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;"
+                    onmouseenter="this.style.background='rgba(52,211,153,0.06)';"
+                    onmouseleave="this.style.background='transparent';"
+                  >
+                    <td style="padding: 12px 16px; white-space: nowrap;">
+                      <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="font-size: 11px; font-weight: 800; color: #34D399; background: rgba(52,211,153,0.12); border: 1px solid rgba(52,211,153,0.28); border-radius: 6px; padding: 3px 8px;">${idx + 1}°</span>
+                        <select
+                          onchange="updateFieldCycleCrop('${ff.id}', '${cy.id}', this.value)"
+                          style="font-size: 13.5px; font-weight: 750; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,0.35); color: #F8FAFC; border: 1px solid rgba(255,255,255,0.16); min-width: 220px;"
+                        >
+                          ${sortedHarvests.map(h => `<option value="${h.id}" ${h.id === crop.id ? 'selected' : ''}>${h.icon} ${h.name}</option>`).join('')}
+                        </select>
+                      </div>
+                    </td>
+                    <td style="padding: 12px 16px; white-space: nowrap;">
+                      <input
+                        type="date"
+                        value="${startVal}"
+                        onchange="updateFieldCycleDate('${ff.id}', '${cy.id}', 'startDate', this.value)"
+                        style="font-size: 13px; font-weight: 750; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,0.35); color: #F8FAFC; border: 1px solid rgba(255,255,255,0.16);"
+                      >
+                    </td>
+                    <td style="padding: 12px 16px; white-space: nowrap;">
+                      <div style="display: inline-flex; align-items: center; gap: 7px;">
+                        <input
+                          type="number"
+                          min="1"
+                          max="52"
+                          value="${weeks}"
+                          onchange="updateFieldCycleDate('${ff.id}', '${cy.id}', 'harvestWeeks', this.value)"
+                          style="width: 58px; font-size: 13.5px; font-weight: 850; padding: 6px 8px; text-align: center; border-radius: 8px; background: rgba(0,0,0,0.35); color: #F8FAFC; border: 1px solid rgba(255,255,255,0.16);"
+                        >
+                        <span style="font-size: 12.5px; color: #94A3B8; font-weight: 600;">settimane (~${weeks * 7} gg)</span>
+                      </div>
+                    </td>
+                    <td style="padding: 12px 16px; white-space: nowrap;">
+                      <span style="font-size: 14.5px; font-weight: 850; color: #34D399;">${formatDateIt(periodEnd)}</span>
+                    </td>
+                    <td style="padding: 12px 16px; text-align: right; white-space: nowrap;">
+                      <button
+                        type="button"
+                        onclick="removeFieldCycle('${ff.id}', '${cy.id}')"
+                        style="padding: 6px 10px; font-size: 12px; font-weight: 750; background: rgba(239,68,68,0.10); border: 1px solid rgba(239,68,68,0.28); color: #FB7185; border-radius: 8px; cursor: pointer;"
+                        title="Rimuovi questo raccolto dal campo"
+                      >🗑️</button>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
         </div>
       </div>
     `;
