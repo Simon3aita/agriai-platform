@@ -189,11 +189,13 @@ function renderHarvestFieldsOverview() {
     pageTitle.style.alignItems = 'center';
     pageTitle.style.gap = '10px';
     pageTitle.style.flexWrap = 'wrap';
-    pageTitle.innerHTML = `<span>Raccolta nei Campi Aziendali</span><span style="font-size:12px; background:rgba(52,211,153,0.18); color:#34D399; border:1px solid rgba(52,211,153,0.32); padding:3px 11px; border-radius:999px; font-weight:800;">${farmFields.length} ${farmFields.length === 1 ? 'Campo Attivo' : 'Campi Attivi'}</span>`;
+    pageTitle.innerHTML = `<span>🌾 Raccolta nei Campi Aziendali</span><span style="font-size:12px; background:rgba(52,211,153,0.18); color:#34D399; border:1px solid rgba(52,211,153,0.32); padding:3px 11px; border-radius:999px; font-weight:800;">${farmFields.length} ${farmFields.length === 1 ? 'Campo Attivo' : 'Campi Attivi'}</span>`;
     pageTitle.style.cursor = 'default';
     pageTitle.onclick = null;
     pageTitle.title = '';
   }
+  const pageSub = document.getElementById('harvestPageSubtitle');
+  if (pageSub) pageSub.textContent = 'Seleziona un campo per monitorare i carichi raccolti e i messaggi Telegram in tempo reale.';
   const headerRight = document.getElementById('harvestHeaderRight');
   if (headerRight) headerRight.innerHTML = '';
 
@@ -484,11 +486,13 @@ function renderHarvestFieldDetail() {
     pageTitle.style.alignItems = 'center';
     pageTitle.style.gap = '10px';
     pageTitle.style.flexWrap = 'wrap';
-    pageTitle.innerHTML = `<span>Raccolto ${fieldLabel}</span>${cropBadgeHtml}${capoBadgeHtml}`;
+    pageTitle.innerHTML = `<span>🌾 Raccolto ${fieldLabel}</span>${cropBadgeHtml}${capoBadgeHtml}`;
     pageTitle.style.cursor = 'pointer';
     pageTitle.onclick = tornaAPanoramicaCampi;
     pageTitle.title = 'Torna alle Schede Campi';
   }
+  const pageSub = document.getElementById('harvestPageSubtitle');
+  if (pageSub) pageSub.textContent = `Registro dei carichi raccolti e comunicazioni Telegram per ${fieldLabel}.`;
   const headerRight = document.getElementById('harvestHeaderRight');
   if (headerRight) {
     headerRight.innerHTML = '';

@@ -919,7 +919,7 @@ function openSetupHub() {
   const title = document.getElementById('setupHeaderTitle');
   if (title) title.textContent = '⚙️ Setup Azienda';
   const sub = document.getElementById('setupHeaderSubtitle');
-  if (sub) sub.textContent = '';
+  if (sub) sub.textContent = 'Configura anagrafica campi, contenitori di raccolta, rotazioni, ragione sociale, personale e canali Telegram.';
 
   ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram'].forEach(id => {
     const el = document.getElementById('setupSub_' + id);
@@ -954,16 +954,22 @@ function openSetupDedicated(tabId) {
 
   if (tabId === 'campi') {
     if (title) title.textContent = '🗺️ Anagrafica Campi & Metratura';
+    if (sub) sub.textContent = 'Gestisci i campi aziendali, la tipologia di coltivazione e la superficie in metri quadrati.';
   } else if (tabId === 'piantumazione') {
     if (title) title.textContent = '🌾 Contenitori per la raccolta nei campi';
+    if (sub) sub.textContent = 'Imposta per ogni prodotto il contenitore di raccolta, il peso lordo e la durata del raccolto.';
   } else if (tabId === 'raccolti') {
     if (title) title.textContent = '📅 Pianificazione Rotazioni & Raccolti per Singolo Campo';
+    if (sub) sub.textContent = 'Organizza la successione dei raccolti per campo con data di inizio, durata e fine stimata.';
   } else if (tabId === 'azienda_fatturazione') {
     if (title) title.textContent = '🏢 Ragione Sociale';
+    if (sub) sub.textContent = 'Dati anagrafici, partita IVA, sede legale e coordinate di fatturazione aziendale.';
   } else if (tabId === 'personale') {
     if (title) title.textContent = '👥 Personale & Ruoli Operativi';
+    if (sub) sub.textContent = 'Gestisci collaboratori, capisquadra, magazzinieri, linea produttiva e assegnazioni.';
   } else if (tabId === 'telegram') {
-    if (title) title.textContent = 'Configurazione Canali di Comunicazione';
+    if (title) title.textContent = '📡 Configurazione Canali di Comunicazione';
+    if (sub) sub.textContent = 'Collega il Bot Telegram Centrale aziendale e i permessi operativi dei collaboratori.';
   }
 
   ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram'].forEach(id => {

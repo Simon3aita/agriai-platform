@@ -152,13 +152,14 @@
       -webkit-backdrop-filter: blur(10px);
       display: flex; justify-content: space-between; align-items: center;
       flex-wrap: wrap; gap: 14px;
+      min-height: 92px;
       margin: -24px -32px 24px -32px;
       padding: 18px 32px 16px 32px;
       border-bottom: 1px solid var(--border);
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
     }
-    .page-header h2 { font-size: 26px; font-weight: 800; display: flex; align-items: center; gap: 12px; }
-    .page-header p { font-size: 13.5px; color: var(--muted); margin-top: 4px; }
+    .page-header h2 { font-size: 26px; font-weight: 800; line-height: 1.2; display: flex; align-items: center; gap: 12px; margin: 0; }
+    .page-header p { font-size: 13.5px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
 
     .header-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
@@ -1090,7 +1091,10 @@
           <button type="button" class="btn-back-setup" id="setupHeaderBackBtn" onclick="handleSetupHeaderBack()" title="Torna indietro" aria-label="Torna indietro" style="display:none;">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
           </button>
-          <h2 id="setupHeaderTitle" style="margin:0;">⚙️ Setup Azienda</h2>
+          <div>
+            <h2 id="setupHeaderTitle">⚙️ Setup Azienda</h2>
+            <p id="setupHeaderSubtitle">Configura anagrafica campi, contenitori di raccolta, rotazioni, ragione sociale, personale e canali Telegram.</p>
+          </div>
         </div>
       </div>
 
@@ -1283,7 +1287,7 @@
          SETTORE 1B: RACCOLTA NEI CAMPI AZIENDALI
          ======================================================== -->
     <section class="sector-page active" id="sector-simulatore-campo">
-      <div class="page-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; margin-bottom:24px;">
+      <div class="page-header">
         <div style="display:flex; align-items:center; gap:12px;">
           <button type="button" class="btn-back-setup" id="btnTornaPanoramicaCampiHeader" onclick="tornaAPanoramicaCampi()"
             title="Torna alle Schede Campi" aria-label="Torna indietro"
@@ -1291,7 +1295,10 @@
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
           </button>
-          <h2 id="harvestPageTitle" style="margin:0;">Raccolta nei Campi Aziendali</h2>
+          <div>
+            <h2 id="harvestPageTitle">🌾 Raccolta nei Campi Aziendali</h2>
+            <p id="harvestPageSubtitle">Seleziona un campo per monitorare i carichi raccolti e i messaggi Telegram in tempo reale.</p>
+          </div>
         </div>
         <div id="harvestHeaderRight" style="display:flex; align-items:center; gap:10px;">
           <!-- Esci / Logout eliminato come richiesto -->
@@ -1795,14 +1802,14 @@
        - 05_commerciale.js: 🧾 Commerciale (contratti, ordini e listini)
        - 06_spedizioni.js: 🚚 Spedizioni (logistica camion e partenze)
        ======================================================== -->
-  <script src="settori_dashboard/00_core_state.js?v=3.8"></script>
+  <script src="settori_dashboard/00_core_state.js?v=3.9"></script>
   <script src="settori_dashboard/01_campi_azienda.js?v=3.5"></script>
   <script src="settori_dashboard/02_schede_parametri_raccolta.js?v=3.5"></script>
   <script src="settori_dashboard/03_per_prodotto.js?v=3.3"></script>
   <script src="settori_dashboard/04_magazzino.js?v=3.9"></script>
   <script src="settori_dashboard/05_commerciale.js?v=3.2"></script>
   <script src="settori_dashboard/06_spedizioni.js?v=3.2"></script>
-  <script src="settori_dashboard/07_simulatore_campo_telegram.js?v=3.13"></script>
+  <script src="settori_dashboard/07_simulatore_campo_telegram.js?v=3.14"></script>
   <script src="settori_dashboard/08_azienda_fatturazione.js?v=3.3"></script>
   <script src="settori_dashboard/09_telegram_setup.js?v=3.14"></script>
   <script src="settori_dashboard/10_personale_setup.js?v=3.4"></script>
