@@ -1508,68 +1508,115 @@
 
         <!-- SOTTO-PANNELLO 2: STOCCAGGIO IN FRIGORIFERO -->
         <div id="magSub_frigo" style="display:none;">
-          <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
-              <h3 style="margin:0;">❄️ Giacenze in Cella Frigorifera</h3>
-            </div>
-            <table>
+          <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
+            <table style="width: 100%; border-collapse: collapse; min-width: 680px; text-align: left;">
               <thead>
-                <tr>
-                  <th>Prodotto</th>
-                  <th>Formato Contenitore</th>
-                  <th>Giacenza Live</th>
+                <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
+                  <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Prodotto</th>
+                  <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Formato Contenitore</th>
+                  <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Giacenza Live</th>
                 </tr>
               </thead>
               <tbody id="magFrigoTableBody">
-                <tr>
-                  <td><strong>🍓 Fragole</strong></td>
-                  <td>Platoncino 1,5 kg (Cartone 2-5 kg)</td>
-                  <td><strong>80 Plat.</strong> (119 kg)</td>
+                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.08)';" onmouseleave="this.style.background='transparent';">
+                  <td style="padding: 13px 16px; white-space: nowrap;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">🍓</div>
+                      <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">Fragole</span>
+                    </div>
+                  </td>
+                  <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">Platoncino 1,5 kg <span style="color:#94A3B8;">(Cartone 2-5 kg)</span></td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;"><span style="font-size: 16px; font-weight: 900; color: #34D399;">80 Plat.</span> <span style="font-size: 12.5px; font-weight: 600; color: #94A3B8;">(119 kg)</span></td>
                 </tr>
-                <tr>
-                  <td><strong>🍅 Pomodoro Datterino</strong></td>
-                  <td>Cassetta 5 kg</td>
-                  <td><strong>60 Cassette</strong> (296 kg)</td>
+                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.08)';" onmouseleave="this.style.background='transparent';">
+                  <td style="padding: 13px 16px; white-space: nowrap;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">🍅</div>
+                      <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">Pomodoro Datterino</span>
+                    </div>
+                  </td>
+                  <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">Cassetta 5 kg</td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;"><span style="font-size: 16px; font-weight: 900; color: #34D399;">60 Cassette</span> <span style="font-size: 12.5px; font-weight: 600; color: #94A3B8;">(296 kg)</span></td>
                 </tr>
-                <tr>
-                  <td><strong>🍅 Pomodoro Normale / Tavola</strong></td>
-                  <td>Cassetta 18-20 kg</td>
-                  <td><strong>20 Cassette</strong> (362 kg)</td>
+                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.08)';" onmouseleave="this.style.background='transparent';">
+                  <td style="padding: 13px 16px; white-space: nowrap;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">🍅</div>
+                      <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">Pomodoro Normale / Tavola</span>
+                    </div>
+                  </td>
+                  <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">Cassetta 18-20 kg</td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;"><span style="font-size: 16px; font-weight: 900; color: #34D399;">20 Cassette</span> <span style="font-size: 12.5px; font-weight: 600; color: #94A3B8;">(362 kg)</span></td>
                 </tr>
-                <tr>
-                  <td><strong>🥫 Pomodoro da Industria</strong></td>
-                  <td>Cassetta 25 kg</td>
-                  <td><strong>40 Cassette</strong> (995 kg)</td>
+                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.08)';" onmouseleave="this.style.background='transparent';">
+                  <td style="padding: 13px 16px; white-space: nowrap;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">🥫</div>
+                      <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">Pomodoro da Industria</span>
+                    </div>
+                  </td>
+                  <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">Cassetta 25 kg</td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;"><span style="font-size: 16px; font-weight: 900; color: #34D399;">40 Cassette</span> <span style="font-size: 12.5px; font-weight: 600; color: #94A3B8;">(995 kg)</span></td>
                 </tr>
-                <tr>
-                  <td><strong>🌱 Fagiolini</strong></td>
-                  <td>Cassetta 18 kg (Cassa 3-5 kg)</td>
-                  <td><strong>12 Cassette</strong> (215 kg)</td>
+                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.08)';" onmouseleave="this.style.background='transparent';">
+                  <td style="padding: 13px 16px; white-space: nowrap;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">🌱</div>
+                      <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">Fagiolini</span>
+                    </div>
+                  </td>
+                  <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">Cassetta 18 kg <span style="color:#94A3B8;">(Cassa 3-5 kg)</span></td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;"><span style="font-size: 16px; font-weight: 900; color: #34D399;">12 Cassette</span> <span style="font-size: 12.5px; font-weight: 600; color: #94A3B8;">(215 kg)</span></td>
                 </tr>
-                <tr>
-                  <td><strong>🌱 Piselli</strong></td>
-                  <td>Cassetta 18 kg</td>
-                  <td><strong style="color:var(--red);">0 Cassette (Esaurito)</strong></td>
+                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.08)';" onmouseleave="this.style.background='transparent';">
+                  <td style="padding: 13px 16px; white-space: nowrap;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">🌱</div>
+                      <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">Piselli</span>
+                    </div>
+                  </td>
+                  <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">Cassetta 18 kg</td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;"><span style="font-size: 15px; font-weight: 850; color: #FB7185;">0 Cassette (Esaurito)</span></td>
                 </tr>
-                <tr>
-                  <td><strong>🥒 Zucchine</strong></td>
-                  <td>Cassetta 22 kg (Cassa 8-10 kg)</td>
-                  <td><strong>18 Cassette</strong> (398 kg)</td>
+                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.08)';" onmouseleave="this.style.background='transparent';">
+                  <td style="padding: 13px 16px; white-space: nowrap;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">🥒</div>
+                      <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">Zucchine</span>
+                    </div>
+                  </td>
+                  <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">Cassetta 22 kg <span style="color:#94A3B8;">(Cassa 8-10 kg)</span></td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;"><span style="font-size: 16px; font-weight: 900; color: #34D399;">18 Cassette</span> <span style="font-size: 12.5px; font-weight: 600; color: #94A3B8;">(398 kg)</span></td>
                 </tr>
-                <tr>
-                  <td><strong>🥬 Finocchi</strong></td>
-                  <td>Cassone (Bins) 80 kg</td>
-                  <td><strong>6 Cassoni</strong> (484 kg)</td>
+                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.08)';" onmouseleave="this.style.background='transparent';">
+                  <td style="padding: 13px 16px; white-space: nowrap;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">🥬</div>
+                      <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">Finocchi</span>
+                    </div>
+                  </td>
+                  <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">Cassone <span style="color:#94A3B8;">(Bins)</span> 80 kg</td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;"><span style="font-size: 16px; font-weight: 900; color: #34D399;">6 Cassoni</span> <span style="font-size: 12.5px; font-weight: 600; color: #94A3B8;">(484 kg)</span></td>
                 </tr>
-                <tr>
-                  <td><strong>🍆 Melanzane</strong></td>
-                  <td>Cassone 60 kg (Cassa 15-20 kg)</td>
-                  <td><strong>8 Cassoni</strong> (454 kg)</td>
+                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.08)';" onmouseleave="this.style.background='transparent';">
+                  <td style="padding: 13px 16px; white-space: nowrap;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">🍆</div>
+                      <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">Melanzane</span>
+                    </div>
+                  </td>
+                  <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">Cassone 60 kg <span style="color:#94A3B8;">(Cassa 15-20 kg)</span></td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;"><span style="font-size: 16px; font-weight: 900; color: #34D399;">8 Cassoni</span> <span style="font-size: 12.5px; font-weight: 600; color: #94A3B8;">(454 kg)</span></td>
                 </tr>
-                <tr>
-                  <td><strong>🫑 Peperoni</strong></td>
-                  <td>Cassone 60 kg (Cassa 15-20 kg)</td>
-                  <td><strong style="color:var(--amber);">5 Cassoni (302 kg • Sottoscorta)</strong></td>
+                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.08)';" onmouseleave="this.style.background='transparent';">
+                  <td style="padding: 13px 16px; white-space: nowrap;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">🫑</div>
+                      <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">Peperoni</span>
+                    </div>
+                  </td>
+                  <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">Cassone 60 kg <span style="color:#94A3B8;">(Cassa 15-20 kg)</span></td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;"><span style="font-size: 15px; font-weight: 850; color: #FBBF24;">5 Cassoni</span> <span style="font-size: 12.5px; font-weight: 700; color: #FCD34D;">(302 kg • Sottoscorta)</span></td>
                 </tr>
               </tbody>
             </table>
