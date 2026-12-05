@@ -1609,7 +1609,7 @@ ROLE_CHANNEL_NAMES = {
 ROLE_ALLOWED_INTENTS = {
     ROLE_CAMPO: {"raccolto", "modifica_ultimo_carico", "problema_campo"},
     ROLE_MAGAZZINO: {"pesatura_stoccaggio", "lavorazione_ordine", "richiesta_giacenza", "generico"},
-    ROLE_COMMERCIALE: {"nuovo_ordine", "controllo_giacenze", "generico"},
+    ROLE_COMMERCIALE: {"nuovo_ordine", "lavorazione_ordine", "controllo_giacenze", "generico"},
     ROLE_TITOLARE: {
         "raccolto", "modifica_ultimo_carico", "problema_campo", "chiacchiera",
         "pesatura_stoccaggio", "lavorazione_ordine", "richiesta_giacenza",
@@ -2597,25 +2597,168 @@ async def notify_supervisors_activation(company_state: dict, fallback_bot_token:
     await notify_supervisors_realtime(company_state, fallback_bot_token, text_msg)
 
 
-async def send_work_order_to_magazzino_telegram(company_state: dict, ordine_rec: dict) -> dict:
-    """Invia tramite il Bot Centrale agli operatori magazzino/mulettisti collegati un ordine di lavorazione dal Commerciale."""
+LINEA_PRODUTTIVA_KEYWORDS = ("linea", "produzion", "confezion", "lavorazion", "packaging", "pack")
+
+
+def _is_linea_produttiva_person(p: dict) -> bool:
+    """Riconosce il Responsabile / Addetto della Linea Produttiva (confezionamento, lavorazioni)."""
+    if not isinstance(p, dict):
+        return False
+    rep = str(p.get("reparto") or "").strip().lower()
+    txt = f"{rep} {p.get('ruolo') or ''} {p.get('role') or ''} {p.get('assegnazione') or ''} {p.get('mansione') or ''}".lower()
+    if rep == "campo" or "caposquadra" in txt:
+        return False
+    return any(k in txt for k in LINEA_PRODUTTIVA_KEYWORDS)
+
+
+def _resolve_linea_produttiva_recipients(company_state: dict, include_magazzino_fallback: bool = True) -> list:
+    """Ritorna [(chat_id, nome)] dei destinatari ordini di lavorazione: prima la Linea Produttiva, poi (fallback) il Magazzino."""
+    tb = company_state.get("telegramBots") or {}
+    linea, magaz = [], []
+    for p in (company_state.get("personale") or []):
+        if not isinstance(p, dict) or p.get("attivo", True) is False or p.get("canaleRevocato") is True:
+            continue
+        cid = str(p.get("telegramChatId") or p.get("chatId") or "").strip()
+        if not (cid and cid.lstrip("-").isdigit()):
+            continue
+        nome = str(p.get("nome") or "Operatore").strip()
+        if _is_linea_produttiva_person(p):
+            linea.append((cid, nome))
+            continue
+        rep_txt = f"{p.get('reparto') or ''} {p.get('ruolo') or ''} {p.get('role') or ''}".lower()
+        if "magazzin" in rep_txt or "mulett" in rep_txt or "bilanc" in rep_txt or "cell" in rep_txt:
+            magaz.append((cid, nome))
+    for key in ("botCommerciale",):
+        cfg = tb.get(key) if isinstance(tb.get(key), dict) else {}
+        cid = str(cfg.get("chatId") or "").strip()
+        if cid and cid.lstrip("-").isdigit():
+            linea.append((cid, "Linea Produttiva"))
+    result = list(linea)
+    if include_magazzino_fallback:
+        mag_cfg = tb.get("botMagazzino") if isinstance(tb.get("botMagazzino"), dict) else {}
+        base_cid = str(mag_cfg.get("chatId") or "").strip()
+        if base_cid and base_cid.lstrip("-").isdigit():
+            magaz.append((base_cid, "Magazzino"))
+        result += magaz
+    seen, uniq = set(), []
+    for cid, nome in result:
+        if cid not in seen:
+            seen.add(cid)
+            uniq.append((cid, nome))
+    return uniq
+
+
+def _crop_container_info(prod_name: str, company_state: dict):
+    """Ritorna (nome_coltura_canonico, contenitore, peso_kg_contenitore)."""
+    low = (prod_name or "").strip().lower()
+    for h in (company_state.get("harvests") or []):
+        if not isinstance(h, dict):
+            continue
+        h_name = str(h.get("name") or "").strip()
+        h_low = h_name.lower()
+        h_id = str(h.get("id") or "").strip().lower()
+        if low and h_low and (low == h_low or low == h_id or low in h_low or h_low in low):
+            try:
+                w = float(h.get("harvestContainerWeight") or h.get("unitWeight") or 0) or 5.0
+            except Exception:
+                w = 5.0
+            return h_name, str(h.get("harvestContainer") or h.get("container") or "colli"), w
+    return (prod_name or "Ortofrutta"), "colli", get_container_weight_for_crop(prod_name, company_state)
+
+
+_PROD_ORDER_UNIT_RE = re.compile(
+    r"(\d+(?:[.,]\d+)?)\s*(quintal[ie]|q\.?\s?li|qli|q\b|kg|chil[io]|chilogramm[io]|cassett[ae]|casse|cass[ae]|carton[ie]|platoncin[io]|vaschett[ae]|colli|collo|pedan[ae]|bins?|casson[ie])",
+    re.IGNORECASE,
+)
+_PROD_ORDER_VERB_RE = re.compile(
+    r"\b(prepar\w*|da\s+preparare|lavor(are|azione|a)\b|confezion\w*|ordin\w*|serv(ono|e)|richiest\w*|mett\w*\s+in\s+lavorazione|produrre|spedire|consegn\w*)",
+    re.IGNORECASE,
+)
+_PROD_ORDER_STATUS_RE = re.compile(
+    r"\b(iniziat\w*|avviat\w*|finit\w*|completat\w*|terminat\w*|chius\w*|prelevat\w*|scarto|netto)\b",
+    re.IGNORECASE,
+)
+
+
+def extract_production_order_fallback(text: str, company_state: dict) -> Optional[dict]:
+    """
+    Estrattore deterministico per richieste di preparazione inviate da Titolare / Ragioniere / Commerciale
+    (es. "Prepara 80 cassette di fragole per Ortofrutta Centrale", "Da preparare 12 quintali di datterino").
+    Ritorna un oggetto 'ordine' nel formato AI oppure None.
+    """
+    raw = (text or "").strip()
+    if not raw or not _PROD_ORDER_VERB_RE.search(raw) or _PROD_ORDER_STATUS_RE.search(raw):
+        return None
+    low = raw.lower()
+    crops = []
+    for h in (company_state.get("harvests") or []):
+        if isinstance(h, dict) and h.get("name"):
+            crops.append(str(h.get("name")).strip())
+    crops.sort(key=len, reverse=True)
+
+    def _find_crop(fragment: str) -> str:
+        fl = fragment.lower()
+        for c in crops:
+            cl = c.lower()
+            if cl and cl in fl:
+                return c
+        for c in crops:
+            for w in re.findall(r"[a-zàèéìòù]+", c.lower()):
+                if len(w) >= 5 and w[:-1] in fl and w not in ("industria", "tavola", "normale"):
+                    return c
+        return ""
+
+    righe = []
+    matches = list(_PROD_ORDER_UNIT_RE.finditer(raw))
+    for i, m in enumerate(matches):
+        qty = float(m.group(1).replace(",", "."))
+        unit = m.group(2).lower()
+        seg_end = matches[i + 1].start() if i + 1 < len(matches) else len(raw)
+        seg = raw[m.end():seg_end]
+        crop = _find_crop(seg) or _find_crop(raw[max(0, m.start() - 40):m.start()])
+        if not crop and len(matches) == 1:
+            crop = _find_crop(raw)
+        if not crop:
+            continue
+        peso_kg = None
+        if unit.startswith("quintal") or unit.startswith("q"):
+            peso_kg = qty * 100.0
+            unit_lbl = "kg"
+        elif unit in ("kg",) or unit.startswith("chil"):
+            peso_kg = qty
+            unit_lbl = "kg"
+        else:
+            unit_lbl = m.group(2)
+        righe.append({"coltura": crop, "quantita": qty, "tipo_imballo": unit_lbl, "peso_kg": peso_kg})
+    if not righe:
+        return None
+
+    cliente = None
+    m_cli = re.search(r"\b(?:per\s+(?:il\s+cliente\s+|cliente\s+)?|cliente\s*:?\s*)([A-Z][\w&'.\-]*(?:\s+(?:[A-Z][\w&'.\-]*|di|del|della|srl|spa|s\.r\.l\.))*)", raw)
+    if m_cli:
+        cand = m_cli.group(1).strip(" .,:;")
+        if cand and not _find_crop(cand) and cand.lower() not in ("oggi", "domani", "lunedi", "lunedì"):
+            cliente = cand
+    data_cons = datetime.now().strftime("%Y-%m-%d")
+    if "dopodomani" in low:
+        data_cons = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%d")
+    elif "domani" in low:
+        data_cons = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+    return {"cliente": cliente, "data_consegna": data_cons, "note": raw, "righe": righe}
+
+
+async def send_work_order_to_magazzino_telegram(company_state: dict, ordine_rec: dict, exclude_chat_id: Optional[str] = None) -> dict:
+    """Invia tramite il Bot Centrale al Responsabile della Linea Produttiva (e, in fallback, al Magazzino) l'ordine da preparare."""
     tb = company_state.get("telegramBots") or {}
     mag_cfg = tb.get("botMagazzino") if isinstance(tb.get("botMagazzino"), dict) else {}
     mag_tok = get_central_bot_token(company_state) or (mag_cfg.get("token") or "").strip()
     if not mag_tok:
         return {"sent": False, "recipients": 0, "reason": "missing_bot_token"}
 
-    chat_ids = set()
-    base_cid = str(mag_cfg.get("chatId") or "").strip()
-    if base_cid and base_cid.lstrip("-").isdigit():
-        chat_ids.add(base_cid)
-    for p in (company_state.get("personale") or []):
-        if isinstance(p, dict) and p.get("attivo", True) is not False and p.get("canaleRevocato") is not True:
-            reparto_txt = f"{p.get('reparto') or ''} {p.get('ruolo') or ''} {p.get('role') or ''}".lower()
-            if "magazzin" in reparto_txt or "mulett" in reparto_txt or "bilanc" in reparto_txt or "cell" in reparto_txt:
-                cid = str(p.get("telegramChatId") or p.get("chatId") or "").strip()
-                if cid and cid.lstrip("-").isdigit():
-                    chat_ids.add(cid)
+    excl = str(exclude_chat_id or "").strip()
+    recips = [(cid, n) for cid, n in _resolve_linea_produttiva_recipients(company_state) if not (excl and cid == excl)]
+    chat_ids = {cid for cid, _ in recips}
+    recipient_names = [n for _, n in recips]
 
     if not chat_ids:
         return {"sent": False, "recipients": 0, "reason": "no_recipients"}
@@ -2634,9 +2777,11 @@ async def send_work_order_to_magazzino_telegram(company_state: dict, ordine_rec:
     note_txt = (ordine_rec.get("note") or "").strip()
     data_cons = (ordine_rec.get("dataConsegna") or "Oggi").strip()
     cliente = (ordine_rec.get("cliente") or "Cliente").strip()
+    richiedente = (ordine_rec.get("richiedente") or ordine_rec.get("operatore") or "Direzione").strip()
     msg_html = (
-        f"📦 <b>NUOVO ORDINE DI LAVORAZIONE DAL COMMERCIALE</b>\n"
-        f"• <b>Cliente:</b> {cliente}\n"
+        f"⚙️ <b>NUOVO ORDINE DA PREPARARE — LINEA PRODUTTIVA</b>\n"
+        f"• <b>Richiesto da:</b> {richiedente}\n"
+        f"• <b>Cliente / Destinazione:</b> {cliente}\n"
         f"• <b>Consegna prevista:</b> {data_cons}\n"
         + ("\n".join(righe_lines) + "\n" if righe_lines else "")
         + (f"• <b>Note:</b> {note_txt}\n" if note_txt else "")
@@ -2651,7 +2796,7 @@ async def send_work_order_to_magazzino_telegram(company_state: dict, ordine_rec:
             sent_ids.append(cid)
         except Exception as e:
             print(f"[MAGAZZINO LAVORAZIONE TG] Errore invio a chat_id={cid}: {e}")
-    return {"sent": len(sent_ids) > 0, "recipients": len(sent_ids)}
+    return {"sent": len(sent_ids) > 0, "recipients": len(sent_ids), "names": recipient_names}
 
 
 def sync_lavorazione_to_spedizioni(company_state: dict, ordine_rec: dict):
@@ -3792,6 +3937,24 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         intent_ai = "fuori_competenza"
         ai_result["requested_role"] = ROLE_TITOLARE
 
+    # Paracadute deterministico: richieste di preparazione da Titolare / Ragioniere / Commerciale -> nuovo ordine da preparare
+    if role in (ROLE_TITOLARE, ROLE_COMMERCIALE) and intent_ai not in ("riepilogo", "errore"):
+        spoken_ord = " ".join([
+            str(text_content or ""),
+            str(ai_result.get("transcription") or "") if voice_obj else "",
+        ]).strip()
+        fb_ord = extract_production_order_fallback(spoken_ord, company_state)
+        ai_ord = ai_result.get("ordine") if isinstance(ai_result.get("ordine"), dict) else {}
+        ai_has_rows = bool([r for r in (ai_ord.get("righe") or []) if isinstance(r, dict) and (r.get("coltura") or r.get("prodotto"))])
+        if fb_ord and (intent_ai in ("generico", "chiacchiera", "controllo_giacenze", "lavorazione_ordine", "fuori_competenza", "analisi_direzionale") or (intent_ai == "nuovo_ordine" and not ai_has_rows)):
+            if intent_ai == "nuovo_ordine" and ai_ord.get("cliente") and not fb_ord.get("cliente"):
+                fb_ord["cliente"] = ai_ord.get("cliente")
+            intent_ai = "nuovo_ordine"
+            ai_result["intent"] = "nuovo_ordine"
+            ai_result["target_role"] = ROLE_COMMERCIALE
+            ai_result["ordine"] = fb_ord
+            ai_reply_raw = ""
+
     # Guardrail deterministico Caposquadra: solo cassette, cartoni e cassoni (bins); mai pesi
     if (
         role == ROLE_CAMPO
@@ -3875,10 +4038,14 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             execution_role = ROLE_COMMERCIALE
         else:
             execution_role = ROLE_TITOLARE
+    elif role == ROLE_COMMERCIALE and intent_ai == "lavorazione_ordine":
+        # Il Responsabile della Linea Produttiva aggiorna avvio / chiusura della preparazione
+        execution_role = ROLE_MAGAZZINO
     else:
         execution_role = role
 
     reply_text = ai_reply_raw if (is_non_italian and ai_reply_raw) else f"{greeting_header}\n\n{ai_reply_raw or '✅ Comunicazione registrata.'}"
+    feed_lav_override = None
 
     if execution_role == ROLE_CAMPO:
         # Se l'operatore aveva cliccato "Modifica ultimo carico" e manda un vocale con il nuovo numero, trattalo come modifica!
@@ -4206,6 +4373,15 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 )
             if not target_ord:
                 target_ord = next((o for o in lav_list if isinstance(o, dict) and o.get("stato") == "in_lavorazione"), None)
+            prod_hint = str(l_info.get("prodotto") or "").strip().lower()
+            if not target_ord and prod_hint:
+                target_ord = next(
+                    (o for o in reversed(lav_list) if isinstance(o, dict) and o.get("stato") == "da_lavorare"
+                     and any(prod_hint in str(r.get("prodotto") or "").lower() or str(r.get("prodotto") or "").lower() in prod_hint for r in (o.get("righe") or []) if isinstance(r, dict))),
+                    None,
+                )
+            if not target_ord:
+                target_ord = next((o for o in reversed(lav_list) if isinstance(o, dict) and o.get("stato") == "da_lavorare"), None)
 
             prod_nome = str(l_info.get("prodotto") or "").strip()
             g_kg = l_info.get("peso_grezzo_kg")
@@ -4282,6 +4458,12 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 f"• <b>Netto spedibile:</b> <b>{net_q} Q.li</b> ({target_ord.get('pedane', 1)} ped. • {target_ord.get('colli', 0)} colli)\n"
                 f"• <b>Scarto lavorazione:</b> {scar_q} Q.li{scar_pct}"
             )
+            feed_lav_override = {
+                "campo": target_ord.get("cliente") or "",
+                "prodotto": ", ".join(str(r.get("prodotto") or "") for r in (target_ord.get("righe") or []) if isinstance(r, dict)),
+                "quantita": "Pronta spedizione" if target_ord["stato"] == "pronto_spedizione" else "In lavorazione",
+                "kg": float(target_ord.get("pesoNettoLavoratoKg") or target_ord.get("pesoRichiestoTotKg") or 0),
+            }
             await notify_supervisors_realtime(company_state, bot_token, reply_text, exclude_chat_id=user_id_str)
 
     elif execution_role == ROLE_COMMERCIALE:
@@ -4289,29 +4471,59 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         sint_comm = ai_result.get("italian_summary") or text_content
         if intent_ai == "nuovo_ordine" and ai_result.get("ordine"):
             ord_raw = ai_result["ordine"] or {}
-            cliente_ord = str(ord_raw.get("cliente") or "Cliente Telegram").strip()
+            cliente_ord = str(ord_raw.get("cliente") or "").strip()
+            if not cliente_ord or cliente_ord.lower() in ("null", "none", "cliente", "cliente telegram"):
+                cliente_ord = "Richiesta Produzione"
             data_cons = str(ord_raw.get("data_consegna") or datetime.now().strftime("%Y-%m-%d")).strip()
+            if data_cons.lower() in ("null", "none", ""):
+                data_cons = datetime.now().strftime("%Y-%m-%d")
             righe_norm = []
             peso_tot = 0.0
             colli_tot = 0
             for r in (ord_raw.get("righe") or []):
                 if not isinstance(r, dict):
                     continue
-                q_val = float(r.get("quantita") or 0)
-                colli_tot += int(q_val)
-                peso_riga = float(r.get("peso_kg") or (q_val * 2.0))
+                prod_in = str(r.get("coltura") or r.get("prodotto") or "Ortofrutta").strip()
+                prod_name, cont_name, unit_w = _crop_container_info(prod_in, company_state)
+                try:
+                    q_val = float(r.get("quantita") or 0)
+                except Exception:
+                    q_val = 0.0
+                imb_in = str(r.get("tipo_imballo") or "").strip()
+                imb_low = imb_in.lower()
+                try:
+                    peso_in = float(r.get("peso_kg")) if r.get("peso_kg") not in (None, "", "null") else None
+                except Exception:
+                    peso_in = None
+                if imb_low.startswith("quintal") or imb_low in ("q", "q.li", "qli", "ql"):
+                    peso_riga = q_val * 100.0
+                    colli_r = int(round(peso_riga / unit_w)) if unit_w else 0
+                    imb_out = cont_name
+                elif imb_low in ("kg", "chili", "chilo", "kili", "chilogrammi"):
+                    peso_riga = q_val
+                    colli_r = int(round(peso_riga / unit_w)) if unit_w else 0
+                    imb_out = cont_name
+                else:
+                    peso_riga = peso_in if (peso_in and peso_in > 0) else q_val * unit_w
+                    colli_r = int(q_val) if q_val else 0
+                    imb_out = imb_in or cont_name
                 peso_tot += peso_riga
+                colli_tot += colli_r
                 righe_norm.append({
-                    "prodotto": str(r.get("coltura") or r.get("prodotto") or "Ortofrutta").strip(),
-                    "colli": int(q_val) if q_val else 0,
-                    "imballo": str(r.get("tipo_imballo") or "colli").strip(),
+                    "prodotto": prod_name,
+                    "colli": colli_r,
+                    "imballo": imb_out,
                     "pesoRichiestoKg": round(peso_riga, 2),
                 })
+            richiedente = f"{nome_ufficiale} ({mansione_label})"
             ordine_rec = {
                 "id": f"lav_{datetime.now().strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}",
                 "cliente": cliente_ord,
                 "dataConsegna": data_cons,
-                "canale": "Telegram Commerciale",
+                "canale": f"Telegram {mansione_label}",
+                "richiedente": richiedente,
+                "ruoloRichiedente": mansione_label,
+                "messaggioOriginale": text_content if not voice_obj else (ai_result.get("transcription") or ai_result.get("italian_summary") or ""),
                 "stato": "da_lavorare",
                 "righe": righe_norm,
                 "pesoRichiestoTotKg": round(peso_tot, 2),
@@ -4321,8 +4533,8 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 "pedane": 1,
                 "mezzoTrasporto": "Pedana in EPAL",
                 "colli": colli_tot,
-                "operatore": f"{nome_ufficiale} ({mansione_label})",
-                "note": sint_comm,
+                "operatore": richiedente,
+                "note": str(ord_raw.get("note") or sint_comm or "").strip(),
                 "inviatoTelegram": True,
                 "timestamp": now_iso,
                 "updatedAt": now_iso,
@@ -4330,11 +4542,31 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             lav_list = company_state.setdefault("lavorazioniMagazzino", [])
             lav_list.insert(0, ordine_rec)
             company_state["lavorazioniMagazzino"] = lav_list[:200]
-            tg_fwd = await send_work_order_to_magazzino_telegram(company_state, ordine_rec)
+            tg_fwd = await send_work_order_to_magazzino_telegram(company_state, ordine_rec, exclude_chat_id=user_id_str)
+            ordine_rec["notificaLinea"] = {
+                "sent": bool(tg_fwd.get("sent")),
+                "recipients": int(tg_fwd.get("recipients") or 0),
+                "names": tg_fwd.get("names") or [],
+                "at": now_iso,
+            }
+            feed_lav_override = {
+                "prodotto": ", ".join(r["prodotto"] for r in righe_norm),
+                "quantita": ", ".join(f"{r['colli']} {r['imballo']}" for r in righe_norm if r.get("colli")),
+                "kg": round(peso_tot, 2),
+                "campo": cliente_ord,
+            }
+            righe_txt = "\n".join(
+                f"  • <b>{r['prodotto']}</b>: {r['colli']} {r['imballo']} ({str(round(r['pesoRichiestoKg'] / 100, 2)).replace('.', ',')} Q.li)"
+                for r in righe_norm
+            )
+            dest_names = ", ".join(tg_fwd.get("names") or [])
             reply_text = (
                 f"{greeting_header}\n\n"
-                f"📤 <b>Ordine di lavorazione per {cliente_ord} registrato!</b>\n"
-                + (f"✅ Inoltrato su Telegram al Magazzino ({tg_fwd['recipients']} destinatari)." if tg_fwd.get("sent") else "⚠️ Salvato in dashboard Lavorazioni (Bot Magazzino non ancora collegato).")
+                f"⚙️ <b>Ordine da preparare registrato!</b>\n"
+                f"• <b>Cliente / Destinazione:</b> {cliente_ord}\n"
+                f"• <b>Consegna:</b> {data_cons}\n"
+                + (righe_txt + "\n" if righe_txt else "")
+                + (f"\n📲 Inviato su Telegram alla Linea Produttiva ({dest_names or tg_fwd.get('recipients')})." if tg_fwd.get("sent") else "\n⚠️ Salvato in Lavorazioni in Preparazione (nessun Responsabile Linea Produttiva collegato a Telegram).")
             )
         if sint_comm:
             notif_comm_sup = (
@@ -4377,6 +4609,13 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         "quantita": feed_quantita,
         "kg": feed_kg
     }
+    if feed_lav_override:
+        feed_item.update(feed_lav_override)
+    if feed_item.get("intent") != intent_ai and intent_ai in ("nuovo_ordine", "lavorazione_ordine"):
+        feed_item["intent"] = intent_ai
+    if intent_ai in ("nuovo_ordine", "lavorazione_ordine"):
+        feed_item["sender"] = f"{nome_ufficiale} · {mansione_label}"
+        feed_item["category"] = "lavorazione"
     company_state["telegramFeed"].insert(0, feed_item)
     company_state["telegramFeed"] = company_state["telegramFeed"][:200]
     
@@ -4464,19 +4703,25 @@ async def invia_lavorazione_telegram(request: Request):
     else:
         righe = body.get("righe") or []
         if not righe and body.get("prodotto"):
+            prod_name, cont_name, unit_w = _crop_container_info(str(body.get("prodotto")).strip(), state)
+            colli_b = int(body.get("colli") or 0)
+            kg_b = float(body.get("pesoRichiestoKg") or 0) or round(colli_b * unit_w, 2)
             righe = [{
-                "prodotto": str(body.get("prodotto")).strip(),
-                "colli": int(body.get("colli") or 0),
-                "imballo": str(body.get("imballo") or "colli").strip(),
-                "pesoRichiestoKg": float(body.get("pesoRichiestoKg") or 0),
+                "prodotto": prod_name,
+                "colli": colli_b,
+                "imballo": str(body.get("imballo") or cont_name).strip(),
+                "pesoRichiestoKg": kg_b,
             }]
         peso_tot = sum(float(r.get("pesoRichiestoKg") or 0) for r in righe) or float(body.get("pesoRichiestoKg") or 0)
         colli_tot = sum(int(r.get("colli") or 0) for r in righe) or int(body.get("colli") or 0)
+        richiedente = str(body.get("richiedente") or "Titolare (Dashboard)").strip()
         ordine_rec = {
             "id": f"lav_{datetime.now().strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}",
-            "cliente": str(body.get("cliente") or "Cliente").strip(),
+            "cliente": str(body.get("cliente") or "").strip() or "Richiesta Produzione",
             "dataConsegna": str(body.get("dataConsegna") or datetime.now().strftime("%Y-%m-%d")).strip(),
-            "canale": str(body.get("canale") or "Telegram Commerciale").strip(),
+            "canale": str(body.get("canale") or "Dashboard Titolare").strip(),
+            "richiedente": richiedente,
+            "ruoloRichiedente": str(body.get("ruoloRichiedente") or "Titolare").strip(),
             "stato": "da_lavorare",
             "righe": righe,
             "pesoRichiestoTotKg": round(peso_tot, 2),
@@ -4486,7 +4731,7 @@ async def invia_lavorazione_telegram(request: Request):
             "pedane": int(body.get("pedane") or 1),
             "mezzoTrasporto": str(body.get("mezzoTrasporto") or "Pedana in EPAL"),
             "colli": colli_tot,
-            "operatore": str(body.get("operatore") or "Commerciale"),
+            "operatore": str(body.get("operatore") or richiedente),
             "note": str(body.get("note") or "").strip(),
             "inviatoTelegram": True,
             "timestamp": now_iso,
@@ -4496,24 +4741,38 @@ async def invia_lavorazione_telegram(request: Request):
         state["lavorazioniMagazzino"] = lav_list[:200]
 
     tg_res = await send_work_order_to_magazzino_telegram(state, ordine_rec)
+    ordine_rec["notificaLinea"] = {
+        "sent": bool(tg_res.get("sent")),
+        "recipients": int(tg_res.get("recipients") or 0),
+        "names": tg_res.get("names") or [],
+        "at": now_iso,
+    }
+    prod_lbl = ", ".join(str(r.get("prodotto") or "") for r in (ordine_rec.get("righe") or []) if isinstance(r, dict))
+    colli_lbl = ", ".join(f"{r.get('colli')} {r.get('imballo') or 'colli'}" for r in (ordine_rec.get("righe") or []) if isinstance(r, dict) and r.get("colli"))
+    dest_lbl = ", ".join(tg_res.get("names") or [])
     feed_item = {
         "id": f"tg_lav_{int(datetime.now().timestamp())}_{secrets.token_hex(2)}",
         "timestamp": now_iso,
-        "role": ROLE_MAGAZZINO,
-        "sender": "Reparto Commerciale",
+        "role": ROLE_COMMERCIALE,
+        "sender": f"{ordine_rec.get('richiedente') or 'Titolare'} · Dashboard" if not existing else f"{ordine_rec.get('richiedente') or 'Direzione'} · Reinvio",
         "username": "",
         "type": "text",
-        "text": f"Ordine di lavorazione inviato: {ordine_rec['cliente']} ({float(ordine_rec.get('pesoRichiestoTotKg') or 0)/100:.2f} Q.li)",
+        "text": ("Reinvio ordine da preparare: " if existing else "Da preparare: ") + f"{colli_lbl or prod_lbl} {('di ' + prod_lbl) if colli_lbl else ''} per {ordine_rec['cliente']} (" + f"{float(ordine_rec.get('pesoRichiestoTotKg') or 0)/100:.2f}".replace(".", ",") + " Q.li)",
         "aiSummary": ordine_rec.get("note") or "",
-        "intent": "lavorazione_ordine",
-        "reply": "📦 Ordine ricevuto sul Bot Magazzino" if tg_res.get("sent") else "📦 Ordine registrato in bacheca Lavorazioni",
+        "intent": "nuovo_ordine",
+        "reply": (f"📲 Inviato su Telegram alla Linea Produttiva ({dest_lbl})." if tg_res.get("sent") else "⚠️ Registrato in Lavorazioni (nessun Responsabile Linea Produttiva collegato a Telegram)."),
         "campo": ordine_rec["cliente"],
-        "prodotto": (ordine_rec["righe"][0]["prodotto"] if ordine_rec.get("righe") else ""),
-        "quantita": f"{ordine_rec.get('colli', 0)} colli",
+        "prodotto": prod_lbl,
+        "quantita": colli_lbl,
         "kg": ordine_rec.get("pesoRichiestoTotKg", 0),
+        "category": "lavorazione",
     }
     state.setdefault("telegramFeed", []).insert(0, feed_item)
     state["telegramFeed"] = state["telegramFeed"][:200]
+    try:
+        database.save_telegram_feed_message(feed_item, azienda_id=azienda_id)
+    except Exception as e:
+        print(f"[DB] Errore salvataggio feed lavorazione: {e}")
     save_company_state_file(azienda_id, state)
     return JSONResponse(content={"ok": True, "ordine": ordine_rec, "telegram": tg_res, "lavorazioniMagazzino": state["lavorazioniMagazzino"]})
 

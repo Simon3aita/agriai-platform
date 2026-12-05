@@ -1016,10 +1016,15 @@ window.switchSetupTab = switchSetupTab;
 // Navigazione Settori & Azioni Generali Dashboard
 function openSector(sectorId, btn) {
   let subTabToActivate = '';
+  let magDirectSection = '';
   if (['campi', 'piantumazione', 'raccolti'].includes(sectorId)) {
     subTabToActivate = sectorId;
     sectorId = 'setup-azienda';
     btn = document.querySelector(`.sector-btn[data-sector="setup-azienda"]`);
+  } else if (['magazzino-pesate', 'magazzino-frigo', 'magazzino-lavorazioni'].includes(sectorId)) {
+    magDirectSection = sectorId.replace('magazzino-', '');
+    btn = btn || document.querySelector(`.sector-btn[data-sector="${sectorId}"]`);
+    sectorId = 'magazzino';
   }
   document.querySelectorAll('.sector-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.sector-page').forEach(p => p.classList.remove('active'));
@@ -1034,7 +1039,12 @@ function openSector(sectorId, btn) {
       openSetupHub();
     }
   } else if (sectorId === 'magazzino') {
-    if (typeof openMagazzinoHub === 'function') {
+    if (magDirectSection && typeof openMagazzinoSection === 'function') {
+      window._magEntryDirect = true;
+      window._magFromSetup = false;
+      openMagazzinoSection(magDirectSection);
+    } else if (typeof openMagazzinoHub === 'function') {
+      window._magEntryDirect = false;
       openMagazzinoHub();
     }
     if (typeof fetchLiveTelegramUpdates === 'function') {
@@ -1066,6 +1076,10 @@ function openSectorById(sectorId) {
     const btn = document.querySelector(`.sector-btn[data-sector="setup-azienda"]`);
     openSector('setup-azienda', btn);
     openSetupDedicated(sectorId);
+    return;
+  }
+  if (sectorId === 'magazzino') {
+    openSector('magazzino', null);
     return;
   }
   const btn = document.querySelector(`.sector-btn[data-sector="${sectorId}"]`);

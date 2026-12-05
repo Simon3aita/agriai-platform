@@ -1502,6 +1502,8 @@ function resetMagazzinoSetupDefaults() {
 window.resetMagazzinoSetupDefaults = resetMagazzinoSetupDefaults;
 
 function openMagazzinoSetupFromAnywhere() {
+  window._magEntryDirect = false;
+  window._magFromSetup = true;
   if (typeof openSectorById === 'function') {
     openSectorById('magazzino');
   }
@@ -1786,10 +1788,10 @@ function openMagFrigoHub() {
   const title = document.getElementById('magazzinoHeaderTitle');
   const sub = document.getElementById('magazzinoHeaderSubtitle');
   if (backBtn) {
-    backBtn.style.display = 'inline-flex';
+    backBtn.style.display = window._magEntryDirect ? 'none' : 'inline-flex';
     backBtn.title = 'Torna al Magazzino';
   }
-  if (title) title.textContent = '❄️ Magazzino — Stoccaggio in Frigorifero';
+  if (title) title.textContent = '❄️ Cella Frigorifera';
   if (sub) sub.textContent = 'Scegli una sottosezione: prodotto pesato direttamente dal campo oppure prodotto lavorato pronto per la vendita.';
   renderMagFrigoPanel();
 }
@@ -1927,20 +1929,17 @@ async function submitMagNewOrdineTelegram() {
   const kgEl = document.getElementById('magNewLavKg');
   const noteEl = document.getElementById('magNewLavNote');
 
-  const cliente = (cliEl && cliEl.value || '').trim();
-  if (!cliente) {
-    if (typeof showToast === 'function') showToast('Inserisci il nome del cliente');
-    return;
-  }
+  const cliente = ((cliEl && cliEl.value) || '').trim() || 'Richiesta Produzione';
   const payload = {
     cliente,
     dataConsegna: (dateEl && dateEl.value) || _getTodayIsoLocalMag(),
     prodotto: (prodEl && prodEl.value) || 'Fragole',
     colli: Math.max(0, parseInt((colliEl && colliEl.value) || '0', 10) || 0),
-    imballo: (imbEl && imbEl.value) || 'Cassette / Cartoni',
+    imballo: (imbEl && imbEl.value) || '',
     pesoRichiestoKg: Math.max(0, parseFloat((kgEl && kgEl.value) || '0') || 0),
     note: (noteEl && noteEl.value || '').trim(),
-    canale: 'Telegram Commerciale'
+    richiedente: 'Titolare (Dashboard)',
+    canale: 'Dashboard Titolare'
   };
 
   try {
@@ -1952,12 +1951,16 @@ async function submitMagNewOrdineTelegram() {
     const data = await resp.json();
     if (data && data.ok) {
       window.lavorazioniMagazzino = data.lavorazioniMagazzino || _getMagLavorazioniList();
+      if (typeof fetchLiveTelegramUpdates === 'function') {
+        await fetchLiveTelegramUpdates();
+      }
       window._magShowNewOrdineForm = false;
+      window._magNewLavDraft = null;
       renderMagLavorazioniPanel();
       _updateMagLavorazioniBadge();
       const sentTxt = data.telegram && data.telegram.sent
-        ? `Ordine inviato su Telegram Magazzino (${data.telegram.recipients} destinatari)!`
-        : 'Ordine salvato in Lavorazioni (configura Bot Magazzino per la notifica Telegram).';
+        ? `Richiesta inviata su Telegram alla Linea Produttiva (${data.telegram.recipients} destinatari)!`
+        : 'Richiesta salvata in Lavorazioni (collega il Responsabile Linea Produttiva su Telegram).';
       if (typeof showToast === 'function') showToast(sentTxt);
     }
   } catch (err) {
@@ -2103,7 +2106,7 @@ function renderMagLavorazioniPanel() {
                 ⚙️ Lavorazioni in Preparazione
               </h3>
               <p style="margin:0; font-size:13.5px; color:#94A3B8; line-height:1.55;">
-                Ordini ricevuti dal Commerciale su Telegram da lavorare o in corso, con verifica giacenza Cella Frigo, grezzo prelevato, netto lavorato e scarto.
+                Richieste inviate dal Ragioniere o dal Titolare e tabella degli ordini da preparare con notifica immediata al Responsabile della Linea Produttiva su Telegram.
               </p>
             </div>
           </div>
@@ -2249,6 +2252,7 @@ function renderMagLavorazioniPanel() {
   }
 
   // SOTTOSEZIONE 1: LAVORAZIONI IN PREPARAZIONE
+  // Layout a 2 colonne (come Campo e Pesate): Richieste inviate (chat) | Tabella ordini da preparare
   const activeFilter = (window._magLavFilter === 'da_lavorare' || window._magLavFilter === 'in_lavorazione')
     ? window._magLavFilter
     : 'all';
@@ -2258,195 +2262,304 @@ function renderMagLavorazioniPanel() {
     return st === activeFilter;
   });
 
+  const prevChatBody = document.getElementById('magLavChatBody');
+  const prevChatScroll = prevChatBody ? prevChatBody.scrollTop : 0;
+
   const pillBtn = (key, label, count) => {
     const isAct = activeFilter === key;
     return `
       <button type="button" onclick="setMagLavFilter('${key}')"
-        style="padding:7px 14px; border-radius:9px; font-size:12px; font-weight:800; cursor:pointer; border:1px solid ${isAct ? '#34D399' : 'rgba(52,211,153,0.3)'}; background:${isAct ? 'rgba(16,185,129,0.22)' : 'rgba(6,20,13,0.65)'}; color:${isAct ? '#34D399' : '#CBD5E1'};">
+        style="padding:7px 13px; border-radius:9px; font-size:12px; font-weight:800; cursor:pointer; border:1px solid ${isAct ? '#34D399' : 'rgba(52,211,153,0.3)'}; background:${isAct ? 'rgba(16,185,129,0.22)' : 'rgba(6,20,13,0.65)'}; color:${isAct ? '#34D399' : '#CBD5E1'};">
         ${label} (${count})
       </button>
     `;
   };
 
+  const _stripTags = (s) => String(s || '').replace(/<[^>]+>/g, '');
+  const _fmtTime = (ts) => {
+    const dt = ts ? new Date(ts) : null;
+    if (!dt || isNaN(dt.getTime())) return { ora: '--:--', data: '' };
+    return {
+      ora: dt.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }),
+      data: dt.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })
+    };
+  };
+  const _roleBadge = (txt) => {
+    const t = String(txt || '').toLowerCase();
+    if (t.includes('ragion')) return { icon: '🧾', label: 'Ragioniere', color: '#FCD34D' };
+    if (t.includes('titolar') || t.includes('direz') || t.includes('dashboard')) return { icon: '👑', label: 'Titolare', color: '#FCD34D' };
+    if (t.includes('linea') || t.includes('confezion') || t.includes('produz')) return { icon: '⚙️', label: 'Linea Produttiva', color: '#34D399' };
+    if (t.includes('magazz') || t.includes('carrell') || t.includes('mulett')) return { icon: '📦', label: 'Magazzino', color: '#34D399' };
+    if (t.includes('commerc') || t.includes('spediz')) return { icon: '💼', label: 'Commerciale', color: '#7DD3FC' };
+    return { icon: '👤', label: 'Operatore', color: '#93C5FD' };
+  };
+
+  // --- COLONNA SINISTRA: messaggi inviati (richieste Titolare / Ragioniere + risposte Linea Produttiva) ---
+  const feedAll = Array.isArray(window.telegramFeed) ? window.telegramFeed : [];
+  const lavMsgs = feedAll
+    .filter(m => m && (m.intent === 'nuovo_ordine' || m.intent === 'lavorazione_ordine' || m.category === 'lavorazione'))
+    .slice()
+    .sort((a, b) => String(a.timestamp || '').localeCompare(String(b.timestamp || '')))
+    .slice(-40);
+
+  const chatHtml = lavMsgs.length === 0 ? `
+    <div style="text-align:center; padding:40px 18px; color:#94A3B8;">
+      <div style="font-size:32px; margin-bottom:10px;">📡</div>
+      <div style="font-size:14px; font-weight:800; color:white;">Nessuna richiesta inviata</div>
+      <div style="font-size:11.5px; margin-top:6px; line-height:1.5;">
+        Il Titolare o il Ragioniere scrivono (o mandano un vocale) al Bot Telegram, ad esempio:<br>
+        <i style="color:#CBD5E1;">«Prepara 80 cassette di fragole per Ortofrutta Centrale»</i><br>
+        L'ordine compare nella tabella e il Responsabile della Linea Produttiva lo riceve subito su Telegram.
+      </div>
+    </div>
+  ` : lavMsgs.map(m => {
+    const { ora, data } = _fmtTime(m.timestamp);
+    const rawSender = String(m.sender || 'Operatore');
+    const parts = rawSender.split('·').map(s => s.trim());
+    const nome = parts[0] || 'Operatore';
+    const ruoloTxt = parts[1] || rawSender;
+    const isRequest = m.intent === 'nuovo_ordine';
+    const rb = _roleBadge(isRequest ? ruoloTxt : (parts[1] || 'Linea Produttiva'));
+    const isVoice = m.type === 'voice';
+    const msgText = _escapeMagHtml(_stripTags(m.text || m.aiSummary || 'Messaggio'));
+    const reply = _escapeMagHtml(_stripTags(m.reply || '')).replace(/\n+/g, '<br>');
+    const bubbleBg = isRequest ? '#2B5278' : '#1F3B2D';
+    const bubbleBorder = isRequest ? 'rgba(147,197,253,0.25)' : 'rgba(52,211,153,0.35)';
+    return `
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <div style="align-self:${isRequest ? 'flex-end' : 'flex-start'}; max-width:92%; background:${bubbleBg}; border:1px solid ${bubbleBorder}; color:white; border-radius:${isRequest ? '12px 12px 2px 12px' : '12px 12px 12px 2px'}; padding:10px 13px; box-shadow:0 2px 6px rgba(0,0,0,0.25);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px; font-size:10.5px; font-weight:800;">
+            <span style="color:${rb.color};">${rb.icon} ${_escapeMagHtml(nome)} <span style="opacity:0.8; font-weight:700;">• ${_escapeMagHtml(rb.label)}</span></span>
+            <span style="color:#93C5FD; font-weight:700;">${isVoice ? '🎙️' : (isRequest ? '📤 Richiesta' : '🔄 Aggiornamento')}</span>
+          </div>
+          <div style="font-size:12.5px; line-height:1.45; word-break:break-word;">${msgText}</div>
+          <div style="font-size:10px; text-align:right; color:#93C5FD; margin-top:4px; font-weight:700;">${data} ${ora} • ✓✓</div>
+        </div>
+        ${reply ? `
+          <div style="align-self:${isRequest ? 'flex-start' : 'flex-end'}; max-width:88%; background:#182533; border:1px solid rgba(56,189,248,0.3); color:#E2E8F0; border-radius:12px; padding:8px 12px;">
+            <div style="font-size:10.5px; font-weight:800; color:#38BDF8; margin-bottom:3px;">🤖 AiGrario Bot</div>
+            <div style="font-size:11.5px; line-height:1.4; word-break:break-word;">${reply}</div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }).join('');
+
+  // --- COLONNA DESTRA: tabella ordini da preparare ---
+  const thS = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:12px 14px; white-space:nowrap; text-align:left;';
+  const tdS = 'padding:12px 14px; vertical-align:top;';
+  const inS = 'width:72px; background:#06140D; border:1px solid rgba(255,255,255,0.16); color:white; padding:5px 7px; border-radius:7px; font-size:12px; font-weight:700;';
+  const draft = window._magNewLavDraft || {};
+  const fIn = 'width:100%; background:#06140D; border:1px solid rgba(52,211,153,0.35); color:white; padding:8px 10px; border-radius:8px; font-size:12.5px;';
+  const fLbl = 'display:block; font-size:10.5px; font-weight:800; color:#94A3B8; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.4px;';
+  const sortedCrops = [...cropList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
+
+  const tableRows = filteredPrep.length === 0 ? `
+    <tr>
+      <td colspan="5" style="padding:34px 16px; text-align:center; color:#94A3B8; font-size:13px;">
+        <div style="font-size:26px; margin-bottom:6px;">⚙️</div>
+        <div style="font-weight:800; color:white;">Nessun ordine da preparare</div>
+        <div style="font-size:11.5px; margin-top:4px;">Le richieste del Titolare o del Ragioniere via Telegram appariranno qui in tempo reale.</div>
+      </td>
+    </tr>
+  ` : filteredPrep.map(ord => {
+    const oid = _escapeMagHtml(ord.id);
+    const st = ord.stato || 'da_lavorare';
+    const avail = _evalOrderCellaAvailability(ord, stockMap);
+    const { ora, data } = _fmtTime(ord.timestamp);
+    const richiedente = String(ord.richiedente || ord.operatore || ord.canale || 'Direzione');
+    const rb = _roleBadge(`${ord.ruoloRichiedente || ''} ${richiedente} ${ord.canale || ''}`);
+    const nomeRich = richiedente.replace(/\s*\(.*?\)\s*/g, ' ').trim() || richiedente;
+    const righe = Array.isArray(ord.righe) ? ord.righe : [];
+    const righeHtml = righe.map(r => {
+      const crop = cropList.find(c => _matchesMagCrop && _matchesMagCrop(r.prodotto, c));
+      return `
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+          <span style="font-size:17px;">${_escapeMagHtml((crop && crop.icon) || '🌱')}</span>
+          <div>
+            <div style="font-size:13.5px; font-weight:850; color:#F8FAFC;">${_escapeMagHtml(r.prodotto || 'Prodotto')}</div>
+            <div style="font-size:11.5px; color:#94A3B8;">${r.colli ? `${r.colli} ${_escapeMagHtml(r.imballo || 'colli')} • ` : ''}<strong style="color:#6EE7B7;">${_formatMagQli(r.pesoRichiestoKg || 0)}</strong></div>
+          </div>
+        </div>
+      `;
+    }).join('') || `<span style="color:#94A3B8; font-size:12px;">—</span>`;
+    const notif = ord.notificaLinea || null;
+    const notifHtml = notif
+      ? (notif.sent
+        ? `<div style="font-size:11px; color:#34D399; font-weight:750; margin-top:5px;">📲 Inviato a ${_escapeMagHtml((notif.names || []).join(', ') || (notif.recipients + ' destinatari'))}</div>`
+        : `<div style="font-size:11px; color:#FCA5A5; font-weight:750; margin-top:5px;">⚠️ Linea Produttiva non collegata</div>`)
+      : (ord.inviatoTelegram ? `<div style="font-size:11px; color:#34D399; font-weight:750; margin-top:5px;">📲 Inviato su Telegram</div>` : '');
+    const stBadge = st === 'in_lavorazione'
+      ? '<span class="badge b-blue">⚙️ In Lavorazione</span>'
+      : '<span class="badge b-amber">⏳ Da Preparare</span>';
+    const grezzoVal = Number(ord.pesoGrezzoPrelevatoKg) || 0;
+    const nettoVal = Number(ord.pesoNettoLavoratoKg) || 0;
+    const scartoVal = Number(ord.pesoScartoKg) || 0;
+    const scartoPct = grezzoVal > 0 ? ` (${((scartoVal / grezzoVal) * 100).toFixed(1)}%)` : '';
+    return `
+      <tr style="border-bottom:1px solid rgba(255,255,255,0.06); transition:background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.05)';" onmouseleave="this.style.background='transparent';">
+        <td style="${tdS} min-width:170px;">
+          <div style="font-size:12px; font-weight:850; color:${rb.color};">${rb.icon} ${_escapeMagHtml(rb.label)}</div>
+          <div style="font-size:13px; font-weight:800; color:#F8FAFC; margin-top:2px;">${_escapeMagHtml(nomeRich)}</div>
+          <div style="font-size:11px; color:#94A3B8; margin-top:2px;">${data} ${ora}</div>
+          <div style="font-size:11.5px; color:#CBD5E1; margin-top:5px;">👤 <strong>${_escapeMagHtml(ord.cliente || 'Richiesta Produzione')}</strong></div>
+          <div style="font-size:11px; color:#94A3B8;">Consegna: ${_escapeMagHtml(ord.dataConsegna || 'Oggi')}</div>
+        </td>
+        <td style="${tdS} min-width:190px;">
+          ${righeHtml}
+          <span class="badge ${avail.badgeClass}" style="font-size:10.5px; margin-top:4px; display:inline-block;">${avail.label}</span>
+          ${ord.note ? `<div style="font-size:11px; color:#94A3B8; margin-top:5px; max-width:260px; line-height:1.4;">📝 ${_escapeMagHtml(String(ord.note).slice(0, 140))}</div>` : ''}
+        </td>
+        <td style="${tdS} min-width:150px;">
+          ${stBadge}
+          ${notifHtml}
+        </td>
+        <td style="${tdS} white-space:nowrap;">
+          <div style="display:grid; grid-template-columns:auto auto; gap:5px 8px; align-items:center;">
+            <label style="font-size:10.5px; color:#94A3B8; font-weight:700;">Grezzo</label>
+            <input id="lavGrezzo_${oid}" type="number" step="0.5" min="0" value="${grezzoVal || ''}" placeholder="kg" oninput="updateMagLavWastePreview('${oid}')" style="${inS}" />
+            <label style="font-size:10.5px; color:#6EE7B7; font-weight:700;">Netto</label>
+            <input id="lavNetto_${oid}" type="number" step="0.5" min="0" value="${nettoVal || ''}" placeholder="kg" oninput="updateMagLavWastePreview('${oid}')" style="${inS} border-color:rgba(52,211,153,0.4); color:#34D399;" />
+            <label style="font-size:10.5px; color:#FCA5A5; font-weight:700;">Scarto</label>
+            <input id="lavScarto_${oid}" type="number" step="0.5" min="0" value="${scartoVal || ''}" placeholder="kg" oninput="updateMagLavWastePreview('${oid}')" style="${inS} border-color:rgba(248,113,113,0.4); color:#FCA5A5;" />
+            <label style="font-size:10.5px; color:#94A3B8; font-weight:700;">Colli</label>
+            <input id="lavColli_${oid}" type="number" min="0" value="${ord.colli || 0}" style="${inS}" />
+          </div>
+          <div style="font-size:10.5px; color:#94A3B8; margin-top:5px;">Scarto: <strong id="lavScartoLive_${oid}" style="color:#FCA5A5;">${_formatMagQli(scartoVal)}${scartoPct}</strong></div>
+        </td>
+        <td style="${tdS} text-align:right; white-space:nowrap;">
+          <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
+            ${st === 'da_lavorare' ? `
+              <button type="button" onclick="updateMagLavOrder('${oid}', 'in_lavorazione')" style="background:rgba(16,185,129,0.2); border:1px solid rgba(52,211,153,0.5); color:#34D399; padding:6px 11px; border-radius:8px; font-size:11.5px; font-weight:850; cursor:pointer;">▶ Avvia</button>
+            ` : ''}
+            <button type="button" onclick="updateMagLavOrder('${oid}', 'pronto_spedizione')" style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:6px 11px; border-radius:8px; font-size:11.5px; font-weight:900; cursor:pointer;">✅ Pronto</button>
+            <div style="display:flex; gap:5px;">
+              <button type="button" onclick="updateMagLavOrder('${oid}', null)" title="Salva dati lavorazione" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; padding:5px 8px; border-radius:7px; font-size:11.5px; cursor:pointer;">💾</button>
+              <button type="button" onclick="resendMagLavToTelegram('${oid}')" title="Reinvia su Telegram alla Linea Produttiva" style="background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.4); color:#7DD3FC; padding:5px 8px; border-radius:7px; font-size:11.5px; cursor:pointer;">📲</button>
+              <button type="button" onclick="deleteMagLavOrder('${oid}')" title="Elimina ordine" style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.35); color:#FCA5A5; padding:5px 8px; border-radius:7px; font-size:11.5px; cursor:pointer;">🗑️</button>
+            </div>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
   cont.innerHTML = `
-    <div class="kpi-grid" style="margin-bottom:16px;">
-      <div class="kpi green">
-        <div class="kpi-lbl">Ordini da Lavorare</div>
-        <div class="kpi-num">${nTodo}</div>
-        <div class="kpi-sub">Inviati dal Commerciale su Telegram</div>
-      </div>
-      <div class="kpi teal">
-        <div class="kpi-lbl">In Lavorazione</div>
-        <div class="kpi-num">${nProg}</div>
-        <div class="kpi-sub">Confezionamento &amp; pallettizzazione attivi</div>
-      </div>
-      <div class="kpi green">
-        <div class="kpi-lbl">Richiesto in Preparazione</div>
-        <div class="kpi-num">${_formatMagQli(prepReqKg)}</div>
-        <div class="kpi-sub">Volume totale ordini ancora da chiudere</div>
-      </div>
-    </div>
-
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        ${pillBtn('all', 'Tutte in Preparazione', prepList.length)}
-        ${pillBtn('da_lavorare', 'Da Lavorare', nTodo)}
-        ${pillBtn('in_lavorazione', 'In Lavorazione', nProg)}
-      </div>
-      <button type="button" onclick="toggleMagNewOrdineForm()"
-        style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:9px 16px; border-radius:10px; font-size:12.5px; font-weight:900; cursor:pointer; box-shadow:0 6px 18px rgba(16,185,129,0.28);">
-        ${window._magShowNewOrdineForm ? '✕ Chiudi Modulo Ordine' : '📤 Nuovo Ordine Commerciale ➔ Telegram Magazzino'}
-      </button>
-    </div>
-
-    ${window._magShowNewOrdineForm ? `
-      <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.5); border-radius:16px; padding:18px 20px; margin-bottom:18px;">
-        <div style="font-size:14.5px; font-weight:850; color:#F8FAFC; margin-bottom:12px;">
-          📤 Invia Ordine di Lavorazione al Magazzino via Telegram
+    <div style="display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start;">
+      <!-- COLONNA SINISTRA: MESSAGGI INVIATI -->
+      <div style="flex:0 0 400px; max-width:100%; background:#0E1621; border:1px solid rgba(56,189,248,0.22); border-radius:14px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.35); display:flex; flex-direction:column;">
+        <div style="background:#17212B; padding:13px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:10px;">
+          <div style="width:38px; height:38px; border-radius:50%; background:linear-gradient(135deg,#38BDF8,#2563EB); display:flex; align-items:center; justify-content:center; font-size:18px;">💬</div>
+          <div style="min-width:0;">
+            <div style="font-size:14px; font-weight:850; color:white;">Richieste Inviate</div>
+            <div style="font-size:11px; color:#94A3B8;">Titolare • Ragioniere ➔ Linea Produttiva</div>
+          </div>
+          <span style="margin-left:auto; font-size:11px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:3px 9px; border-radius:999px;">${lavMsgs.length}</span>
         </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:12px;">
-          <div>
-            <label style="display:block; font-size:11px; font-weight:700; color:#94A3B8; margin-bottom:4px;">Cliente *</label>
-            <input id="magNewLavCliente" type="text" placeholder="Es. Ortofrutta Centrale Srl" style="width:100%; background:#06140D; border:1px solid rgba(52,211,153,0.35); color:white; padding:8px 10px; border-radius:8px; font-size:12.5px;" />
-          </div>
-          <div>
-            <label style="display:block; font-size:11px; font-weight:700; color:#94A3B8; margin-bottom:4px;">Consegna Prevista</label>
-            <input id="magNewLavData" type="date" value="${_getTodayIsoLocalMag()}" style="width:100%; background:#06140D; border:1px solid rgba(52,211,153,0.35); color:white; padding:8px 10px; border-radius:8px; font-size:12.5px;" />
-          </div>
-          <div>
-            <label style="display:block; font-size:11px; font-weight:700; color:#94A3B8; margin-bottom:4px;">Prodotto *</label>
-            <select id="magNewLavProdotto" style="width:100%; background:#06140D; border:1px solid rgba(52,211,153,0.35); color:white; padding:8px 10px; border-radius:8px; font-size:12.5px;">
-              ${cropList.map(c => `<option value="${_escapeMagHtml(c.name || c.id)}">${_escapeMagHtml((c.icon || '') + ' ' + (c.name || c.id))}</option>`).join('')}
-            </select>
-          </div>
-          <div>
-            <label style="display:block; font-size:11px; font-weight:700; color:#94A3B8; margin-bottom:4px;">Colli Richiesti</label>
-            <input id="magNewLavColli" type="number" min="0" value="60" style="width:100%; background:#06140D; border:1px solid rgba(52,211,153,0.35); color:white; padding:8px 10px; border-radius:8px; font-size:12.5px;" />
-          </div>
-          <div>
-            <label style="display:block; font-size:11px; font-weight:700; color:#94A3B8; margin-bottom:4px;">Imballo</label>
-            <input id="magNewLavImballo" type="text" value="Platoncini / Cassette" style="width:100%; background:#06140D; border:1px solid rgba(52,211,153,0.35); color:white; padding:8px 10px; border-radius:8px; font-size:12.5px;" />
-          </div>
-          <div>
-            <label style="display:block; font-size:11px; font-weight:700; color:#94A3B8; margin-bottom:4px;">Peso Richiesto (kg)</label>
-            <input id="magNewLavKg" type="number" min="0" step="0.5" value="120" style="width:100%; background:#06140D; border:1px solid rgba(52,211,153,0.35); color:white; padding:8px 10px; border-radius:8px; font-size:12.5px;" />
-          </div>
+        <div id="magLavChatBody" style="padding:14px; display:flex; flex-direction:column; gap:12px; max-height:620px; min-height:320px; overflow-y:auto;">
+          ${chatHtml}
         </div>
-        <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-          <input id="magNewLavNote" type="text" placeholder="Note lavorazione (es. calibro prima scelta, etichetta cliente...)" style="flex:1; min-width:240px; background:#06140D; border:1px solid rgba(52,211,153,0.35); color:white; padding:8px 10px; border-radius:8px; font-size:12.5px;" />
-          <button type="button" onclick="submitMagNewOrdineTelegram()" style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:9px 18px; border-radius:9px; font-size:12.5px; font-weight:900; cursor:pointer;">
-            📲 Conferma e Invia su Telegram Magazzino
-          </button>
+        <div style="background:#17212B; padding:10px 14px; border-top:1px solid rgba(255,255,255,0.08); font-size:11px; color:#94A3B8; line-height:1.45;">
+          🎙️ Scrivi o invia un vocale al Bot Telegram: <i style="color:#CBD5E1;">«Da preparare 12 quintali di datterino per domani»</i>
         </div>
       </div>
-    ` : ''}
 
-    ${filteredPrep.length === 0 ? _renderMagLavEmptyBox(
-      '⚙️',
-      'Nessuna lavorazione in preparazione',
-      'Gli ordini inviati dal Reparto Commerciale via Telegram appaiono qui per il controllo giacenza Cella Frigo, il confezionamento e la registrazione dello scarto.'
-    ) : `
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(400px, 1fr)); gap:16px;">
-        ${filteredPrep.map(ord => {
-          const st = ord.stato || 'da_lavorare';
-          const avail = _evalOrderCellaAvailability(ord, stockMap);
-          const reqQli = _formatMagQli(ord.pesoRichiestoTotKg || 0);
-          const grezzoVal = Number(ord.pesoGrezzoPrelevatoKg) || 0;
-          const nettoVal = Number(ord.pesoNettoLavoratoKg) || 0;
-          const scartoVal = Number(ord.pesoScartoKg) || 0;
-          const scartoPct = grezzoVal > 0 ? ` (${((scartoVal / grezzoVal) * 100).toFixed(1)}%)` : '';
-          const stBadge = st === 'in_lavorazione'
-            ? '<span class="badge b-blue">⚙️ In Lavorazione</span>'
-            : '<span class="badge b-amber">⏳ Da Lavorare</span>';
-          const righeHtml = (Array.isArray(ord.righe) ? ord.righe : []).map(r => `
-            <span style="display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:#E2E8F0; background:rgba(255,255,255,0.06); padding:4px 9px; border-radius:7px;">
-              <strong>${_escapeMagHtml(r.prodotto || 'Prodotto')}</strong>: ${r.colli ? `${r.colli} ${_escapeMagHtml(r.imballo || 'colli')}` : _escapeMagHtml(r.imballo || '')} • ${_formatMagQli(r.pesoRichiestoKg || 0)}
-            </span>
-          `).join('');
+      <!-- COLONNA DESTRA: TABELLA ORDINI DA PREPARARE -->
+      <div style="flex:1 1 560px; min-width:0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            ${pillBtn('all', 'Tutti', prepList.length)}
+            ${pillBtn('da_lavorare', 'Da Preparare', nTodo)}
+            ${pillBtn('in_lavorazione', 'In Lavorazione', nProg)}
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:12px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.28); padding:5px 11px; border-radius:999px;">${_formatMagQli(prepReqKg)} richiesti</span>
+            <button type="button" onclick="toggleMagNewOrdineForm()"
+              style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:8px 14px; border-radius:10px; font-size:12.5px; font-weight:900; cursor:pointer; box-shadow:0 6px 18px rgba(16,185,129,0.28);">
+              ${window._magShowNewOrdineForm ? '✕ Chiudi' : '➕ Nuova Richiesta'}
+            </button>
+          </div>
+        </div>
 
-          return `
-            <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(16,185,129,0.34); border-radius:16px; padding:18px 20px; display:flex; flex-direction:column; gap:12px; box-shadow:0 8px 24px rgba(0,0,0,0.28);">
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
-                <div>
-                  <div style="font-size:16.5px; font-weight:900; color:#F8FAFC;">${_escapeMagHtml(ord.cliente || 'Cliente')}</div>
-                  <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
-                    Consegna: <strong style="color:#E2E8F0;">${_escapeMagHtml(ord.dataConsegna || 'Oggi')}</strong> • 📲 ${_escapeMagHtml(ord.canale || 'Telegram Commerciale')} • Richiesto: <strong style="color:#6EE7B7;">${reqQli}</strong>
-                  </div>
-                </div>
-                <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px;">
-                  ${stBadge}
-                  <span class="badge ${avail.badgeClass}" style="font-size:10.5px;">${avail.label}</span>
-                </div>
+        ${window._magShowNewOrdineForm ? `
+          <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.45); border-radius:14px; padding:16px 18px; margin-bottom:14px;">
+            <div style="font-size:14px; font-weight:850; color:#F8FAFC; margin-bottom:12px;">📤 Nuova richiesta di preparazione ➔ Telegram Linea Produttiva</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+              <div>
+                <label style="${fLbl}">Prodotto *</label>
+                <select id="magNewLavProdotto" onchange="_saveMagNewLavDraft()" style="${fIn}">
+                  ${sortedCrops.map(c => `<option value="${_escapeMagHtml(c.name || c.id)}" ${draft.prodotto === (c.name || c.id) ? 'selected' : ''}>${_escapeMagHtml((c.icon || '') + ' ' + (c.name || c.id))}</option>`).join('')}
+                </select>
               </div>
-
-              ${righeHtml ? `<div style="display:flex; flex-wrap:wrap; gap:6px;">${righeHtml}</div>` : ''}
-              ${ord.note ? `<div style="font-size:11.5px; color:#CBD5E1; background:rgba(0,0,0,0.22); padding:7px 10px; border-radius:8px;">📝 ${_escapeMagHtml(ord.note)}</div>` : ''}
-
-              <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; background:rgba(0,0,0,0.22); border:1px solid rgba(52,211,153,0.2); border-radius:11px; padding:10px 12px;">
-                <div>
-                  <label style="display:block; font-size:10px; font-weight:700; color:#94A3B8; margin-bottom:3px;">Grezzo Cella (kg)</label>
-                  <input id="lavGrezzo_${_escapeMagHtml(ord.id)}" type="number" step="0.5" min="0" value="${grezzoVal || ''}" oninput="updateMagLavWastePreview('${_escapeMagHtml(ord.id)}')" style="width:100%; background:#06140D; border:1px solid rgba(255,255,255,0.16); color:white; padding:6px 8px; border-radius:7px; font-size:12.5px; font-weight:700;" />
-                </div>
-                <div>
-                  <label style="display:block; font-size:10px; font-weight:700; color:#6EE7B7; margin-bottom:3px;">Netto Lavorato (kg)</label>
-                  <input id="lavNetto_${_escapeMagHtml(ord.id)}" type="number" step="0.5" min="0" value="${nettoVal || ''}" oninput="updateMagLavWastePreview('${_escapeMagHtml(ord.id)}')" style="width:100%; background:#06140D; border:1px solid rgba(52,211,153,0.4); color:#34D399; padding:6px 8px; border-radius:7px; font-size:12.5px; font-weight:800;" />
-                </div>
-                <div>
-                  <label style="display:block; font-size:10px; font-weight:700; color:#FCA5A5; margin-bottom:3px;">Scarto (kg)</label>
-                  <input id="lavScarto_${_escapeMagHtml(ord.id)}" type="number" step="0.5" min="0" value="${scartoVal || ''}" oninput="updateMagLavWastePreview('${_escapeMagHtml(ord.id)}')" style="width:100%; background:#06140D; border:1px solid rgba(248,113,113,0.4); color:#FCA5A5; padding:6px 8px; border-radius:7px; font-size:12.5px; font-weight:800;" />
-                </div>
-                <div>
-                  <label style="display:block; font-size:10px; font-weight:700; color:#94A3B8; margin-bottom:3px;">Pedane</label>
-                  <input id="lavPedane_${_escapeMagHtml(ord.id)}" type="number" min="1" value="${ord.pedane || 1}" style="width:100%; background:#06140D; border:1px solid rgba(255,255,255,0.16); color:white; padding:6px 8px; border-radius:7px; font-size:12px;" />
-                </div>
-                <div>
-                  <label style="display:block; font-size:10px; font-weight:700; color:#94A3B8; margin-bottom:3px;">Mezzo</label>
-                  <select id="lavMezzo_${_escapeMagHtml(ord.id)}" style="width:100%; background:#06140D; border:1px solid rgba(255,255,255,0.16); color:white; padding:6px 8px; border-radius:7px; font-size:12px;">
-                    ${['Pedana in EPAL', 'Pedana Leggera', 'Bin (Cassone)'].map(m => `<option value="${m}" ${(ord.mezzoTrasporto || 'Pedana in EPAL') === m ? 'selected' : ''}>${m}</option>`).join('')}
-                  </select>
-                </div>
-                <div>
-                  <label style="display:block; font-size:10px; font-weight:700; color:#94A3B8; margin-bottom:3px;">Colli Totali</label>
-                  <input id="lavColli_${_escapeMagHtml(ord.id)}" type="number" min="0" value="${ord.colli || 0}" style="width:100%; background:#06140D; border:1px solid rgba(255,255,255,0.16); color:white; padding:6px 8px; border-radius:7px; font-size:12px;" />
-                </div>
+              <div>
+                <label style="${fLbl}">Colli *</label>
+                <input id="magNewLavColli" type="number" min="0" value="${_escapeMagHtml(draft.colli != null ? draft.colli : 60)}" oninput="_saveMagNewLavDraft()" style="${fIn}" />
               </div>
-
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:11.5px; color:#94A3B8;">
-                <span>Scarto registrato: <strong id="lavScartoLive_${_escapeMagHtml(ord.id)}" style="color:#FCA5A5;">${_formatMagQli(scartoVal)}${scartoPct}</strong></span>
-                <span>Operatore: <strong style="color:#E2E8F0;">${_escapeMagHtml(ord.operatore || 'Magazzino')}</strong></span>
+              <div>
+                <label style="${fLbl}">Peso (kg, opz.)</label>
+                <input id="magNewLavKg" type="number" min="0" step="0.5" value="${_escapeMagHtml(draft.kg || '')}" placeholder="auto da contenitore" oninput="_saveMagNewLavDraft()" style="${fIn}" />
               </div>
-
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  <button type="button" onclick="resendMagLavToTelegram('${_escapeMagHtml(ord.id)}')" style="background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.4); color:#7DD3FC; padding:6px 10px; border-radius:8px; font-size:11.5px; font-weight:750; cursor:pointer;">
-                    📲 Invia su Telegram
-                  </button>
-                  <button type="button" onclick="updateMagLavOrder('${_escapeMagHtml(ord.id)}', null)" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; padding:6px 10px; border-radius:8px; font-size:11.5px; font-weight:750; cursor:pointer;">
-                    💾 Salva
-                  </button>
-                  <button type="button" onclick="deleteMagLavOrder('${_escapeMagHtml(ord.id)}')" style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.35); color:#FCA5A5; padding:6px 9px; border-radius:8px; font-size:11.5px; font-weight:750; cursor:pointer;" title="Elimina ordine">
-                    🗑️
-                  </button>
-                </div>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  ${st === 'da_lavorare' ? `
-                    <button type="button" onclick="updateMagLavOrder('${_escapeMagHtml(ord.id)}', 'in_lavorazione')" style="background:rgba(16,185,129,0.2); border:1px solid rgba(52,211,153,0.5); color:#34D399; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:850; cursor:pointer;">
-                      ▶ Avvia Lavorazione
-                    </button>
-                  ` : ''}
-                  <button type="button" onclick="updateMagLavOrder('${_escapeMagHtml(ord.id)}', 'pronto_spedizione')" style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:7px 13px; border-radius:8px; font-size:12px; font-weight:900; cursor:pointer;">
-                    ✅ Pronto per Spedizione
-                  </button>
-                </div>
+              <div>
+                <label style="${fLbl}">Cliente (opz.)</label>
+                <input id="magNewLavCliente" type="text" value="${_escapeMagHtml(draft.cliente || '')}" placeholder="Es. Ortofrutta Centrale" oninput="_saveMagNewLavDraft()" style="${fIn}" />
+              </div>
+              <div>
+                <label style="${fLbl}">Consegna</label>
+                <input id="magNewLavData" type="date" value="${_escapeMagHtml(draft.data || _getTodayIsoLocalMag())}" onchange="_saveMagNewLavDraft()" style="${fIn}" />
               </div>
             </div>
-          `;
-        }).join('')}
+            <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+              <input id="magNewLavNote" type="text" value="${_escapeMagHtml(draft.note || '')}" placeholder="Note (calibro, etichetta cliente...)" oninput="_saveMagNewLavDraft()" style="${fIn} flex:1; min-width:220px; width:auto;" />
+              <button type="button" onclick="submitMagNewOrdineTelegram()" style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:9px 16px; border-radius:9px; font-size:12.5px; font-weight:900; cursor:pointer;">📲 Invia alla Linea Produttiva</button>
+            </div>
+          </div>
+        ` : ''}
+
+        <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.25); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
+          <table style="width:100%; border-collapse:collapse; min-width:820px;">
+            <thead>
+              <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
+                <th style="${thS}">Richiesto da</th>
+                <th style="${thS}">Prodotto &amp; Quantità</th>
+                <th style="${thS}">Stato &amp; Linea</th>
+                <th style="${thS}">Lavorazione (kg)</th>
+                <th style="${thS} text-align:right;">Azioni</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tableRows}
+            </tbody>
+          </table>
+        </div>
       </div>
-    `}
+    </div>
   `;
+
+  const newChatBody = document.getElementById('magLavChatBody');
+  if (newChatBody) {
+    const sig = lavMsgs.map(m => m.id || m.timestamp).join('|');
+    if (window._magLavChatSig !== sig) {
+      newChatBody.scrollTop = newChatBody.scrollHeight;
+      window._magLavChatSig = sig;
+    } else {
+      newChatBody.scrollTop = prevChatScroll;
+    }
+  }
 }
 window.renderMagLavorazioniPanel = renderMagLavorazioniPanel;
+
+function _saveMagNewLavDraft() {
+  const g = (id) => { const el = document.getElementById(id); return el ? el.value : undefined; };
+  window._magNewLavDraft = {
+    prodotto: g('magNewLavProdotto'),
+    colli: g('magNewLavColli'),
+    kg: g('magNewLavKg'),
+    cliente: g('magNewLavCliente'),
+    data: g('magNewLavData'),
+    note: g('magNewLavNote')
+  };
+}
+window._saveMagNewLavDraft = _saveMagNewLavDraft;
 
 function _ensureMagazzinoLivePolling() {
   if (window._magazzinoPollTimer) return;
@@ -2498,10 +2611,10 @@ function openMagLavorazioniHub() {
   const title = document.getElementById('magazzinoHeaderTitle');
   const sub = document.getElementById('magazzinoHeaderSubtitle');
   if (backBtn) {
-    backBtn.style.display = 'inline-flex';
+    backBtn.style.display = window._magEntryDirect ? 'none' : 'inline-flex';
     backBtn.title = 'Torna al Magazzino';
   }
-  if (title) title.textContent = '📦 Magazzino — Lavorazioni';
+  if (title) title.textContent = '⚙️ Lavorazioni';
   if (sub) sub.textContent = 'Scegli una sottosezione: gestisci gli ordini in preparazione oppure controlla le lavorazioni pronte per la spedizione.';
   renderMagLavorazioniPanel();
 }
@@ -2521,7 +2634,7 @@ function openMagLavorazioniSub(subKey) {
     if (sub) sub.textContent = 'Ordini completati in banchina, pronti per il carico mezzi e collegati al Settore Spedizioni.';
   } else {
     if (title) title.textContent = '⚙️ Lavorazioni — In Preparazione';
-    if (sub) sub.textContent = 'Ordini ricevuti dal Commerciale via Telegram con verifica Cella Frigo, lavorazione e registrazione scarto.';
+    if (sub) sub.textContent = 'Richieste dal Ragioniere o Titolare, tabella ordini da preparare e notifica Telegram alla Linea Produttiva.';
   }
   renderMagLavorazioniPanel();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2539,10 +2652,10 @@ function openMagPesateProductsHub() {
   if (prodHub) prodHub.style.display = 'block';
   if (prodDetail) prodDetail.style.display = 'none';
   if (backBtn) {
-    backBtn.style.display = 'inline-flex';
+    backBtn.style.display = window._magEntryDirect ? 'none' : 'inline-flex';
     backBtn.title = 'Torna al Magazzino';
   }
-  if (title) title.textContent = '⚖️ Magazzino — Pesate per Prodotto';
+  if (title) title.textContent = '⚖️ Bilancia - Pesate';
   if (sub) sub.textContent = 'Seleziona il prodotto da pesare per aprire il registro delle pesate ricevute via Telegram.';
 
   _renderMagPesateProductsHub();
@@ -2588,6 +2701,9 @@ function handleMagazzinoHeaderBack() {
     openMagFrigoHub();
   } else if (window._activeMagazzinoSection === 'lavorazioni' && window._selectedMagLavSub !== null) {
     openMagLavorazioniHub();
+  } else if (window._activeMagazzinoSection === 'setup' && window._magFromSetup) {
+    window._magFromSetup = false;
+    if (typeof openSectorById === 'function') openSectorById('setup-azienda');
   } else {
     openMagazzinoHub();
   }

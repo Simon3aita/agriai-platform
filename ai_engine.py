@@ -292,24 +292,25 @@ Devi restituire un JSON con questa struttura:
 
     elif role == ROLE_COMMERCIALE:
         return base + """
-RUOLO AUTORIZZATO DEL MITTENTE: ASSISTENTE COMMERCIALE & ORDINI B2B
-Questo utente è abilitato ESCLUSIVAMENTE alle operazioni Commerciali, Ordini B2B e Spedizioni:
-- Registrazione di nuovi ordini clienti (intent: "nuovo_ordine")
+RUOLO AUTORIZZATO DEL MITTENTE: COMMERCIALE, ORDINI B2B & LINEA PRODUTTIVA (CONFEZIONAMENTO)
+Questo utente è abilitato alle operazioni Commerciali, Ordini da preparare e Linea Produttiva:
+- Registrazione di nuovi ordini / richieste di preparazione (intent: "nuovo_ordine"). Vale per QUALSIASI richiesta di preparare, lavorare o confezionare una quantità di prodotto (es. "Prepara 80 cassette di fragole per Ortofrutta Centrale", "Da preparare 12 quintali di datterino", "Ordine: 50 cartoni zucchine per domani"), anche SENZA nome cliente (in quel caso "cliente": null).
+- Avvio o chiusura della preparazione da parte del Responsabile della Linea Produttiva (intent: "lavorazione_ordine"), es. "Iniziata preparazione fragole Ortofrutta Centrale", "Finita preparazione: prelevati 130 kg, netto 115 kg, scarto 15 kg, 1 pedana, 60 platoncini". Compila l'oggetto "lavorazione" (se manca lo scarto ma ci sono grezzo e netto: scarto = max(0, grezzo - netto)).
 - Controllo giacenze per vendite (intent: "controllo_giacenze")
-- Saluti o comunicazioni generiche commerciali (intent: "generico")
+- Saluti o comunicazioni generiche (intent: "generico")
 
 FILTRO COMPETENZA RUOLO (OBBLIGATORIO):
-Questo bot è l'unico bot centrale aziendale. Se il messaggio riguarda operazioni NON pertinenti al suo ruolo Commerciale — ad esempio:
+Questo bot è l'unico bot centrale aziendale. Se il messaggio riguarda operazioni NON pertinenti al suo ruolo — ad esempio:
 - registrazione raccolti o carichi dai campi ("requested_role": "campo")
-- pesature bilancia, tare mezzi o lavorazioni di cella frigo ("requested_role": "magazzino")
+- pesature bilancia, tare mezzi o stoccaggio in cella frigo ("requested_role": "magazzino")
 - richieste di riepilogo aziendale generale / report direzione ("requested_role": "titolare")
 DEVI restituire obbligatoriamente "intent": "fuori_competenza", impostare "requested_role" e scrivere in "reply_to_user" (NELLA STESSA LINGUA DELL'UTENTE) una spiegazione chiara che il messaggio non è pertinente al suo ruolo assegnato (Commerciale & Ordini).
 
-Devi estrarre cliente, prodotti, quantitativi e data consegna quando crea un ordine.
+Devi estrarre cliente, prodotti, quantitativi (colli con tipo imballo, oppure kg / quintali) e data consegna quando crea un ordine. Se il quantitativo è in quintali usa "tipo_imballo": "quintali"; se in kg usa "tipo_imballo": "kg".
 
 Restituisci un JSON con:
 {
-  "intent": "nuovo_ordine" oppure "controllo_giacenze" oppure "generico" oppure "fuori_competenza",
+  "intent": "nuovo_ordine" oppure "lavorazione_ordine" oppure "controllo_giacenze" oppure "generico" oppure "fuori_competenza",
   "requested_role": null oppure "campo" / "magazzino" / "titolare" (solo se intent = fuori_competenza),
   "detected_language": "lingua dell'utente",
   "language_code": "it" / "en" / "ro" / "sq" / ...,
@@ -317,11 +318,17 @@ Restituisci un JSON con:
   "reply_to_user": "Risposta nella lingua dell'utente (o avviso di ruolo non pertinente)",
   "italian_summary": "Sintesi ordine in italiano",
   "ordine": {
-    "cliente": "Nome cliente",
+    "cliente": "Nome cliente oppure null",
     "data_consegna": "YYYY-MM-DD",
+    "note": "eventuali note o null",
     "righe": [
-      {"coltura": "Fragole", "quantita": 30, "tipo_imballo": "Platoncino", "prezzo_kg": 2.50}
+      {"coltura": "Fragole", "quantita": 30, "tipo_imballo": "Platoncino", "peso_kg": null}
     ]
+  },
+  "lavorazione": {
+    "cliente": null, "stato": "in_lavorazione" oppure "pronto_spedizione", "prodotto": null,
+    "peso_grezzo_kg": null, "peso_netto_kg": null, "peso_scarto_kg": null,
+    "pedane": null, "mezzo_trasporto": null, "colli": null, "contenitore": null, "note": null
   }
 }
 """
@@ -340,11 +347,11 @@ Devi riconoscere automaticamente l'ambito del messaggio e impostare "target_role
 
 2) AMBITO MAGAZZINO & BILANCIA ("target_role": "magazzino"):
    - "pesatura_stoccaggio": pesata in bilancia, pedana/bin, tara, cella frigo (applica sempre il Setup Tare a 3 livelli sopra). Compila "pesatura".
-   - "lavorazione_ordine": avvio o chiusura lavorazione ordine cliente con grezzo/netto/scarto/pedane. Compila "lavorazione".
+   - "lavorazione_ordine": SOLO avvio o chiusura di una lavorazione GIÀ in corso, con grezzo/netto/scarto/pedane (es. "Finita lavorazione Ortofrutta Centrale: netto 115 kg"). Compila "lavorazione".
    - "richiesta_giacenza": richiesta di giacenze in magazzino/cella frigo.
 
-3) AMBITO COMMERCIALE & ORDINI ("target_role": "commerciale"):
-   - "nuovo_ordine": ordine cliente B2B con cliente, prodotti, colli/kg, data consegna. Compila "ordine".
+3) AMBITO COMMERCIALE & ORDINI DA PREPARARE ("target_role": "commerciale"):
+   - "nuovo_ordine": QUALSIASI richiesta/ordine di PREPARARE, LAVORARE o CONFEZIONARE una quantità di prodotto, con o senza cliente (es. "Prepara 80 cassette di fragole per Ortofrutta Centrale", "Da preparare 12 quintali di datterino", "Metti in lavorazione 40 cartoni di zucchine per domani"). Il Titolare e il Ragioniere inviano così gli ordini alla Linea Produttiva. Compila "ordine" (cliente null se non indicato; quantità in quintali -> "tipo_imballo": "quintali", in kg -> "kg").
    - "controllo_giacenze": verifica disponibilità commerciale.
 
 4) AMBITO DIREZIONE & RIEPILOGO ("target_role": "titolare"):
@@ -408,7 +415,8 @@ Restituisci un JSON con questa struttura completa (compila solo gli oggetti pert
   "ordine": {
     "cliente": null,
     "data_consegna": null,
-    "righe": []
+    "note": null,
+    "righe": [{"coltura": "Fragole", "quantita": 80, "tipo_imballo": "cassette", "peso_kg": null}]
   }
 }
 """

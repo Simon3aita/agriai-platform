@@ -98,9 +98,13 @@
     .sector-btn.active[data-sector="piantumazione"] { background: rgba(34, 197, 94, 0.16); border-color: #22C55E; color: #4ADE80; }
     .sector-btn.active[data-sector="raccolti"] { background: var(--green-bg); border-color: var(--green); color: var(--green); }
     .sector-btn.active[data-sector="simulatore-campo"] { background: rgba(14, 165, 233, 0.18); border-color: #0EA5E9; color: #38BDF8; }
-    .sector-btn.active[data-sector="magazzino"] { background: var(--amber-bg); border-color: var(--amber); color: var(--amber); }
+    .sector-btn.active[data-sector="magazzino"],
+    .sector-btn.active[data-sector="magazzino-pesate"],
+    .sector-btn.active[data-sector="magazzino-frigo"],
+    .sector-btn.active[data-sector="magazzino-lavorazioni"] { background: var(--amber-bg); border-color: var(--amber); color: var(--amber); }
     .sector-btn.active[data-sector="commerciale"] { background: var(--purple-bg); border-color: var(--purple); color: var(--purple); }
     .sector-btn.active[data-sector="spedizioni"] { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); }
+    .sector-btn.active[data-sector="setup-azienda"] { background: var(--green-bg); border-color: var(--green); color: var(--green); }
 
     .sidebar-footer {
       border-top: 1px solid var(--border); padding-top: 16px;
@@ -1040,17 +1044,20 @@
         <button class="sector-btn active" data-sector="simulatore-campo" onclick="openSector('simulatore-campo', this)">
           <span class="left"><span>🌾</span><span>Raccolta nei Campi</span></span>
         </button>
-        <button class="sector-btn" data-sector="magazzino" onclick="openSector('magazzino', this)">
-          <span class="left"><span>📦</span><span>Magazzino</span></span>
+        <button class="sector-btn" data-sector="magazzino-pesate" onclick="openSector('magazzino-pesate', this)">
+          <span class="left"><span>⚖️</span><span>Bilancia - Pesate</span></span>
+        </button>
+        <button class="sector-btn" data-sector="magazzino-frigo" onclick="openSector('magazzino-frigo', this)">
+          <span class="left"><span>❄️</span><span>Cella Frigorifera</span></span>
+        </button>
+        <button class="sector-btn" data-sector="magazzino-lavorazioni" onclick="openSector('magazzino-lavorazioni', this)">
+          <span class="left"><span>⚙️</span><span>Lavorazioni</span></span>
         </button>
         <button class="sector-btn" data-sector="commerciale" onclick="openSector('commerciale', this)">
-          <span class="left"><span>🧾</span><span>Commerciale</span></span>
+          <span class="left"><span>🧾</span><span>Ordini</span></span>
         </button>
         <button class="sector-btn" data-sector="spedizioni" onclick="openSector('spedizioni', this)">
           <span class="left"><span>🚚</span><span>Spedizioni</span></span>
-        </button>
-        <button class="sector-btn" data-sector="setup-azienda" onclick="openSector('setup-azienda', this)">
-          <span class="left"><span>⚙️</span><span>Setup Azienda</span></span>
         </button>
       </nav>
     </div>
@@ -1059,7 +1066,10 @@
       <div class="nav-label" style="padding-bottom: 4px;">Strumenti Collegati</div>
       <a href="organigramma_produttivo.html" class="ext-link">🔀 Organigramma Produttivo</a>
 
-      <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);">
+      <div style="margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px;">
+        <button class="sector-btn" data-sector="setup-azienda" onclick="openSector('setup-azienda', this)">
+          <span class="left"><span>⚙️</span><span>Setup Azienda</span></span>
+        </button>
         <button type="button" class="btn-logout" onclick="handleLogout()" title="Disconnettiti dalla piattaforma AiGrario">
           <span>🚪</span>
           <span>Disconnetti / Logout</span>
@@ -1785,11 +1795,11 @@
        - 05_commerciale.js: 🧾 Commerciale (contratti, ordini e listini)
        - 06_spedizioni.js: 🚚 Spedizioni (logistica camion e partenze)
        ======================================================== -->
-  <script src="settori_dashboard/00_core_state.js?v=3.6"></script>
+  <script src="settori_dashboard/00_core_state.js?v=3.7"></script>
   <script src="settori_dashboard/01_campi_azienda.js?v=3.5"></script>
   <script src="settori_dashboard/02_schede_parametri_raccolta.js?v=3.5"></script>
   <script src="settori_dashboard/03_per_prodotto.js?v=3.3"></script>
-  <script src="settori_dashboard/04_magazzino.js?v=3.7"></script>
+  <script src="settori_dashboard/04_magazzino.js?v=3.8"></script>
   <script src="settori_dashboard/05_commerciale.js?v=3.2"></script>
   <script src="settori_dashboard/06_spedizioni.js?v=3.2"></script>
   <script src="settori_dashboard/07_simulatore_campo_telegram.js?v=3.12"></script>
