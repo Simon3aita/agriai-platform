@@ -691,7 +691,10 @@ function renderMagazzinoSetupPanel() {
 
   const setup = getMagazzinoSetupObj();
   const pedaneList = setup.mezziTrasporto.filter(m => m.supportaImballi);
-  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const rawCropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const cropList = [...rawCropList].sort((a, b) =>
+    String((a && a.name) || '').localeCompare(String((b && b.name) || ''), 'it', { sensitivity: 'base' })
+  );
 
   const filteredImballi = setup.imballiPedana.filter(i => {
     if (window._magImballiFilter === 'cassetta') return i.tipo === 'cassetta';
@@ -716,424 +719,407 @@ function renderMagazzinoSetupPanel() {
     };
   }
 
+  const tblWrapStyle = 'background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35); margin-bottom: 26px;';
+  const thStyle = 'font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;';
+  const tdStyle = 'padding: 12px 16px; vertical-align: middle;';
+  const inpStyle = 'background: rgba(0,0,0,0.35); color: #F8FAFC; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 6px 10px; font-weight: 750; font-size: 13px;';
+
   container.innerHTML = `
     <!-- ============================================================
-         LIVELLO 1: MEZZI DI TRASPORTO BASE (EPAL, LEGGERA, BIN)
+         LIVELLO 1: TABELLA MEZZI DI TRASPORTO BASE
          ============================================================ -->
-    <div class="card" style="margin-bottom:20px; border-color:rgba(16,185,129,0.36);">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-        <div>
-          <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.38); padding:2px 8px; border-radius:6px; margin-bottom:5px;">
-            1️⃣ Livello 1
-          </span>
-          <h3 style="margin:0;">Mezzi di Trasporto Base: Pedana in EPAL, Pedana Leggera e Bin</h3>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <button type="button" onclick="resetMagazzinoSetupDefaults()" class="action-btn" style="font-size:12px; padding:7px 12px;">
-            ↺ Ripristina Default
-          </button>
-          <button type="button" onclick="toggleMagAddMezzoForm()" class="action-btn" style="background:rgba(16,185,129,0.15); border-color:rgba(52,211,153,0.45); color:#34D399;">
-            ${window._magShowAddMezzoForm ? '✕ Chiudi Modulo' : '➕ Aggiungi Variante Mezzo'}
-          </button>
-        </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span style="font-size:11px; font-weight:850; text-transform:uppercase; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:4px 10px; border-radius:999px;">1️⃣ Livello 1</span>
+        <span style="font-size:16px; font-weight:850; color:#F8FAFC;">Mezzi di Trasporto Base (Pedana EPAL, Pedana Leggera, Bin)</span>
       </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <button type="button" onclick="resetMagazzinoSetupDefaults()" class="action-btn" style="font-size:12px; padding:8px 12px;">
+          ↺ Ripristina Default
+        </button>
+        <button type="button" onclick="toggleMagAddMezzoForm()" style="background:linear-gradient(135deg, #10B981, #059669); color:#042F2E; border:none; border-radius:10px; padding:8px 15px; font-size:12.5px; font-weight:850; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 14px rgba(16,185,129,0.25);">
+          <span>${window._magShowAddMezzoForm ? '✕' : '➕'}</span>
+          <span>${window._magShowAddMezzoForm ? 'Chiudi Modulo' : 'Aggiungi Variante Mezzo'}</span>
+        </button>
+      </div>
+    </div>
 
-      ${window._magShowAddMezzoForm ? `
-        <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(52,211,153,0.38); border-radius:12px; padding:14px 16px; margin-bottom:16px;">
-          <div style="font-size:12.5px; font-weight:800; color:#34D399; margin-bottom:10px;">➕ Nuova Variante Mezzo di Trasporto (Livello 1)</div>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end;">
-            <div>
-              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Tipologia Base</label>
-              <select id="magNewMezzoCat" style="width:100%;">
-                <option value="pedana_epal">🪵 Pedana in EPAL (carica cassette/cartoni)</option>
-                <option value="pedana_leggera">📦 Pedana Leggera (carica cassette/cartoni)</option>
-                <option value="bin">🧺 Bin / Cassone (carico diretto prodotto)</option>
-              </select>
-            </div>
-            <div>
-              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Nome Mezzo</label>
-              <input type="text" id="magNewMezzoNome" placeholder="Es. Bin Basso / Pedana 100×120" style="width:100%;">
-            </div>
-            <div>
-              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Peso Tara (kg)</label>
-              <input type="number" id="magNewMezzoPeso" step="0.1" min="0" value="25" style="width:100%;">
-            </div>
-            <div>
-              <button type="button" onclick="addCustomMagMezzo()" class="btn-save-main" style="width:100%; justify-content:center;">
-                ✅ Aggiungi Mezzo
-              </button>
-            </div>
+    ${window._magShowAddMezzoForm ? `
+      <div style="background:rgba(10,28,19,0.85); border:1.5px solid rgba(52,211,153,0.38); border-radius:12px; padding:14px 16px; margin-bottom:14px;">
+        <div style="font-size:12.5px; font-weight:800; color:#34D399; margin-bottom:10px;">➕ Nuova Variante Mezzo di Trasporto (Livello 1)</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end;">
+          <div>
+            <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Tipologia Base</label>
+            <select id="magNewMezzoCat" style="width:100%;">
+              <option value="pedana_epal">🪵 Pedana in EPAL (carica cassette/cartoni)</option>
+              <option value="pedana_leggera">📦 Pedana Leggera (carica cassette/cartoni)</option>
+              <option value="bin">🧺 Bin / Cassone (carico diretto prodotto)</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Nome Mezzo</label>
+            <input type="text" id="magNewMezzoNome" placeholder="Es. Bin Basso / Pedana 100×120" style="width:100%;">
+          </div>
+          <div>
+            <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Peso Tara (kg)</label>
+            <input type="number" id="magNewMezzoPeso" step="0.1" min="0" value="25" style="width:100%;">
+          </div>
+          <div>
+            <button type="button" onclick="addCustomMagMezzo()" class="btn-save-main" style="width:100%; justify-content:center;">
+              ✅ Aggiungi Mezzo
+            </button>
           </div>
         </div>
-      ` : ''}
+      </div>
+    ` : ''}
 
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:14px;">
-        ${setup.mezziTrasporto.map(m => {
-          const isCore = ['pedana_epal', 'pedana_leggera', 'bin'].includes(m.id);
-          const accent = '#34D399';
-          const accentBg = 'rgba(16,185,129,0.14)';
-          const modeLabel = m.supportaImballi
-            ? '📦 Carica Cassette / Cartoni (Liv. 2)'
-            : '🧺 Carico Diretto Prodotto (No Liv. 2)';
-          return `
-            <div style="background:rgba(255,255,255,0.03); border:1.5px solid ${accent}55; border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:12px;">
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-                <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-                  <div style="width:42px; height:42px; flex-shrink:0; border-radius:11px; background:${accentBg}; border:1px solid ${accent}66; display:flex; align-items:center; justify-content:center; font-size:21px;">
-                    ${_escapeMagHtml(m.icon || '📦')}
-                  </div>
-                  <div style="min-width:0;">
+    <div style="${tblWrapStyle}">
+      <table style="width: 100%; border-collapse: collapse; min-width: 680px; text-align: left;">
+        <thead>
+          <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
+            <th style="${thStyle}">Mezzo di Trasporto</th>
+            <th style="${thStyle}">Modalità di Carico</th>
+            <th style="${thStyle}">Peso Tara (kg)</th>
+            <th style="${thStyle} text-align: right;">Azioni</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${setup.mezziTrasporto.map(m => {
+            const isCore = ['pedana_epal', 'pedana_leggera', 'bin'].includes(m.id);
+            const modeLabel = m.supportaImballi
+              ? '📦 Carica Cassette / Cartoni (Liv. 2)'
+              : '🧺 Carico Diretto Prodotto (No Liv. 2)';
+            return `
+              <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.06)';" onmouseleave="this.style.background='transparent';">
+                <td style="${tdStyle} white-space: nowrap;">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">
+                      ${_escapeMagHtml(m.icon || '📦')}
+                    </div>
                     <input type="text" value="${_escapeMagHtml(m.nome)}"
                       onchange="updateMagMezzoField('${_escapeMagHtml(m.id)}', 'nome', this.value)"
-                      style="width:100%; font-size:14px; font-weight:800; padding:4px 8px; background:rgba(0,0,0,0.28); border-color:rgba(255,255,255,0.12);">
-                    <div style="margin-top:4px;">
-                      <span style="display:inline-block; font-size:10.5px; font-weight:800; color:${accent}; background:${accentBg}; padding:2px 7px; border-radius:5px;">
-                        ${modeLabel}
-                      </span>
-                    </div>
+                      style="${inpStyle} min-width: 200px; font-weight: 800;">
                   </div>
-                </div>
-                ${!isCore ? `
-                  <button type="button" onclick="deleteMagMezzo('${_escapeMagHtml(m.id)}')" title="Rimuovi variante"
-                    style="background:rgba(251,113,133,0.12); border:1px solid rgba(251,113,133,0.35); color:#FB7185; border-radius:7px; padding:4px 8px; font-size:11px; font-weight:800; cursor:pointer;">
-                    🗑️
-                  </button>
-                ` : `
-                  <span style="font-size:10px; font-weight:800; color:#64748B; text-transform:uppercase; padding:3px 6px; border:1px solid rgba(255,255,255,0.08); border-radius:5px;">Standard</span>
-                `}
-              </div>
-
-              <div style="background:rgba(0,0,0,0.22); border-radius:10px; padding:11px 12px;">
-                <label style="display:block; font-size:11px; font-weight:800; color:${accent}; text-transform:uppercase; margin-bottom:4px;">Peso Tara (kg)</label>
-                <div style="display:flex; align-items:center; gap:6px;">
-                  <input type="number" step="0.1" min="0" value="${Number(m.pesoTaraKg || 0)}"
-                    oninput="updateMagMezzoField('${_escapeMagHtml(m.id)}', 'pesoTaraKg', this.value)"
-                    style="width:100%; font-size:18px; font-weight:900; color:#FFFFFF; padding:7px 10px; border-color:${accent}66;">
-                  <span style="font-size:12px; font-weight:800; color:#94A3B8;">kg</span>
-                </div>
-              </div>
-
-              <div>
-                <input type="text" value="${_escapeMagHtml(m.note || '')}" placeholder="Note operative..."
-                  onchange="updateMagMezzoField('${_escapeMagHtml(m.id)}', 'note', this.value)"
-                  style="width:100%; font-size:11.5px; color:#CBD5E1; background:transparent; border:1px dashed rgba(255,255,255,0.12); padding:5px 8px;">
-              </div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    </div>
-
-    <!-- ============================================================
-         LIVELLO 2: CASSETTA O CARTONE SU PEDANA EPAL / LEGGERA
-         ============================================================ -->
-    <div class="card" style="margin-bottom:20px; border-color:rgba(16,185,129,0.36);">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-        <div>
-          <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.38); padding:2px 8px; border-radius:6px; margin-bottom:5px;">
-            2️⃣ Livello 2
-          </span>
-          <h3 style="margin:0;">Cassetta o Cartone (caricati su Pedana in EPAL o Pedana Leggera)</h3>
-          <p style="margin:3px 0 0 0; font-size:12px; color:#94A3B8;">
-            Imposta il peso tara vuoto di ciascuna cassetta o cartone. Questi contenitori si abbinano solo alle pedane (non al Bin).
-          </p>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <div style="display:flex; gap:5px;">
-            <button type="button" onclick="setMagImballiFilter('all')" class="f-pill ${window._magImballiFilter === 'all' ? 'active' : ''}" style="padding:5px 11px; font-size:11.5px;">
-              Tutti (${setup.imballiPedana.length})
-            </button>
-            <button type="button" onclick="setMagImballiFilter('cassetta')" class="f-pill ${window._magImballiFilter === 'cassetta' ? 'active' : ''}" style="padding:5px 11px; font-size:11.5px;">
-              📦 Cassette (${nCassette})
-            </button>
-            <button type="button" onclick="setMagImballiFilter('cartone')" class="f-pill ${window._magImballiFilter === 'cartone' ? 'active' : ''}" style="padding:5px 11px; font-size:11.5px;">
-              🗃️ Cartoni (${nCartoni})
-            </button>
-          </div>
-          <button type="button" onclick="toggleMagAddImballoForm()" class="action-btn" style="background:rgba(16,185,129,0.15); border-color:rgba(52,211,153,0.45); color:#34D399;">
-            ${window._magShowAddImballoForm ? '✕ Chiudi Modulo' : '➕ Aggiungi Cassetta / Cartone'}
-          </button>
-        </div>
-      </div>
-
-      ${window._magShowAddImballoForm ? `
-        <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(52,211,153,0.38); border-radius:12px; padding:14px 16px; margin-bottom:16px;">
-          <div style="font-size:12.5px; font-weight:800; color:#34D399; margin-bottom:10px;">➕ Nuova Cassetta o Cartone (Livello 2)</div>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px; align-items:end;">
-            <div>
-              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Tipo Contenitore</label>
-              <select id="magNewImbTipo" style="width:100%;">
-                <option value="cassetta">📦 Cassetta</option>
-                <option value="cartone">🗃️ Cartone</option>
-              </select>
-            </div>
-            <div>
-              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Nome / Formato</label>
-              <input type="text" id="magNewImbNome" placeholder="Es. Cassetta CPR Bassa / Cartone 30×50" style="width:100%;">
-            </div>
-            <div>
-              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Peso Tara Vuoto (kg)</label>
-              <input type="number" id="magNewImbPeso" step="0.05" min="0" value="0.50" style="width:100%;">
-            </div>
-            <div>
-              <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Colli Standard / Pedana</label>
-              <input type="number" id="magNewImbColli" step="1" min="1" value="40" style="width:100%;">
-            </div>
-            <div>
-              <button type="button" onclick="addCustomMagImballo()" class="btn-save-main" style="width:100%; justify-content:center;">
-                ✅ Aggiungi Imballo
-              </button>
-            </div>
-          </div>
-        </div>
-      ` : ''}
-
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Tipo</th>
-              <th>Nome / Formato Cassetta o Cartone</th>
-              <th>Peso Tara Vuoto (kg)</th>
-              <th>Caricabile su Pedana</th>
-              <th>Colli / Pedana Std</th>
-              <th>Tara Imballi su Pedana Piena</th>
-              <th style="width:52px;">Azioni</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${filteredImballi.map(imb => {
-              const taraPedana = (Number(imb.pesoTaraKg) || 0) * (parseInt(imb.colliPerPedanaDefault, 10) || 1);
-              const grammi = Math.round((Number(imb.pesoTaraKg) || 0) * 1000);
-              return `
-                <tr>
-                  <td>
-                    <select onchange="updateMagImballoField('${_escapeMagHtml(imb.id)}', 'tipo', this.value)" style="min-width:118px; font-weight:750;">
-                      <option value="cassetta" ${imb.tipo === 'cassetta' ? 'selected' : ''}>📦 Cassetta</option>
-                      <option value="cartone" ${imb.tipo === 'cartone' ? 'selected' : ''}>🗃️ Cartone</option>
-                    </select>
-                  </td>
-                  <td>
-                    <input type="text" value="${_escapeMagHtml(imb.nome)}"
-                      onchange="updateMagImballoField('${_escapeMagHtml(imb.id)}', 'nome', this.value)"
-                      style="width:100%; min-width:190px; font-weight:750;">
-                    <input type="text" value="${_escapeMagHtml(imb.note || '')}" placeholder="Note imballo..."
-                      onchange="updateMagImballoField('${_escapeMagHtml(imb.id)}', 'note', this.value)"
-                      style="width:100%; margin-top:4px; font-size:11px; color:#94A3B8; background:transparent; border:1px dashed rgba(255,255,255,0.1); padding:3px 7px;">
-                  </td>
-                  <td>
-                    <div style="display:flex; align-items:center; gap:6px;">
-                      <input type="number" step="0.05" min="0" value="${Number(imb.pesoTaraKg || 0)}"
-                        oninput="updateMagImballoField('${_escapeMagHtml(imb.id)}', 'pesoTaraKg', this.value)"
-                        style="width:88px; font-weight:850; font-size:14px; color:#34D399; border-color:rgba(52,211,153,0.45);">
-                      <span style="font-size:11.5px; color:#94A3B8; font-weight:700;">kg</span>
-                    </div>
-                    <div id="magImbGr_${_escapeMagHtml(imb.id)}" style="font-size:10.5px; color:#94A3B8; margin-top:3px;">= ${grammi.toLocaleString('it-IT')} g / pezzo</div>
-                  </td>
-                  <td>
-                    <div style="display:flex; flex-direction:column; gap:4px;">
-                      ${pedaneList.map(ped => {
-                        const checked = Array.isArray(imb.compatibileCon) && imb.compatibileCon.includes(ped.id);
-                        return `
-                          <label style="display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:${checked ? '#F8FAFC' : '#64748B'}; cursor:pointer; white-space:nowrap;">
-                            <input type="checkbox" ${checked ? 'checked' : ''}
-                              onchange="toggleMagImballoCompat('${_escapeMagHtml(imb.id)}', '${_escapeMagHtml(ped.id)}', this.checked)"
-                              style="accent-color:#10B981;">
-                            <span>${_escapeMagHtml(ped.icon || '🪵')} ${_escapeMagHtml(ped.nome)}</span>
-                          </label>
-                        `;
-                      }).join('')}
-                    </div>
-                  </td>
-                  <td>
-                    <input type="number" step="1" min="1" value="${parseInt(imb.colliPerPedanaDefault, 10) || 40}"
-                      oninput="updateMagImballoField('${_escapeMagHtml(imb.id)}', 'colliPerPedanaDefault', this.value)"
-                      style="width:74px; font-weight:800; text-align:center;">
-                  </td>
-                  <td>
-                    <span id="magImbTot_${_escapeMagHtml(imb.id)}" class="badge b-green" style="white-space:nowrap;">
-                      ${_formatItNum(taraPedana, 1, 2)} kg
-                    </span>
-                  </td>
-                  <td style="text-align:center;">
-                    <button type="button" onclick="deleteMagImballo('${_escapeMagHtml(imb.id)}')" title="Elimina contenitore"
-                      style="background:rgba(251,113,133,0.12); border:1px solid rgba(251,113,133,0.35); color:#FB7185; border-radius:7px; padding:5px 8px; font-size:12px; cursor:pointer;">
+                </td>
+                <td style="${tdStyle} white-space: nowrap;">
+                  <span style="display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 750; color: #6EE7B7; background: rgba(16,185,129,0.12); border: 1px solid rgba(52,211,153,0.28); padding: 4px 10px; border-radius: 8px;">
+                    ${modeLabel}
+                  </span>
+                </td>
+                <td style="${tdStyle} white-space: nowrap;">
+                  <div style="display: inline-flex; align-items: center; gap: 7px;">
+                    <input type="number" step="0.1" min="0" value="${Number(m.pesoTaraKg || 0)}"
+                      oninput="updateMagMezzoField('${_escapeMagHtml(m.id)}', 'pesoTaraKg', this.value)"
+                      style="${inpStyle} width: 92px; font-size: 14.5px; font-weight: 900; color: #34D399; border-color: rgba(52,211,153,0.45); text-align: center;">
+                    <span style="font-size: 12px; font-weight: 750; color: #94A3B8;">kg</span>
+                  </div>
+                </td>
+                <td style="${tdStyle} text-align: right; white-space: nowrap;">
+                  ${!isCore ? `
+                    <button type="button" onclick="deleteMagMezzo('${_escapeMagHtml(m.id)}')" title="Rimuovi variante"
+                      style="background:rgba(239,68,68,0.10); border:1px solid rgba(239,68,68,0.28); color:#FB7185; border-radius:8px; padding:6px 10px; font-size:12px; font-weight:800; cursor:pointer;">
                       🗑️
                     </button>
-                  </td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- ============================================================
-         LIVELLO 3: IL PRODOTTO (ABBINAMENTO & PESO NETTO PRODOTTO)
-         ============================================================ -->
-    <div class="card" style="margin-bottom:20px; border-color:rgba(16,185,129,0.36);">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-        <div>
-          <span style="display:inline-block; font-size:10.5px; font-weight:850; text-transform:uppercase; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.38); padding:2px 8px; border-radius:6px; margin-bottom:5px;">
-            3️⃣ Livello 3
-          </span>
-          <h3 style="margin:0;">Il Prodotto — Abbinamento Mezzo, Imballo e Peso Netto Standard</h3>
-          <p style="margin:3px 0 0 0; font-size:12px; color:#94A3B8;">
-            Associa a ogni prodotto il suo supporto (Pedana EPAL, Pedana Leggera o Bin), la cassetta/cartone caricata su pedana e il peso netto del solo prodotto.
-          </p>
-        </div>
-        <span class="badge b-green">${cropList.length} Prodotti Aziendali</span>
-      </div>
-
-      ${cropList.length === 0 ? `
-        <div style="text-align:center; padding:24px; color:#94A3B8; font-size:13px;">
-          Nessun prodotto configurato nell'azienda. Aggiungi le colture in <strong>Setup Azienda → Schede Parametri Raccolta</strong>.
-        </div>
-      ` : `
-        <div style="overflow-x:auto;">
-          <table style="width:100%; table-layout:auto; border-collapse:collapse;">
-            <thead>
-              <tr>
-                <th style="width:15%; min-width:125px;">Prodotto</th>
-                <th style="width:20%; min-width:165px;">1. Mezzo Base</th>
-                <th style="width:25%; min-width:200px;">2. Cassetta / Cartone</th>
-                <th style="width:8%; min-width:68px; text-align:center;">Colli</th>
-                <th style="width:10%; min-width:86px; text-align:center;">Netto / Collo</th>
-                <th style="width:22%; min-width:210px;">Riepilogo 1 Mezzo</th>
+                  ` : `
+                    <span style="font-size: 10.5px; font-weight: 800; color: #94A3B8; text-transform: uppercase; padding: 4px 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); border-radius: 6px;">Standard</span>
+                  `}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              ${cropList.map(crop => {
-                const cfg = setup.prodottiSetup[crop.id] || {};
-                const bd = computeProductLoadBreakdown(crop.id);
-                const compatImballi = setup.imballiPedana.filter(i => !Array.isArray(i.compatibileCon) || i.compatibileCon.includes(cfg.mezzoId));
-                return `
-                  <tr>
-                    <td style="width:15%; min-width:125px; vertical-align:middle;">
-                      <div style="font-weight:800; color:#F8FAFC; font-size:13.5px; line-height:1.3;">${_escapeMagHtml(crop.icon || '🌱')} ${_escapeMagHtml(crop.name || crop.id)}</div>
-                      <div style="font-size:10.5px; color:#94A3B8; margin-top:2px;">Raccolta: ${_escapeMagHtml(crop.harvestContainer || crop.container || '—')}</div>
-                    </td>
-                    <td style="width:20%; min-width:165px; vertical-align:middle;">
-                      <div style="display:flex; flex-direction:column; gap:4px;">
-                        ${setup.mezziTrasporto.map(m => {
-                          const checked = cfg.mezzoId === m.id;
-                          return `
-                            <label style="display:flex; align-items:center; gap:7px; padding:5px 8px; border-radius:7px; cursor:pointer; font-size:11.5px; line-height:1.25; transition:all 0.15s ease; ${checked
-                              ? 'background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.5); color:#F8FAFC; font-weight:800;'
-                              : 'background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.08); color:#94A3B8; font-weight:600;'}">
-                              <input type="radio" name="magProdMezzo_${_escapeMagHtml(crop.id)}" value="${_escapeMagHtml(m.id)}" ${checked ? 'checked' : ''}
-                                onchange="updateMagProdottoField('${_escapeMagHtml(crop.id)}', 'mezzoId', '${_escapeMagHtml(m.id)}')"
-                                style="accent-color:#10B981; margin:0; flex-shrink:0;">
-                              <span style="flex:1; min-width:0;">${_escapeMagHtml(m.icon || '📦')} ${_escapeMagHtml(m.nome)}</span>
-                              <span style="font-size:10.5px; color:${checked ? '#34D399' : '#64748B'}; white-space:nowrap;">${_formatItNum(m.pesoTaraKg, 1, 1)} kg</span>
-                            </label>
-                          `;
-                        }).join('')}
-                      </div>
-                    </td>
-                    <td style="width:25%; min-width:200px; vertical-align:middle;">
-                      ${bd.isBin ? `
-                        <span style="display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:750; color:#6EE7B7; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.35); padding:6px 10px; border-radius:8px; white-space:nowrap;">
-                          🧺 Diretto nel Bin (0 kg imballo)
-                        </span>
-                      ` : `
-                        <div style="display:flex; flex-direction:column; gap:4px;">
-                          ${compatImballi.map(i => {
-                            const checked = cfg.imballoId === i.id;
-                            return `
-                              <label style="display:flex; align-items:center; gap:7px; padding:5px 8px; border-radius:7px; cursor:pointer; font-size:11.5px; line-height:1.25; transition:all 0.15s ease; ${checked
-                                ? 'background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.5); color:#F8FAFC; font-weight:800;'
-                                : 'background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.08); color:#94A3B8; font-weight:600;'}">
-                                <input type="radio" name="magProdImb_${_escapeMagHtml(crop.id)}" value="${_escapeMagHtml(i.id)}" ${checked ? 'checked' : ''}
-                                  onchange="updateMagProdottoField('${_escapeMagHtml(crop.id)}', 'imballoId', '${_escapeMagHtml(i.id)}')"
-                                  style="accent-color:#10B981; margin:0; flex-shrink:0;">
-                                <span style="flex:1; min-width:0;">${i.tipo === 'cartone' ? '🗃️' : '📦'} ${_escapeMagHtml(i.nome)}</span>
-                                <span style="font-size:10.5px; color:${checked ? '#34D399' : '#64748B'}; white-space:nowrap;">${_formatItNum(i.pesoTaraKg, 2, 2)} kg</span>
-                              </label>
-                            `;
-                          }).join('')}
-                        </div>
-                      `}
-                    </td>
-                    <td style="width:8%; min-width:68px; text-align:center; vertical-align:middle;">
-                      ${bd.isBin ? `
-                        <span style="font-size:12px; font-weight:800; color:#6EE7B7;">1 Bin</span>
-                      ` : `
-                        <input type="number" step="1" min="1" value="${bd.colli}"
-                          oninput="updateMagProdottoField('${_escapeMagHtml(crop.id)}', 'colliPerMezzo', this.value)"
-                          style="width:60px; font-weight:800; text-align:center; padding:6px 5px;">
-                      `}
-                    </td>
-                    <td style="width:10%; min-width:86px; text-align:center; vertical-align:middle;">
-                      <div style="display:inline-flex; align-items:center; justify-content:center; gap:4px;">
-                        <input type="number" step="0.1" min="0.1" value="${bd.pesoNettoPerCollo}"
-                          oninput="updateMagProdottoField('${_escapeMagHtml(crop.id)}', 'pesoNettoPerColloKg', this.value)"
-                          style="width:68px; font-weight:850; text-align:center; padding:6px 5px; color:#34D399; border-color:rgba(52,211,153,0.45);">
-                        <span style="font-size:11px; color:#94A3B8; font-weight:700;">kg</span>
-                      </div>
-                    </td>
-                    <td id="magProdSummary_${_escapeMagHtml(crop.id)}" style="width:22%; min-width:210px; vertical-align:middle;">
-                      ${_renderMagProdSummaryHtml(bd)}
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      `}
+            `;
+          }).join('')}
+        </tbody>
+      </table>
     </div>
 
     <!-- ============================================================
-         SIMULATORE / CALCOLATORE RAPIDO PESATA (BILANCIA -> NETTO)
+         LIVELLO 2: TABELLA CASSETTA O CARTONE SU PEDANA
          ============================================================ -->
-    <div class="card" style="background:linear-gradient(145deg, #091B14 0%, #0D241C 100%); border:1.5px solid rgba(52,211,153,0.38);">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-        <div>
-          <h3 style="margin:0;">🧮 Verifica Calcolo Pesata Live (Bilancia ➔ Scomputo Tare ➔ Netto Prodotto)</h3>
-          <p style="margin:3px 0 0 0; font-size:12px; color:#94A3B8;">
-            Simula una pesata reale in magazzino per verificare subito la sottrazione automatica delle tare di Livello 1 e Livello 2.
-          </p>
-        </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span style="font-size:11px; font-weight:850; text-transform:uppercase; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:4px 10px; border-radius:999px;">2️⃣ Livello 2</span>
+        <span style="font-size:16px; font-weight:850; color:#F8FAFC;">Cassetta o Cartone su Pedana</span>
       </div>
-
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:12px; align-items:end; margin-bottom:16px;">
-        <div>
-          <label style="display:block; font-size:11px; font-weight:800; color:#34D399; margin-bottom:4px;">3. Prodotto</label>
-          <select id="magCalcCrop" onchange="onMagCalcCropChange(this.value)" style="width:100%;">
-            ${cropList.map(c => `<option value="${_escapeMagHtml(c.id)}" ${window._magCalcState.cropId === c.id ? 'selected' : ''}>${_escapeMagHtml(c.icon || '🌱')} ${_escapeMagHtml(c.name)}</option>`).join('')}
-          </select>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <div style="display:flex; gap:5px;">
+          <button type="button" onclick="setMagImballiFilter('all')" class="f-pill ${window._magImballiFilter === 'all' ? 'active' : ''}" style="padding:5px 11px; font-size:11.5px;">
+            Tutti (${setup.imballiPedana.length})
+          </button>
+          <button type="button" onclick="setMagImballiFilter('cassetta')" class="f-pill ${window._magImballiFilter === 'cassetta' ? 'active' : ''}" style="padding:5px 11px; font-size:11.5px;">
+            📦 Cassette (${nCassette})
+          </button>
+          <button type="button" onclick="setMagImballiFilter('cartone')" class="f-pill ${window._magImballiFilter === 'cartone' ? 'active' : ''}" style="padding:5px 11px; font-size:11.5px;">
+            🗃️ Cartoni (${nCartoni})
+          </button>
         </div>
-        <div>
-          <label style="display:block; font-size:11px; font-weight:800; color:#34D399; margin-bottom:4px;">1. Mezzo di Trasporto</label>
-          <select id="magCalcMezzo" onchange="onMagCalcInputChange()" style="width:100%;">
-            ${setup.mezziTrasporto.map(m => `<option value="${_escapeMagHtml(m.id)}" ${window._magCalcState.mezzoId === m.id ? 'selected' : ''}>${_escapeMagHtml(m.icon || '📦')} ${_escapeMagHtml(m.nome)} (${_formatItNum(m.pesoTaraKg, 1, 1)} kg)</option>`).join('')}
-          </select>
-        </div>
-        <div>
-          <label style="display:block; font-size:11px; font-weight:700; color:#6EE7B7; margin-bottom:4px;">N° Mezzi</label>
-          <input type="number" id="magCalcNumMezzi" min="1" step="1" value="${window._magCalcState.numeroMezzi}" oninput="onMagCalcInputChange()" style="width:100%;">
-        </div>
-        <div id="magCalcImbWrap">
-          <label style="display:block; font-size:11px; font-weight:800; color:#34D399; margin-bottom:4px;">2. Cassetta / Cartone</label>
-          <select id="magCalcImballo" onchange="onMagCalcInputChange()" style="width:100%;">
-            ${setup.imballiPedana.map(i => `<option value="${_escapeMagHtml(i.id)}" ${window._magCalcState.imballoId === i.id ? 'selected' : ''}>${i.tipo === 'cartone' ? '🗃️' : '📦'} ${_escapeMagHtml(i.nome)} (${_formatItNum(i.pesoTaraKg, 2, 2)} kg)</option>`).join('')}
-          </select>
-        </div>
-        <div id="magCalcColliWrap">
-          <label style="display:block; font-size:11px; font-weight:700; color:#6EE7B7; margin-bottom:4px;">N° Cassette / Cartoni</label>
-          <input type="number" id="magCalcNumColli" min="0" step="1" value="${window._magCalcState.numeroColli}" oninput="onMagCalcInputChange()" style="width:100%;">
-        </div>
-        <div>
-          <label style="display:block; font-size:11px; font-weight:850; color:#FFFFFF; margin-bottom:4px;">⚖️ Peso Lordo Bilancia (kg)</label>
-          <input type="number" id="magCalcLordo" min="0" step="0.5" value="${window._magCalcState.pesoLordoKg}" oninput="onMagCalcInputChange()"
-            style="width:100%; font-size:15px; font-weight:900; border-color:#34D399;">
-        </div>
+        <button type="button" onclick="toggleMagAddImballoForm()" style="background:linear-gradient(135deg, #10B981, #059669); color:#042F2E; border:none; border-radius:10px; padding:8px 15px; font-size:12.5px; font-weight:850; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 14px rgba(16,185,129,0.25);">
+          <span>${window._magShowAddImballoForm ? '✕' : '➕'}</span>
+          <span>${window._magShowAddImballoForm ? 'Chiudi Modulo' : 'Aggiungi Cassetta / Cartone'}</span>
+        </button>
       </div>
-
-      <div id="magCalcResultBox"></div>
     </div>
+
+    ${window._magShowAddImballoForm ? `
+      <div style="background:rgba(10,28,19,0.85); border:1.5px solid rgba(52,211,153,0.38); border-radius:12px; padding:14px 16px; margin-bottom:14px;">
+        <div style="font-size:12.5px; font-weight:800; color:#34D399; margin-bottom:10px;">➕ Nuova Cassetta o Cartone (Livello 2)</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px; align-items:end;">
+          <div>
+            <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Tipo Contenitore</label>
+            <select id="magNewImbTipo" style="width:100%;">
+              <option value="cassetta">📦 Cassetta</option>
+              <option value="cartone">🗃️ Cartone</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Nome / Formato</label>
+            <input type="text" id="magNewImbNome" placeholder="Es. Cassetta CPR Bassa / Cartone 30×50" style="width:100%;">
+          </div>
+          <div>
+            <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Peso Tara Vuoto (kg)</label>
+            <input type="number" id="magNewImbPeso" step="0.05" min="0" value="0.50" style="width:100%;">
+          </div>
+          <div>
+            <label style="display:block; font-size:11px; color:#94A3B8; font-weight:700; margin-bottom:4px;">Colli Standard / Pedana</label>
+            <input type="number" id="magNewImbColli" step="1" min="1" value="40" style="width:100%;">
+          </div>
+          <div>
+            <button type="button" onclick="addCustomMagImballo()" class="btn-save-main" style="width:100%; justify-content:center;">
+              ✅ Aggiungi Imballo
+            </button>
+          </div>
+        </div>
+      </div>
+    ` : ''}
+
+    <div style="${tblWrapStyle}">
+      <table style="width: 100%; border-collapse: collapse; min-width: 780px; text-align: left;">
+        <thead>
+          <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
+            <th style="${thStyle}">Tipo</th>
+            <th style="${thStyle}">Nome / Formato</th>
+            <th style="${thStyle}">Peso Tara Vuoto</th>
+            <th style="${thStyle}">Caricabile su Pedana</th>
+            <th style="${thStyle} text-align: center;">Colli / Pedana</th>
+            <th style="${thStyle} text-align: right;">Tara Imballi Pedana</th>
+            <th style="${thStyle} text-align: right;">Azioni</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filteredImballi.map(imb => {
+            const taraPedana = (Number(imb.pesoTaraKg) || 0) * (parseInt(imb.colliPerPedanaDefault, 10) || 1);
+            const grammi = Math.round((Number(imb.pesoTaraKg) || 0) * 1000);
+            return `
+              <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.06)';" onmouseleave="this.style.background='transparent';">
+                <td style="${tdStyle} white-space: nowrap;">
+                  <select onchange="updateMagImballoField('${_escapeMagHtml(imb.id)}', 'tipo', this.value)" style="${inpStyle} min-width: 125px;">
+                    <option value="cassetta" ${imb.tipo === 'cassetta' ? 'selected' : ''}>📦 Cassetta</option>
+                    <option value="cartone" ${imb.tipo === 'cartone' ? 'selected' : ''}>🗃️ Cartone</option>
+                  </select>
+                </td>
+                <td style="${tdStyle} white-space: nowrap;">
+                  <input type="text" value="${_escapeMagHtml(imb.nome)}"
+                    onchange="updateMagImballoField('${_escapeMagHtml(imb.id)}', 'nome', this.value)"
+                    style="${inpStyle} min-width: 210px; width: 100%;">
+                </td>
+                <td style="${tdStyle} white-space: nowrap;">
+                  <div style="display: inline-flex; align-items: center; gap: 6px;">
+                    <input type="number" step="0.05" min="0" value="${Number(imb.pesoTaraKg || 0)}"
+                      oninput="updateMagImballoField('${_escapeMagHtml(imb.id)}', 'pesoTaraKg', this.value)"
+                      style="${inpStyle} width: 82px; font-weight: 850; font-size: 14px; color: #34D399; border-color: rgba(52,211,153,0.45); text-align: center;">
+                    <span style="font-size: 11.5px; color: #94A3B8; font-weight: 700;">kg</span>
+                    <span id="magImbGr_${_escapeMagHtml(imb.id)}" style="font-size: 11px; color: #64748B;">(${grammi.toLocaleString('it-IT')} g)</span>
+                  </div>
+                </td>
+                <td style="${tdStyle}">
+                  <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                    ${pedaneList.map(ped => {
+                      const checked = Array.isArray(imb.compatibileCon) && imb.compatibileCon.includes(ped.id);
+                      return `
+                        <label style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; color:${checked ? '#F8FAFC' : '#64748B'}; background:rgba(255,255,255,0.04); border:1px solid ${checked ? 'rgba(52,211,153,0.35)' : 'rgba(255,255,255,0.08)'}; padding:3px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
+                          <input type="checkbox" ${checked ? 'checked' : ''}
+                            onchange="toggleMagImballoCompat('${_escapeMagHtml(imb.id)}', '${_escapeMagHtml(ped.id)}', this.checked)"
+                            style="accent-color:#10B981; margin:0;">
+                          <span>${_escapeMagHtml(ped.icon || '🪵')} ${_escapeMagHtml(ped.nome)}</span>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                </td>
+                <td style="${tdStyle} text-align: center; white-space: nowrap;">
+                  <input type="number" step="1" min="1" value="${parseInt(imb.colliPerPedanaDefault, 10) || 40}"
+                    oninput="updateMagImballoField('${_escapeMagHtml(imb.id)}', 'colliPerPedanaDefault', this.value)"
+                    style="${inpStyle} width: 70px; font-weight: 850; text-align: center;">
+                </td>
+                <td style="${tdStyle} text-align: right; white-space: nowrap;">
+                  <span id="magImbTot_${_escapeMagHtml(imb.id)}" style="font-size: 14.5px; font-weight: 850; color: #34D399;">
+                    ${_formatItNum(taraPedana, 1, 2)} kg
+                  </span>
+                </td>
+                <td style="${tdStyle} text-align: right; white-space: nowrap;">
+                  <button type="button" onclick="deleteMagImballo('${_escapeMagHtml(imb.id)}')" title="Elimina contenitore"
+                    style="background:rgba(239,68,68,0.10); border:1px solid rgba(239,68,68,0.28); color:#FB7185; border-radius:8px; padding:6px 10px; font-size:12px; cursor:pointer;">
+                    🗑️
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ============================================================
+         LIVELLO 3: TABELLA ABBINAMENTO PRODOTTI, MEZZO E PESO NETTO
+         ============================================================ -->
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span style="font-size:11px; font-weight:850; text-transform:uppercase; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:4px 10px; border-radius:999px;">3️⃣ Livello 3</span>
+        <span style="font-size:16px; font-weight:850; color:#F8FAFC;">Abbinamento Prodotto, Mezzo, Imballo e Peso Netto</span>
+      </div>
+      <span style="font-size:12px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.28); padding:4px 11px; border-radius:999px;">${cropList.length} Prodotti</span>
+    </div>
+
+    <div style="${tblWrapStyle}">
+      <table style="width: 100%; border-collapse: collapse; min-width: 820px; text-align: left;">
+        <thead>
+          <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
+            <th style="${thStyle}">Prodotto</th>
+            <th style="${thStyle}">1. Mezzo Base</th>
+            <th style="${thStyle}">2. Cassetta / Cartone</th>
+            <th style="${thStyle} text-align: center;">Colli</th>
+            <th style="${thStyle} text-align: center;">Netto / Collo</th>
+            <th style="${thStyle}">Riepilogo 1 Mezzo</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${cropList.length === 0 ? `
+            <tr>
+              <td colspan="6" style="padding: 28px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato in azienda.</td>
+            </tr>
+          ` : cropList.map(crop => {
+            const cfg = setup.prodottiSetup[crop.id] || {};
+            const bd = computeProductLoadBreakdown(crop.id);
+            const activeMezzoId = bd.mezzo ? bd.mezzo.id : cfg.mezzoId;
+            const compatImballi = setup.imballiPedana.filter(i => !Array.isArray(i.compatibileCon) || i.compatibileCon.includes(activeMezzoId));
+            const activeImballoId = bd.imballo ? bd.imballo.id : cfg.imballoId;
+
+            return `
+              <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.06)';" onmouseleave="this.style.background='transparent';">
+                <td style="${tdStyle} white-space: nowrap;">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.4); display: flex; align-items: center; justify-content: center; font-size: 18px;">
+                      ${_escapeMagHtml(crop.icon || '🌱')}
+                    </div>
+                    <span style="font-size: 14.5px; font-weight: 850; color: #F8FAFC;">${_escapeMagHtml(crop.name || crop.id)}</span>
+                  </div>
+                </td>
+                <td style="${tdStyle} white-space: nowrap;">
+                  <select onchange="updateMagProdottoField('${_escapeMagHtml(crop.id)}', 'mezzoId', this.value)" style="${inpStyle} min-width: 195px;">
+                    ${setup.mezziTrasporto.map(m => `<option value="${_escapeMagHtml(m.id)}" ${activeMezzoId === m.id ? 'selected' : ''}>${_escapeMagHtml(m.icon || '📦')} ${_escapeMagHtml(m.nome)} (${_formatItNum(m.pesoTaraKg, 1, 1)} kg)</option>`).join('')}
+                  </select>
+                </td>
+                <td style="${tdStyle} white-space: nowrap;">
+                  ${bd.isBin ? `
+                    <span style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:750; color:#6EE7B7; background:rgba(16,185,129,0.12); border:1px solid rgba(52,211,153,0.28); padding:6px 10px; border-radius:8px;">
+                      🧺 Diretto nel Bin (0 kg)
+                    </span>
+                  ` : `
+                    <select onchange="updateMagProdottoField('${_escapeMagHtml(crop.id)}', 'imballoId', this.value)" style="${inpStyle} min-width: 215px;">
+                      ${compatImballi.map(i => `<option value="${_escapeMagHtml(i.id)}" ${activeImballoId === i.id ? 'selected' : ''}>${i.tipo === 'cartone' ? '🗃️' : '📦'} ${_escapeMagHtml(i.nome)} (${_formatItNum(i.pesoTaraKg, 2, 2)} kg)</option>`).join('')}
+                    </select>
+                  `}
+                </td>
+                <td style="${tdStyle} text-align: center; white-space: nowrap;">
+                  ${bd.isBin ? `
+                    <span style="font-size:12.5px; font-weight:800; color:#6EE7B7;">1 Bin</span>
+                  ` : `
+                    <input type="number" step="1" min="1" value="${bd.colli}"
+                      oninput="updateMagProdottoField('${_escapeMagHtml(crop.id)}', 'colliPerMezzo', this.value)"
+                      style="${inpStyle} width: 64px; font-weight: 850; text-align: center;">
+                  `}
+                </td>
+                <td style="${tdStyle} text-align: center; white-space: nowrap;">
+                  <div style="display:inline-flex; align-items:center; gap:5px;">
+                    <input type="number" step="0.1" min="0.1" value="${bd.pesoNettoPerCollo}"
+                      oninput="updateMagProdottoField('${_escapeMagHtml(crop.id)}', 'pesoNettoPerColloKg', this.value)"
+                      style="${inpStyle} width: 72px; font-weight: 850; text-align: center; color: #34D399; border-color: rgba(52,211,153,0.45);">
+                    <span style="font-size:11.5px; color:#94A3B8; font-weight:700;">kg</span>
+                  </div>
+                </td>
+                <td id="magProdSummary_${_escapeMagHtml(crop.id)}" style="${tdStyle}">
+                  ${_renderMagProdSummaryHtml(bd)}
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ============================================================
+         TABELLA SIMULATORE RAPIDO PESATA (BILANCIA -> NETTO)
+         ============================================================ -->
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span style="font-size:11px; font-weight:850; text-transform:uppercase; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:4px 10px; border-radius:999px;">🧮 Simulatore</span>
+        <span style="font-size:16px; font-weight:850; color:#F8FAFC;">Verifica Calcolo Pesata Live (Bilancia ➔ Scomputo Tare ➔ Netto)</span>
+      </div>
+    </div>
+
+    <div style="${tblWrapStyle} margin-bottom: 8px;">
+      <table style="width: 100%; border-collapse: collapse; min-width: 820px; text-align: left;">
+        <thead>
+          <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
+            <th style="${thStyle}">Prodotto</th>
+            <th style="${thStyle}">Mezzo &amp; Quantità</th>
+            <th style="${thStyle}">Cassetta / Cartone &amp; Colli</th>
+            <th style="${thStyle}">Peso Lordo Bilancia</th>
+            <th style="${thStyle}">Scomputo Tare</th>
+            <th style="${thStyle} text-align: right;">Peso Netto Prodotto</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="${tdStyle} white-space: nowrap;">
+              <select id="magCalcCrop" onchange="onMagCalcCropChange(this.value)" style="${inpStyle} min-width: 185px;">
+                ${cropList.map(c => `<option value="${_escapeMagHtml(c.id)}" ${window._magCalcState.cropId === c.id ? 'selected' : ''}>${_escapeMagHtml(c.icon || '🌱')} ${_escapeMagHtml(c.name)}</option>`).join('')}
+              </select>
+            </td>
+            <td style="${tdStyle} white-space: nowrap;">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <select id="magCalcMezzo" onchange="onMagCalcInputChange()" style="${inpStyle} min-width: 165px;">
+                  ${setup.mezziTrasporto.map(m => `<option value="${_escapeMagHtml(m.id)}" ${window._magCalcState.mezzoId === m.id ? 'selected' : ''}>${_escapeMagHtml(m.icon || '📦')} ${_escapeMagHtml(m.nome)}</option>`).join('')}
+                </select>
+                <span style="color:#94A3B8; font-size:12px; font-weight:700;">×</span>
+                <input type="number" id="magCalcNumMezzi" min="1" step="1" value="${window._magCalcState.numeroMezzi}" oninput="onMagCalcInputChange()" style="${inpStyle} width: 56px; text-align: center;">
+              </div>
+            </td>
+            <td style="${tdStyle} white-space: nowrap;">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span id="magCalcImbWrap">
+                  <select id="magCalcImballo" onchange="onMagCalcInputChange()" style="${inpStyle} min-width: 175px;">
+                    ${setup.imballiPedana.map(i => `<option value="${_escapeMagHtml(i.id)}" ${window._magCalcState.imballoId === i.id ? 'selected' : ''}>${i.tipo === 'cartone' ? '🗃️' : '📦'} ${_escapeMagHtml(i.nome)}</option>`).join('')}
+                  </select>
+                </span>
+                <span id="magCalcColliWrap" style="display:inline-flex; align-items:center; gap:5px;">
+                  <span style="color:#94A3B8; font-size:12px; font-weight:700;">×</span>
+                  <input type="number" id="magCalcNumColli" min="0" step="1" value="${window._magCalcState.numeroColli}" oninput="onMagCalcInputChange()" style="${inpStyle} width: 62px; text-align: center;">
+                </span>
+              </div>
+            </td>
+            <td style="${tdStyle} white-space: nowrap;">
+              <div style="display:inline-flex; align-items:center; gap:6px;">
+                <input type="number" id="magCalcLordo" min="0" step="0.5" value="${window._magCalcState.pesoLordoKg}" oninput="onMagCalcInputChange()"
+                  style="${inpStyle} width: 96px; font-size: 15px; font-weight: 900; border-color: #34D399; text-align: center;">
+                <span style="font-size:12px; color:#94A3B8; font-weight:700;">kg</span>
+              </div>
+            </td>
+            <td id="magCalcTaraCell" style="${tdStyle} white-space: nowrap;"></td>
+            <td id="magCalcNettoCell" style="${tdStyle} text-align: right; white-space: nowrap;"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="magCalcResultBox" style="display:none;"></div>
   `;
 
   _refreshMagCalcResult();
@@ -1152,15 +1138,13 @@ function _renderMagProdSummaryHtml(bd) {
         Lordo: ${_formatItNum(bd.pesoLordoAtteso, 1, 1)} kg
       </span>
     </div>
-    <div style="font-size:10.5px; color:#94A3B8; margin-top:4px; line-height:1.3;">
-      Liv.1: ${_formatItNum(bd.taraMezzo, 1, 1)} kg${bd.isBin ? ' (Bin diretto)' : ` + Liv.2: ${bd.colli}×${_formatItNum(bd.taraSingoloImballo, 2, 2)} = ${_formatItNum(bd.taraImballiTot, 1, 2)} kg`}
-    </div>
   `;
 }
 
 function _refreshMagCalcResult() {
-  const resBox = document.getElementById('magCalcResultBox');
-  if (!resBox) return;
+  const taraCell = document.getElementById('magCalcTaraCell');
+  const nettoCell = document.getElementById('magCalcNettoCell');
+  if (!taraCell && !nettoCell) return;
 
   const setup = getMagazzinoSetupObj();
   const st = window._magCalcState || {};
@@ -1187,38 +1171,25 @@ function _refreshMagCalcResult() {
   const invalid = lordo > 0 && netto <= 0;
   const avgPerCollo = (!isBin && nColli > 0 && netto > 0) ? (netto / nColli) : null;
 
-  resBox.innerHTML = `
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
-      <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.28); border-radius:11px; padding:12px 14px;">
-        <div style="font-size:10.5px; font-weight:800; color:#34D399; text-transform:uppercase;">1. Tara Mezzo (Liv. 1)</div>
-        <div style="font-size:21px; font-weight:900; color:#F8FAFC; margin:4px 0;">− ${_formatItNum(tara1, 1, 2)} kg</div>
-        <div style="font-size:11px; color:#94A3B8;">${nMezzi} × ${_escapeMagHtml(mezzo ? mezzo.nome : 'Mezzo')} (${_formatItNum(mezzo ? mezzo.pesoTaraKg : 0, 1, 1)} kg)</div>
-      </div>
-      <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.28); border-radius:11px; padding:12px 14px;">
-        <div style="font-size:10.5px; font-weight:800; color:#34D399; text-transform:uppercase;">2. Tara Imballi (Liv. 2)</div>
-        <div style="font-size:21px; font-weight:900; color:#F8FAFC; margin:4px 0;">− ${_formatItNum(tara2, 1, 2)} kg</div>
-        <div style="font-size:11px; color:#94A3B8;">${isBin ? 'Carico diretto nel Bin (nessuna cassetta/cartone)' : `${nColli} × ${_escapeMagHtml(imballo ? imballo.nome : '')} (${_formatItNum(imballo ? imballo.pesoTaraKg : 0, 2, 2)} kg)`}</div>
-      </div>
-      <div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.14); border-radius:11px; padding:12px 14px;">
-        <div style="font-size:10.5px; font-weight:800; color:#CBD5E1; text-transform:uppercase;">Tara Complessiva</div>
-        <div style="font-size:21px; font-weight:900; color:#F8FAFC; margin:4px 0;">${_formatItNum(taraTot, 1, 2)} kg</div>
-        <div style="font-size:11px; color:#94A3B8;">Lordo ${_formatItNum(lordo, 1, 1)} kg − Tara ${_formatItNum(taraTot, 1, 2)} kg</div>
-      </div>
-      <div style="background:${invalid ? 'rgba(251,113,133,0.15)' : 'rgba(16,185,129,0.18)'}; border:1.5px solid ${invalid ? '#FB7185' : '#34D399'}; border-radius:11px; padding:12px 14px;">
-        <div style="font-size:10.5px; font-weight:850; color:${invalid ? '#FB7185' : '#34D399'}; text-transform:uppercase;">3. Peso Netto Prodotto</div>
-        <div style="font-size:24px; font-weight:900; color:#FFFFFF; margin:3px 0;">
-          ${invalid ? '⚠️ Lordo ≤ Tara' : `${_formatItNum(Math.max(0, netto), 1, 2)} kg`}
+  if (taraCell) {
+    taraCell.innerHTML = `
+      <div style="font-size:14px; font-weight:850; color:#CBD5E1;">− ${_formatItNum(taraTot, 1, 2)} kg</div>
+      <div style="font-size:11px; color:#94A3B8; margin-top:2px;">Liv.1: ${_formatItNum(tara1, 1, 1)} kg${isBin ? '' : ` + Liv.2: ${_formatItNum(tara2, 1, 2)} kg`}</div>
+    `;
+  }
+
+  if (nettoCell) {
+    nettoCell.innerHTML = invalid
+      ? `<span style="font-size:14px; font-weight:850; color:#FB7185;">⚠️ Lordo ≤ Tara</span>`
+      : `
+        <div style="font-size:18px; font-weight:900; color:#34D399;">${_formatItNum(Math.max(0, netto), 1, 2)} kg</div>
+        <div style="font-size:11px; color:#6EE7B7; font-weight:700; margin-top:1px;">
+          ${avgPerCollo != null
+            ? `${_formatItNum(avgPerCollo, 2, 2)} kg / collo`
+            : `${_formatItNum(Math.max(0, netto) / 100, 2, 2)} Q.li`}
         </div>
-        <div style="font-size:11px; color:${invalid ? '#FDA4AF' : '#6EE7B7'}; font-weight:700;">
-          ${invalid
-            ? 'Inserisci un peso lordo superiore alla tara totale'
-            : (avgPerCollo != null
-                ? `Media: ${_formatItNum(avgPerCollo, 2, 2)} kg netti / collo`
-                : `${_formatItNum(Math.max(0, netto) / 100, 2, 2)} Quintali netti`)}
-        </div>
-      </div>
-    </div>
-  `;
+      `;
+  }
 }
 
 // --- Azioni Interattive Setup Pesi Magazzino ---
@@ -1343,7 +1314,7 @@ function updateMagImballoField(imballoId, field, value) {
 
   // Aggiorna grammi e tara totale pedana inline senza perdere focus
   const grEl = document.getElementById('magImbGr_' + imballoId);
-  if (grEl) grEl.textContent = `= ${Math.round((Number(imb.pesoTaraKg) || 0) * 1000).toLocaleString('it-IT')} g / pezzo`;
+  if (grEl) grEl.textContent = `(${Math.round((Number(imb.pesoTaraKg) || 0) * 1000).toLocaleString('it-IT')} g)`;
   const totEl = document.getElementById('magImbTot_' + imballoId);
   if (totEl) totEl.textContent = `${_formatItNum((Number(imb.pesoTaraKg) || 0) * (parseInt(imb.colliPerPedanaDefault, 10) || 1), 1, 2)} kg`;
 
