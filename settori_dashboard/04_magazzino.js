@@ -2068,63 +2068,46 @@ function renderMagLavorazioniPanel() {
   const nProg = prepList.filter(o => o.stato === 'in_lavorazione').length;
   const prepReqKg = prepList.reduce((acc, o) => acc + (Number(o.pesoRichiestoTotKg) || 0), 0);
 
-  const readyList = list.filter(o => o.stato === 'pronto_spedizione' && !o.speditoCompletato);
-  const readyNettoKg = readyList.reduce((acc, o) => acc + (Number(o.pesoNettoLavoratoKg) || Number(o.pesoRichiestoTotKg) || 0), 0);
-
-  // --- SEZIONE UNICA: LAVORAZIONI IN PREPARAZIONE + TABELLA "LAVORAZIONI PRONTE" ---
+  // --- VISTA PRINCIPALE (window._selectedMagLavCropId == null): TABELLA UNICA "LAVORAZIONI PRONTE" CLICCABILE PER APRIRE IL REGISTRO DEL PRODOTTO ---
   const sortedCropsAll = [...cropList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
-  const readyMap = new Map();
-  readyList.forEach(ord => {
-    const righe = Array.isArray(ord.righe) && ord.righe.length > 0 ? ord.righe : [{ prodotto: 'Ortofrutta', colli: ord.colli || 0, imballo: 'Confezione', pesoRichiestoKg: ord.pesoNettoLavoratoKg || ord.pesoRichiestoTotKg || 0 }];
-    const ordNetto = Number(ord.pesoNettoLavoratoKg) || 0;
-    const ordReqTot = righe.reduce((s, r) => s + (Number(r.pesoRichiestoKg) || 0), 0);
-    righe.forEach((r, idx) => {
-      const prodRaw = String(r.prodotto || 'Prodotto').trim();
-      const matchedCrop = sortedCropsAll.find(c => _matchesMagCrop && _matchesMagCrop(prodRaw, c));
-      const prodName = matchedCrop ? (matchedCrop.name || matchedCrop.id) : prodRaw;
-      const icon = (matchedCrop && matchedCrop.icon) || '🌱';
-      const packType = String(r.imballo || (matchedCrop && (matchedCrop.saleContainer || matchedCrop.harvestContainer)) || 'Confezione').trim();
-      const qtyPack = Number(r.colli != null ? r.colli : (righe.length === 1 ? ord.colli : 0)) || 0;
-      let kgRow = Number(r.pesoRichiestoKg) || 0;
-      if (ordNetto > 0) {
-        kgRow = ordReqTot > 0 ? (ordNetto * (kgRow / ordReqTot)) : (idx === 0 ? ordNetto : 0);
-      }
-      const key = `${prodName.toLowerCase()}__${packType.toLowerCase()}`;
-      const cur = readyMap.get(key) || { prodName, icon, packType, kg: 0, colli: 0 };
-      cur.kg += kgRow;
-      cur.colli += qtyPack;
-      readyMap.set(key, cur);
+
+  if (!window._selectedMagLavCropId) {
+    const readyRows = sortedCropsAll.map(c => {
+      const cname = c.name || c.id;
+      const icon = c.icon || '🌱';
+      const defaultPack = c.saleContainer || c.harvestContainer || 'Confezione';
+      let kg = 0;
+      let colli = 0;
+      let packTypes = new Set();
+      readyList.forEach(ord => {
+        const righe = Array.isArray(ord.righe) && ord.righe.length > 0 ? ord.righe : [];
+        const ordNetto = Number(ord.pesoNettoLavoratoKg) || 0;
+        const ordReqTot = righe.reduce((s, r) => s + (Number(r.pesoRichiestoKg) || 0), 0);
+        righe.forEach((r, idx) => {
+          if (!_matchesMagCrop || !_matchesMagCrop(r.prodotto, c)) return;
+          if (r.imballo) packTypes.add(String(r.imballo).trim());
+          colli += Number(r.colli != null ? r.colli : (righe.length === 1 ? ord.colli : 0)) || 0;
+          let kgRow = Number(r.pesoRichiestoKg) || 0;
+          if (ordNetto > 0) {
+            kgRow = ordReqTot > 0 ? (ordNetto * (kgRow / ordReqTot)) : (idx === 0 ? ordNetto : 0);
+          }
+          kg += kgRow;
+        });
+      });
+      const prepCount = prepList.filter(o => Array.isArray(o.righe) && o.righe.some(r => _matchesMagCrop && _matchesMagCrop(r.prodotto, c))).length;
+      return {
+        cropId: c.id,
+        prodName: cname,
+        icon,
+        packType: packTypes.size > 0 ? Array.from(packTypes).join(', ') : defaultPack,
+        kg,
+        colli,
+        prepCount
+      };
     });
-  });
-  const readyRows = readyMap.size > 0
-    ? Array.from(readyMap.values()).sort((a, b) => a.prodName.localeCompare(b.prodName, 'it', { sensitivity: 'base' }))
-    : sortedCropsAll.map(c => ({
-        prodName: c.name || c.id,
-        icon: c.icon || '🌱',
-        packType: c.saleContainer || c.harvestContainer || 'Confezione',
-        kg: 0,
-        colli: 0
-      }));
 
-  const thReady = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:13px 16px; white-space:nowrap;';
-  const readySectionHtml = `
-    <div style="margin-top:26px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <h3 style="margin:0; font-size:18px; font-weight:900; color:#F8FAFC; display:flex; align-items:center; gap:8px;">
-            <span>✅</span>
-            <span>Lavorazioni Pronte</span>
-          </h3>
-          <span style="font-size:12px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.28); padding:4px 11px; border-radius:999px;">
-            ${_formatMagQli(readyNettoKg)} pronti
-          </span>
-        </div>
-        <button type="button" onclick="openSectorById ? openSectorById('spedizioni') : (document.querySelector('[data-sector=&quot;spedizioni&quot;]') && document.querySelector('[data-sector=&quot;spedizioni&quot;]').click())"
-          style="background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.4); color:#34D399; padding:7px 14px; border-radius:9px; font-size:12px; font-weight:850; cursor:pointer;">
-          🚚 Vedi in Spedizioni ➔
-        </button>
-      </div>
-
+    const thReady = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:13px 16px; white-space:nowrap;';
+    cont.innerHTML = `
       <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.25); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
         <table style="width:100%; border-collapse:collapse; min-width:720px; table-layout:fixed; text-align:left; font-variant-numeric:tabular-nums;">
           <colgroup>
@@ -2147,15 +2130,20 @@ function renderMagLavorazioniPanel() {
                 <td colspan="4" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">Nessun prodotto configurato in azienda.</td>
               </tr>
             ` : readyRows.map(row => {
-              const hasQty = row.kg > 0 || row.colli > 0;
+              const hasQty = row.kg > 0 || row.colli > 0 || row.prepCount > 0;
+              const baseBg = hasQty ? 'rgba(52,211,153,0.04)' : 'transparent';
               return `
-                <tr style="border-bottom:1px solid rgba(255,255,255,0.06); background:${hasQty ? 'rgba(52,211,153,0.04)' : 'transparent'}; transition:background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.09)';" onmouseleave="this.style.background='${hasQty ? 'rgba(52,211,153,0.04)' : 'transparent'}';">
+                <tr onclick="openMagLavorazioniProductDetail('${_escapeMagHtml(row.cropId)}')"
+                  style="cursor:pointer; border-bottom:1px solid rgba(255,255,255,0.06); background:${baseBg}; transition:background 0.18s ease;"
+                  onmouseenter="this.style.background='rgba(52,211,153,0.10)';"
+                  onmouseleave="this.style.background='${baseBg}';">
                   <td style="padding:13px 16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                     <div style="display:flex; align-items:center; gap:10px; min-width:0;">
                       <div style="width:34px; height:34px; flex-shrink:0; border-radius:10px; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.4); display:flex; align-items:center; justify-content:center; font-size:18px;">
                         ${_escapeMagHtml(row.icon)}
                       </div>
                       <span style="font-size:15px; font-weight:850; color:#F8FAFC; overflow:hidden; text-overflow:ellipsis;">${_escapeMagHtml(row.prodName)}</span>
+                      ${row.prepCount > 0 ? `<span style="font-size:10.5px; font-weight:800; color:#FCD34D; background:rgba(251,191,36,0.14); border:1px solid rgba(251,191,36,0.35); padding:2px 7px; border-radius:999px;">${row.prepCount} in prep.</span>` : ''}
                     </div>
                   </td>
                   <td style="padding:13px 16px; text-align:center; white-space:nowrap;">
@@ -2177,14 +2165,24 @@ function renderMagLavorazioniPanel() {
           </tbody>
         </table>
       </div>
-    </div>
-  `;
+    `;
+    return;
+  }
 
-  // Layout a 2 colonne (come Campo e Pesate): Richieste inviate (chat) | Tabella ordini da preparare + sotto Lavorazioni Pronte
+  // --- VISTA DETTAGLIO PRODOTTO SELEZIONATO: 2 COLONNE (CHAT + REGISTRO ORDINI DA PREPARARE) ---
+  const selectedCrop = sortedCropsAll.find(c => c.id === window._selectedMagLavCropId) || null;
+  const cropLabel = selectedCrop ? (selectedCrop.name || selectedCrop.id) : '';
+  const cropPrepList = selectedCrop
+    ? prepList.filter(o => Array.isArray(o.righe) && o.righe.some(r => _matchesMagCrop && _matchesMagCrop(r.prodotto, selectedCrop)))
+    : prepList;
+  const nCropTodo = cropPrepList.filter(o => (o.stato || 'da_lavorare') === 'da_lavorare').length;
+  const nCropProg = cropPrepList.filter(o => o.stato === 'in_lavorazione').length;
+
+  // Layout a 2 colonne (come Campo e Pesate): Richieste inviate (chat) | Tabella ordini da preparare
   const activeFilter = (window._magLavFilter === 'da_lavorare' || window._magLavFilter === 'in_lavorazione')
     ? window._magLavFilter
     : 'all';
-  const filteredPrep = prepList.filter(o => {
+  const filteredPrep = cropPrepList.filter(o => {
     const st = o.stato || 'da_lavorare';
     if (activeFilter === 'all') return true;
     return st === activeFilter;
@@ -2225,7 +2223,11 @@ function renderMagLavorazioniPanel() {
   // --- COLONNA SINISTRA: messaggi inviati (richieste Titolare / Ragioniere + risposte Linea Produttiva) ---
   const feedAll = Array.isArray(window.telegramFeed) ? window.telegramFeed : [];
   const lavMsgs = feedAll
-    .filter(m => m && (m.intent === 'nuovo_ordine' || m.intent === 'lavorazione_ordine' || m.category === 'lavorazione'))
+    .filter(m => {
+      if (!m || !(m.intent === 'nuovo_ordine' || m.intent === 'lavorazione_ordine' || m.category === 'lavorazione')) return false;
+      if (!selectedCrop) return true;
+      return (_matchesMagCrop && _matchesMagCrop(m.prodotto, selectedCrop)) || String(m.text || '').toLowerCase().includes(cropLabel.toLowerCase());
+    })
     .slice()
     .sort((a, b) => String(a.timestamp || '').localeCompare(String(b.timestamp || '')))
     .slice(-40);
@@ -2379,7 +2381,7 @@ function renderMagLavorazioniPanel() {
         <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:10px; flex-shrink:0;">
           <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg,#0EA5E9,#2563EB); display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;">💬</div>
           <div style="min-width:0;">
-            <div style="font-size:14px; font-weight:800; color:white;">Chat Lavorazioni</div>
+            <div style="font-size:14px; font-weight:800; color:white;">Chat Lavorazioni${cropLabel ? ` • ${_escapeMagHtml(cropLabel)}` : ''}</div>
             <div style="font-size:12px; color:#34D399; font-weight:600; margin-top:2px;">Titolare • Ragioniere ➔ Linea Produttiva</div>
           </div>
           <span style="margin-left:auto; font-size:11px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:3px 9px; border-radius:999px;">${lavMsgs.length}</span>
@@ -2398,13 +2400,13 @@ function renderMagLavorazioniPanel() {
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px; flex-shrink:0;">
           <h3 style="font-size:16px; font-weight:800; color:white; margin:0; display:flex; align-items:center; gap:8px;">
             <span>📋</span>
-            <span>Registro Ordini da Preparare</span>
-            <span style="font-size:11px; background:rgba(16,185,129,0.18); color:#34D399; padding:2px 8px; border-radius:10px; font-weight:700;">${prepList.length} ${prepList.length === 1 ? 'ordine' : 'ordini'}</span>
+            <span>Registro Ordini da Preparare${cropLabel ? ` • ${_escapeMagHtml(cropLabel)}` : ''}</span>
+            <span style="font-size:11px; background:rgba(16,185,129,0.18); color:#34D399; padding:2px 8px; border-radius:10px; font-weight:700;">${cropPrepList.length} ${cropPrepList.length === 1 ? 'ordine' : 'ordini'}</span>
           </h3>
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            ${pillBtn('all', 'Tutti', prepList.length)}
-            ${pillBtn('da_lavorare', 'Da Preparare', nTodo)}
-            ${pillBtn('in_lavorazione', 'In Lavorazione', nProg)}
+            ${pillBtn('all', 'Tutti', cropPrepList.length)}
+            ${pillBtn('da_lavorare', 'Da Preparare', nCropTodo)}
+            ${pillBtn('in_lavorazione', 'In Lavorazione', nCropProg)}
             <button type="button" onclick="toggleMagNewOrdineForm()"
               style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:7px 13px; border-radius:9px; font-size:12px; font-weight:900; cursor:pointer;">
               ${window._magShowNewOrdineForm ? '✕ Chiudi' : '➕ Nuova Richiesta'}
@@ -2419,7 +2421,7 @@ function renderMagLavorazioniPanel() {
               <div>
                 <label style="${fLbl}">Prodotto *</label>
                 <select id="magNewLavProdotto" onchange="_saveMagNewLavDraft()" style="${fIn}">
-                  ${sortedCrops.map(c => `<option value="${_escapeMagHtml(c.name || c.id)}" ${draft.prodotto === (c.name || c.id) ? 'selected' : ''}>${_escapeMagHtml((c.icon || '') + ' ' + (c.name || c.id))}</option>`).join('')}
+                  ${sortedCrops.map(c => `<option value="${_escapeMagHtml(c.name || c.id)}" ${(draft.prodotto || cropLabel) === (c.name || c.id) ? 'selected' : ''}>${_escapeMagHtml((c.icon || '') + ' ' + (c.name || c.id))}</option>`).join('')}
                 </select>
               </div>
               <div>
@@ -2464,7 +2466,6 @@ function renderMagLavorazioniPanel() {
         </div>
       </div>
     </div>
-    ${readySectionHtml}
   `;
 
   const newChatBody = document.getElementById('magLavChatBody');
@@ -2539,6 +2540,7 @@ window.openMagazzinoHub = openMagazzinoHub;
 
 function openMagLavorazioniHub() {
   window._selectedMagLavSub = null;
+  window._selectedMagLavCropId = null;
   const backBtn = document.getElementById('magazzinoHeaderBackBtn');
   const title = document.getElementById('magazzinoHeaderTitle');
   const sub = document.getElementById('magazzinoHeaderSubtitle');
@@ -2546,11 +2548,35 @@ function openMagLavorazioniHub() {
     backBtn.style.display = window._magEntryDirect ? 'none' : 'inline-flex';
     backBtn.title = 'Torna al Magazzino';
   }
-  if (title) title.textContent = '⚙️ Lavorazioni';
-  if (sub) sub.textContent = 'Richieste in preparazione dal Ragioniere o Titolare e riepilogo Lavorazioni Pronte.';
+  if (title) title.textContent = '✅ Lavorazioni Pronte';
+  if (sub) sub.textContent = 'Seleziona un prodotto per aprire la chat e il registro delle lavorazioni.';
   renderMagLavorazioniPanel();
 }
 window.openMagLavorazioniHub = openMagLavorazioniHub;
+
+function openMagLavorazioniProductDetail(cropId) {
+  window._selectedMagLavCropId = cropId || 'ALL';
+  window._magShowNewOrdineForm = false;
+  const backBtn = document.getElementById('magazzinoHeaderBackBtn');
+  const title = document.getElementById('magazzinoHeaderTitle');
+  const sub = document.getElementById('magazzinoHeaderSubtitle');
+  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const crop = cropList.find(c => c.id === window._selectedMagLavCropId) || null;
+  if (backBtn) {
+    backBtn.style.display = 'inline-flex';
+    backBtn.title = 'Torna a Lavorazioni Pronte';
+  }
+  if (crop) {
+    if (title) title.textContent = `⚙️ Lavorazioni — ${crop.icon || '🌱'} ${crop.name}`;
+    if (sub) sub.textContent = `Richieste inviate e registro ordini da preparare per ${crop.name}.`;
+  } else {
+    if (title) title.textContent = '⚙️ Lavorazioni — Tutti i Prodotti';
+    if (sub) sub.textContent = 'Richieste inviate e registro ordini da preparare.';
+  }
+  renderMagLavorazioniPanel();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+window.openMagLavorazioniProductDetail = openMagLavorazioniProductDetail;
 
 function openMagLavorazioniSub(subKey) {
   window._selectedMagLavSub = (subKey === 'pronte') ? 'pronte' : 'preparazione';
@@ -2631,7 +2657,7 @@ function handleMagazzinoHeaderBack() {
     openMagPesateProductsHub();
   } else if (window._activeMagazzinoSection === 'frigo' && window._selectedMagFrigoSub !== null) {
     openMagFrigoHub();
-  } else if (window._activeMagazzinoSection === 'lavorazioni' && window._selectedMagLavSub !== null) {
+  } else if (window._activeMagazzinoSection === 'lavorazioni' && (window._selectedMagLavCropId !== null || window._selectedMagLavSub !== null)) {
     openMagLavorazioniHub();
   } else if (window._activeMagazzinoSection === 'setup' && window._magFromSetup) {
     window._magFromSetup = false;
