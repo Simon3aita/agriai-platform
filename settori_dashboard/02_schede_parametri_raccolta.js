@@ -290,19 +290,6 @@ function openPlantingModal(cropId) {
       </div>
     </div>
 
-    <!-- SEZIONE 2: PARAMETRI DI PIANTUMAZIONE & RESA ATTESA -->
-    <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px;">
-      <div style="font-size:11.5px; font-weight:800; text-transform:uppercase; color:#34D399; letter-spacing:0.5px; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
-        <span>🌱</span>
-        <span>Sesto d'Impianto &amp; Resa Agronomica</span>
-      </div>
-      ${plantingFieldsHtml}
-      <div id="modalPlantingPreviewBox" style="background:#0A1C14; border:1px solid var(--border); border-radius:10px; padding:12px; font-size:12px; line-height:1.5;">
-        <div style="color:#34D399; font-weight:800; margin-bottom:2px;">📐 Calcolo Resa &amp; Densità:</div>
-        <div id="modalPlantingPreviewText" style="color:#94A3B8;"></div>
-      </div>
-    </div>
-
     <!-- SEZIONE 3: PARAMETRI DI RACCOLTA IN CAMPO & STOCCAGGIO MAGAZZINO -->
     <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px;">
       <div style="font-size:11.5px; font-weight:800; text-transform:uppercase; color:#34D399; letter-spacing:0.5px; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
@@ -406,22 +393,22 @@ function saveCropPlantingModal() {
     }
   }
 
-  // 2. Salva Parametri Piantumazione
+  // 2. Salva Parametri Piantumazione (solo se presenti nel DOM)
   if (p.method === 'seme') {
     const sIn = document.getElementById('modalPlantSeedKg');
     const yIn = document.getElementById('modalPlantYieldVal');
-    p.seedKg1000 = Math.max(0.1, parseFloat(sIn ? sIn.value : 1.5) || 1.5);
-    p.yieldVal = Math.max(0.05, parseFloat(yIn ? yIn.value : 1.2) || 1.2);
+    if (sIn) p.seedKg1000 = Math.max(0.1, parseFloat(sIn.value) || 1.5);
+    if (yIn) p.yieldVal = Math.max(0.05, parseFloat(yIn.value) || 1.2);
   } else {
     const rIn = document.getElementById('modalPlantRowCm');
     const pIn = document.getElementById('modalPlantPlantCm');
     const bIn = document.getElementById('modalPlantRowsBed');
     const yIn = document.getElementById('modalPlantYieldVal');
 
-    p.rowCm = Math.max(10, parseInt(rIn ? rIn.value : 120, 10) || 120);
-    p.plantCm = Math.max(5, parseInt(pIn ? pIn.value : 30, 10) || 30);
-    p.rowsPerBed = Math.max(1, parseInt(bIn ? bIn.value : 1, 10) || 1);
-    p.yieldVal = Math.max(0.05, parseFloat(yIn ? yIn.value : 1.5) || 1.5);
+    if (rIn) p.rowCm = Math.max(10, parseInt(rIn.value, 10) || 120);
+    if (pIn) p.plantCm = Math.max(5, parseInt(pIn.value, 10) || 30);
+    if (bIn) p.rowsPerBed = Math.max(1, parseInt(bIn.value, 10) || 1);
+    if (yIn) p.yieldVal = Math.max(0.05, parseFloat(yIn.value) || 1.5);
   }
 
   // 3. Salva Contenitore & Peso
@@ -667,64 +654,6 @@ function renderPlantingSection() {
               <span>Imposta Parametri</span>
             </button>
           </div>
-        </div>
-
-        <!-- Sezione 1: Parametri di Piantumazione & Resa Attesa -->
-        <div style="background:rgba(6,20,13,0.5); border:1px solid rgba(255,255,255,0.07); border-radius:12px; padding:16px; margin-bottom:14px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-            <div style="font-size:12px; font-weight:800; text-transform:uppercase; color:#34D399; letter-spacing:0.5px;">
-              🌱 Parametri di Piantumazione &amp; Resa Attesa
-            </div>
-            <div id="badgeSesto_${c.id}" style="font-size:11px; color:#FFFFFF; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:6px; padding:3px 8px; font-weight:700;">
-              ${calc.sestoLabel}
-            </div>
-          </div>
-
-          ${p.method === 'seme' ? `
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap:10px;">
-              <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px 12px;">
-                <div style="font-size:10.5px; color:#94A3B8; font-weight:700; margin-bottom:3px; text-transform:uppercase;">Metodo Impianto</div>
-                <div style="font-size:14px; font-weight:800; color:#FFFFFF;">🌱 Semina Diretta</div>
-              </div>
-              <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px 12px;">
-                <div style="font-size:10.5px; color:#94A3B8; font-weight:700; margin-bottom:3px; text-transform:uppercase;">Dose Seme</div>
-                <div style="font-size:14px; font-weight:800; color:#FFFFFF;">${p.seedKg1000 || 1.5} kg / 1.000 m²</div>
-                <div style="font-size:10.5px; color:#94A3B8; margin-top:2px;">~${((p.seedKg1000 || 1.5) * 10).toFixed(1)} kg seme / ha</div>
-              </div>
-              <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px 12px;">
-                <div style="font-size:10.5px; color:#94A3B8; font-weight:700; margin-bottom:3px; text-transform:uppercase;">Resa Attesa al m²</div>
-                <div style="font-size:14px; font-weight:800; color:#FFFFFF;">${p.yieldVal || 1.2} kg/m²</div>
-                <div style="font-size:10.5px; color:#94A3B8; margin-top:2px;">~${((p.yieldVal || 1.2) * 100).toFixed(0)} Q.li/ha stimati</div>
-              </div>
-              <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px 12px;">
-                <div style="font-size:10.5px; color:#94A3B8; font-weight:700; margin-bottom:3px; text-transform:uppercase;">Fabbisogno / Densità</div>
-                <div style="font-size:14px; font-weight:800; color:#FFFFFF;">${calc.densityText}</div>
-              </div>
-            </div>
-          ` : `
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap:10px;">
-              <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px 12px;">
-                <div style="font-size:10.5px; color:#94A3B8; font-weight:700; margin-bottom:3px; text-transform:uppercase;">Interfila / Baule</div>
-                <div style="font-size:14px; font-weight:800; color:#FFFFFF;">${p.rowCm || 120} cm</div>
-                <div style="font-size:10.5px; color:#94A3B8; margin-top:2px;">larghezza o interfila</div>
-              </div>
-              <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px 12px;">
-                <div style="font-size:10.5px; color:#94A3B8; font-weight:700; margin-bottom:3px; text-transform:uppercase;">Distanza Piantine</div>
-                <div style="font-size:14px; font-weight:800; color:#FFFFFF;">${p.plantCm || 30} cm</div>
-                <div style="font-size:10.5px; color:#94A3B8; margin-top:2px;">lungo la fila</div>
-              </div>
-              <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px 12px;">
-                <div style="font-size:10.5px; color:#94A3B8; font-weight:700; margin-bottom:3px; text-transform:uppercase;">Disposizione File</div>
-                <div style="font-size:14px; font-weight:800; color:#FFFFFF;">${p.rowsPerBed === 2 ? '2 file (bina)' : (p.rowsPerBed === 3 ? '3 file' : '1 fila singola')}</div>
-                <div style="font-size:10.5px; color:#94A3B8; margin-top:2px;">per ogni baule</div>
-              </div>
-              <div style="background:rgba(10,28,19,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px 12px;">
-                <div style="font-size:10.5px; color:#94A3B8; font-weight:700; margin-bottom:3px; text-transform:uppercase;">Resa per Piantina</div>
-                <div style="font-size:14px; font-weight:800; color:#FFFFFF;">${p.yieldVal || 1.5} kg / pianta</div>
-                <div style="font-size:10.5px; color:#94A3B8; margin-top:2px;">~${calc.densityText}</div>
-              </div>
-            </div>
-          `}
         </div>
 
         <!-- Sezione 2: Parametri di Raccolta in Campo & Stoccaggio Magazzino -->
