@@ -952,7 +952,7 @@ function openSetupDedicated(tabId) {
   if (tabId === 'campi') {
     if (title) title.textContent = '🗺️ Anagrafica Campi & Metratura';
   } else if (tabId === 'piantumazione') {
-    if (title) title.textContent = '🌾 Parametri Agronomici & Packaging Raccolta';
+    if (title) title.textContent = '🌾 Contenitori per la raccolta nei campi';
   } else if (tabId === 'raccolti') {
     if (title) title.textContent = '📅 Pianificazione Rotazioni & Raccolti per Singolo Campo';
   } else if (tabId === 'azienda_fatturazione') {

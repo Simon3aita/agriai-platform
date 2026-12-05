@@ -287,15 +287,15 @@ function _renderProductModalForm({ isNew, cropId, name, icon, weeks, container, 
       </div>
     </div>
 
-    <!-- SEZIONE 3: PARAMETRI DI RACCOLTA IN CAMPO & STOCCAGGIO MAGAZZINO -->
+    <!-- SEZIONE 3: CONTENITORE PER LA RACCOLTA NEI CAMPI -->
     <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px;">
       <div style="font-size:11.5px; font-weight:800; text-transform:uppercase; color:#34D399; letter-spacing:0.5px; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
         <span>🌾</span>
-        <span>Raccolta in Campo &amp; Stoccaggio Magazzino</span>
+        <span>Contenitore per la raccolta nei campi</span>
       </div>
       <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
         <div class="modal-field" style="margin-bottom:0;">
-          <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Contenitore di Raccolta / Stoccaggio</label>
+          <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Contenitore</label>
           <select id="modalHarvestContainer" style="width:100%; font-weight:700; font-size:13px; padding:6px 10px; color:#FFFFFF;">
             <option value="Cartone" ${container === 'Cartone' ? 'selected' : ''}>📦 Cartone</option>
             <option value="Cassa" ${container === 'Cassa' ? 'selected' : ''}>🍅 Cassa (Plastica)</option>
@@ -305,7 +305,7 @@ function _renderProductModalForm({ isNew, cropId, name, icon, weeks, container, 
           </select>
         </div>
         <div class="modal-field" style="margin-bottom:0;">
-          <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Peso Netto Contenitore (kg)</label>
+          <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Peso lordo (kg)</label>
           <input type="number" id="modalHarvestContainerWeight" value="${weight}" min="0.1" step="0.5" style="width:100%; font-weight:800; font-size:14px; color:#FFFFFF; padding:6px 10px;">
         </div>
       </div>
@@ -685,8 +685,8 @@ function renderPlantingSection() {
         <thead>
           <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Prodotto</th>
-            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Contenitore Raccolta / Stoccaggio</th>
-            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Peso Netto Contenitore</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Contenitore</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Peso lordo</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Durata Raccolta</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Azioni</th>
           </tr>
