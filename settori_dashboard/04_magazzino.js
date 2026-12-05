@@ -2274,8 +2274,8 @@ function renderMagLavorazioniPanel() {
   }).join('');
 
   // --- COLONNA DESTRA: tabella ordini da preparare ---
-  const thS = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:12px 14px; white-space:nowrap; text-align:left;';
-  const tdS = 'padding:12px 14px; vertical-align:top;';
+  const thS = 'padding:10px 10px; white-space:nowrap;';
+  const tdS = 'padding:10px 10px; vertical-align:top;';
   const inS = 'width:72px; background:#06140D; border:1px solid rgba(255,255,255,0.16); color:white; padding:5px 7px; border-radius:7px; font-size:12px; font-weight:700;';
   const draft = window._magNewLavDraft || {};
   const fIn = 'width:100%; background:#06140D; border:1px solid rgba(52,211,153,0.35); color:white; padding:8px 10px; border-radius:8px; font-size:12.5px;';
@@ -2373,46 +2373,49 @@ function renderMagLavorazioniPanel() {
   }).join('');
 
   cont.innerHTML = `
-    <div style="display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start;">
-      <!-- COLONNA SINISTRA: MESSAGGI INVIATI -->
-      <div style="flex:0 0 400px; max-width:100%; background:#0E1621; border:1px solid rgba(56,189,248,0.22); border-radius:14px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.35); display:flex; flex-direction:column;">
-        <div style="background:#17212B; padding:13px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:10px;">
-          <div style="width:38px; height:38px; border-radius:50%; background:linear-gradient(135deg,#38BDF8,#2563EB); display:flex; align-items:center; justify-content:center; font-size:18px;">💬</div>
+    <div style="display:grid; grid-template-columns: 420px minmax(0, 1fr); gap:20px; align-items:stretch; height:540px; min-height:420px;">
+      <!-- COLONNA SINISTRA: CHAT RICHIESTE INVIATE -->
+      <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,0.3); display:flex; flex-direction:column; height:100%; min-height:0;">
+        <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:10px; flex-shrink:0;">
+          <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg,#0EA5E9,#2563EB); display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;">💬</div>
           <div style="min-width:0;">
-            <div style="font-size:14px; font-weight:850; color:white;">Richieste Inviate</div>
-            <div style="font-size:11px; color:#94A3B8;">Titolare • Ragioniere ➔ Linea Produttiva</div>
+            <div style="font-size:14px; font-weight:800; color:white;">Chat Lavorazioni</div>
+            <div style="font-size:12px; color:#34D399; font-weight:600; margin-top:2px;">Titolare • Ragioniere ➔ Linea Produttiva</div>
           </div>
           <span style="margin-left:auto; font-size:11px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:3px 9px; border-radius:999px;">${lavMsgs.length}</span>
         </div>
-        <div id="magLavChatBody" style="padding:14px; display:flex; flex-direction:column; gap:12px; max-height:620px; min-height:320px; overflow-y:auto;">
+        <div id="magLavChatBody" style="padding:14px 16px; overflow-y:auto; flex:1; min-height:0; display:flex; flex-direction:column; gap:12px; background:#0E1621;">
           ${chatHtml}
         </div>
-        <div style="background:#17212B; padding:10px 14px; border-top:1px solid rgba(255,255,255,0.08); font-size:11px; color:#94A3B8; line-height:1.45;">
-          🎙️ Scrivi o invia un vocale al Bot Telegram: <i style="color:#CBD5E1;">«Da preparare 12 quintali di datterino per domani»</i>
+        <div style="background:#17212B; padding:10px 16px; border-top:1px solid rgba(255,255,255,0.08); font-size:11px; color:#94A3B8; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; flex-shrink:0;">
+          <span>Richieste ed ordini in tempo reale</span>
+          <span style="font-size:10px; background:rgba(52,211,153,0.15); color:#34D399; padding:2px 7px; border-radius:6px; font-weight:700;">Canale Attivo</span>
         </div>
       </div>
 
-      <!-- COLONNA DESTRA: TABELLA ORDINI DA PREPARARE -->
-      <div style="flex:1 1 560px; min-width:0;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <!-- COLONNA DESTRA: REGISTRO ORDINI DA PREPARARE -->
+      <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; padding:16px 18px; box-shadow:0 4px 18px rgba(0,0,0,0.3); min-width:0; display:flex; flex-direction:column; height:100%; min-height:0; overflow:hidden;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px; flex-shrink:0;">
+          <h3 style="font-size:16px; font-weight:800; color:white; margin:0; display:flex; align-items:center; gap:8px;">
+            <span>📋</span>
+            <span>Registro Ordini da Preparare</span>
+            <span style="font-size:11px; background:rgba(16,185,129,0.18); color:#34D399; padding:2px 8px; border-radius:10px; font-weight:700;">${prepList.length} ${prepList.length === 1 ? 'ordine' : 'ordini'}</span>
+          </h3>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
             ${pillBtn('all', 'Tutti', prepList.length)}
             ${pillBtn('da_lavorare', 'Da Preparare', nTodo)}
             ${pillBtn('in_lavorazione', 'In Lavorazione', nProg)}
-          </div>
-          <div style="display:flex; align-items:center; gap:10px;">
-            <span style="font-size:12px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.28); padding:5px 11px; border-radius:999px;">${_formatMagQli(prepReqKg)} richiesti</span>
             <button type="button" onclick="toggleMagNewOrdineForm()"
-              style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:8px 14px; border-radius:10px; font-size:12.5px; font-weight:900; cursor:pointer; box-shadow:0 6px 18px rgba(16,185,129,0.28);">
+              style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:7px 13px; border-radius:9px; font-size:12px; font-weight:900; cursor:pointer;">
               ${window._magShowNewOrdineForm ? '✕ Chiudi' : '➕ Nuova Richiesta'}
             </button>
           </div>
         </div>
 
         ${window._magShowNewOrdineForm ? `
-          <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.45); border-radius:14px; padding:16px 18px; margin-bottom:14px;">
-            <div style="font-size:14px; font-weight:850; color:#F8FAFC; margin-bottom:12px;">📤 Nuova richiesta di preparazione ➔ Telegram Linea Produttiva</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+          <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.45); border-radius:12px; padding:14px 16px; margin-bottom:12px; flex-shrink:0;">
+            <div style="font-size:13.5px; font-weight:850; color:#F8FAFC; margin-bottom:10px;">📤 Nuova richiesta di preparazione ➔ Telegram Linea Produttiva</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px;">
               <div>
                 <label style="${fLbl}">Prodotto *</label>
                 <select id="magNewLavProdotto" onchange="_saveMagNewLavDraft()" style="${fIn}">
@@ -2436,17 +2439,17 @@ function renderMagLavorazioniPanel() {
                 <input id="magNewLavData" type="date" value="${_escapeMagHtml(draft.data || _getTodayIsoLocalMag())}" onchange="_saveMagNewLavDraft()" style="${fIn}" />
               </div>
             </div>
-            <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-              <input id="magNewLavNote" type="text" value="${_escapeMagHtml(draft.note || '')}" placeholder="Note (calibro, etichetta cliente...)" oninput="_saveMagNewLavDraft()" style="${fIn} flex:1; min-width:220px; width:auto;" />
-              <button type="button" onclick="submitMagNewOrdineTelegram()" style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:9px 16px; border-radius:9px; font-size:12.5px; font-weight:900; cursor:pointer;">📲 Invia alla Linea Produttiva</button>
+            <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input id="magNewLavNote" type="text" value="${_escapeMagHtml(draft.note || '')}" placeholder="Note (calibro, etichetta cliente...)" oninput="_saveMagNewLavDraft()" style="${fIn} flex:1; min-width:200px; width:auto;" />
+              <button type="button" onclick="submitMagNewOrdineTelegram()" style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:8px 14px; border-radius:8px; font-size:12px; font-weight:900; cursor:pointer;">📲 Invia alla Linea Produttiva</button>
             </div>
           </div>
         ` : ''}
 
-        <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.25); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
-          <table style="width:100%; border-collapse:collapse; min-width:820px;">
-            <thead>
-              <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
+        <div style="flex:1; min-height:0; overflow:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+          <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
+            <thead style="position:sticky; top:0; z-index:2;">
+              <tr style="background:#0F172A; color:#94A3B8; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); font-size:11px; text-transform:uppercase; letter-spacing:0.4px;">
                 <th style="${thS}">Richiesto da</th>
                 <th style="${thS}">Prodotto &amp; Quantità</th>
                 <th style="${thS}">Stato &amp; Linea</th>
