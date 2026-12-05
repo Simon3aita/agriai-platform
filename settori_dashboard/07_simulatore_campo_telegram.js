@@ -498,44 +498,27 @@ function renderHarvestFieldDetail() {
     headerRight.innerHTML = '';
   }
 
-  // Costruzione HTML Dettaglio Campo (la navigazione indietro è ora direttamente nell'header prima del titolo)
+  // Costruzione HTML Dettaglio Campo (2 colonne: Sinistra = Raccolto di Oggi + Chat, Destra = Registro Carichi)
   let html = `
-    <!-- KPI SPECIFICI PER IL CAMPO SELEZIONATO -->
-    <div class="kpi-grid" style="margin-bottom:16px;">
-      <div class="kpi green">
-        <div class="kpi-lbl">Raccolto di Oggi</div>
-        <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-top:10px;">
-          <div>
-            <div style="font-size:11px; color:var(--muted); font-weight:600;">${containerSubLabel}</div>
-            <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; white-space:nowrap;">${targetTodayUnits.toLocaleString('it-IT')}</div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:11px; color:var(--muted); font-weight:600;">Peso previsto</div>
-            <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; color:#A7F3D0; white-space:nowrap;">${formatKgDisplay(targetTodayKg)}</div>
+    <div style="display:grid; grid-template-columns: 420px minmax(0, 1fr); gap:20px; align-items:stretch; height:calc(100vh - 150px); min-height:420px;">
+
+      <!-- COLONNA SINISTRA: RACCOLTO DI OGGI + STORICO CHAT TELEGRAM -->
+      <div style="display:flex; flex-direction:column; gap:16px; height:100%; min-height:0;">
+        <div class="kpi green" style="flex-shrink:0;">
+          <div class="kpi-lbl">Raccolto di Oggi</div>
+          <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-top:10px;">
+            <div>
+              <div style="font-size:11px; color:var(--muted); font-weight:600;">${containerSubLabel}</div>
+              <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; white-space:nowrap;">${targetTodayUnits.toLocaleString('it-IT')}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:11px; color:var(--muted); font-weight:600;">Peso previsto</div>
+              <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; color:#A7F3D0; white-space:nowrap;">${formatKgDisplay(targetTodayKg)}</div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="kpi teal">
-        <div class="kpi-lbl">Raccolto Totale</div>
-        <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-top:10px;">
-          <div>
-            <div style="font-size:11px; color:var(--muted); font-weight:600;">${containerSubLabel}</div>
-            <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; white-space:nowrap;">${targetTotalUnits.toLocaleString('it-IT')}</div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:11px; color:var(--muted); font-weight:600;">Peso previsto</div>
-            <div class="kpi-num" style="margin:3px 0 0 0; font-size:25px; color:#99F6E4; white-space:nowrap;">${formatKgDisplay(targetTotalKg)}</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 3. DUE COLONNE: SINISTRA = STORICO CHAT, DESTRA = REGISTRO CARICHI -->
-    <div style="display:grid; grid-template-columns: 420px minmax(0, 1fr); gap:20px; align-items:stretch; height:calc(100vh - 264px); min-height:260px;">
-
-      <!-- COLONNA SINISTRA: STORICO CHAT & FEED TELEGRAM DEL CAPOSQUADRA -->
-      <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,0.3); display:flex; flex-direction:column; height:100%; min-height:0;">
+        <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,0.3); display:flex; flex-direction:column; flex:1; min-height:0;">
         
         <!-- Header Chat Telegram -->
         <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0;">
@@ -581,6 +564,7 @@ function renderHarvestFieldDetail() {
         <div style="background:#17212B; padding:10px 16px; border-top:1px solid rgba(255,255,255,0.08); font-size:11px; color:#94A3B8; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; flex-shrink:0;">
           <span>Trascrizione ed estrazione carichi in tempo reale</span>
           <span style="font-size:10px; background:rgba(52,211,153,0.15); color:#34D399; padding:2px 7px; border-radius:6px; font-weight:700;">Canale Attivo</span>
+        </div>
         </div>
       </div>
 
