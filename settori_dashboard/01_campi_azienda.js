@@ -467,47 +467,53 @@ function renderFarmFieldsSection() {
   const tbody = document.getElementById('farmFieldsTableBody');
   if (!tbody) return;
 
-  tbody.innerHTML = farmFields.map((ff, i) => {
-    ensureFieldDimensions(ff);
-    const safeName = String(ff.name).replace(/"/g, '&quot;');
+  if (farmFields.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="4" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun campo registrato in azienda.</td>
+      </tr>
+    `;
+    return;
+  }
 
-    let typeHelper = '';
-    let typeColor = 'var(--teal)';
+  tbody.innerHTML = farmFields.map((ff) => {
+    ensureFieldDimensions(ff);
+    const safeName = String(ff.name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
     let typeBadgeHtml = '';
     if (ff.type === 'Serra / Tunnel') {
-      const campate8m = Math.max(1, Math.round(ff.widthM / 8));
-      typeHelper = `🏠 ~${campate8m} campate (8m) × ${ff.lengthM}m`;
-      typeColor = '#60A5FA';
-      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:6px; font-size:12px; font-weight:700; background:rgba(96,165,250,0.14); color:#93c5fd; border:1px solid rgba(96,165,250,0.3);">🏠 Serra / Tunnel</span>`;
+      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:8px; font-size:12px; font-weight:750; background:rgba(96,165,250,0.14); color:#93C5FD; border:1px solid rgba(96,165,250,0.32);">🏠 Serra / Tunnel</span>`;
     } else if (ff.type === 'Irriguo') {
-      typeHelper = `💧 Settore ${ff.widthM}m × ${ff.lengthM}m`;
-      typeColor = '#38BDF8';
-      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:6px; font-size:12px; font-weight:700; background:rgba(56,189,248,0.14); color:#7dd3fc; border:1px solid rgba(56,189,248,0.3);">💧 Irriguo</span>`;
+      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:8px; font-size:12px; font-weight:750; background:rgba(56,189,248,0.14); color:#7DD3FC; border:1px solid rgba(56,189,248,0.32);">💧 Irriguo</span>`;
     } else if (ff.type === 'Rete / Ombraio') {
-      typeHelper = `⛺ Ombraio ${ff.widthM}m × ${ff.lengthM}m`;
-      typeColor = '#FBBF24';
-      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:6px; font-size:12px; font-weight:700; background:rgba(251,191,36,0.14); color:#fcd34d; border:1px solid rgba(251,191,36,0.3);">⛺ Rete / Ombraio</span>`;
+      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:8px; font-size:12px; font-weight:750; background:rgba(251,191,36,0.14); color:#FCD34D; border:1px solid rgba(251,191,36,0.32);">⛺ Rete / Ombraio</span>`;
     } else {
-      typeHelper = `🌤️ Appezz. ${ff.widthM}m × ${ff.lengthM}m`;
-      typeColor = '#34D399';
-      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:6px; font-size:12px; font-weight:700; background:rgba(52,211,153,0.14); color:#6ee7b7; border:1px solid rgba(52,211,153,0.3);">🌤️ Pieno Campo</span>`;
+      typeBadgeHtml = `<span style="display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:8px; font-size:12px; font-weight:750; background:rgba(52,211,153,0.14); color:#6EE7B7; border:1px solid rgba(52,211,153,0.32);">🌤️ Pieno Campo</span>`;
     }
 
     return `
-      <tr>
-        <td style="color:var(--muted); font-weight:700; font-size:12.5px;">#${i + 1}</td>
-        <td>
-          <div style="font-weight:700; color:white; font-size:13.5px; letter-spacing:-0.2px;">${safeName}</div>
-        </td>
-        <td>${typeBadgeHtml}</td>
-        <td>
-          <span style="font-weight:800; color:var(--teal); font-size:13.5px; background:rgba(20,184,166,0.12); padding:3px 9px; border-radius:6px; border:1px solid rgba(20,184,166,0.25); display:inline-block;">${ff.sqm.toLocaleString('it-IT')} m²</span>
-        </td>
-        <td>
-          <div style="display:flex; align-items:center; gap:6px;">
-            <button class="btn-edit-field" onclick="openEditFieldModal('${ff.id}')" title="Modifica parametri di ${safeName}">✏️</button>
-            <button class="btn-remove-field" onclick="deleteFarmField('${ff.id}')" title="Elimina campo dall'azienda">✕</button>
+      <tr
+        onclick="openEditFieldModal('${ff.id}')"
+        style="cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;"
+        onmouseenter="this.style.background='rgba(52,211,153,0.08)';"
+        onmouseleave="this.style.background='transparent';"
+      >
+        <td style="padding: 13px 16px; white-space: nowrap;">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; overflow: hidden; background: rgba(52,211,153,0.12); border: 1.5px solid rgba(52,211,153,0.35); display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(0,0,0,0.28);">
+              <img src="/bot_avatars/icon_campo.jpg" alt="Campo" style="width: 100%; height: 100%; object-fit: cover; display: block;"
+                onerror="this.style.display='none'; this.parentElement.textContent='🌾';">
+            </div>
+            <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">${safeName}</span>
           </div>
+        </td>
+        <td style="padding: 13px 16px; white-space: nowrap;">${typeBadgeHtml}</td>
+        <td style="padding: 13px 16px; white-space: nowrap;">
+          <span style="font-size: 15px; font-weight: 850; color: #34D399;">${ff.sqm.toLocaleString('it-IT')} m²</span>
+        </td>
+        <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+          <button type="button" onclick="event.stopPropagation(); openEditFieldModal('${ff.id}')" style="padding: 6px 12px; font-size: 12px; font-weight: 750; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #F8FAFC; border-radius: 8px; cursor: pointer;" title="Modifica parametri di ${safeName}">✏️ Modifica</button>
+          <button type="button" onclick="event.stopPropagation(); deleteFarmField('${ff.id}')" style="margin-left: 6px; padding: 6px 9px; font-size: 12px; background: rgba(239,68,68,0.10); border: 1px solid rgba(239,68,68,0.28); color: #FB7185; border-radius: 8px; cursor: pointer;" title="Elimina campo dall'azienda">🗑️</button>
         </td>
       </tr>
     `;
