@@ -196,6 +196,13 @@ function renderMagFrigoPanel() {
   };
 
   cont.innerHTML = `
+    <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
+      <button type="button" onclick="openMagFrigoGiacenzeModal()"
+        style="background: linear-gradient(135deg, #059669, #10B981); border: 1px solid rgba(52,211,153,0.6); color: #FFFFFF; font-weight: 800; font-size: 13px; padding: 9px 16px; border-radius: 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; box-shadow: 0 4px 14px rgba(16,185,129,0.32);">
+        <span>✏️</span>
+        <span>Modifica Giacenze Magazzino</span>
+      </button>
+    </div>
     <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
       <table style="width: 100%; border-collapse: collapse; min-width: 620px; table-layout: fixed; text-align: left; font-variant-numeric: tabular-nums;">
         <colgroup>
@@ -295,6 +302,144 @@ function resetMagFrigoQty(tipo, cropId, rawKg, cropName) {
   _persistMagFrigoQty(tipo, cropId, rawKg, 0, `Quantità azzerata per ${cropName || cropId}`);
 }
 window.resetMagFrigoQty = resetMagFrigoQty;
+
+function openMagFrigoGiacenzeModal() {
+  let modal = document.getElementById('magFrigoGiacenzeModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'magFrigoGiacenzeModal';
+    modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.75); backdrop-filter:blur(4px); z-index:9999; display:none; align-items:center; justify-content:center; padding:16px;';
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeMagFrigoGiacenzeModal();
+    });
+    document.body.appendChild(modal);
+  }
+
+  const inv = _computeMagFrigoInventory();
+  window._magFrigoModalItems = inv.items;
+
+  modal.innerHTML = `
+    <div style="background:#081C12; border:1.5px solid #34D399; border-radius:16px; width:95%; max-width:660px; max-height:85vh; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(0,0,0,0.75); color:white; font-family:inherit; overflow:hidden;">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:18px 22px; border-bottom:1px solid rgba(255,255,255,0.1);">
+        <div>
+          <h3 style="margin:0; font-size:16.5px; font-weight:850; color:#34D399; display:flex; align-items:center; gap:8px;">
+            <span>❄️</span>
+            <span>Modifica Giacenze in Magazzino</span>
+          </h3>
+          <div style="font-size:12px; color:#94A3B8; margin-top:3px;">Aggiorna i kg in giacenza per prodotti raccolti e confezionati.</div>
+        </div>
+        <button type="button" onclick="closeMagFrigoGiacenzeModal()" style="background:none; border:none; color:#94A3B8; font-size:24px; cursor:pointer; font-weight:bold; line-height:1;">&times;</button>
+      </div>
+
+      <div style="padding:14px 22px; overflow-y:auto; flex:1;">
+        ${inv.items.length === 0 ? `
+          <div style="text-align:center; padding:28px 12px; color:#94A3B8; font-size:13px;">Nessun prodotto configurato in Cella Frigorifera.</div>
+        ` : `
+          <div style="display:grid; grid-template-columns: 1.4fr 1fr 1fr; gap:10px; padding:0 4px 10px 4px; border-bottom:1px solid rgba(52,211,153,0.2); font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#94A3B8;">
+            <div>Prodotto</div>
+            <div style="text-align:center;">Raccolto (kg)</div>
+            <div style="text-align:center;">Confezionato (kg)</div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
+            ${inv.items.map((it, idx) => `
+              <div style="display:grid; grid-template-columns: 1.4fr 1fr 1fr; gap:10px; align-items:center; background:rgba(13,42,28,0.65); border:1px solid rgba(52,211,153,0.18); border-radius:10px; padding:10px 12px;">
+                <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+                  <span style="font-size:18px; flex-shrink:0;">${_escapeMagHtml(it.crop.icon || '🌱')}</span>
+                  <span style="font-size:13.5px; font-weight:800; color:#F8FAFC; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_escapeMagHtml(it.crop.name || it.crop.id)}</span>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:center; gap:5px;">
+                  <input type="number" min="0" step="0.5" id="frigoModalCampo_${idx}" value="${Number(it.campoKg || 0)}"
+                    style="width:92px; background:#06140D; border:1.5px solid rgba(52,211,153,0.45); border-radius:8px; padding:7px 9px; color:#34D399; font-size:13px; font-weight:800; text-align:right; outline:none; box-sizing:border-box;">
+                  <span style="font-size:11px; color:#94A3B8; font-weight:700;">kg</span>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:center; gap:5px;">
+                  <input type="number" min="0" step="0.5" id="frigoModalLavorato_${idx}" value="${Number(it.lavoratoKg || 0)}"
+                    style="width:92px; background:#06140D; border:1.5px solid rgba(52,211,153,0.45); border-radius:8px; padding:7px 9px; color:#34D399; font-size:13px; font-weight:800; text-align:right; outline:none; box-sizing:border-box;">
+                  <span style="font-size:11px; color:#94A3B8; font-weight:700;">kg</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px; padding:14px 22px; border-top:1px solid rgba(255,255,255,0.1); background:rgba(0,0,0,0.2);">
+        <button type="button" onclick="closeMagFrigoGiacenzeModal()" style="background:rgba(255,255,255,0.08); border:none; color:#CBD5E1; font-weight:700; font-size:12.5px; padding:9px 16px; border-radius:8px; cursor:pointer;">Annulla</button>
+        <button type="button" id="magFrigoModalSaveBtn" onclick="saveMagFrigoGiacenzeModal()" style="background:linear-gradient(135deg, #059669, #10B981); border:none; color:white; font-weight:800; font-size:13px; padding:9px 20px; border-radius:8px; cursor:pointer; box-shadow:0 4px 12px rgba(16,185,129,0.35);">💾 Salva Giacenze</button>
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'flex';
+}
+window.openMagFrigoGiacenzeModal = openMagFrigoGiacenzeModal;
+
+function closeMagFrigoGiacenzeModal() {
+  const modal = document.getElementById('magFrigoGiacenzeModal');
+  if (modal) modal.style.display = 'none';
+}
+window.closeMagFrigoGiacenzeModal = closeMagFrigoGiacenzeModal;
+
+async function saveMagFrigoGiacenzeModal() {
+  const items = Array.isArray(window._magFrigoModalItems) ? window._magFrigoModalItems : [];
+  const saveBtn = document.getElementById('magFrigoModalSaveBtn');
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Salvataggio...';
+  }
+
+  let updatedCount = 0;
+  try {
+    for (let idx = 0; idx < items.length; idx++) {
+      const it = items[idx];
+      const inpCampo = document.getElementById(`frigoModalCampo_${idx}`);
+      const inpLav = document.getElementById(`frigoModalLavorato_${idx}`);
+      const newCampo = Math.max(0, parseFloat(inpCampo ? inpCampo.value : it.campoKg) || 0);
+      const newLav = Math.max(0, parseFloat(inpLav ? inpLav.value : it.lavoratoKg) || 0);
+
+      if (Math.abs(newCampo - Number(it.campoKg || 0)) > 0.001) {
+        const resp = await fetch('/api/magazzino/frigo/aggiorna', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tipo: 'campo', cropId: it.crop.id, currentRawKg: Number(it.campoKgRaw) || 0, targetKg: newCampo })
+        });
+        const data = await resp.json();
+        if (data && data.ok) {
+          window.frigoRettifiche = data.frigoRettifiche || { campo: {}, lavorato: {} };
+          updatedCount++;
+        }
+      }
+
+      if (Math.abs(newLav - Number(it.lavoratoKg || 0)) > 0.001) {
+        const resp = await fetch('/api/magazzino/frigo/aggiorna', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tipo: 'lavorato', cropId: it.crop.id, currentRawKg: Number(it.lavoratoKgRaw) || 0, targetKg: newLav })
+        });
+        const data = await resp.json();
+        if (data && data.ok) {
+          window.frigoRettifiche = data.frigoRettifiche || { campo: {}, lavorato: {} };
+          updatedCount++;
+        }
+      }
+    }
+
+    closeMagFrigoGiacenzeModal();
+    renderMagFrigoPanel();
+    if (typeof showToast === 'function') {
+      showToast(updatedCount > 0 ? `✅ Giacenze magazzino aggiornate (${updatedCount} modifiche).` : 'Nessuna modifica effettuata.');
+    }
+  } catch (err) {
+    console.error('Errore salvataggio giacenze frigo:', err);
+    if (typeof showToast === 'function') showToast('Errore durante il salvataggio delle giacenze.');
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = '💾 Salva Giacenze';
+    }
+  }
+}
+window.saveMagFrigoGiacenzeModal = saveMagFrigoGiacenzeModal;
 
 function openMagFrigoHub() {
   window._selectedMagFrigoSub = null;
