@@ -892,20 +892,69 @@ function setProdottiRaccoltoPickerTab(tab) {
 }
 window.setProdottiRaccoltoPickerTab = setProdottiRaccoltoPickerTab;
 
+function _confirmAndCascadeDeleteProdottoRaccolto(targetName) {
+  const key = String(targetName || '').trim().toLowerCase();
+  const fieldsArr = (typeof farmFields !== 'undefined' && Array.isArray(farmFields)) ? farmFields : [];
+  const linkedFields = fieldsArr.filter(ff => String((ff && ff.raccoltoDestinato) || '').trim().toLowerCase() === key);
+
+  const setup = (typeof getMagazzinoSetupObj === 'function') ? getMagazzinoSetupObj() : null;
+  const tareRows = (setup && Array.isArray(setup.tareRighe)) ? setup.tareRighe : [];
+  const linkedTare = tareRows.filter(r => String((r && r.prodotto) || '').trim().toLowerCase() === key);
+
+  const details = [];
+  if (linkedFields.length > 0) {
+    details.push(`• la destinazione del raccolto nei campi: ${linkedFields.map(f => f.name).join(', ')}`);
+  }
+  if (linkedTare.length > 0) {
+    details.push(`• ${linkedTare.length} ${linkedTare.length === 1 ? 'configurazione di pesi e mezzi di trasporto' : 'configurazioni di pesi e mezzi di trasporto'} in Setup Pesi & Tare`);
+  }
+
+  const msg = details.length > 0
+    ? `Eliminare "${targetName}" dai Prodotti in Raccolta?\n\nAttenzione: verranno eliminati anche:\n${details.join('\n')}\n\nVuoi procedere?`
+    : `Eliminare "${targetName}" dai Prodotti in Raccolta?`;
+
+  if (!window.confirm(msg)) return false;
+
+  // 1. Rimuovi dai Prodotti in Raccolta
+  window.prodottiRaccoltoConfig = _getProdottiRaccoltoList().filter(
+    c => String((c && c.name) || '').trim().toLowerCase() !== key
+  );
+
+  // 2. Rimuovi la destinazione del raccolto dai campi collegati
+  linkedFields.forEach(ff => { ff.raccoltoDestinato = ''; });
+
+  // 3. Rimuovi i pesi relativi ai mezzi di trasporto collegati
+  if (setup && Array.isArray(setup.tareRighe)) {
+    setup.tareRighe = setup.tareRighe.filter(
+      r => String((r && r.prodotto) || '').trim().toLowerCase() !== key
+    );
+  }
+
+  if (typeof saveHarvests === 'function') saveHarvests();
+  renderProdottiRaccoltoSetupSection();
+  updateProdottiRaccoltoSetupBadge();
+  if (typeof renderFarmFieldsSection === 'function') renderFarmFieldsSection();
+  if (typeof renderFieldSimulatorSection === 'function') renderFieldSimulatorSection();
+  if (typeof renderMagazzinoSetupPanel === 'function') renderMagazzinoSetupPanel();
+  if (typeof renderPlantingSection === 'function') renderPlantingSection();
+  if (typeof showToast === 'function') showToast(`"${targetName}" eliminato insieme ai collegamenti nei campi e nei pesi trasporto.`);
+  return true;
+}
+
 function selectProdottoRaccoltoFromCatalog(name, icon) {
   const list = _getProdottiRaccoltoList();
   const existingIdx = list.findIndex(c => String(c.name || '').toLowerCase().trim() === String(name || '').toLowerCase().trim());
   if (existingIdx !== -1) {
-    list.splice(existingIdx, 1);
-    if (typeof showToast === 'function') showToast(`"${name}" rimosso dalla tabella.`);
-  } else {
-    list.push({
-      id: 'pr_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-      name,
-      icon: icon || '🌱'
-    });
-    if (typeof showToast === 'function') showToast(`"${name}" aggiunto ai prodotti in raccolta!`);
+    const ok = _confirmAndCascadeDeleteProdottoRaccolto(name);
+    if (ok) _renderProdottiRaccoltoPickerModalContent();
+    return;
   }
+  list.push({
+    id: 'pr_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+    name,
+    icon: icon || '🌱'
+  });
+  if (typeof showToast === 'function') showToast(`"${name}" aggiunto ai prodotti in raccolta!`);
   if (typeof saveHarvests === 'function') saveHarvests();
   renderProdottiRaccoltoSetupSection();
   updateProdottiRaccoltoSetupBadge();
@@ -974,11 +1023,9 @@ function _renderProdottiRaccoltoPickerModalContent() {
 }
 
 function deleteProdottoRaccoltoSetup(prodId) {
-  window.prodottiRaccoltoConfig = _getProdottiRaccoltoList().filter(c => c && c.id !== prodId);
-  if (typeof saveHarvests === 'function') saveHarvests();
-  renderProdottiRaccoltoSetupSection();
-  updateProdottiRaccoltoSetupBadge();
-  if (typeof showToast === 'function') showToast('Prodotto rimosso.');
+  const item = _getProdottiRaccoltoList().find(c => c && c.id === prodId);
+  if (!item) return;
+  _confirmAndCascadeDeleteProdottoRaccolto(item.name);
 }
 window.deleteProdottoRaccoltoSetup = deleteProdottoRaccoltoSetup;
 
