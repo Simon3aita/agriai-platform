@@ -809,6 +809,122 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
           </div>
         ` : ''}
       `;
+    })() : (normKey === 'magazzino' ? (() => {
+      const magRoles = [
+        {
+          ruolo: 'Mulettista',
+          icon: '⚖️',
+          desc: 'Pesatura colli alla bilancia, controllo tara e movimentazione celle frigorifere',
+          btnLabel: 'Aggiungi Mulettista'
+        },
+        {
+          ruolo: 'Responsabile Linea Trasformazione',
+          icon: '⚙️',
+          desc: 'Coordinamento linea di trasformazione, lavorazioni ordini e confezionamento',
+          btnLabel: 'Aggiungi Resp. Linea'
+        }
+      ];
+
+      const rowsHtml = magRoles.map(roleItem => {
+        const assignedStaff = addetti.filter(p => _resolvePersonaleRuolo(p) === roleItem.ruolo);
+        const countLabel = assignedStaff.length === 1 ? '1 addetto' : `${assignedStaff.length} addetti`;
+        const ruoloSafeHtml = _escPersHtml(roleItem.ruolo);
+        const ruoloSafeJs = _escPersJs(roleItem.ruolo);
+
+        return `
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.06); transition:background 0.16s ease;"
+              onmouseenter="this.style.background='rgba(56,189,248,0.05)';"
+              onmouseleave="this.style.background='transparent';">
+            <td style="padding:14px 16px;">
+              <div style="display:flex; align-items:center; gap:12px;">
+                <div style="width:40px; height:40px; flex-shrink:0; border-radius:10px; background:${cfg.bg}; border:1.5px solid ${cfg.border}; display:flex; align-items:center; justify-content:center; font-size:20px;">
+                  ${roleItem.icon}
+                </div>
+                <div>
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span style="font-size:14.5px; font-weight:850; color:#FFFFFF;">${ruoloSafeHtml}</span>
+                    <span style="font-size:10.5px; font-weight:800; color:${cfg.color}; background:${cfg.badgeBg}; border:1px solid ${cfg.border}; padding:2px 8px; border-radius:999px;">
+                      ${countLabel}
+                    </span>
+                  </div>
+                  <div style="font-size:11.5px; color:#94A3B8; margin-top:3px; line-height:1.35;">
+                    ${_escPersHtml(roleItem.desc)}
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td style="padding:14px 16px;">
+              ${assignedStaff.length > 0 ? `
+                <div style="display:flex; flex-direction:column; gap:6px;">
+                  ${assignedStaff.map(p => {
+                    const cleanUser = (p.telegramUsername || '').replace('@', '');
+                    return `
+                      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:rgba(8,28,18,0.85); border:1px solid rgba(56,189,248,0.28); border-radius:10px; padding:7px 10px;">
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;">
+                          <span style="font-size:13px;">👤</span>
+                          <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(p.nome)}</span>
+                          ${cleanUser ? `
+                            <span style="font-size:11px; font-weight:750; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.28); padding:2px 7px; border-radius:6px;">
+                              @${_escPersHtml(cleanUser)}
+                            </span>
+                          ` : ''}
+                          ${p.telegramChatId ? `
+                            <span style="font-size:10.5px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.32); padding:2px 7px; border-radius:6px;">🟢 Attivo</span>
+                          ` : `
+                            <span style="font-size:10.5px; font-weight:800; color:#F59E0B; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.3); padding:2px 7px; border-radius:6px;">🟡 In attesa</span>
+                          `}
+                        </div>
+                        <div style="display:flex; align-items:center; gap:5px;">
+                          <button type="button" onclick="invitaPersonaleSuWhatsApp('${_escPersJs(p.id)}')" style="background:rgba(37,211,102,0.18); border:1px solid rgba(37,211,102,0.5); color:#4ADE80; border-radius:6px; padding:3px 7px; font-size:10.5px; font-weight:800; cursor:pointer;" title="Invita via WhatsApp">📲 WA</button>
+                          <button type="button" onclick="openPersonaleModal('${_escPersJs(p.id)}')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#CBD5E1; border-radius:6px; padding:3px 7px; font-size:11px; cursor:pointer;" title="Modifica Scheda">✏️</button>
+                          <button type="button" onclick="eliminaPersonaleConfirm('${_escPersJs(p.id)}')" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); color:#FCA5A5; border-radius:6px; padding:3px 7px; font-size:11px; cursor:pointer;" title="Rimuovi Addetto">🗑️</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : `
+                <span style="font-size:12px; font-weight:700; color:#94A3B8; background:rgba(255,255,255,0.05); border:1px dashed rgba(255,255,255,0.16); padding:5px 11px; border-radius:8px; display:inline-block;">
+                  Nessun addetto assegnato
+                </span>
+              `}
+            </td>
+            <td style="padding:14px 16px; text-align:right; white-space:nowrap;">
+              <button type="button" onclick="openAssegnaRuoloMagazzinoModal('${ruoloSafeJs}')"
+                style="background:linear-gradient(135deg, #0284C7, #38BDF8); color:#FFFFFF; border:none; border-radius:8px; padding:8px 14px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(56,189,248,0.28);">
+                <span>➕</span>
+                <span>${_escPersHtml(roleItem.btnLabel)}</span>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid ${cfg.border}; border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:14px 18px; border-bottom:1px solid rgba(56,189,248,0.2); background:rgba(0,0,0,0.22);">
+            <div style="font-size:14px; font-weight:850; color:#F8FAFC; display:flex; align-items:center; gap:8px;">
+              <span>📦</span>
+              <span>Ruoli Magazzino &amp; Assegnazione Addetti</span>
+            </div>
+            <span style="font-size:11.5px; font-weight:750; color:#38BDF8; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.3); padding:3px 10px; border-radius:999px;">
+              2 Ruoli • ${addetti.length} ${addetti.length === 1 ? 'Addetto' : 'Addetti'}
+            </span>
+          </div>
+          <table style="width:100%; border-collapse:collapse; min-width:740px; text-align:left;">
+            <thead>
+              <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(56,189,248,0.22);">
+                <th style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:12px 16px; white-space:nowrap;">Ruolo</th>
+                <th style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:12px 16px; white-space:nowrap;">Addetti Assegnati</th>
+                <th style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:12px 16px; white-space:nowrap; text-align:right;">Azione</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+        </div>
+      `;
     })() : `
       <!-- ELENCO DETTAGLIATO OPERATORI: NOMI, MANSIONE & USERNAME TELEGRAM -->
       <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:14px;">
@@ -931,7 +1047,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
           <div style="font-size:12px; margin-top:4px;">Clicca su "Aggiungi Addetto" per registrare il personale per questo reparto.</div>
         </div>
       ` : ''}
-    `}
+    `)}
   `;
 }
 
@@ -1501,7 +1617,109 @@ async function assegnaCaposquadraAlCampo(pId, fieldName) {
   closeAssegnaCaposquadraModal();
 }
 
-function openPersonaleModal(pId = null, repartoPreimpostato = null, campoPreimpostato = null) {
+function openAssegnaRuoloMagazzinoModal(roleName) {
+  const altriAddettiMag = getPersonaleList().filter(
+    p => _resolvePersonaleReparto(p) === 'magazzino' && _resolvePersonaleRuolo(p) !== roleName
+  );
+  if (altriAddettiMag.length === 0) {
+    openPersonaleModal(null, 'magazzino', roleName);
+    return;
+  }
+
+  let modal = document.getElementById('assegnaRuoloMagazzinoModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'assegnaRuoloMagazzinoModal';
+    modal.style.position = 'fixed';
+    modal.style.top = '0';
+    modal.style.left = '0';
+    modal.style.width = '100vw';
+    modal.style.height = '100vh';
+    modal.style.background = 'rgba(0,0,0,0.78)';
+    modal.style.display = 'flex';
+    modal.style.alignItems = 'center';
+    modal.style.justifyContent = 'center';
+    modal.style.zIndex = '99999';
+    modal.style.backdropFilter = 'blur(4px)';
+    document.body.appendChild(modal);
+  }
+
+  const roleSafeHtml = _escPersHtml(roleName);
+  const roleSafeJs = _escPersJs(roleName);
+
+  modal.innerHTML = `
+    <div style="background:#081C12; border:1.5px solid #38BDF8; border-radius:16px; width:92%; max-width:520px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.7); color:white; font-family:inherit;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
+        <div>
+          <h3 style="margin:0; font-size:16px; font-weight:850; color:#38BDF8; display:flex; align-items:center; gap:8px;">
+            <span>📦</span>
+            <span>Aggiungi / Assegna — ${roleSafeHtml}</span>
+          </h3>
+          <div style="font-size:12px; color:#94A3B8; margin-top:4px;">
+            Aggiungi un nuovo addetto o sposta un collaboratore già presente in Magazzino.
+          </div>
+        </div>
+        <button type="button" onclick="closeAssegnaRuoloMagazzinoModal()" style="background:none; border:none; color:#94A3B8; font-size:22px; cursor:pointer; font-weight:bold;">&times;</button>
+      </div>
+
+      <div style="font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px;">
+        Sposta addetto di Magazzino su "${roleSafeHtml}"
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px; max-height:240px; overflow-y:auto; margin-bottom:16px;">
+        ${altriAddettiMag.map(p => {
+          const cleanUser = (p.telegramUsername || '').replace('@', '');
+          const curRuolo = _resolvePersonaleRuolo(p);
+          return `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:10px 12px;">
+              <div style="min-width:0;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span>👤</span>
+                  <span style="font-size:13.5px; font-weight:800; color:#FFFFFF;">${_escPersHtml(p.nome)}</span>
+                  ${cleanUser ? `<span style="font-size:11px; color:#38BDF8; font-weight:700;">@${_escPersHtml(cleanUser)}</span>` : ''}
+                </div>
+                <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
+                  Ruolo attuale: <strong style="color:#CBD5E1;">${_escPersHtml(curRuolo)}</strong>
+                </div>
+              </div>
+              <button type="button" onclick="assegnaAddettoRuoloMagazzino('${_escPersJs(p.id)}', '${roleSafeJs}')"
+                style="background:linear-gradient(135deg, #0284C7, #38BDF8); border:none; color:#FFFFFF; font-size:11.5px; font-weight:800; padding:6px 12px; border-radius:7px; cursor:pointer;">
+                ✓ Assegna qui
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div style="border-top:1px solid rgba(255,255,255,0.1); padding-top:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <button type="button" onclick="closeAssegnaRuoloMagazzinoModal(); openPersonaleModal(null, 'magazzino', '${roleSafeJs}');"
+          style="background:linear-gradient(135deg, #059669, #10B981); border:none; color:#FFFFFF; font-weight:800; font-size:12px; padding:8px 14px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+          <span>➕</span>
+          <span>Crea e Aggiungi Nuovo ${roleSafeHtml}</span>
+        </button>
+
+        <button type="button" onclick="closeAssegnaRuoloMagazzinoModal()"
+          style="background:rgba(255,255,255,0.08); border:none; color:#CBD5E1; font-weight:700; font-size:12px; padding:8px 16px; border-radius:8px; cursor:pointer;">
+          Chiudi
+        </button>
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'flex';
+}
+
+function closeAssegnaRuoloMagazzinoModal() {
+  const modal = document.getElementById('assegnaRuoloMagazzinoModal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function assegnaAddettoRuoloMagazzino(pId, roleName) {
+  await onCambiaRuoloRapido(pId, roleName);
+  closeAssegnaRuoloMagazzinoModal();
+}
+
+function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazionePreimpostata = null) {
   let modal = document.getElementById('personaleModal');
   if (!modal) {
     modal = document.createElement('div');
@@ -1589,7 +1807,7 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, campoPreimpo
               ${(window.farmFields || []).map(ff => {
                 const isSel = isEdit
                   ? (p.assegnazione === ff.name || p.assegnazione === ff.id || p.campoAssegnato === ff.name)
-                  : (!!campoPreimpostato && (String(ff.name || '').toLowerCase() === String(campoPreimpostato).toLowerCase()));
+                  : (!!assegnazionePreimpostata && (String(ff.name || '').toLowerCase() === String(assegnazionePreimpostata).toLowerCase()));
                 return `<option value="${ff.name}" ${isSel ? 'selected' : ''}>${ff.name} (${ff.type || 'Campo'})</option>`;
               }).join('') || `
                 <option value="Campo 1">Campo 1 (Fragole)</option>
@@ -1602,7 +1820,9 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, campoPreimpo
           ` : `
             <select id="pModalAssegnazione" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
               ${(REPARTO_RUOLI_OPTIONS[currentRep] || []).map(opt => {
-                const isSel = isEdit ? (currentRuolo === opt) : false;
+                const isSel = isEdit
+                  ? (currentRuolo === opt)
+                  : (!!assegnazionePreimpostata && opt === assegnazionePreimpostata);
                 return `<option value="${opt}" ${isSel ? 'selected' : ''}>${opt}</option>`;
               }).join('')}
             </select>
@@ -1811,6 +2031,9 @@ window.openPersonaleModal = openPersonaleModal;
 window.openAssegnaCaposquadraModal = openAssegnaCaposquadraModal;
 window.closeAssegnaCaposquadraModal = closeAssegnaCaposquadraModal;
 window.assegnaCaposquadraAlCampo = assegnaCaposquadraAlCampo;
+window.openAssegnaRuoloMagazzinoModal = openAssegnaRuoloMagazzinoModal;
+window.closeAssegnaRuoloMagazzinoModal = closeAssegnaRuoloMagazzinoModal;
+window.assegnaAddettoRuoloMagazzino = assegnaAddettoRuoloMagazzino;
 window.closePersonaleModal = closePersonaleModal;
 window.onPersonaleRepartoChange = onPersonaleRepartoChange;
 window.salvaPersonaleModal = salvaPersonaleModal;
