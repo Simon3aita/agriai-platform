@@ -798,6 +798,7 @@ const PRODOTTI_RACCOLTO_CATALOG = {
     { icon: '🍅', name: 'Pomodoro Ciliegino' },
     { icon: '🍅', name: 'Pomodoro San Marzano' },
     { icon: '🍅', name: 'Pomodoro Cuore di Bue' },
+    { icon: '🍅', name: 'Pomodori per Industria' },
     { icon: '🥬', name: 'Finocchi' },
     { icon: '🥬', name: 'Lattuga' },
     { icon: '🥬', name: 'Rucola' },
