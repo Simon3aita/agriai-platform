@@ -905,7 +905,7 @@ function selectProdottoRaccoltoFromCatalog(name, icon) {
       name,
       icon: icon || '🌱'
     });
-    if (typeof showToast === 'function') showToast(`"${name}" aggiunto ai prodotti destinati al raccolto!`);
+    if (typeof showToast === 'function') showToast(`"${name}" aggiunto ai prodotti in coltivazione!`);
   }
   if (typeof saveHarvests === 'function') saveHarvests();
   renderProdottiRaccoltoSetupSection();

@@ -988,8 +988,8 @@ function openSetupDedicated(tabId) {
     if (title) title.textContent = '📦 Tipologie di Confezionamento';
     if (sub) sub.textContent = 'Stabilisci per ogni prodotto le tipologie di confezione e il peso netto per calcolare in automatico il raccolto necessario.';
   } else if (tabId === 'prodotti_raccolto') {
-    if (title) title.textContent = '🌱 Prodotti Destinati al Raccolto';
-    if (sub) sub.textContent = 'Definisci e gestisci i prodotti coltivati e destinati alla raccolta aziendale.';
+    if (title) title.textContent = '🌱 Prodotti in Coltivazione';
+    if (sub) sub.textContent = 'Definisci e gestisci i prodotti in coltivazione destinati alla raccolta aziendale.';
   }
 
   ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram', 'confezionamento', 'prodotti_raccolto'].forEach(id => {
