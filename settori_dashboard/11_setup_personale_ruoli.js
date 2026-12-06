@@ -1774,12 +1774,17 @@ function onFilterPersonaleContactSearch(query) {
   }
 
   const q = String(query || '').trim().toLowerCase();
+  if (!q) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
   const matches = [];
   for (let i = 0; i < contacts.length; i++) {
     const c = contacts[i];
     const nome = String(c.nome || '').toLowerCase();
     const tel = String(c.telefono || '').toLowerCase();
-    if (!q || nome.includes(q) || tel.includes(q)) {
+    if (nome.includes(q) || tel.includes(q)) {
       matches.push({ idx: i, c });
       if (matches.length >= 10) break;
     }
