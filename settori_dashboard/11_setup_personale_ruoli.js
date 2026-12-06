@@ -1744,7 +1744,7 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
     : (assegnazionePreimpostata || (currentRep === 'campo' ? defaultField : defaultRole));
 
   modal.innerHTML = `
-    <div style="background:#081C12; border:1.5px solid #34D399; border-radius:16px; width:92%; max-width:520px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.7); color:white; font-family:inherit;">
+    <div style="background:#081C12; border:1.5px solid #34D399; border-radius:16px; width:92%; max-width:520px; height:310px; display:flex; flex-direction:column; justify-content:space-between; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.7); color:white; font-family:inherit; box-sizing:border-box;">
       
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
         <h3 style="margin:0; font-size:16px; font-weight:800; color:#34D399; display:flex; align-items:center; gap:8px;">
@@ -1773,7 +1773,7 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
                  oninput="onFilterPersonaleContactSearch(this.value)"
                  onfocus="onFilterPersonaleContactSearch(this.value)"
                  style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.55); border-radius:8px; padding:10px 12px; color:white; font-size:13.5px; font-weight:600; outline:none; box-sizing:border-box;">
-          <div id="pModalContactSuggestions" style="display:none; margin-top:6px; max-height:240px; overflow-y:auto; background:#06160E; border:1px solid rgba(52,211,153,0.35); border-radius:8px; box-shadow:0 10px 25px rgba(0,0,0,0.5);"></div>
+          <div id="pModalContactSuggestions" style="display:none; position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:30; max-height:220px; overflow-y:auto; background:#06160E; border:1px solid rgba(52,211,153,0.45); border-radius:8px; box-shadow:0 12px 28px rgba(0,0,0,0.75);"></div>
         </div>
 
         <!-- Invito & Stato Accettazione -->
