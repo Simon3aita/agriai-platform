@@ -808,7 +808,7 @@ function _computeLotNetEstimatedKg(lot, fallbackCrop) {
     return v;
   };
 
-  const prodName = String(lot.coltura || (fallbackCrop && fallbackCrop.name) || '').trim().toLowerCase();
+  const prodName = String((fallbackCrop && fallbackCrop.name) || lot.coltura || '').trim().toLowerCase();
   const contNorm = normCont(lot.contenitore || (fallbackCrop && fallbackCrop.harvestContainer) || '');
 
   // 1) Peso lordo unitario dal setup Contenitori per la raccolta nei campi (harvests)
