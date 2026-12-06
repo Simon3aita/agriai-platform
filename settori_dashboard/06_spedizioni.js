@@ -98,6 +98,9 @@ function _extractShipmentFields(sp) {
   const pedanePrefix = sp.pedane ? `${sp.pedane}× ` : '';
   const tipoTrasporto = sp.tipoTrasporto || (sp.mezzoTrasporto ? `${pedanePrefix}${sp.mezzoTrasporto}` : 'Pedana in EPAL');
   const stato = _normalizeSpedStatus(sp.stato);
+  const raccoltoNecessarioKg = sp.raccoltoNecessarioKg != null
+    ? Number(sp.raccoltoNecessarioKg) || 0
+    : _calcRaccoltoNecessarioKg(prodotto, tipoConfezione, pesoKg);
 
   return {
     id: sp.id,
@@ -107,6 +110,7 @@ function _extractShipmentFields(sp) {
     provenienza,
     dettaglioOrdine,
     pesoKg,
+    raccoltoNecessarioKg,
     tipoConfezione,
     tipoTrasporto,
     stato,
@@ -162,6 +166,7 @@ function addNewSpedizionePreparation() {
   const cliente = g('spedNewCliente');
   const provenienza = g('spedNewProvenienza') || 'Titolare';
   const dettaglioOrdine = g('spedNewDettaglio');
+  const numConfezioni = parseFloat(g('spedNewNumConf').replace(',', '.')) || 0;
   const qliVal = parseFloat(g('spedNewQli').replace(',', '.')) || 0;
   const tipoConfezione = g('spedNewConfezione') || 'Cassette';
   const tipoTrasporto = g('spedNewTrasporto') || 'Pedana in EPAL';
@@ -172,14 +177,20 @@ function addNewSpedizionePreparation() {
     return;
   }
 
+  const pesoNettoKg = Math.round(qliVal * 100);
+  const raccoltoNecessarioKg = _calcRaccoltoNecessarioKg(prodotto, tipoConfezione, pesoNettoKg);
+  const dettaglioAuto = dettaglioOrdine || (numConfezioni > 0 ? `${numConfezioni} ${tipoConfezione} di ${prodotto}` : `${prodotto} — Ordine cliente`);
+
   const list = _getAllShipmentsList();
   list.unshift({
     id: 'ord_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
     prodotto,
     cliente,
     provenienza,
-    dettaglioOrdine: dettaglioOrdine || `${prodotto} — Ordine cliente`,
-    pesoNettoKg: Math.round(qliVal * 100),
+    dettaglioOrdine: dettaglioAuto,
+    numConfezioni: numConfezioni || 0,
+    pesoNettoKg,
+    raccoltoNecessarioKg,
     tipoConfezione,
     tipoTrasporto,
     dataConsegna,
@@ -312,7 +323,7 @@ function renderSpedizioniPanel() {
                   </td>
                   <td style="padding:13px 16px; text-align:center; white-space:nowrap;">
                     ${r.pesoKg > 0
-                      ? `<span style="font-size:16px; font-weight:900; color:#34D399;">${_fmtSpedQli(r.pesoKg)}</span> <span style="font-size:11.5px; color:#94A3B8; font-weight:600;">(${Math.round(r.pesoKg).toLocaleString('it-IT')} kg)</span>`
+                      ? `<span style="font-size:16px; font-weight:900; color:#34D399;">${_fmtSpedQli(r.pesoKg)}</span> <span style="font-size:11.5px; color:#94A3B8; font-weight:600;">(${Math.round(r.pesoKg).toLocaleString('it-IT')} kg)</span>${r.raccoltoNecessarioKg > 0 ? `<div style="font-size:11px; color:#FBBF24; font-weight:750; margin-top:2px;">Raccolto nec.: ${_fmtSpedQli(r.raccoltoNecessarioKg)}</div>` : ''}`
                       : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
                   </td>
                   <td style="padding:13px 16px; text-align:center; font-size:13.5px; color:#CBD5E1; font-weight:700; white-space:nowrap;">
@@ -447,12 +458,19 @@ function renderSpedizioniPanel() {
               <input id="spedNewDettaglio" type="text" placeholder="Es. 60 Cassette • DDT #145" style="${fIn}" />
             </div>
             <div>
-              <label style="${fLbl}">Confezionato (Quintali)</label>
-              <input id="spedNewQli" type="number" min="0" step="0.05" placeholder="Es. 4.50" style="${fIn}" />
+              <label style="${fLbl}">Tipo di confezione</label>
+              <input id="spedNewConfezione" list="spedPackagingDatalist" type="text" placeholder="Es. Cassetta 5 kg" oninput="onSpedNewOrderCalcChange()" onchange="onSpedNewOrderCalcChange()" style="${fIn}" />
+              <datalist id="spedPackagingDatalist">
+                ${_getPackagingTypesList().map(p => `<option value="${_escSped(p.nome)}">${_escSped(p.prodotto)} • ${p.pesoNettoKg} kg • Scarto ${p.scartoPct}%</option>`).join('')}
+              </datalist>
             </div>
             <div>
-              <label style="${fLbl}">Tipo di confezione</label>
-              <input id="spedNewConfezione" type="text" placeholder="Es. Cassette, Platoncini, Cassoni" style="${fIn}" />
+              <label style="${fLbl}">N° Confezioni</label>
+              <input id="spedNewNumConf" type="number" min="0" step="1" placeholder="Es. 60" oninput="onSpedNewOrderCalcChange()" style="${fIn}" />
+            </div>
+            <div>
+              <label style="${fLbl}">Confezionato (Quintali)</label>
+              <input id="spedNewQli" type="number" min="0" step="0.05" placeholder="Auto da confezioni" oninput="onSpedNewOrderQliManual()" style="${fIn}" />
             </div>
             <div>
               <label style="${fLbl}">Tipo di trasporto</label>
@@ -463,6 +481,7 @@ function renderSpedizioniPanel() {
               <input id="spedNewData" type="date" value="${new Date().toISOString().slice(0, 10)}" style="${fIn}" />
             </div>
           </div>
+          <div id="spedNewCalcPreview" style="margin-top:10px; padding:8px 12px; border-radius:8px; background:rgba(251,191,36,0.10); border:1px solid rgba(251,191,36,0.30); color:#FCD34D; font-size:12px; font-weight:750; display:none;"></div>
           <div style="margin-top:10px; display:flex; justify-content:flex-end;">
             <button type="button" onclick="addNewSpedizionePreparation()"
               style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:900; cursor:pointer;">
@@ -505,6 +524,7 @@ function renderSpedizioniPanel() {
                   <td style="padding:12px 14px; text-align:center;">
                     <div style="font-weight:900; color:#34D399; font-size:13.5px;">${_fmtSpedQli(r.pesoKg)}</div>
                     <div style="font-size:11.5px; color:#94A3B8;">${_escSped(r.tipoConfezione)}</div>
+                    ${r.raccoltoNecessarioKg > 0 ? `<div style="font-size:11px; color:#FBBF24; font-weight:750; margin-top:2px;">Raccolto nec.: ${_fmtSpedQli(r.raccoltoNecessarioKg)}</div>` : ''}
                   </td>
                   <td style="padding:12px 14px; color:#CBD5E1; font-weight:750;">
                     ${_escSped(r.tipoTrasporto)}
@@ -545,3 +565,221 @@ function applyTrucksUI() {
   renderSpedizioniPanel();
 }
 window.applyTrucksUI = applyTrucksUI;
+
+// =========================================================================
+// SETUP AZIENDA: TIPOLOGIE DI CONFEZIONAMENTO & CALCOLO RACCOLTO NECESSARIO
+// =========================================================================
+
+function _getPackagingTypesList() {
+  if (!Array.isArray(window.packagingTypesConfig)) {
+    window.packagingTypesConfig = [];
+  }
+  return window.packagingTypesConfig;
+}
+
+function _findPackagingType(prodotto, tipoConfezione) {
+  const list = _getPackagingTypesList();
+  const p = String(prodotto || '').toLowerCase().trim();
+  const t = String(tipoConfezione || '').toLowerCase().trim();
+  if (!t) return null;
+  let match = list.find(item =>
+    String(item.nome || '').toLowerCase().trim() === t &&
+    (String(item.prodotto || '').toLowerCase().trim() === p || String(item.prodotto || '').toLowerCase().trim() === 'tutti i prodotti')
+  );
+  if (!match) {
+    match = list.find(item => String(item.nome || '').toLowerCase().trim() === t);
+  }
+  return match || null;
+}
+
+function _calcRaccoltoNecessarioKg(prodotto, tipoConfezione, pesoNettoKg) {
+  const netto = Number(pesoNettoKg) || 0;
+  if (netto <= 0) return 0;
+  const cfg = _findPackagingType(prodotto, tipoConfezione);
+  const scartoPct = cfg ? Math.min(80, Math.max(0, Number(cfg.scartoPct) || 0)) : 0;
+  if (scartoPct <= 0) return Number(netto.toFixed(2));
+  return Number((netto / (1 - scartoPct / 100)).toFixed(2));
+}
+window._calcRaccoltoNecessarioKg = _calcRaccoltoNecessarioKg;
+
+function _updateSpedCalcPreview(pesoNettoKg, raccoltoNecKg, cfg) {
+  const box = document.getElementById('spedNewCalcPreview');
+  if (!box) return;
+  if (pesoNettoKg <= 0) {
+    box.style.display = 'none';
+    return;
+  }
+  const scartoTxt = cfg && Number(cfg.scartoPct) > 0 ? ` (scarto medio ${cfg.scartoPct}%)` : '';
+  box.style.display = 'block';
+  box.innerHTML = `⚖️ Calcolo automatico lavorazione: per <strong>${_fmtSpedQli(pesoNettoKg)}</strong> (${Math.round(pesoNettoKg)} kg) confezionati servono <strong>${_fmtSpedQli(raccoltoNecKg)}</strong> (${Math.round(raccoltoNecKg)} kg) di prodotto dal raccolto${scartoTxt}.`;
+}
+
+function onSpedNewOrderCalcChange() {
+  const prodEl = document.getElementById('spedNewProdotto');
+  const confEl = document.getElementById('spedNewConfezione');
+  const numEl = document.getElementById('spedNewNumConf');
+  const qliEl = document.getElementById('spedNewQli');
+  const prodotto = prodEl ? prodEl.value : '';
+  const tipoConf = confEl ? confEl.value : '';
+  const numConf = parseFloat((numEl ? numEl.value : '0').replace(',', '.')) || 0;
+  const cfg = _findPackagingType(prodotto, tipoConf);
+
+  if (cfg && numConf > 0 && qliEl) {
+    const pesoNettoKg = numConf * (Number(cfg.pesoNettoKg) || 0);
+    qliEl.value = (pesoNettoKg / 100).toFixed(2);
+    const raccKg = _calcRaccoltoNecessarioKg(prodotto, tipoConf, pesoNettoKg);
+    _updateSpedCalcPreview(pesoNettoKg, raccKg, cfg);
+  } else {
+    onSpedNewOrderQliManual();
+  }
+}
+window.onSpedNewOrderCalcChange = onSpedNewOrderCalcChange;
+
+function onSpedNewOrderQliManual() {
+  const prodEl = document.getElementById('spedNewProdotto');
+  const confEl = document.getElementById('spedNewConfezione');
+  const qliEl = document.getElementById('spedNewQli');
+  const prodotto = prodEl ? prodEl.value : '';
+  const tipoConf = confEl ? confEl.value : '';
+  const qli = parseFloat((qliEl ? qliEl.value : '0').replace(',', '.')) || 0;
+  const pesoNettoKg = qli * 100;
+  const cfg = _findPackagingType(prodotto, tipoConf);
+  const raccKg = _calcRaccoltoNecessarioKg(prodotto, tipoConf, pesoNettoKg);
+  _updateSpedCalcPreview(pesoNettoKg, raccKg, cfg);
+}
+window.onSpedNewOrderQliManual = onSpedNewOrderQliManual;
+
+function updateConfezionamentoSetupBadge() {
+  const badge = document.getElementById('setupBadge_confezionamento');
+  if (!badge) return;
+  const n = _getPackagingTypesList().length;
+  badge.textContent = `${n} ${n === 1 ? 'tipologia' : 'tipologie'}`;
+}
+window.updateConfezionamentoSetupBadge = updateConfezionamentoSetupBadge;
+
+function addPackagingTypeConfig() {
+  const g = (id) => {
+    const el = document.getElementById(id);
+    return el ? String(el.value || '').trim() : '';
+  };
+  const prodotto = g('pkgNewProdotto') || 'Tutti i prodotti';
+  const nome = g('pkgNewNome');
+  const pesoNettoKg = parseFloat(g('pkgNewPesoNetto').replace(',', '.')) || 0;
+  const scartoPct = Math.min(80, Math.max(0, parseFloat(g('pkgNewScartoPct').replace(',', '.')) || 0));
+
+  if (!nome || pesoNettoKg <= 0) {
+    if (typeof showToast === 'function') showToast('Inserisci il nome della confezione e il peso netto (kg).');
+    return;
+  }
+
+  const list = _getPackagingTypesList();
+  list.push({
+    id: 'pkg_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+    prodotto,
+    nome,
+    pesoNettoKg: Number(pesoNettoKg.toFixed(2)),
+    scartoPct: Number(scartoPct.toFixed(1))
+  });
+
+  renderConfezionamentoSetupSection();
+  updateConfezionamentoSetupBadge();
+  if (typeof saveHarvests === 'function') saveHarvests();
+  if (typeof showToast === 'function') showToast(`Tipologia "${nome}" salvata!`);
+}
+window.addPackagingTypeConfig = addPackagingTypeConfig;
+
+function deletePackagingTypeConfig(pkgId) {
+  window.packagingTypesConfig = _getPackagingTypesList().filter(p => p && p.id !== pkgId);
+  renderConfezionamentoSetupSection();
+  updateConfezionamentoSetupBadge();
+  if (typeof saveHarvests === 'function') saveHarvests();
+  if (typeof showToast === 'function') showToast('Tipologia di confezionamento rimossa.');
+}
+window.deletePackagingTypeConfig = deletePackagingTypeConfig;
+
+function renderConfezionamentoSetupSection() {
+  const cont = document.getElementById('confezionamentoSetupContainer');
+  if (!cont) return;
+  updateConfezionamentoSetupBadge();
+
+  const list = _getPackagingTypesList();
+  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const sortedCrops = [...cropList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
+
+  const fLbl = 'display:block; font-size:11px; font-weight:800; color:#94A3B8; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.4px;';
+  const fIn = 'width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.35); color:#F8FAFC; border-radius:8px; padding:8px 10px; font-size:12.5px; font-weight:600; box-sizing:border-box;';
+  const thStyle = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:13px 16px; white-space:nowrap;';
+
+  cont.innerHTML = `
+    <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.35); border-radius:14px; padding:16px 18px; margin-bottom:16px; box-shadow:0 6px 20px rgba(0,0,0,0.3);">
+      <div style="font-size:14px; font-weight:850; color:#F8FAFC; margin-bottom:12px;">➕ Aggiungi Tipologia di Confezionamento</div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; align-items:end;">
+        <div>
+          <label style="${fLbl}">Prodotto</label>
+          <select id="pkgNewProdotto" style="${fIn}">
+            <option value="Tutti i prodotti">🌱 Tutti i prodotti</option>
+            ${sortedCrops.map(c => `<option value="${_escSped(c.name || c.id)}">${_escSped((c.icon || '') + ' ' + (c.name || c.id))}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label style="${fLbl}">Tipologia Confezione *</label>
+          <input id="pkgNewNome" type="text" placeholder="Es. Cassetta 5 kg, Platoncino 2 kg" style="${fIn}" />
+        </div>
+        <div>
+          <label style="${fLbl}">Peso Netto / Confezione (kg) *</label>
+          <input id="pkgNewPesoNetto" type="number" min="0.1" step="0.1" placeholder="Es. 5.0" style="${fIn}" />
+        </div>
+        <div>
+          <label style="${fLbl}">Scarto Medio Lavorazione (%)</label>
+          <input id="pkgNewScartoPct" type="number" min="0" max="80" step="0.5" value="10" style="${fIn}" />
+        </div>
+        <div>
+          <button type="button" onclick="addPackagingTypeConfig()"
+            style="width:100%; background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:9px 14px; border-radius:8px; font-size:12.5px; font-weight:900; cursor:pointer;">
+            ✓ Aggiungi Tipologia
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.25); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
+      <table style="width:100%; border-collapse:collapse; min-width:760px; text-align:left; font-variant-numeric:tabular-nums;">
+        <thead>
+          <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
+            <th style="${thStyle}">Prodotto</th>
+            <th style="${thStyle}">Tipologia di Confezionamento</th>
+            <th style="${thStyle} text-align:center;">Peso Netto / Conf.</th>
+            <th style="${thStyle} text-align:center;">Scarto Medio</th>
+            <th style="${thStyle} text-align:center;">Raccolto Necessario / Conf.</th>
+            <th style="${thStyle} text-align:right;">Azioni</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.length === 0 ? `
+            <tr>
+              <td colspan="6" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
+                Nessuna tipologia di confezionamento configurata. Aggiungi la prima tipologia qui sopra per attivare il calcolo automatico del raccolto necessario negli Ordini.
+              </td>
+            </tr>
+          ` : list.map(p => {
+            const raccPerConf = p.scartoPct > 0 ? (p.pesoNettoKg / (1 - p.scartoPct / 100)) : p.pesoNettoKg;
+            return `
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+                <td style="padding:13px 16px; font-weight:800; color:#F8FAFC;">${_escSped(_getSpedCropIcon(p.prodotto))} ${_escSped(p.prodotto)}</td>
+                <td style="padding:13px 16px; font-weight:800; color:#34D399;">${_escSped(p.nome)}</td>
+                <td style="padding:13px 16px; text-align:center; font-weight:850; color:#E2E8F0;">${Number(p.pesoNettoKg).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} kg</td>
+                <td style="padding:13px 16px; text-align:center; font-weight:800; color:#FCA5A5;">${Number(p.scartoPct).toLocaleString('it-IT', { maximumFractionDigits: 1 })}%</td>
+                <td style="padding:13px 16px; text-align:center; font-weight:900; color:#FBBF24;">${raccPerConf.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg</td>
+                <td style="padding:13px 16px; text-align:right;">
+                  <button type="button" onclick="deletePackagingTypeConfig('${_escSped(p.id)}')" title="Elimina"
+                    style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#F87171; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:800; cursor:pointer;">🗑</button>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+window.renderConfezionamentoSetupSection = renderConfezionamentoSetupSection;

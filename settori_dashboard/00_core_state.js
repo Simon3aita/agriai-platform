@@ -411,6 +411,7 @@ function buildFullJsonPayload() {
     pesateMagazzino: window.pesateMagazzino || [],
     lavorazioniMagazzino: window.lavorazioniMagazzino || [],
     spedizioniLive: window.spedizioniLive || [],
+    packagingTypesConfig: window.packagingTypesConfig || [],
     telegramFeed: window.telegramFeed || [],
     personale: (typeof getPersonaleList === 'function') ? getPersonaleList() : (window.personale || []),
     magazzinoSetup: (typeof getMagazzinoSetupObj === 'function') ? getMagazzinoSetupObj() : (window.magazzinoSetup || null)
@@ -652,6 +653,12 @@ function applyLoadedState(data) {
     if (typeof renderLiveSpedizioniFromMagazzino === 'function') {
       renderLiveSpedizioniFromMagazzino();
     }
+  }
+  if (Array.isArray(data.packagingTypesConfig)) {
+    window.packagingTypesConfig = data.packagingTypesConfig;
+  }
+  if (typeof updateConfezionamentoSetupBadge === 'function') {
+    updateConfezionamentoSetupBadge();
   }
   if (data.magazzinoSetup && typeof data.magazzinoSetup === 'object') {
     if (typeof applyMagazzinoSetupFromState === 'function') {
@@ -932,7 +939,7 @@ function openSetupHub() {
 window.openSetupHub = openSetupHub;
 
 function openSetupDedicated(tabId) {
-  if (!['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram'].includes(tabId)) {
+  if (!['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram', 'confezionamento'].includes(tabId)) {
     tabId = 'campi';
   }
   activeSetupTab = tabId;
@@ -970,9 +977,12 @@ function openSetupDedicated(tabId) {
   } else if (tabId === 'telegram') {
     if (title) title.textContent = '📡 Configurazione Canali di Comunicazione';
     if (sub) sub.textContent = 'Collega il Bot Telegram Centrale aziendale e i permessi operativi dei collaboratori.';
+  } else if (tabId === 'confezionamento') {
+    if (title) title.textContent = '📦 Tipologie di Confezionamento';
+    if (sub) sub.textContent = 'Stabilisci per ogni prodotto le tipologie di confezione, il peso netto e lo scarto medio per calcolare in automatico il raccolto necessario.';
   }
 
-  ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram'].forEach(id => {
+  ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram', 'confezionamento'].forEach(id => {
     const el = document.getElementById('setupSub_' + id);
     if (el) el.style.display = (id === tabId) ? 'block' : 'none';
   });
@@ -998,6 +1008,9 @@ function openSetupDedicated(tabId) {
   }
   if (tabId === 'telegram' && typeof renderTelegramSetupSection === 'function') {
     renderTelegramSetupSection();
+  }
+  if (tabId === 'confezionamento' && typeof renderConfezionamentoSetupSection === 'function') {
+    renderConfezionamentoSetupSection();
   }
 }
 window.openSetupDedicated = openSetupDedicated;

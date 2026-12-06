@@ -1201,6 +1201,21 @@
               <span class="setup-hub-action" style="color: #34D399; font-weight: 700;">Configura Pesi ➔</span>
             </div>
           </button>
+
+          <!-- Scheda 8: Tipologie di Confezionamento -->
+          <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('confezionamento')" style="border-color: rgba(16, 185, 129, 0.42);">
+            <div class="setup-hub-card-header">
+              <div class="setup-hub-icon-wrap" style="background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.45);">📦</div>
+              <div class="setup-hub-content">
+                <div class="setup-hub-title" style="color: #34D399;">Tipologie di Confezionamento</div>
+                <div class="setup-hub-desc">Stabilisci confezioni, peso netto e scarto per calcolare in automatico il raccolto necessario per ogni ordine.</div>
+              </div>
+            </div>
+            <div class="setup-hub-footer">
+              <span class="setup-hub-badge" id="setupBadge_confezionamento" style="background: rgba(16, 185, 129, 0.18); color: #34D399; font-weight: 800;">0 tipologie</span>
+              <span class="setup-hub-action" style="color: #34D399; font-weight: 700;">Configura Confezioni ➔</span>
+            </div>
+          </button>
         </div>
       </div>
 
@@ -1275,6 +1290,11 @@
         <!-- Sotto-Pannello 6: Configurazione 4 Bot Telegram -->
         <div id="setupSub_telegram" class="setup-sub-panel" style="display:none;">
           <div id="telegramSetupContainer"></div>
+        </div>
+
+        <!-- Sotto-Pannello 7: Tipologie di Confezionamento -->
+        <div id="setupSub_confezionamento" class="setup-sub-panel" style="display:none;">
+          <div id="confezionamentoSetupContainer"></div>
         </div>
       </div>
     </section>
@@ -1642,7 +1662,7 @@
   <script src="settori_dashboard/02_schede_parametri_raccolta.js?v=3.5"></script>
   <script src="settori_dashboard/03_per_prodotto.js?v=3.3"></script>
   <script src="settori_dashboard/04_magazzino.js?v=4.5"></script>
-  <script src="settori_dashboard/06_spedizioni.js?v=4.2"></script>
+  <script src="settori_dashboard/06_spedizioni.js?v=4.3"></script>
   <script src="settori_dashboard/07_simulatore_campo_telegram.js?v=3.15"></script>
   <script src="settori_dashboard/08_azienda_fatturazione.js?v=3.3"></script>
   <script src="settori_dashboard/09_telegram_setup.js?v=3.14"></script>
