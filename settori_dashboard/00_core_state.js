@@ -1063,6 +1063,12 @@ function openSector(sectorId, btn) {
         }
       });
     }
+  } else if (sectorId === 'spedizioni') {
+    if (typeof openSpedizioniOverview === 'function') {
+      openSpedizioniOverview();
+    } else if (typeof renderSpedizioniPanel === 'function') {
+      renderSpedizioniPanel();
+    }
   } else if (sectorId === 'simulatore-campo') {
     if (typeof resetHarvestFieldsOverview === 'function') {
       resetHarvestFieldsOverview();

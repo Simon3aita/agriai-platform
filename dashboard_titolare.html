@@ -102,7 +102,6 @@
     .sector-btn.active[data-sector="magazzino-pesate"],
     .sector-btn.active[data-sector="magazzino-frigo"],
     .sector-btn.active[data-sector="magazzino-lavorazioni"] { background: var(--amber-bg); border-color: var(--amber); color: var(--amber); }
-    .sector-btn.active[data-sector="commerciale"] { background: var(--purple-bg); border-color: var(--purple); color: var(--purple); }
     .sector-btn.active[data-sector="spedizioni"] { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); }
     .sector-btn.active[data-sector="setup-azienda"] { background: var(--green-bg); border-color: var(--green); color: var(--green); }
 
@@ -1054,9 +1053,6 @@
         <button class="sector-btn" data-sector="magazzino-lavorazioni" onclick="openSector('magazzino-lavorazioni', this)">
           <span class="left"><span>⚙️</span><span>Lavorazioni</span></span>
         </button>
-        <button class="sector-btn" data-sector="commerciale" onclick="openSector('commerciale', this)">
-          <span class="left"><span>🧾</span><span>Ordini</span></span>
-        </button>
         <button class="sector-btn" data-sector="spedizioni" onclick="openSector('spedizioni', this)">
           <span class="left"><span>🚚</span><span>Spedizioni</span></span>
         </button>
@@ -1515,168 +1511,29 @@
     </section>
 
     <!-- ========================================================
-         SETTORE 4: COMMERCIALE (ORDINI, FATTURAZIONE & INCASSI)
-         ======================================================== -->
-    <section class="sector-page" id="sector-commerciale">
-      <div class="page-header">
-        <div>
-          <h2>🧾 Settore Commerciale, Fatturazione &amp; Incassi</h2>
-          <p>Ordini ricevuti dall'Agente AI (WhatsApp, Email, Portale B2B), fatture SDI e stato pagamenti.</p>
-        </div>
-        <a href="portale_ordini_b2b.html" class="action-btn blue">🛒 Apri Portale Ordini B2B</a>
-      </div>
-
-      <div class="sector-alert amber" id="comm-alert-1">
-        <div class="sector-alert-text"><strong>💳 Fattura Scaduta:</strong> Mensa Aziendale Sud — Fattura #FT-118 di <strong>€ 2.700,00</strong> scaduta da 5 giorni.</div>
-        <button class="action-btn" onclick="dismissEl('comm-alert-1', 'Sollecito cortese inviato automaticamente via WhatsApp ed Email!')">Invia Sollecito AI</button>
-      </div>
-
-      <div class="kpi-grid">
-        <div class="kpi purple">
-          <div class="kpi-lbl">Fatturato Mese (SDI)</div>
-          <div class="kpi-num">€ 42.850</div>
-          <div class="kpi-sub">IVA 4% ortofrutta gestita in automatico</div>
-        </div>
-        <div class="kpi green">
-          <div class="kpi-lbl">Totale Incassato</div>
-          <div class="kpi-num">€ 36.120</div>
-          <div class="kpi-sub">84% del fatturato mensile</div>
-        </div>
-        <div class="kpi amber">
-          <div class="kpi-lbl">Da Incassare</div>
-          <div class="kpi-num">€ 6.730</div>
-          <div class="kpi-sub">Bonifici / Ri.Ba. 30 gg in scadenza</div>
-        </div>
-        <div class="kpi blue">
-          <div class="kpi-lbl">Ordini Gestiti dall'AI</div>
-          <div class="kpi-num">18 Evasi</div>
-          <div class="kpi-sub">2 prenotazioni salvate su stock KO</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>📋 Ordini Attivi, Fatture &amp; Pagamenti</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Cliente &amp; Canale</th>
-              <th>Dettaglio Ordine</th>
-              <th>Fatturazione</th>
-              <th>Importo (IVA 4%)</th>
-              <th>Stato Pagamento</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Ristorante Da Mario</strong><br/><small style="color:var(--muted);">💬 WhatsApp</small></td>
-              <td>20 Cassette Datterino + 2 Cassoni Finocchi</td>
-              <td>Immediata #FT-142</td>
-              <td><strong>€ 370,24</strong></td>
-              <td><span class="badge b-green">✅ Pagato (Carta)</span></td>
-            </tr>
-            <tr>
-              <td><strong>Ortofrutta Centrale Srl</strong><br/><small style="color:var(--muted);">🌐 Portale Web B2B</small></td>
-              <td>60 Platoncini Fragole + 3 Cassoni Melanzane</td>
-              <td>Differita Fine Mese</td>
-              <td><strong>€ 664,56</strong></td>
-              <td><span class="badge b-amber">⏳ Bonifico 30gg</span></td>
-            </tr>
-            <tr>
-              <td><strong>Supermercati GDO Sud</strong><br/><small style="color:var(--muted);">📧 Email AI</small></td>
-              <td>15 Cassette Piselli (Controproposta Stock KO)</td>
-              <td>Differita Fine Mese</td>
-              <td><strong>€ 730,08</strong></td>
-              <td><span class="badge b-blue">📅 Prenotato</span></td>
-            </tr>
-            <tr>
-              <td><strong>Mensa Aziendale Sud</strong><br/><small style="color:var(--muted);">📧 Email AI</small></td>
-              <td>Fornitura mista ortaggi — Fattura #FT-118</td>
-              <td>Emessa 17/10/2026</td>
-              <td><strong style="color:var(--red);">€ 2.700,00</strong></td>
-              <td><span class="badge b-red">⚠️ Scaduta 5 gg</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- ========================================================
-         SETTORE 5: SPEDIZIONI (TRASPORTO & CONSEGNA)
+         SETTORE 5: SPEDIZIONI (TABELLA & REGISTRO AVANZAMENTO)
          ======================================================== -->
     <section class="sector-page" id="sector-spedizioni">
       <div class="page-header">
-        <div>
-          <h2>🚚 Settore Spedizioni, Trasporto &amp; Consegne</h2>
-          <p>Stato live dei mezzi, DDT assegnati, pedane/cassoni caricati e conferma firma del cliente.</p>
+        <div style="display:flex; align-items:center; gap:14px;">
+          <button type="button" id="spedizioniHeaderBackBtn" onclick="openSpedizioniOverview()"
+            style="display:none; align-items:center; justify-content:center; width:40px; height:40px; border-radius:10px; background:rgba(59,130,246,0.14); border:1px solid rgba(59,130,246,0.35); color:#60A5FA; font-size:18px; font-weight:900; cursor:pointer; flex-shrink:0;"
+            title="Torna alla Tabella Spedizioni">←</button>
+          <div>
+            <h2 id="spedizioniHeaderTitle">🚚 Spedizioni</h2>
+            <p id="spedizioniHeaderSubtitle">Riepilogo spedizioni per prodotto, cliente, confezionamento e trasporto. Clicca una riga per aprire il registro di avanzamento preparazione.</p>
+          </div>
         </div>
-        <div class="live-pill"><span class="live-dot"></span>3 Spedizioni Programmate</div>
-      </div>
-
-      <div class="kpi-grid">
-        <div class="kpi green">
-          <div class="kpi-lbl">Consegne Completate</div>
-          <div class="kpi-num" id="kpi-done">1</div>
-          <div class="kpi-sub">DDT firmati e archiviati</div>
-        </div>
-        <div class="kpi blue">
-          <div class="kpi-lbl">Mezzi in Viaggio</div>
-          <div class="kpi-num" id="kpi-transit">1</div>
-          <div class="kpi-sub">Consegna prevista entro le 11:30</div>
-        </div>
-        <div class="kpi amber">
-          <div class="kpi-lbl">In Preparazione</div>
-          <div class="kpi-num" id="kpi-prep">1</div>
-          <div class="kpi-sub">Picking List attiva in magazzino</div>
-        </div>
-        <div class="kpi blue">
-          <div class="kpi-lbl">Carico Totale Oggi</div>
-          <div class="kpi-num">7 Ped. + 9 Bins</div>
-          <div class="kpi-sub">Pedane EPAL/LEGG • Cassoni diretti</div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <button type="button" id="spedizioniOpenRegisterBtn" onclick="openSpedizioniRegister(null)"
+            class="action-btn blue" style="display:inline-flex; align-items:center; gap:6px;">
+            📋 Registro Avanzamento Preparazioni
+          </button>
+          <div class="live-pill" id="spedizioniLivePill"><span class="live-dot"></span>0 Spedizioni</div>
         </div>
       </div>
 
-      <div id="liveSpedizioniFromMagazzino" class="trucks-grid" style="margin-bottom:16px; display:none;"></div>
-
-      <div class="trucks-grid">
-        <div class="truck-card">
-          <div class="truck-top">
-            <span class="truck-name">🚐 Furgone 1 — Salerno Centro</span>
-            <span class="badge b-green" id="st-t1">🟢 Consegnato</span>
-          </div>
-          <div style="font-size:13px; color:var(--muted);">Autista: <strong>Marco R.</strong> • Dest: Ristorante Da Mario • <strong>DDT #142</strong></div>
-          <div class="truck-load">
-            <strong>Carico:</strong> 1 Pedana (20 Cassette Datterino) + 2 Cassoni Finocchi (260 kg)<br/>
-            <strong>Imballi Resi:</strong> 2 Cassoni vuoti ritirati dal cliente ✅
-          </div>
-          <div style="font-size:12.5px; color:var(--green); font-weight:700;">✅ Consegnato e firmato alle 08:42</div>
-        </div>
-
-        <div class="truck-card">
-          <div class="truck-top">
-            <span class="truck-name">🚚 Camion 2 — Mercato Pagani</span>
-            <span class="badge b-blue" id="st-t2">🚚 In Consegna</span>
-          </div>
-          <div style="font-size:13px; color:var(--muted);">Autista: <strong>Luca V.</strong> • Dest: Ortofrutta Centrale Srl • <strong>DDT #143</strong></div>
-          <div class="truck-load">
-            <strong>Carico:</strong> 1 Pedana (60 Platoncini Fragole) + 3 Cassoni Melanzane (270 kg)<br/>
-            <strong>Arrivo stimato:</strong> ore 11:15 (avviso WhatsApp inviato)
-          </div>
-          <button class="action-btn" id="btn-t2" onclick="completeTruck('t2')">✓ Conferma Consegna Firmata</button>
-        </div>
-
-        <div class="truck-card">
-          <div class="truck-top">
-            <span class="truck-name">🚛 Bilico GDO — Battipaglia</span>
-            <span class="badge b-amber" id="st-t3">📦 In Preparazione</span>
-          </div>
-          <div style="font-size:13px; color:var(--muted);">Autista: <strong>Vettore GDO</strong> • Dest: Supermercati GDO Sud • <strong>Picking #144</strong></div>
-          <div class="truck-load">
-            <strong>Carico previsto:</strong> 5 Pedane (Datterino + Piselli) + 4 Cassoni Finocchi<br/>
-            <strong>Partenza programmata:</strong> domani ore 06:30
-          </div>
-          <button class="action-btn blue" id="btn-t3" onclick="startTruck('t3')">🚚 Segna come Partito</button>
-        </div>
-      </div>
+      <div id="spedizioniMainContainer"></div>
     </section>
 
   </main>
@@ -1792,8 +1649,7 @@
   <script src="settori_dashboard/02_schede_parametri_raccolta.js?v=3.5"></script>
   <script src="settori_dashboard/03_per_prodotto.js?v=3.3"></script>
   <script src="settori_dashboard/04_magazzino.js?v=4.5"></script>
-  <script src="settori_dashboard/05_commerciale.js?v=3.2"></script>
-  <script src="settori_dashboard/06_spedizioni.js?v=3.2"></script>
+  <script src="settori_dashboard/06_spedizioni.js?v=4.0"></script>
   <script src="settori_dashboard/07_simulatore_campo_telegram.js?v=3.15"></script>
   <script src="settori_dashboard/08_azienda_fatturazione.js?v=3.3"></script>
   <script src="settori_dashboard/09_telegram_setup.js?v=3.14"></script>
