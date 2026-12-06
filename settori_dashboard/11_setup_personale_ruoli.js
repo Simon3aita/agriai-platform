@@ -321,7 +321,7 @@ function getRepartoConfig(rep) {
     default:
       return {
         id: 'direzione',
-        icon: '💼',
+        icon: '🏢',
         title: 'Direzione',
         subTitle: 'Titolare • Ragioniere',
         desc: 'Direzione aziendale, ordini di lavorazione, amministrazione e supervisione completa dei reparti.',
@@ -816,7 +816,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
           ]
         },
         direzione: {
-          headerIcon: '💼',
+          headerIcon: '🏢',
           headerTitle: 'Ruoli Direzione &amp; Assegnazione Addetti',
           hoverBg: 'rgba(52,211,153,0.05)',
           headBorder: 'rgba(52,211,153,0.22)',
@@ -1239,7 +1239,7 @@ function renderInizioTurnoModalContent(modalEl = null) {
         <select id="turnoModalRepartoSelect" onchange="onCambiaDestinatariTurno(this.value)" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(56,189,248,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
           <option value="campo" ${turnoModalActiveReparto === 'campo' ? 'selected' : ''}>🌾 Solo Campo (Capisquadra ➔ ${_getCentralBotHandleForStaff()})</option>
           <option value="magazzino" ${turnoModalActiveReparto === 'magazzino' ? 'selected' : ''}>📦 Solo Magazzino (Mulettista &amp; Resp. Linea Trasformazione ➔ ${_getCentralBotHandleForStaff()})</option>
-          <option value="direzione" ${turnoModalActiveReparto === 'direzione' ? 'selected' : ''}>💼 Solo Direzione (Titolare &amp; Ragioniere ➔ ${_getCentralBotHandleForStaff()})</option>
+          <option value="direzione" ${turnoModalActiveReparto === 'direzione' ? 'selected' : ''}>🏢 Solo Direzione (Titolare &amp; Ragioniere ➔ ${_getCentralBotHandleForStaff()})</option>
           <option value="all" ${turnoModalActiveReparto === 'all' ? 'selected' : ''}>🌐 Tutto il Personale (Campo, Magazzino, Direzione)</option>
         </select>
       </div>
