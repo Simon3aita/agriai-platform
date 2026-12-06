@@ -28,14 +28,22 @@ function _fmtSpedQli(kg) {
 }
 
 function _getSpedCropIcon(prodName) {
-  const crops = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
   const p = String(prodName || '').toLowerCase().trim();
-  if (!p) return '📦';
+  if (!p || p === 'tutti i prodotti') return '🌱';
+  if (typeof PRODOTTI_RACCOLTO_CATALOG === 'object' && PRODOTTI_RACCOLTO_CATALOG) {
+    const allCat = [...(PRODOTTI_RACCOLTO_CATALOG.ortaggi || []), ...(PRODOTTI_RACCOLTO_CATALOG.frutta || [])];
+    const catFound = allCat.find(c => {
+      const n = String(c.name || '').toLowerCase().trim();
+      return n && (n === p || p.includes(n) || n.includes(p));
+    });
+    if (catFound && catFound.icon) return catFound.icon;
+  }
+  const crops = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
   const found = crops.find(c => {
     const n = String(c.name || c.id || '').toLowerCase().trim();
     return n && (n === p || p.includes(n) || n.includes(p));
   });
-  return (found && found.icon) ? found.icon : '📦';
+  return (found && found.icon) ? found.icon : '🌱';
 }
 
 function _normalizeSpedStatus(st) {
