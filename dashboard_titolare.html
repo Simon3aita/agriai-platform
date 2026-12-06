@@ -1112,22 +1112,22 @@
             </div>
           </button>
 
-          <!-- Scheda 2: Campi Azienda -->
-          <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('campi')">
+          <!-- Scheda 2: Prodotti Destinati al Raccolto -->
+          <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('prodotti_raccolto')" style="border-color: rgba(16, 185, 129, 0.42);">
             <div class="setup-hub-card-header">
-              <div class="setup-hub-icon-wrap">🗺️</div>
+              <div class="setup-hub-icon-wrap" style="background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.45);">🌱</div>
               <div class="setup-hub-content">
-                <div class="setup-hub-title">Campi Azienda</div>
-                <div class="setup-hub-desc">Anagrafica appezzamenti, serre, tunnel e superfici (m² / ettari).</div>
+                <div class="setup-hub-title" style="color: #34D399;">Prodotti Destinati al Raccolto</div>
+                <div class="setup-hub-desc">Definisci e gestisci l'anagrafica dei prodotti coltivati e destinati alla raccolta aziendale.</div>
               </div>
             </div>
             <div class="setup-hub-footer">
-              <span class="setup-hub-badge" id="setupBadge_campi">5 campi</span>
-              <span class="setup-hub-action">Entra nella scheda ➔</span>
+              <span class="setup-hub-badge" id="setupBadge_prodotti_raccolto" style="background: rgba(16, 185, 129, 0.18); color: #34D399; font-weight: 800;">0 prodotti</span>
+              <span class="setup-hub-action" style="color: #34D399; font-weight: 700;">Gestisci Prodotti ➔</span>
             </div>
           </button>
 
-          <!-- Scheda 3: Schede Parametri Raccolta -->
+          <!-- Scheda 3: Contenitori per la raccolta nei campi -->
           <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('piantumazione')">
             <div class="setup-hub-card-header">
               <div class="setup-hub-icon-wrap">🌾</div>
@@ -1142,37 +1142,22 @@
             </div>
           </button>
 
-          <!-- Scheda 5: Personale & Ruoli Operativi -->
-          <button type="button" class="setup-hub-card-btn" onclick="if(typeof resetPersonaleRepartoView==='function'){resetPersonaleRepartoView();} openSetupDedicated('personale');">
+          <!-- Scheda 4: Campi Azienda -->
+          <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('campi')">
             <div class="setup-hub-card-header">
-              <div class="setup-hub-icon-wrap" style="background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.35);">👥</div>
+              <div class="setup-hub-icon-wrap">🗺️</div>
               <div class="setup-hub-content">
-                <div class="setup-hub-title">Personale &amp; Ruoli Operativi</div>
-                <div class="setup-hub-desc">Capisquadra di campo, pesa magazzino, confezionamento e spedizioni.</div>
+                <div class="setup-hub-title">Campi Azienda</div>
+                <div class="setup-hub-desc">Anagrafica appezzamenti, serre, tunnel e superfici (m² / ettari).</div>
               </div>
             </div>
             <div class="setup-hub-footer">
-              <span class="setup-hub-badge" id="setupBadge_personale" style="background:rgba(16,185,129,0.18); color:#34D399; font-weight:800;">6 Addetti</span>
+              <span class="setup-hub-badge" id="setupBadge_campi">5 campi</span>
               <span class="setup-hub-action">Entra nella scheda ➔</span>
             </div>
           </button>
 
-          <!-- Scheda 6: Configurazione Bot Telegram Centrale -->
-          <button type="button" class="setup-hub-card-btn setup-hub-card-telegram" onclick="openSetupDedicated('telegram')" style="background: linear-gradient(135deg, rgba(14,38,27,0.95) 0%, rgba(10,36,56,0.92) 100%); border: 1.5px solid rgba(56, 189, 248, 0.4); box-shadow: 0 6px 20px rgba(0,0,0,0.35);">
-            <div class="setup-hub-card-header">
-              <div class="setup-hub-icon-wrap" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4);">🤖</div>
-              <div class="setup-hub-content">
-                <div class="setup-hub-title" style="color: #38BDF8;">Bot Telegram Centrale</div>
-                <div class="setup-hub-desc">Collega l'unico Bot Telegram dell'azienda con riconoscimento ruolo e inviti per reparto.</div>
-              </div>
-            </div>
-            <div class="setup-hub-footer">
-              <span class="setup-hub-badge" id="setupBadge_telegram" style="background: rgba(56, 189, 248, 0.18); color: #38BDF8; font-weight: 800;">Bot Centrale</span>
-              <span class="setup-hub-action" style="color: #38BDF8; font-weight: 700;">Configura Bot ➔</span>
-            </div>
-          </button>
-
-          <!-- Scheda 7: Setup Pesi & Tare Magazzino -->
+          <!-- Scheda 5: Setup Pesi & Tare Magazzino -->
           <button type="button" class="setup-hub-card-btn" onclick="openMagazzinoSetupFromAnywhere()" style="border-color: rgba(16, 185, 129, 0.42);">
             <div class="setup-hub-card-header">
               <div class="setup-hub-icon-wrap" style="background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.45);">⚖️</div>
@@ -1187,13 +1172,13 @@
             </div>
           </button>
 
-          <!-- Scheda 8: Tipologie di Confezionamento -->
+          <!-- Scheda 6: Tipologie di Confezionamento -->
           <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('confezionamento')" style="border-color: rgba(16, 185, 129, 0.42);">
             <div class="setup-hub-card-header">
               <div class="setup-hub-icon-wrap" style="background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.45);">📦</div>
               <div class="setup-hub-content">
                 <div class="setup-hub-title" style="color: #34D399;">Tipologie di Confezionamento</div>
-                <div class="setup-hub-desc">Stabilisci confezioni, peso netto e scarto per calcolare in automatico il raccolto necessario per ogni ordine.</div>
+                <div class="setup-hub-desc">Stabilisci confezioni e peso netto per calcolare in automatico il raccolto necessario per ogni ordine.</div>
               </div>
             </div>
             <div class="setup-hub-footer">
@@ -1202,18 +1187,33 @@
             </div>
           </button>
 
-          <!-- Scheda 9: Prodotti Destinati al Raccolto -->
-          <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('prodotti_raccolto')" style="border-color: rgba(16, 185, 129, 0.42);">
+          <!-- Scheda 7: Personale & Ruoli Operativi -->
+          <button type="button" class="setup-hub-card-btn" onclick="if(typeof resetPersonaleRepartoView==='function'){resetPersonaleRepartoView();} openSetupDedicated('personale');">
             <div class="setup-hub-card-header">
-              <div class="setup-hub-icon-wrap" style="background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.45);">🌱</div>
+              <div class="setup-hub-icon-wrap" style="background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.35);">👥</div>
               <div class="setup-hub-content">
-                <div class="setup-hub-title" style="color: #34D399;">Prodotti Destinati al Raccolto</div>
-                <div class="setup-hub-desc">Definisci e gestisci l'anagrafica dei prodotti coltivati e destinati alla raccolta aziendale.</div>
+                <div class="setup-hub-title">Personale &amp; Ruoli Operativi</div>
+                <div class="setup-hub-desc">Capisquadra di campo, pesa magazzino, confezionamento e spedizioni.</div>
               </div>
             </div>
             <div class="setup-hub-footer">
-              <span class="setup-hub-badge" id="setupBadge_prodotti_raccolto" style="background: rgba(16, 185, 129, 0.18); color: #34D399; font-weight: 800;">0 prodotti</span>
-              <span class="setup-hub-action" style="color: #34D399; font-weight: 700;">Gestisci Prodotti ➔</span>
+              <span class="setup-hub-badge" id="setupBadge_personale" style="background:rgba(16,185,129,0.18); color:#34D399; font-weight:800;">6 Addetti</span>
+              <span class="setup-hub-action">Entra nella scheda ➔</span>
+            </div>
+          </button>
+
+          <!-- Scheda 8: Configurazione Bot Telegram Centrale -->
+          <button type="button" class="setup-hub-card-btn setup-hub-card-telegram" onclick="openSetupDedicated('telegram')" style="background: linear-gradient(135deg, rgba(14,38,27,0.95) 0%, rgba(10,36,56,0.92) 100%); border: 1.5px solid rgba(56, 189, 248, 0.4); box-shadow: 0 6px 20px rgba(0,0,0,0.35);">
+            <div class="setup-hub-card-header">
+              <div class="setup-hub-icon-wrap" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4);">🤖</div>
+              <div class="setup-hub-content">
+                <div class="setup-hub-title" style="color: #38BDF8;">Bot Telegram Centrale</div>
+                <div class="setup-hub-desc">Collega l'unico Bot Telegram dell'azienda con riconoscimento ruolo e inviti per reparto.</div>
+              </div>
+            </div>
+            <div class="setup-hub-footer">
+              <span class="setup-hub-badge" id="setupBadge_telegram" style="background: rgba(56, 189, 248, 0.18); color: #38BDF8; font-weight: 800;">Bot Centrale</span>
+              <span class="setup-hub-action" style="color: #38BDF8; font-weight: 700;">Configura Bot ➔</span>
             </div>
           </button>
         </div>
