@@ -393,10 +393,12 @@ function saveCropPlantingModal() {
   const weight = Math.max(0.1, parseFloat(document.getElementById('modalHarvestContainerWeight')?.value) || 5);
 
   const duplicate = harvests.find(c =>
-    c.id !== cropId && String(c.name || '').trim().toLowerCase() === name.toLowerCase()
+    c.id !== cropId &&
+    String(c.name || '').trim().toLowerCase() === name.toLowerCase() &&
+    String(c.harvestContainer || c.container || '').trim().toLowerCase() === container.toLowerCase()
   );
   if (duplicate) {
-    showToast(`Esiste già un prodotto chiamato "${duplicate.name}".`);
+    showToast(`Esiste già "${duplicate.name}" con contenitore "${container}".`);
     return;
   }
 
