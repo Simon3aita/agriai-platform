@@ -1955,6 +1955,20 @@ async function salvaPersonaleModal() {
   const telegramUsername = tgUserRaw.replace('@', '');
 
   if (!targetP) {
+    // Controllo anti-duplicato: stesso nome + stesso reparto + stessa assegnazione/ruolo
+    const dupExisting = list.find(x =>
+      x &&
+      String(x.nome || '').trim().toLowerCase() === nome.toLowerCase() &&
+      _resolvePersonaleReparto(x) === reparto &&
+      String(x.assegnazione || x.campoAssegnato || x.ruolo || '').trim().toLowerCase() === assegnazione.toLowerCase()
+    );
+    if (dupExisting) {
+      if (typeof showToast === 'function') {
+        showToast(`⚠️ ${nome} è già assegnato a questo ruolo.`);
+      }
+      closePersonaleModal();
+      return;
+    }
     targetP = {
       id: `pers_${Date.now()}`,
       reparto: reparto,
