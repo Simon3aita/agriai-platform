@@ -2549,7 +2549,7 @@ function openMagLavorazioniHub() {
     backBtn.style.display = window._magEntryDirect ? 'none' : 'inline-flex';
     backBtn.title = 'Torna al Magazzino';
   }
-  if (title) title.textContent = '✅ Lavorazioni Pronte';
+  if (title) title.textContent = '✅ Raccolto da Lavorare';
   if (sub) sub.textContent = 'Seleziona un prodotto per aprire la chat e il registro delle lavorazioni.';
   renderMagLavorazioniPanel();
 }
@@ -2565,7 +2565,7 @@ function openMagLavorazioniProductDetail(cropId) {
   const crop = cropList.find(c => c.id === window._selectedMagLavCropId) || null;
   if (backBtn) {
     backBtn.style.display = 'inline-flex';
-    backBtn.title = 'Torna a Lavorazioni Pronte';
+    backBtn.title = 'Torna a Raccolto da Lavorare';
   }
   if (crop) {
     if (title) title.textContent = `⚙️ Lavorazioni — ${crop.icon || '🌱'} ${crop.name}`;
