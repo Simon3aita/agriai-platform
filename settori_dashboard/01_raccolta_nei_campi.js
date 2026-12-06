@@ -235,12 +235,13 @@ function renderHarvestFieldsOverview() {
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Destinato a</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Caposquadra</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Raccolto Oggi</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Registro</th>
           </tr>
         </thead>
         <tbody>
           ${farmFields.length === 0 ? `
             <tr>
-              <td colspan="5" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun campo configurato.</td>
+              <td colspan="6" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun campo configurato.</td>
             </tr>
           ` : farmFields.map(ff => {
             // Lotti del campo
@@ -322,6 +323,13 @@ function renderHarvestFieldsOverview() {
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
                   <span style="font-size: 18px; font-weight: 900; color: #F8FAFC;">${todayUnits.toLocaleString('it-IT')}</span>
                   <div style="font-size: 11px; color: #94A3B8; font-weight: 600; margin-top: 1px;">Contenitori (${containerName})</div>
+                </td>
+                <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                  <button type="button" onclick="event.stopPropagation(); apriDettaglioCampo('${ff.id}')"
+                    style="background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.45); color: #34D399; font-weight: 800; font-size: 12px; padding: 7px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                    <span>📋</span>
+                    <span>Registro${fieldLots.length > 0 ? ` (${fieldLots.length})` : ''}</span>
+                  </button>
                 </td>
               </tr>
             `;
