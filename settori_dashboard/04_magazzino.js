@@ -797,22 +797,20 @@ function renderMagazzinoSetupPanel() {
     </div>
 
     <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
-      <table style="width: 100%; border-collapse: collapse; min-width: 960px; text-align: left; font-variant-numeric: tabular-nums;">
+      <table style="width: 100%; border-collapse: collapse; min-width: 780px; text-align: left; font-variant-numeric: tabular-nums;">
         <thead>
           <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
-            <th style="${thStyle}">Prodotto in Raccolta</th>
-            <th style="${thStyle}">Contenitore Raccolta</th>
-            <th style="${thStyle} text-align:center;">Tara Contenitore (kg)</th>
-            <th style="${thStyle}">Mezzo di Trasporto</th>
-            <th style="${thStyle} text-align:center;">Tara Mezzo (kg)</th>
-            <th style="${thStyle} text-align:center;">N° Contenitori / Mezzo</th>
-            <th style="${thStyle} text-align:right;">Tara Totale da Sottrarre</th>
+            <th style="${thStyle}">Prodotto</th>
+            <th style="${thStyle}">Contenitore raccolta</th>
+            <th style="${thStyle} text-align:center;">Peso contenitore raccolta</th>
+            <th style="${thStyle}">Contenitore trasporto per pesata</th>
+            <th style="${thStyle} text-align:right;">Peso contenitore trasporto per pesata</th>
           </tr>
         </thead>
         <tbody>
           ${cropList.length === 0 ? `
             <tr>
-              <td colspan="7" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">
+              <td colspan="5" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">
                 Nessun prodotto in raccolta. Assegna i raccolti ai campi in <strong>Raccolta nei Campi Aziendali → Campi in Raccolta</strong>.
               </td>
             </tr>
@@ -821,16 +819,12 @@ function renderMagazzinoSetupPanel() {
               contenitoreTipo: 'Cassa',
               taraContenitoreKg: 1.5,
               mezzoTipo: 'Pedana in EPAL',
-              taraMezzoKg: 25,
-              colliPerMezzo: 40
+              taraMezzoKg: 25
             };
             const contTipo = cfg.contenitoreTipo || 'Cassa';
             const taraCont = cfg.taraContenitoreKg != null ? Number(cfg.taraContenitoreKg) : 1.5;
             const mezzoTipo = cfg.mezzoTipo || 'Pedana in EPAL';
             const taraMezzo = cfg.taraMezzoKg != null ? Number(cfg.taraMezzoKg) : 25;
-            const isBin = contTipo === 'Bins/Cassone';
-            const nColli = isBin ? 1 : (Number(cfg.colliPerMezzo) || 40);
-            const taraTot = taraMezzo + (nColli * taraCont);
             const safeId = _escapeMagHtml(crop.id);
 
             return `
@@ -866,24 +860,13 @@ function renderMagazzinoSetupPanel() {
                     <option value="Diretto nel Bin" ${mezzoTipo === 'Diretto nel Bin' ? 'selected' : ''}>📥 Diretto nel Bin (No Pedana)</option>
                   </select>
                 </td>
-                <td style="${tdStyle} text-align:center; white-space:nowrap;">
+                <td style="${tdStyle} text-align:right; white-space:nowrap;">
                   <div style="display:inline-flex; align-items:center; gap:5px;">
                     <input type="number" min="0" step="0.5" value="${taraMezzo}"
                       oninput="updateMagDirectTareField('${safeId}', 'taraMezzoKg', this.value)"
-                      style="${inpStyle} width:74px; text-align:center;">
+                      style="${inpStyle} width:78px; text-align:center;">
                     <span style="font-size:11.5px; color:#94A3B8; font-weight:700;">kg</span>
                   </div>
-                </td>
-                <td style="${tdStyle} text-align:center; white-space:nowrap;">
-                  ${isBin
-                    ? `<span style="font-size:12.5px; font-weight:800; color:#6EE7B7;">1 Bin</span>`
-                    : `<input type="number" min="1" step="1" value="${nColli}"
-                        oninput="updateMagDirectTareField('${safeId}', 'colliPerMezzo', this.value)"
-                        style="${inpStyle} width:68px; text-align:center;">`
-                  }
-                </td>
-                <td id="magDirectTaraTot_${safeId}" style="${tdStyle} text-align:right; white-space:nowrap;">
-                  <span style="font-size:15.5px; font-weight:900; color:#34D399;">${_formatItNum(taraTot, 1, 2)} kg</span>
                 </td>
               </tr>
             `;
