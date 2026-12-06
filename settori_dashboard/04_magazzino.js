@@ -741,7 +741,7 @@ function openMagTareModal(rowId) {
   const curCont = existing ? existing.contenitoreTipo : 'Cassa';
   const curTaraCont = existing ? Number(existing.taraContenitoreKg) : 1.5;
   const curMezzo = existing ? existing.mezzoTipo : 'Pedana in EPAL';
-  const curTaraMezzo = existing ? Number(existing.taraMezzoKg) : 25;
+  const curTaraMezzo = existing ? Number(existing.taraMezzoKg) : 5;
 
   const fLbl = 'display:block; font-size:11px; font-weight:800; color:#94A3B8; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.4px;';
   const fIn = 'width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.4); color:#F8FAFC; border-radius:8px; padding:9px 11px; font-size:13.5px; font-weight:750; box-sizing:border-box;';
@@ -824,7 +824,7 @@ function onMagTareModalContChange(val) {
   } else if (mezzoEl && mezzoEl.value === 'Diretto nel Bin') {
     mezzoEl.value = 'Pedana in EPAL';
     if (taraContEl) taraContEl.value = 1.5;
-    if (taraMezzoEl) taraMezzoEl.value = 25;
+    if (taraMezzoEl) taraMezzoEl.value = 5;
   }
 }
 window.onMagTareModalContChange = onMagTareModalContChange;
@@ -832,8 +832,8 @@ window.onMagTareModalContChange = onMagTareModalContChange;
 function onMagTareModalMezzoChange(val) {
   const taraMezzoEl = document.getElementById('magTareModalTaraMezzo');
   if (!taraMezzoEl) return;
-  if (val === 'Pedana in EPAL') taraMezzoEl.value = 25;
-  else if (val === 'Pedana Leggera') taraMezzoEl.value = 12;
+  if (val === 'Pedana in EPAL') taraMezzoEl.value = 5;
+  else if (val === 'Pedana Leggera') taraMezzoEl.value = 3;
   else if (val === 'Diretto nel Bin') taraMezzoEl.value = 0;
 }
 window.onMagTareModalMezzoChange = onMagTareModalMezzoChange;
