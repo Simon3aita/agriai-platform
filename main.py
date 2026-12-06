@@ -1444,12 +1444,18 @@ def resolve_magazzino_tare_breakdown(p_info: dict, company_state: dict, prodotto
     # Priorità assoluta a mag_setup.tareRighe (Setup Pesi & Tare Magazzino configurato dall'utente)
     tare_righe = (mag_setup.get("tareRighe") or []) if isinstance(mag_setup, dict) else []
     tare_row_match = None
-    if tare_righe and p_prod:
-        p_prod_low = str(p_prod).strip().lower()
+    if tare_righe and prod_low:
         tare_row_match = next(
-            (r for r in tare_righe if isinstance(r, dict) and str(r.get("prodotto") or "").strip().lower() == p_prod_low),
+            (r for r in tare_righe if isinstance(r, dict) and str(r.get("prodotto") or "").strip().lower() == prod_low),
             None
         )
+        if tare_row_match is None:
+            tare_row_match = next(
+                (r for r in tare_righe if isinstance(r, dict) and str(r.get("prodotto") or "").strip().lower() and (
+                    str(r.get("prodotto") or "").strip().lower() in prod_low or prod_low in str(r.get("prodotto") or "").strip().lower()
+                )),
+                None
+            )
 
     tara_mezzo = None
     tara_imballi = None
