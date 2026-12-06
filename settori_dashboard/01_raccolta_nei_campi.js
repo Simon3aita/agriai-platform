@@ -256,7 +256,7 @@ function renderHarvestFieldsOverview() {
               return ds === todayStr;
             });
             const todayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
-            const todayKg = todayLots.reduce((sum, l) => sum + (Number(l.kgStimati || l.totalKg) || 0), 0);
+            const todayKg = todayLots.reduce((sum, l) => sum + _computeLotNetEstimatedKg(l, null), 0);
             const todayQliStr = (todayKg / 100).toFixed(2).replace('.', ',') + ' Q.li';
 
             // Coltura e Contenitore (priorità a Raccolto Destinato da Campi in Raccolta, valido solo se presente in Prodotti in Raccolta)
@@ -402,11 +402,7 @@ function renderHarvestFieldDetail() {
   const containerName = currCrop?.harvestContainer || '';
   const containerSubLabel = containerName ? `Contenitori (${containerName})` : 'Contenitori';
   const unitW = Number(currCrop?.harvestContainerWeight || currCrop?.unitWeight || 2);
-  const calcLotKg = (l) => {
-    if (l.kgStimati && Number(l.kgStimati) > 0) return Number(l.kgStimati);
-    if (l.totalKg && Number(l.totalKg) > 0) return Number(l.totalKg);
-    return (Number(l.unita || l.count || 0) * unitW);
-  };
+  const calcLotKg = (l) => _computeLotNetEstimatedKg(l, currCrop);
   const formatKgDisplay = (kg) => {
     if (!kg || kg === 0) return '0 Q.li';
     return (kg / 100).toLocaleString('it-IT', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' Q.li';
@@ -797,13 +793,70 @@ function renderTelegramFeedBubble(m) {
 }
 
 // Rendering singola riga carico
+function _computeLotNetEstimatedKg(lot, fallbackCrop) {
+  if (!lot) return 0;
+  const unita = Number(lot.unita || lot.count) || 0;
+  const rawKg = Number(lot.kgStimati || lot.totalKg) || 0;
+  if (unita <= 0) return rawKg;
+
+  const normCont = (s) => {
+    const v = String(s || '').trim().toLowerCase();
+    if (!v) return '';
+    if (v.includes('cass')) return 'cassa';
+    if (v.includes('carton')) return 'cartone';
+    if (v.includes('bin')) return 'bin';
+    return v;
+  };
+
+  const prodName = String(lot.coltura || (fallbackCrop && fallbackCrop.name) || '').trim().toLowerCase();
+  const contNorm = normCont(lot.contenitore || (fallbackCrop && fallbackCrop.harvestContainer) || '');
+
+  // 1) Peso lordo unitario dal setup Contenitori per la raccolta nei campi (harvests)
+  let lordoUnitKg = 0;
+  const allCrops = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  if (prodName) {
+    const exactCrop = allCrops.find(h =>
+      String((h && h.name) || '').trim().toLowerCase() === prodName &&
+      (!contNorm || normCont(h.harvestContainer || h.container) === contNorm)
+    );
+    const anyCrop = exactCrop || allCrops.find(h => String((h && h.name) || '').trim().toLowerCase() === prodName);
+    if (anyCrop) {
+      lordoUnitKg = Number(anyCrop.harvestContainerWeight || anyCrop.unitWeight) || 0;
+    }
+  }
+  if (!lordoUnitKg && fallbackCrop) {
+    lordoUnitKg = Number(fallbackCrop.harvestContainerWeight || fallbackCrop.unitWeight) || 0;
+  }
+  if (!lordoUnitKg && rawKg > 0) {
+    lordoUnitKg = rawKg / unita;
+  }
+
+  // 2) Tara contenitore raccolta da Setup Pesi & Tare Magazzino (_getMagTareRows)
+  let taraKg = 0;
+  if (typeof _getMagTareRows === 'function' && prodName) {
+    const tareRows = _getMagTareRows() || [];
+    const exactTare = tareRows.find(r =>
+      String((r && r.prodotto) || '').trim().toLowerCase() === prodName &&
+      (!contNorm || normCont(r.contenitoreTipo) === contNorm)
+    );
+    const anyTare = exactTare || tareRows.find(r => String((r && r.prodotto) || '').trim().toLowerCase() === prodName);
+    if (anyTare) {
+      taraKg = Number(anyTare.taraContenitoreKg) || 0;
+    }
+  }
+
+  if (lordoUnitKg <= 0) return rawKg;
+  const netUnitKg = Math.max(0, lordoUnitKg - taraKg);
+  return Number((unita * netUnitKg).toFixed(2));
+}
+
 function renderHarvestLotRow(lot, idx) {
   const d = lot.timestamp ? new Date(lot.timestamp) : new Date();
   const dateStr = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
   const timeStr = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   const rawOperaio = String(lot.operaio || 'Operaio').trim();
   const cleanCapoName = rawOperaio.replace(/\s*\(.*?\)\s*/g, ' ').trim() || rawOperaio;
-  const kgVal = Number(lot.kgStimati || lot.totalKg) || 0;
+  const kgVal = _computeLotNetEstimatedKg(lot, null);
   const qliStr = kgVal === 0
     ? '0 Q.li'
     : (kgVal / 100).toLocaleString('it-IT', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' Q.li';
