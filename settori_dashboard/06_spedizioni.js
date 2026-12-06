@@ -664,7 +664,6 @@ function addPackagingTypeConfig() {
   const prodotto = g('pkgNewProdotto') || 'Tutti i prodotti';
   const nome = g('pkgNewNome');
   const pesoNettoKg = parseFloat(g('pkgNewPesoNetto').replace(',', '.')) || 0;
-  const scartoPct = Math.min(80, Math.max(0, parseFloat(g('pkgNewScartoPct').replace(',', '.')) || 0));
 
   if (!nome || pesoNettoKg <= 0) {
     if (typeof showToast === 'function') showToast('Inserisci il nome della confezione e il peso netto (kg).');
@@ -677,7 +676,7 @@ function addPackagingTypeConfig() {
     prodotto,
     nome,
     pesoNettoKg: Number(pesoNettoKg.toFixed(2)),
-    scartoPct: Number(scartoPct.toFixed(1))
+    scartoPct: 0
   });
 
   renderConfezionamentoSetupSection();
@@ -741,10 +740,6 @@ function renderConfezionamentoSetupSection() {
           <input id="pkgNewPesoNetto" type="number" min="0.1" step="0.1" placeholder="Es. 5.0" style="${fIn}" />
         </div>
         <div>
-          <label style="${fLbl}">Scarto Medio Lavorazione (%)</label>
-          <input id="pkgNewScartoPct" type="number" min="0" max="80" step="0.5" value="10" style="${fIn}" />
-        </div>
-        <div>
           <button type="button" onclick="addPackagingTypeConfig()"
             style="width:100%; background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:9px 14px; border-radius:8px; font-size:12.5px; font-weight:900; cursor:pointer;">
             ✓ Aggiungi Tipologia
@@ -760,7 +755,6 @@ function renderConfezionamentoSetupSection() {
             <th style="${thStyle}">Prodotto</th>
             <th style="${thStyle}">Tipologia di Confezionamento</th>
             <th style="${thStyle} text-align:center;">Peso Netto / Conf.</th>
-            <th style="${thStyle} text-align:center;">Scarto Medio</th>
             <th style="${thStyle} text-align:center;">Raccolto Necessario / Conf.</th>
             <th style="${thStyle} text-align:right;">Azioni</th>
           </tr>
@@ -768,7 +762,7 @@ function renderConfezionamentoSetupSection() {
         <tbody>
           ${list.length === 0 ? `
             <tr>
-              <td colspan="6" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
+              <td colspan="5" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
                 Nessuna tipologia di confezionamento configurata. Aggiungi la prima tipologia qui sopra per attivare il calcolo automatico del raccolto necessario negli Ordini.
               </td>
             </tr>
@@ -779,7 +773,6 @@ function renderConfezionamentoSetupSection() {
                 <td style="padding:13px 16px; font-weight:800; color:#F8FAFC;">${_escSped(_getSpedCropIcon(p.prodotto))} ${_escSped(p.prodotto)}</td>
                 <td style="padding:13px 16px; font-weight:800; color:#34D399;">${_escSped(p.nome)}</td>
                 <td style="padding:13px 16px; text-align:center; font-weight:850; color:#E2E8F0;">${Number(p.pesoNettoKg).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} kg</td>
-                <td style="padding:13px 16px; text-align:center; font-weight:800; color:#FCA5A5;">${Number(p.scartoPct).toLocaleString('it-IT', { maximumFractionDigits: 1 })}%</td>
                 <td style="padding:13px 16px; text-align:center; font-weight:900; color:#FBBF24;">${raccPerConf.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg</td>
                 <td style="padding:13px 16px; text-align:right;">
                   <button type="button" onclick="deletePackagingTypeConfig('${_escSped(p.id)}')" title="Elimina"
