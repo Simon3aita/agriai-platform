@@ -682,7 +682,7 @@ function renderPlantingSection() {
       <span style="font-size:12px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.28); padding:5px 12px; border-radius:999px;">🌿 ${visibleHarvests.length} Prodotti in ordine alfabetico</span>
       <button type="button" onclick="openNewProductModal()" style="background:linear-gradient(135deg, #10B981, #059669); color:#042F2E; border:none; border-radius:10px; padding:9px 16px; font-size:13px; font-weight:850; cursor:pointer; display:inline-flex; align-items:center; gap:7px; box-shadow:0 4px 14px rgba(16,185,129,0.28);">
         <span>➕</span>
-        <span>Nuovo Prodotto</span>
+        <span>Nuovo Contenitore per il Campo</span>
       </button>
     </div>
 
@@ -700,7 +700,7 @@ function renderPlantingSection() {
         <tbody>
           ${visibleHarvests.length === 0 ? `
             <tr>
-              <td colspan="4" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato. Inserisci prima i prodotti in <strong>Prodotti Destinati al Raccolto</strong> e poi clicca <strong>➕ Nuovo Prodotto</strong>.</td>
+              <td colspan="4" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato. Inserisci prima i prodotti in <strong>Prodotti Destinati al Raccolto</strong> e poi clicca <strong>➕ Nuovo Contenitore per il Campo</strong>.</td>
             </tr>
           ` : visibleHarvests.map(c => {
             ensureCropPackagingParams(c);
