@@ -4857,6 +4857,27 @@ async def aggiorna_lavorazione_magazzino(request: Request):
     })
 
 
+@app.post("/api/magazzino/chat/svuota")
+async def svuota_chat_magazzino(request: Request):
+    azienda_id, state = _load_company_state_for_api(request)
+    feed = state.get("telegramFeed")
+    if not isinstance(feed, list):
+        feed = []
+    new_feed = [
+        m for m in feed
+        if not (
+            isinstance(m, dict) and (
+                str(m.get("role") or "").lower() == "magazzino"
+                or str(m.get("reparto") or "").lower() == "magazzino"
+                or "magazzino" in str(m.get("channel") or "").lower()
+            )
+        )
+    ]
+    state["telegramFeed"] = new_feed
+    save_company_state_file(azienda_id, state)
+    return JSONResponse(content={"ok": True, "telegramFeed": new_feed})
+
+
 @app.post("/api/magazzino/pesate/elimina")
 async def elimina_pesate_magazzino(request: Request):
     azienda_id, state = _load_company_state_for_api(request)

@@ -772,6 +772,31 @@ async function cancellaRegistroPesateMagazzino() {
 }
 window.cancellaRegistroPesateMagazzino = cancellaRegistroPesateMagazzino;
 
+async function svuotaChatMagazzino() {
+  try {
+    const resp = await fetch('/api/magazzino/chat/svuota', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    const data = await resp.json();
+    if (data && data.ok) {
+      if (Array.isArray(data.telegramFeed)) {
+        window.telegramFeed = data.telegramFeed;
+        if (typeof telegramFeed !== 'undefined' && Array.isArray(telegramFeed)) {
+          telegramFeed.length = 0;
+          data.telegramFeed.forEach(m => telegramFeed.push(m));
+        }
+      }
+      refreshMagazzinoUI();
+      if (typeof showToast === 'function') showToast('Chat Magazzino svuotata.');
+    }
+  } catch (err) {
+    console.error('Errore svuotamento chat magazzino:', err);
+  }
+}
+window.svuotaChatMagazzino = svuotaChatMagazzino;
+
 function _ensureMagazzinoLivePolling() {
   if (window._magazzinoPollTimer) return;
   window._magazzinoPollTimer = setInterval(async () => {

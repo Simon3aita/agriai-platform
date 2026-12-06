@@ -1482,14 +1482,20 @@
                 </div>
 
                 <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,0.3); display:flex; flex-direction:column; flex:1; min-height:0;">
-                  <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:10px; flex-shrink:0;">
-                    <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #0EA5E9, #2563EB); display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;">
-                      💬
+                  <div style="background:#17212B; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0;">
+                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                      <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #0EA5E9, #2563EB); display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;">
+                        💬
+                      </div>
+                      <div style="min-width:0;">
+                        <div id="magChatTitle" style="font-size:14px; font-weight:800; color:white;">Chat Magazzino</div>
+                        <div id="magChatSubtitle" style="font-size:12px; color:#34D399; font-weight:600; margin-top:2px;">Bot Magazzino</div>
+                      </div>
                     </div>
-                    <div>
-                      <div id="magChatTitle" style="font-size:14px; font-weight:800; color:white;">Chat Magazzino</div>
-                      <div id="magChatSubtitle" style="font-size:12px; color:#34D399; font-weight:600; margin-top:2px;">Bot Magazzino</div>
-                    </div>
+                    <button type="button" onclick="svuotaChatMagazzino()" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#FCA5A5; font-weight:800; font-size:11px; padding:5px 10px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; flex-shrink:0;" title="Svuota messaggi della Chat Magazzino">
+                      <span>🗑</span>
+                      <span>Svuota chat</span>
+                    </button>
                   </div>
 
                   <div id="magTelegramChatContainer" style="padding:14px 16px; overflow-y:auto; flex:1; min-height:0; display:flex; flex-direction:column; gap:12px; background:#0E1621;"></div>
@@ -1678,7 +1684,7 @@
        ======================================================== -->
   <script src="settori_dashboard/00_core_state.js?v=4.3"></script>
   <script src="settori_dashboard/01_raccolta_nei_campi.js?v=1.9"></script>
-  <script src="settori_dashboard/02_bilancia_pesate.js?v=2.2"></script>
+  <script src="settori_dashboard/02_bilancia_pesate.js?v=2.3"></script>
   <script src="settori_dashboard/03_cella_frigorifera.js?v=1.2"></script>
   <script src="settori_dashboard/04_linea_di_trasformazione.js?v=1.1"></script>
   <script src="settori_dashboard/05_ordini_di_lavorazioni.js?v=1.0"></script>
