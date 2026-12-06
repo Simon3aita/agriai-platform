@@ -173,11 +173,11 @@ function addNewFarmField() {
     lengthM,
     sqm,
     raccoltoDestinato: cropEl ? String(cropEl.value || '').trim() : '',
-    notes: (notesEl.value || '').trim()
+    notes: notesEl ? (notesEl.value || '').trim() : ''
   });
 
   nameEl.value = '';
-  notesEl.value = '';
+  if (notesEl) notesEl.value = '';
   closeNewFieldModal();
   saveHarvests();
   markUnsavedChanges();
@@ -202,7 +202,8 @@ function openEditFieldModal(fieldId) {
   if (editLEl) editLEl.value = ff.lengthM;
   document.getElementById('editFieldSqm').value = ff.sqm;
   _populateFieldCropSelect('editFieldCrop', ff.raccoltoDestinato || '');
-  document.getElementById('editFieldNotes').value = ff.notes || '';
+  const editNotesEl = document.getElementById('editFieldNotes');
+  if (editNotesEl) editNotesEl.value = ff.notes || '';
   document.getElementById('editFieldModalTitle').innerHTML = `✏️ Modifica Parametri: <strong>${ff.name}</strong>`;
 
   updateEditModalDimensionsCalc();
@@ -346,7 +347,8 @@ function saveEditedFarmField() {
   const widthM = wEl ? Math.max(1, parseFloat(wEl.value) || 50) : (ff.widthM || 50);
   const lengthM = lEl ? Math.max(1, parseFloat(lEl.value) || 60) : Math.max(1, Math.round(sqm / widthM));
   const cropEl = document.getElementById('editFieldCrop');
-  const notes = (document.getElementById('editFieldNotes').value || '').trim();
+  const editNotesEl = document.getElementById('editFieldNotes');
+  const notes = editNotesEl ? (editNotesEl.value || '').trim() : (ff.notes || '');
 
   ff.name = name;
   ff.type = type;
