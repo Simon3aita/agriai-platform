@@ -501,8 +501,10 @@ function renderTreCardReparti(container, list) {
               <!-- Header Card Reparto: Icona, Titolo e Badge Conteggio -->
               <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
                 <div style="display:flex; align-items:center; gap:12px;">
-                  <div style="font-size:26px; background:${cfg.bg}; border:1px solid ${cfg.border}; width:48px; height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center;">
-                    ${cfg.icon}
+                  <div style="font-size:26px; background:${cfg.bg}; border:1px solid ${cfg.border}; width:48px; height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">
+                    ${repKey === 'campo'
+                      ? `<img src="/bot_avatars/icon_campo.jpg" alt="Campo" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.style.display='none'; this.parentElement.textContent='🌾';">`
+                      : cfg.icon}
                   </div>
                   <div>
                     <div style="font-size:16px; font-weight:800; color:white; line-height:1.2;">
