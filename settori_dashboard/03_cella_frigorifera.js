@@ -172,17 +172,17 @@ function renderMagFrigoPanel() {
     if (isEd) {
       return `
         <div style="display:inline-flex; align-items:center; gap:5px; justify-content:flex-end;">
-          <input id="magFrigoQtyInput_${tipo}_${cid}" type="number" min="0" step="0.5" value="${Number(qtyKg || 0)}"
+          <input id="magFrigoQtyInput_${tipo}_${cid}" type="number" min="0" step="0.01" value="${(Number(qtyKg || 0) / 100).toFixed(2)}"
             onkeydown="if(event.key==='Enter'){saveMagFrigoQty('${tipo}','${cid}',${rawKg});}else if(event.key==='Escape'){cancelEditMagFrigoQty();}"
             style="width:82px; background:#06140D; border:1.5px solid #34D399; color:#34D399; padding:5px 7px; border-radius:8px; font-size:13px; font-weight:900; text-align:right;">
-          <span style="font-size:11px; color:#94A3B8; font-weight:700;">kg</span>
+          <span style="font-size:11px; color:#94A3B8; font-weight:700;">Q.li</span>
           <button type="button" onclick="saveMagFrigoQty('${tipo}','${cid}',${rawKg})" title="Salva" style="background:#10B981; border:none; color:#041E14; padding:5px 8px; border-radius:7px; font-size:11.5px; font-weight:900; cursor:pointer;">✓</button>
           <button type="button" onclick="cancelEditMagFrigoQty()" title="Annulla" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#CBD5E1; padding:5px 7px; border-radius:7px; font-size:11.5px; font-weight:800; cursor:pointer;">✕</button>
         </div>
       `;
     }
     const valHtml = qtyKg > 0
-      ? `<span style="font-size:15.5px; font-weight:900; color:${accentColor};">${_formatMagQli(qtyKg)}</span> <span style="font-size:11.5px; font-weight:600; color:#94A3B8;">(${Math.round(qtyKg).toLocaleString('it-IT')} kg)</span>`
+      ? `<span style="font-size:15.5px; font-weight:900; color:${accentColor};">${_formatMagQli(qtyKg)}</span>`
       : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`;
     return `
       <div style="display:inline-flex; align-items:center; gap:8px; justify-content:flex-end;">
@@ -293,8 +293,9 @@ async function _persistMagFrigoQty(tipo, cropId, rawKg, targetKg, toastMsg) {
 
 function saveMagFrigoQty(tipo, cropId, rawKg) {
   const inp = document.getElementById(`magFrigoQtyInput_${tipo}_${cropId}`);
-  const val = Math.max(0, parseFloat(inp ? inp.value : 0) || 0);
-  _persistMagFrigoQty(tipo, cropId, rawKg, val, `Giacenza aggiornata a ${_formatMagQli(val)} (${Math.round(val)} kg)`);
+  const valQli = Math.max(0, parseFloat(inp ? inp.value : 0) || 0);
+  const valKg = Number((valQli * 100).toFixed(2));
+  _persistMagFrigoQty(tipo, cropId, rawKg, valKg, `Giacenza aggiornata a ${_formatMagQli(valKg)}`);
 }
 window.saveMagFrigoQty = saveMagFrigoQty;
 
@@ -326,7 +327,7 @@ function openMagFrigoGiacenzeModal() {
             <span>❄️</span>
             <span>Modifica Giacenze in Magazzino</span>
           </h3>
-          <div style="font-size:12px; color:#94A3B8; margin-top:3px;">Aggiorna i kg in giacenza per prodotti raccolti e confezionati.</div>
+          <div style="font-size:12px; color:#94A3B8; margin-top:3px;">Aggiorna i quintali (Q.li) in giacenza per prodotti raccolti e confezionati.</div>
         </div>
         <button type="button" onclick="closeMagFrigoGiacenzeModal()" style="background:none; border:none; color:#94A3B8; font-size:24px; cursor:pointer; font-weight:bold; line-height:1;">&times;</button>
       </div>
@@ -337,8 +338,8 @@ function openMagFrigoGiacenzeModal() {
         ` : `
           <div style="display:grid; grid-template-columns: 1.4fr 1fr 1fr; gap:10px; padding:0 4px 10px 4px; border-bottom:1px solid rgba(52,211,153,0.2); font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#94A3B8;">
             <div>Prodotto</div>
-            <div style="text-align:center;">Raccolto (kg)</div>
-            <div style="text-align:center;">Confezionato (kg)</div>
+            <div style="text-align:center;">Raccolto (Q.li)</div>
+            <div style="text-align:center;">Confezionato (Q.li)</div>
           </div>
           <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
             ${inv.items.map((it, idx) => `
@@ -348,14 +349,14 @@ function openMagFrigoGiacenzeModal() {
                   <span style="font-size:13.5px; font-weight:800; color:#F8FAFC; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_escapeMagHtml(it.crop.name || it.crop.id)}</span>
                 </div>
                 <div style="display:flex; align-items:center; justify-content:center; gap:5px;">
-                  <input type="number" min="0" step="0.5" id="frigoModalCampo_${idx}" value="${Number(it.campoKg || 0)}"
+                  <input type="number" min="0" step="0.01" id="frigoModalCampo_${idx}" value="${(Number(it.campoKg || 0) / 100).toFixed(2)}"
                     style="width:92px; background:#06140D; border:1.5px solid rgba(52,211,153,0.45); border-radius:8px; padding:7px 9px; color:#34D399; font-size:13px; font-weight:800; text-align:right; outline:none; box-sizing:border-box;">
-                  <span style="font-size:11px; color:#94A3B8; font-weight:700;">kg</span>
+                  <span style="font-size:11px; color:#94A3B8; font-weight:700;">Q.li</span>
                 </div>
                 <div style="display:flex; align-items:center; justify-content:center; gap:5px;">
-                  <input type="number" min="0" step="0.5" id="frigoModalLavorato_${idx}" value="${Number(it.lavoratoKg || 0)}"
+                  <input type="number" min="0" step="0.01" id="frigoModalLavorato_${idx}" value="${(Number(it.lavoratoKg || 0) / 100).toFixed(2)}"
                     style="width:92px; background:#06140D; border:1.5px solid rgba(52,211,153,0.45); border-radius:8px; padding:7px 9px; color:#34D399; font-size:13px; font-weight:800; text-align:right; outline:none; box-sizing:border-box;">
-                  <span style="font-size:11px; color:#94A3B8; font-weight:700;">kg</span>
+                  <span style="font-size:11px; color:#94A3B8; font-weight:700;">Q.li</span>
                 </div>
               </div>
             `).join('')}
@@ -394,8 +395,10 @@ async function saveMagFrigoGiacenzeModal() {
       const it = items[idx];
       const inpCampo = document.getElementById(`frigoModalCampo_${idx}`);
       const inpLav = document.getElementById(`frigoModalLavorato_${idx}`);
-      const newCampo = Math.max(0, parseFloat(inpCampo ? inpCampo.value : it.campoKg) || 0);
-      const newLav = Math.max(0, parseFloat(inpLav ? inpLav.value : it.lavoratoKg) || 0);
+      const newCampoQli = Math.max(0, parseFloat(inpCampo ? inpCampo.value : (Number(it.campoKg || 0) / 100)) || 0);
+      const newLavQli = Math.max(0, parseFloat(inpLav ? inpLav.value : (Number(it.lavoratoKg || 0) / 100)) || 0);
+      const newCampo = Number((newCampoQli * 100).toFixed(2));
+      const newLav = Number((newLavQli * 100).toFixed(2));
 
       if (Math.abs(newCampo - Number(it.campoKg || 0)) > 0.001) {
         const resp = await fetch('/api/magazzino/frigo/aggiorna', {

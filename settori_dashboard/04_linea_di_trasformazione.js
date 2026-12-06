@@ -356,7 +356,7 @@ function renderMagLavorazioniPanel() {
                   </td>
                   <td style="padding:13px 12px; text-align:center; white-space:nowrap;">
                     ${row.inLavorazioneKg > 0
-                      ? `<span style="font-size:15.5px; font-weight:900; color:#7DD3FC;">${_formatMagQli(row.inLavorazioneKg)}</span> <span style="font-size:11.5px; font-weight:600; color:#94A3B8;">(${Math.round(row.inLavorazioneKg).toLocaleString('it-IT')} kg)</span>`
+                      ? `<span style="font-size:15.5px; font-weight:900; color:#7DD3FC;">${_formatMagQli(row.inLavorazioneKg)}</span>`
                       : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
                   </td>
                   <td style="padding:13px 12px; text-align:center; font-size:13.5px; color:#CBD5E1; font-weight:700; white-space:nowrap;">
@@ -364,7 +364,7 @@ function renderMagLavorazioniPanel() {
                   </td>
                   <td style="padding:13px 12px; text-align:center; white-space:nowrap;">
                     ${row.kg > 0
-                      ? `<span style="font-size:16px; font-weight:900; color:#34D399;">${_formatMagQli(row.kg)}</span> <span style="font-size:11.5px; color:#94A3B8; font-weight:600;">(${Math.round(row.kg).toLocaleString('it-IT')} kg)</span>`
+                      ? `<span style="font-size:16px; font-weight:900; color:#34D399;">${_formatMagQli(row.kg)}</span>`
                       : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
                   </td>
                   <td style="padding:13px 12px; text-align:center; white-space:nowrap;">
@@ -374,7 +374,7 @@ function renderMagLavorazioniPanel() {
                   </td>
                   <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
                     ${row.scartoKg > 0
-                      ? `<span style="font-size:15px; font-weight:850; color:#FCA5A5;">${_formatMagQli(row.scartoKg)}</span> <span style="font-size:11.5px; font-weight:600; color:#94A3B8;">(${Math.round(row.scartoKg).toLocaleString('it-IT')} kg)</span>`
+                      ? `<span style="font-size:15px; font-weight:850; color:#FCA5A5;">${_formatMagQli(row.scartoKg)}</span>`
                       : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
                   </td>
                 </tr>
