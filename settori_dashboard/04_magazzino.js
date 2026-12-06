@@ -2449,7 +2449,7 @@ function openMagLavorazioniHub() {
     backBtn.style.display = window._magEntryDirect ? 'none' : 'inline-flex';
     backBtn.title = 'Torna al Magazzino';
   }
-  if (title) title.textContent = '✅ Raccolto da Lavorare';
+  if (title) title.textContent = '⚙️ Linea di Trasformazione';
   if (sub) sub.textContent = 'Seleziona un prodotto per aprire la chat e il registro delle lavorazioni.';
   renderMagLavorazioniPanel();
 }
@@ -2465,7 +2465,7 @@ function openMagLavorazioniProductDetail(cropId) {
   const crop = cropList.find(c => c.id === window._selectedMagLavCropId) || null;
   if (backBtn) {
     backBtn.style.display = 'inline-flex';
-    backBtn.title = 'Torna a Raccolto da Lavorare';
+    backBtn.title = 'Torna a Linea di Trasformazione';
   }
   if (crop) {
     if (title) title.textContent = `⚙️ Linea di Trasformazione — ${crop.icon || '🌱'} ${crop.name}`;
