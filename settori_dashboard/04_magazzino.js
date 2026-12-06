@@ -2468,10 +2468,10 @@ function openMagLavorazioniProductDetail(cropId) {
     backBtn.title = 'Torna a Raccolto da Lavorare';
   }
   if (crop) {
-    if (title) title.textContent = `⚙️ Lavorazioni — ${crop.icon || '🌱'} ${crop.name}`;
+    if (title) title.textContent = `⚙️ Linea di Trasformazione — ${crop.icon || '🌱'} ${crop.name}`;
     if (sub) sub.textContent = `Richieste inviate e registro ordini da preparare per ${crop.name}.`;
   } else {
-    if (title) title.textContent = '⚙️ Lavorazioni — Tutti i Prodotti';
+    if (title) title.textContent = '⚙️ Linea di Trasformazione — Tutti i Prodotti';
     if (sub) sub.textContent = 'Richieste inviate e registro ordini da preparare.';
   }
   renderMagLavorazioniPanel();
