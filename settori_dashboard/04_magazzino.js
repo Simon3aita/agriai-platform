@@ -1662,30 +1662,26 @@ function renderMagFrigoPanel() {
 
   cont.innerHTML = `
     <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
-      <table style="width: 100%; border-collapse: collapse; min-width: 780px; table-layout: fixed; text-align: left; font-variant-numeric: tabular-nums;">
+      <table style="width: 100%; border-collapse: collapse; min-width: 620px; table-layout: fixed; text-align: left; font-variant-numeric: tabular-nums;">
         <colgroup>
-          <col style="width: 28%;">
-          <col style="width: 21%;">
-          <col style="width: 16%;">
-          <col style="width: 21%;">
-          <col style="width: 14%;">
+          <col style="width: 40%;">
+          <col style="width: 30%;">
+          <col style="width: 30%;">
         </colgroup>
         <thead>
           <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
             <th style="${thStyle}">Prodotto</th>
             <th style="${thStyle} text-align: center;">Pesato Raccolto</th>
-            <th style="${thStyle} text-align: center;">In lavorazione</th>
             <th style="${thStyle} text-align: center;">Confezionato</th>
-            <th style="${thStyle} text-align: right;">Scarto</th>
           </tr>
         </thead>
         <tbody>
           ${inv.items.length === 0 ? `
             <tr>
-              <td colspan="5" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato in azienda.</td>
+              <td colspan="3" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato in azienda.</td>
             </tr>
           ` : inv.items.map(it => {
-            const hasAny = it.campoKg > 0 || it.inLavorazioneKg > 0 || it.lavoratoKg > 0;
+            const hasAny = it.campoKg > 0 || it.lavoratoKg > 0;
             const cname = it.crop.name || it.crop.id;
             return `
               <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); background: ${hasAny ? 'rgba(52,211,153,0.04)' : 'transparent'}; transition: background 0.18s ease;" onmouseenter="this.style.background='rgba(52,211,153,0.09)';" onmouseleave="this.style.background='${hasAny ? 'rgba(52,211,153,0.04)' : 'transparent'}';">
@@ -1701,17 +1697,7 @@ function renderMagFrigoPanel() {
                   ${renderEditableCell('campo', it.crop.id, cname, it.campoKg, it.campoKgRaw, '#34D399')}
                 </td>
                 <td style="padding: 13px 12px; text-align: center; white-space: nowrap;">
-                  ${it.inLavorazioneKg > 0
-                    ? `<span style="font-size:15.5px; font-weight:900; color:#7DD3FC;">${_formatMagQli(it.inLavorazioneKg)}</span> <span style="font-size:11.5px; font-weight:600; color:#94A3B8;">(${Math.round(it.inLavorazioneKg).toLocaleString('it-IT')} kg)</span>`
-                    : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
-                </td>
-                <td style="padding: 13px 12px; text-align: center; white-space: nowrap;">
                   ${renderEditableCell('lavorato', it.crop.id, cname, it.lavoratoKg, it.lavoratoKgRaw, '#34D399')}
-                </td>
-                <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
-                  ${it.scartoKg > 0
-                    ? `<span style="font-size:15px; font-weight:850; color:#FCA5A5;">${_formatMagQli(it.scartoKg)}</span> <span style="font-size:11.5px; font-weight:600; color:#94A3B8;">(${Math.round(it.scartoKg).toLocaleString('it-IT')} kg)</span>`
-                    : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
                 </td>
               </tr>
             `;
@@ -1779,7 +1765,7 @@ function openMagFrigoHub() {
     backBtn.title = 'Torna al Magazzino';
   }
   if (title) title.textContent = '❄️ Cella Frigorifera';
-  if (sub) sub.textContent = 'Riepilogo per prodotto tra pesato raccolto, in lavorazione, confezionato e scarto.';
+  if (sub) sub.textContent = 'Riepilogo per prodotto tra pesato raccolto e confezionato.';
   renderMagFrigoPanel();
 }
 window.openMagFrigoHub = openMagFrigoHub;
@@ -2073,6 +2059,12 @@ function renderMagLavorazioniPanel() {
   const sortedCropsAll = [...cropList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
 
   if (!window._selectedMagLavCropId) {
+    const inv = _computeMagFrigoInventory();
+    const invByCropId = {};
+    (inv.items || []).forEach(it => {
+      if (it && it.crop) invByCropId[it.crop.id] = it;
+    });
+
     const readyRows = sortedCropsAll.map(c => {
       const cname = c.name || c.id;
       const icon = c.icon || '🌱';
@@ -2096,6 +2088,7 @@ function renderMagLavorazioniPanel() {
         });
       });
       const prepCount = prepList.filter(o => Array.isArray(o.righe) && o.righe.some(r => _matchesMagCrop && _matchesMagCrop(r.prodotto, c))).length;
+      const invItem = invByCropId[c.id] || {};
       return {
         cropId: c.id,
         prodName: cname,
@@ -2103,35 +2096,41 @@ function renderMagLavorazioniPanel() {
         packType: packTypes.size > 0 ? Array.from(packTypes).join(', ') : defaultPack,
         kg,
         colli,
-        prepCount
+        prepCount,
+        inLavorazioneKg: Number(invItem.inLavorazioneKg) || 0,
+        scartoKg: Number(invItem.scartoKg) || 0
       };
     });
 
     const thReady = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:13px 16px; white-space:nowrap;';
     cont.innerHTML = `
       <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.25); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
-        <table style="width:100%; border-collapse:collapse; min-width:720px; table-layout:fixed; text-align:left; font-variant-numeric:tabular-nums;">
+        <table style="width:100%; border-collapse:collapse; min-width:920px; table-layout:fixed; text-align:left; font-variant-numeric:tabular-nums;">
           <colgroup>
-            <col style="width:30%;">
-            <col style="width:24%;">
-            <col style="width:26%;">
-            <col style="width:20%;">
+            <col style="width:22%;">
+            <col style="width:16%;">
+            <col style="width:18%;">
+            <col style="width:16%;">
+            <col style="width:14%;">
+            <col style="width:14%;">
           </colgroup>
           <thead>
             <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
               <th style="${thReady}">Prodotto</th>
+              <th style="${thReady} text-align:center;">In lavorazione</th>
               <th style="${thReady} text-align:center;">Confezionato (Quintali)</th>
               <th style="${thReady} text-align:center;">Tipo di confezione</th>
-              <th style="${thReady} text-align:right;">Quantità confezioni</th>
+              <th style="${thReady} text-align:center;">Quantità confezioni</th>
+              <th style="${thReady} text-align:right;">Scarto</th>
             </tr>
           </thead>
           <tbody>
             ${readyRows.length === 0 ? `
               <tr>
-                <td colspan="4" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">Nessun prodotto configurato in azienda.</td>
+                <td colspan="6" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">Nessun prodotto configurato in azienda.</td>
               </tr>
             ` : readyRows.map(row => {
-              const hasQty = row.kg > 0 || row.colli > 0 || row.prepCount > 0;
+              const hasQty = row.kg > 0 || row.colli > 0 || row.prepCount > 0 || row.inLavorazioneKg > 0 || row.scartoKg > 0;
               const baseBg = hasQty ? 'rgba(52,211,153,0.04)' : 'transparent';
               return `
                 <tr onclick="openMagLavorazioniProductDetail('${_escapeMagHtml(row.cropId)}')"
@@ -2147,18 +2146,28 @@ function renderMagLavorazioniPanel() {
                       ${row.prepCount > 0 ? `<span style="font-size:10.5px; font-weight:800; color:#FCD34D; background:rgba(251,191,36,0.14); border:1px solid rgba(251,191,36,0.35); padding:2px 7px; border-radius:999px;">${row.prepCount} in prep.</span>` : ''}
                     </div>
                   </td>
-                  <td style="padding:13px 16px; text-align:center; white-space:nowrap;">
+                  <td style="padding:13px 12px; text-align:center; white-space:nowrap;">
+                    ${row.inLavorazioneKg > 0
+                      ? `<span style="font-size:15.5px; font-weight:900; color:#7DD3FC;">${_formatMagQli(row.inLavorazioneKg)}</span> <span style="font-size:11.5px; font-weight:600; color:#94A3B8;">(${Math.round(row.inLavorazioneKg).toLocaleString('it-IT')} kg)</span>`
+                      : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
+                  </td>
+                  <td style="padding:13px 12px; text-align:center; white-space:nowrap;">
                     ${row.kg > 0
                       ? `<span style="font-size:16px; font-weight:900; color:#34D399;">${_formatMagQli(row.kg)}</span> <span style="font-size:11.5px; color:#94A3B8; font-weight:600;">(${Math.round(row.kg).toLocaleString('it-IT')} kg)</span>`
                       : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
                   </td>
-                  <td style="padding:13px 16px; text-align:center; font-size:13.5px; color:#CBD5E1; font-weight:700; white-space:nowrap;">
+                  <td style="padding:13px 12px; text-align:center; font-size:13.5px; color:#CBD5E1; font-weight:700; white-space:nowrap;">
                     ${_escapeMagHtml(row.packType)}
                   </td>
-                  <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
+                  <td style="padding:13px 12px; text-align:center; white-space:nowrap;">
                     ${row.colli > 0
                       ? `<span style="font-size:16px; font-weight:900; color:#F8FAFC;">${Math.round(row.colli).toLocaleString('it-IT')}</span>`
                       : `<span style="font-size:14px; font-weight:800; color:#64748B;">0</span>`}
+                  </td>
+                  <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
+                    ${row.scartoKg > 0
+                      ? `<span style="font-size:15px; font-weight:850; color:#FCA5A5;">${_formatMagQli(row.scartoKg)}</span> <span style="font-size:11.5px; font-weight:600; color:#94A3B8;">(${Math.round(row.scartoKg).toLocaleString('it-IT')} kg)</span>`
+                      : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
                   </td>
                 </tr>
               `;
