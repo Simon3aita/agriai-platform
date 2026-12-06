@@ -253,6 +253,13 @@ function _renderProductModalForm({ isNew, cropId, name, icon, weeks, container, 
     `<option value="${ic}" ${ic === currentIcon ? 'selected' : ''}>${ic}</option>`
   ).join('');
 
+  const allowedList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
+  const allowedOptionsHtml = allowedList
+    .slice()
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }))
+    .map(p => `<option value="${_escProdHtml(p.name)}" data-icon="${_escProdHtml(p.icon || '🌱')}" ${String(p.name || '').toLowerCase() === String(name || '').toLowerCase() ? 'selected' : ''}>${_escProdHtml((p.icon || '🌱') + ' ' + p.name)}</option>`)
+    .join('');
+
   bodyEl.innerHTML = `
     <!-- SEZIONE 1: IDENTITA PRODOTTO -->
     <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px;">
@@ -269,7 +276,10 @@ function _renderProductModalForm({ isNew, cropId, name, icon, weeks, container, 
         </div>
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Nome Prodotto *</label>
-          <input type="text" id="modalCropName" value="${_escProdHtml(name)}" placeholder="Es. Angurie, Lattuga, Carciofi..." style="width:100%; font-weight:700; font-size:14px; color:#FFFFFF; padding:7px 10px;">
+          ${isNew
+            ? `<select id="modalCropName" onchange="const opt=this.options[this.selectedIndex]; const ic=opt&&opt.getAttribute('data-icon'); const icEl=document.getElementById('modalCropIcon'); if(ic&&icEl){icEl.value=ic;}" style="width:100%; font-weight:700; font-size:14px; color:#FFFFFF; padding:7px 10px;">${allowedOptionsHtml}</select>`
+            : `<input type="text" id="modalCropName" value="${_escProdHtml(name)}" readonly style="width:100%; font-weight:700; font-size:14px; color:#FFFFFF; padding:7px 10px; opacity:0.85;">`
+          }
         </div>
       </div>
     </div>
@@ -324,11 +334,17 @@ function _renderProductModalForm({ isNew, cropId, name, icon, weeks, container, 
 }
 
 function openNewProductModal() {
+  const allowedList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
+  if (allowedList.length === 0) {
+    showToast('Aggiungi prima i prodotti nella scheda "Prodotti Destinati al Raccolto".');
+    return;
+  }
+  const first = allowedList[0];
   _renderProductModalForm({
     isNew: true,
     cropId: '__NEW__',
-    name: '',
-    icon: '🌱',
+    name: first.name || '',
+    icon: first.icon || '🌱',
     weeks: 8,
     container: 'Cassetta',
     weight: 10
@@ -664,15 +680,24 @@ window.flushActiveCardInputs = flushActiveCardInputs;
 function renderPlantingSection() {
   sortHarvestsAlphabetically();
 
+  const allowedSet = new Set(
+    (Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [])
+      .map(p => String(p.name || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const visibleHarvests = harvests.filter(c => allowedSet.has(String(c.name || '').trim().toLowerCase()));
+
   const badgePlanting = document.getElementById('navBadgePlanting');
-  if (badgePlanting) badgePlanting.textContent = `${harvests.length} prodotti`;
+  if (badgePlanting) badgePlanting.textContent = `${visibleHarvests.length} prodotti`;
+  const setupBadge = document.getElementById('setupBadge_piantumazione');
+  if (setupBadge) setupBadge.textContent = `${visibleHarvests.length} ${visibleHarvests.length === 1 ? 'scheda' : 'schede'}`;
 
   const container = document.getElementById('plantingCardsContainer');
   if (!container) return;
 
   container.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
-      <span style="font-size:12px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.28); padding:5px 12px; border-radius:999px;">🌿 ${harvests.length} Prodotti in ordine alfabetico</span>
+      <span style="font-size:12px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.28); padding:5px 12px; border-radius:999px;">🌿 ${visibleHarvests.length} Prodotti in ordine alfabetico</span>
       <button type="button" onclick="openNewProductModal()" style="background:linear-gradient(135deg, #10B981, #059669); color:#042F2E; border:none; border-radius:10px; padding:9px 16px; font-size:13px; font-weight:850; cursor:pointer; display:inline-flex; align-items:center; gap:7px; box-shadow:0 4px 14px rgba(16,185,129,0.28);">
         <span>➕</span>
         <span>Nuovo Prodotto</span>
@@ -692,11 +717,11 @@ function renderPlantingSection() {
           </tr>
         </thead>
         <tbody>
-          ${harvests.length === 0 ? `
+          ${visibleHarvests.length === 0 ? `
             <tr>
-              <td colspan="5" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato in azienda.</td>
+              <td colspan="5" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato. Inserisci prima i prodotti in <strong>Prodotti Destinati al Raccolto</strong> e poi clicca <strong>➕ Nuovo Prodotto</strong>.</td>
             </tr>
-          ` : harvests.map(c => {
+          ` : visibleHarvests.map(c => {
             ensureCropPackagingParams(c);
             const weeks = Number(c.harvestWeeks) || 8;
             const safeId = _escProdHtml(c.id);
