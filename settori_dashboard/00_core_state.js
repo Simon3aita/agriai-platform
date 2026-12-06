@@ -660,6 +660,9 @@ function applyLoadedState(data) {
   if (typeof updateConfezionamentoSetupBadge === 'function') {
     updateConfezionamentoSetupBadge();
   }
+  if (typeof updateProdottiRaccoltoSetupBadge === 'function') {
+    updateProdottiRaccoltoSetupBadge();
+  }
   if (data.magazzinoSetup && typeof data.magazzinoSetup === 'object') {
     if (typeof applyMagazzinoSetupFromState === 'function') {
       applyMagazzinoSetupFromState(data.magazzinoSetup);
@@ -939,7 +942,7 @@ function openSetupHub() {
 window.openSetupHub = openSetupHub;
 
 function openSetupDedicated(tabId) {
-  if (!['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram', 'confezionamento'].includes(tabId)) {
+  if (!['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram', 'confezionamento', 'prodotti_raccolto'].includes(tabId)) {
     tabId = 'campi';
   }
   activeSetupTab = tabId;
@@ -979,10 +982,13 @@ function openSetupDedicated(tabId) {
     if (sub) sub.textContent = 'Collega il Bot Telegram Centrale aziendale e i permessi operativi dei collaboratori.';
   } else if (tabId === 'confezionamento') {
     if (title) title.textContent = '📦 Tipologie di Confezionamento';
-    if (sub) sub.textContent = 'Stabilisci per ogni prodotto le tipologie di confezione, il peso netto e lo scarto medio per calcolare in automatico il raccolto necessario.';
+    if (sub) sub.textContent = 'Stabilisci per ogni prodotto le tipologie di confezione e il peso netto per calcolare in automatico il raccolto necessario.';
+  } else if (tabId === 'prodotti_raccolto') {
+    if (title) title.textContent = '🌱 Prodotti Destinati al Raccolto';
+    if (sub) sub.textContent = 'Definisci e gestisci i prodotti coltivati e destinati alla raccolta aziendale.';
   }
 
-  ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram', 'confezionamento'].forEach(id => {
+  ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram', 'confezionamento', 'prodotti_raccolto'].forEach(id => {
     const el = document.getElementById('setupSub_' + id);
     if (el) el.style.display = (id === tabId) ? 'block' : 'none';
   });
@@ -1011,6 +1017,9 @@ function openSetupDedicated(tabId) {
   }
   if (tabId === 'confezionamento' && typeof renderConfezionamentoSetupSection === 'function') {
     renderConfezionamentoSetupSection();
+  }
+  if (tabId === 'prodotti_raccolto' && typeof renderProdottiRaccoltoSetupSection === 'function') {
+    renderProdottiRaccoltoSetupSection();
   }
 }
 window.openSetupDedicated = openSetupDedicated;
