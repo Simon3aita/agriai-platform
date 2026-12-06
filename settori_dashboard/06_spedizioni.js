@@ -257,7 +257,7 @@ function renderSpedizioniPanel() {
   // =========================================================================
   if (window._spedizioniViewMode !== 'register') {
     if (backBtn) backBtn.style.display = 'none';
-    if (titleEl) titleEl.textContent = '🧾 Ordini';
+    if (titleEl) titleEl.textContent = '🧾 Ordini di Lavorazioni';
     if (subEl) subEl.textContent = 'Ordini provenienti dal Ragioniere o dal Titolare. Clicca una riga per aprire il registro avanzamento preparazione.';
 
     const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
@@ -354,8 +354,8 @@ function renderSpedizioniPanel() {
   if (backBtn) backBtn.style.display = 'inline-flex';
   if (titleEl) {
     titleEl.textContent = prodFilter
-      ? `📋 Registro Avanzamento Ordini — ${prodFilter}`
-      : '📋 Registro Avanzamento Preparazioni Ordini';
+      ? `📋 Registro Avanzamento Ordini di Lavorazioni — ${prodFilter}`
+      : '📋 Registro Avanzamento Ordini di Lavorazioni';
   }
   if (subEl) {
     subEl.textContent = prodFilter
