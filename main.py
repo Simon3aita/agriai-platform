@@ -1441,17 +1441,31 @@ def resolve_magazzino_tare_breakdown(p_info: dict, company_state: dict, prodotto
             matched_imb = next((i for i in imballi if i.get("id") == prod_cfg.get("imballoId")), None)
 
     # 3. Calcolo deterministico Tare & Peso Netto Prodotto
+    # Priorità assoluta a mag_setup.tareRighe (Setup Pesi & Tare Magazzino configurato dall'utente)
+    tare_righe = (mag_setup.get("tareRighe") or []) if isinstance(mag_setup, dict) else []
+    tare_row_match = None
+    if tare_righe and p_prod:
+        p_prod_low = str(p_prod).strip().lower()
+        tare_row_match = next(
+            (r for r in tare_righe if isinstance(r, dict) and str(r.get("prodotto") or "").strip().lower() == p_prod_low),
+            None
+        )
+
     tara_mezzo = None
     tara_imballi = None
     tara_tot = p_tara_ai
 
-    if matched_mezzo:
+    if tare_row_match is not None and tare_row_match.get("taraMezzoKg") is not None:
+        tara_mezzo = round(float(num_mezzi or 1) * float(tare_row_match.get("taraMezzoKg") or 0), 2)
+    elif matched_mezzo:
         tara_mezzo = round(float(num_mezzi or 1) * float(matched_mezzo.get("pesoTaraKg") or 0), 2)
     elif p_tara_mezzo_ai is not None:
         tara_mezzo = round(p_tara_mezzo_ai, 2)
 
     if not supporta_imballi:
         tara_imballi = 0.0
+    elif tare_row_match is not None and tare_row_match.get("taraContenitoreKg") is not None and unita_pes and unita_pes > 0:
+        tara_imballi = round(float(unita_pes) * float(tare_row_match.get("taraContenitoreKg") or 0), 2)
     elif matched_imb and unita_pes and unita_pes > 0:
         tara_imballi = round(float(unita_pes) * float(matched_imb.get("pesoTaraKg") or 0), 2)
     elif p_tara_imb_ai is not None:
