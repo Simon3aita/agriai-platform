@@ -711,7 +711,7 @@ function renderConfezionamentoSetupSection() {
   updateConfezionamentoSetupBadge();
 
   const list = _getPackagingTypesList();
-  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const cropList = _getProdottiRaccoltoList();
   const sortedCrops = [...cropList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
 
   const fLbl = 'display:block; font-size:11px; font-weight:800; color:#94A3B8; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.4px;';
