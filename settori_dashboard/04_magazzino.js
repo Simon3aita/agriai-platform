@@ -1357,7 +1357,14 @@ window.openMagazzinoSetupFromAnywhere = openMagazzinoSetupFromAnywhere;
 
 function _computeMagFrigoInventory() {
   const rawCrops = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
-  const sortedCrops = [...rawCrops].sort((a, b) =>
+  const prodRacc = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
+  const effectiveCrops = prodRacc.map(p => {
+    const pName = String((p && p.name) || '').trim();
+    const h = rawCrops.find(c => String((c && c.name) || '').trim().toLowerCase() === pName.toLowerCase());
+    if (h) return { ...h, icon: (p && p.icon) || h.icon || '🌱' };
+    return { id: p.id, name: pName, icon: (p && p.icon) || '🌱' };
+  });
+  const sortedCrops = [...effectiveCrops].sort((a, b) =>
     String((a && a.name) || '').localeCompare(String((b && b.name) || ''), 'it', { sensitivity: 'base' })
   );
   const lavList = _getMagLavorazioniList();
