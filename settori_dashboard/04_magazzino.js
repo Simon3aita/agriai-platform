@@ -918,21 +918,19 @@ function renderMagazzinoSetupPanel() {
     </div>
 
     <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
-      <table style="width: 100%; border-collapse: collapse; min-width: 820px; text-align: left; font-variant-numeric: tabular-nums;">
+      <table style="width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums;">
         <thead>
           <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
             <th style="${thStyle}">Prodotto</th>
-            <th style="${thStyle}">Contenitore raccolta</th>
-            <th style="${thStyle} text-align:center;">Peso contenitore raccolta</th>
-            <th style="${thStyle}">Contenitore trasporto per pesata</th>
-            <th style="${thStyle} text-align:center;">Peso contenitore trasporto per pesata</th>
+            <th style="${thStyle}">Contenitore Raccolta &amp; Peso</th>
+            <th style="${thStyle}">Trasporto per Pesata &amp; Peso</th>
             <th style="${thStyle} text-align:right;">Azioni</th>
           </tr>
         </thead>
         <tbody>
           ${rows.length === 0 ? `
             <tr>
-              <td colspan="6" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">
+              <td colspan="4" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">
                 Nessun prodotto configurato. Clicca su <strong style="color:#34D399; cursor:pointer;" onclick="openMagTareModal(null)">➕ Aggiungi Prodotto e Mezzi</strong> per impostare contenitori e pesi.
               </td>
             </tr>
@@ -948,17 +946,13 @@ function renderMagazzinoSetupPanel() {
                     <span style="font-size:15px; font-weight:850; color:#F8FAFC;">${_escapeMagHtml(r.prodotto)}</span>
                   </div>
                 </td>
-                <td style="${tdStyle} font-size:13.5px; font-weight:750; color:#CBD5E1; white-space:nowrap;">
-                  ${_getMagContenitoreIcon(r.contenitoreTipo)} ${_escapeMagHtml(r.contenitoreTipo)}
+                <td style="${tdStyle} white-space:nowrap;">
+                  <span style="font-size:13.5px; font-weight:750; color:#CBD5E1;">${_getMagContenitoreIcon(r.contenitoreTipo)} ${_escapeMagHtml(r.contenitoreTipo)}</span>
+                  <span style="margin-left:8px; font-size:13.5px; font-weight:900; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.32); padding:3px 8px; border-radius:7px;">${_formatItNum(r.taraContenitoreKg, 1, 2)} kg</span>
                 </td>
-                <td style="${tdStyle} text-align:center; font-size:14.5px; font-weight:850; color:#34D399; white-space:nowrap;">
-                  ${_formatItNum(r.taraContenitoreKg, 1, 2)} kg
-                </td>
-                <td style="${tdStyle} font-size:13.5px; font-weight:750; color:#CBD5E1; white-space:nowrap;">
-                  ${_getMagMezzoIcon(r.mezzoTipo)} ${_escapeMagHtml(r.mezzoTipo)}
-                </td>
-                <td style="${tdStyle} text-align:center; font-size:14.5px; font-weight:850; color:#34D399; white-space:nowrap;">
-                  ${_formatItNum(r.taraMezzoKg, 1, 2)} kg
+                <td style="${tdStyle} white-space:nowrap;">
+                  <span style="font-size:13.5px; font-weight:750; color:#CBD5E1;">${_getMagMezzoIcon(r.mezzoTipo)} ${_escapeMagHtml(r.mezzoTipo)}</span>
+                  <span style="margin-left:8px; font-size:13.5px; font-weight:900; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.32); padding:3px 8px; border-radius:7px;">${_formatItNum(r.taraMezzoKg, 1, 2)} kg</span>
                 </td>
                 <td style="${tdStyle} text-align:right; white-space:nowrap;">
                   <button type="button" onclick="openMagTareModal('${safeId}')" style="padding:6px 11px; font-size:12px; font-weight:750; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#F8FAFC; border-radius:8px; cursor:pointer;">✏️ Modifica</button>
