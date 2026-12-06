@@ -290,10 +290,9 @@ function _renderProductModalForm({ isNew, cropId, name, icon, weeks, container, 
           <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Contenitore</label>
           <select id="modalHarvestContainer" style="width:100%; font-weight:700; font-size:13px; padding:6px 10px; color:#FFFFFF;">
             <option value="Cartone" ${container === 'Cartone' ? 'selected' : ''}>📦 Cartone</option>
-            <option value="Cassa" ${container === 'Cassa' ? 'selected' : ''}>🍅 Cassa (Plastica)</option>
-            <option value="Cassetta" ${container === 'Cassetta' ? 'selected' : ''}>🧺 Cassetta</option>
-            <option value="Platoncino" ${container === 'Platoncino' ? 'selected' : ''}>🍓 Platoncino</option>
-            <option value="Cassone (Bins)" ${container === 'Cassone (Bins)' ? 'selected' : ''}>🥬 Cassone (Bins)</option>
+            <option value="Platoncino" ${container === 'Platoncino' ? 'selected' : ''}>🧺 Platoncino</option>
+            <option value="Cassa" ${(container === 'Cassa' || container === 'Cassetta') ? 'selected' : ''}>🗃️ Cassa</option>
+            <option value="Bins/Cassone" ${(container === 'Bins/Cassone' || container === 'Cassone (Bins)') ? 'selected' : ''}>📥 Bins/Cassone</option>
           </select>
         </div>
         <div class="modal-field" style="margin-bottom:0;">
@@ -722,7 +721,7 @@ function renderPlantingSection() {
                   </div>
                 </td>
                 <td style="padding: 13px 16px; font-size: 13.5px; font-weight: 700; color: #CBD5E1; white-space: nowrap;">
-                  📦 ${_escProdHtml(c.harvestContainer)}
+                  ${c.harvestContainer === 'Platoncino' ? '🧺' : (c.harvestContainer === 'Cassa' || c.harvestContainer === 'Cassetta') ? '🗃️' : (c.harvestContainer === 'Bins/Cassone' || c.harvestContainer === 'Cassone (Bins)') ? '📥' : '📦'} ${_escProdHtml(c.harvestContainer)}
                 </td>
                 <td style="padding: 13px 16px; white-space: nowrap;">
                   <span style="font-size: 14.5px; font-weight: 850; color: #34D399;">${c.harvestContainerWeight} kg</span>
