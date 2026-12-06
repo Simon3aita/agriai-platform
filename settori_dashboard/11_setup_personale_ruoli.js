@@ -1710,6 +1710,12 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
   const importedContacts = !isEdit ? _getImportedContactsForPersonale() : [];
   window._persModalImportedContacts = importedContacts;
 
+  const defaultField = (_getFarmFieldsListPers()[0]?.name) || 'Campo 1';
+  const defaultRole = (REPARTO_RUOLI_OPTIONS[currentRep] || [])[0] || '';
+  const resolvedAssegnazione = isEdit
+    ? (currentRep === 'campo' ? (p.assegnazione || p.campoAssegnato || defaultField) : (currentRuolo || p.assegnazione || defaultRole))
+    : (assegnazionePreimpostata || (currentRep === 'campo' ? defaultField : defaultRole));
+
   modal.innerHTML = `
     <div style="background:#081C12; border:1.5px solid #34D399; border-radius:16px; width:92%; max-width:520px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.7); color:white; font-family:inherit;">
       
@@ -1722,79 +1728,25 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
       </div>
 
       <input type="hidden" id="pModalId" value="${isEdit ? p.id : ''}">
+      <input type="hidden" id="pModalReparto" value="${currentRep}">
+      <input type="hidden" id="pModalAssegnazione" value="${_escPersHtml(resolvedAssegnazione)}">
+      <input type="hidden" id="pModalTelegram" value="${isEdit ? (p.telegramUsername || '').replace('@','') : ''}">
+      <input type="hidden" id="pModalChatId" value="${isEdit ? (p.telegramChatId || '') : ''}">
+      <input type="hidden" id="pModalTelefono" value="${isEdit ? (p.telefono || '') : ''}">
+      <input type="hidden" id="pModalNote" value="${isEdit ? (p.note || '') : ''}">
 
       <div style="display:flex; flex-direction:column; gap:12px;">
-        
-        <!-- Reparto Operativo -->
-        <div>
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Reparto Operativo Aziendale *</label>
-          <select id="pModalReparto" onchange="onPersonaleRepartoChange(this.value)" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
-            <option value="campo" ${currentRep === 'campo' ? 'selected' : ''}>🌾 Campo (Caposquadra per campo)</option>
-            <option value="magazzino" ${currentRep === 'magazzino' ? 'selected' : ''}>📦 Magazzino (Mulettista / Responsabile Linea Trasformazione)</option>
-            <option value="direzione" ${currentRep === 'direzione' ? 'selected' : ''}>💼 Direzione (Titolare / Ragioniere)</option>
-          </select>
-        </div>
-
-        <!-- Seleziona dai contatti caricati -->
-        ${!isEdit && importedContacts.length > 0 ? `
-          <div>
-            <label style="display:block; font-size:11.5px; font-weight:700; color:#34D399; margin-bottom:5px;">📇 Seleziona dai Contatti Caricati</label>
-            <select id="pModalContactPicker" onchange="onSelectImportedContactForPersonaleModal(this.value)" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
-              <option value="">-- Scegli un contatto dalla rubrica (${importedContacts.length}) --</option>
-              ${importedContacts.map((c, idx) => {
-                const extra = c.telefono ? ` • ${c.telefono}` : (c.username ? ` • @${c.username}` : '');
-                return `<option value="${idx}">${_escPersHtml(c.nome)}${_escPersHtml(extra)}</option>`;
-              }).join('')}
-            </select>
-          </div>
-        ` : ''}
-
-        <!-- Nome e Cognome -->
-        <div>
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Nome e Cognome *</label>
-          <input type="text" id="pModalNome" value="${isEdit ? p.nome : ''}" placeholder="Es: Mario Rossi" style="width:100%; background:#0D2A1C; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:600; outline:none; box-sizing:border-box;">
-        </div>
-
-        <input type="hidden" id="pModalTelegram" value="${isEdit ? (p.telegramUsername || '').replace('@','') : ''}">
-
-        <!-- Chat ID Telegram Numerico (Nascosto) -->
-        <input type="hidden" id="pModalChatId" value="${isEdit ? (p.telegramChatId || '') : ''}">
-
-        <!-- Assegnazione Campo / Ruolo nel Reparto -->
-        <div id="pModalAssegnazioneWrap">
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">
-            ${currentRep === 'campo' ? 'Campo Assegnato (Caposquadra) *' : (currentRep === 'magazzino' ? 'Ruolo in Magazzino *' : 'Ruolo in Direzione *')}
+        <div style="position:relative;">
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#34D399; margin-bottom:6px;">
+            📇 ${importedContacts.length > 0 ? `Cerca Contatto (${importedContacts.length} in rubrica)` : 'Nome Contatto'} *
           </label>
-          ${currentRep === 'campo' ? `
-            <select id="pModalAssegnazione" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
-              ${_getFarmFieldsListPers().map(ff => {
-                const isSel = isEdit
-                  ? (p.assegnazione === ff.name || p.assegnazione === ff.id || p.campoAssegnato === ff.name)
-                  : (!!assegnazionePreimpostata && (String(ff.name || '').toLowerCase() === String(assegnazionePreimpostata).toLowerCase()));
-                return `<option value="${ff.name}" ${isSel ? 'selected' : ''}>${ff.name} (${ff.type || 'Campo'})</option>`;
-              }).join('') || `
-                <option value="Campo 1">Campo 1 (Fragole)</option>
-                <option value="Campo 2">Campo 2 (Pomodoro)</option>
-                <option value="Campo 3">Campo 3</option>
-                <option value="Campo 4">Campo 4</option>
-                <option value="Campo 5">Campo 5</option>
-              `}
-            </select>
-          ` : `
-            <select id="pModalAssegnazione" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
-              ${(REPARTO_RUOLI_OPTIONS[currentRep] || []).map(opt => {
-                const isSel = isEdit
-                  ? (currentRuolo === opt)
-                  : (!!assegnazionePreimpostata && opt === assegnazionePreimpostata);
-                return `<option value="${opt}" ${isSel ? 'selected' : ''}>${opt}</option>`;
-              }).join('')}
-            </select>
-          `}
+          <input type="text" id="pModalNome" value="${isEdit ? _escPersHtml(p.nome || '') : ''}" autocomplete="off"
+                 placeholder="Scrivi il nome del contatto..."
+                 oninput="onFilterPersonaleContactSearch(this.value)"
+                 onfocus="onFilterPersonaleContactSearch(this.value)"
+                 style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.55); border-radius:8px; padding:10px 12px; color:white; font-size:13.5px; font-weight:600; outline:none; box-sizing:border-box;">
+          <div id="pModalContactSuggestions" style="display:none; margin-top:6px; max-height:240px; overflow-y:auto; background:#06160E; border:1px solid rgba(52,211,153,0.35); border-radius:8px; box-shadow:0 10px 25px rgba(0,0,0,0.5);"></div>
         </div>
-
-        <input type="hidden" id="pModalTelefono" value="${isEdit ? (p.telefono || '') : ''}">
-        <input type="hidden" id="pModalNote" value="${isEdit ? (p.note || '') : ''}">
-
       </div>
 
       <!-- Azioni Modale -->
@@ -1811,6 +1763,66 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
   `;
 
   modal.style.display = 'flex';
+  setTimeout(() => {
+    const inp = document.getElementById('pModalNome');
+    if (inp) inp.focus();
+  }, 50);
+}
+
+function onFilterPersonaleContactSearch(query) {
+  const box = document.getElementById('pModalContactSuggestions');
+  const contacts = Array.isArray(window._persModalImportedContacts) ? window._persModalImportedContacts : [];
+  if (!box) return;
+  if (contacts.length === 0) {
+    box.style.display = 'none';
+    return;
+  }
+
+  const q = String(query || '').trim().toLowerCase();
+  const matches = [];
+  for (let i = 0; i < contacts.length; i++) {
+    const c = contacts[i];
+    const nome = String(c.nome || '').toLowerCase();
+    const tel = String(c.telefono || '').toLowerCase();
+    if (!q || nome.includes(q) || tel.includes(q)) {
+      matches.push({ idx: i, c });
+      if (matches.length >= 10) break;
+    }
+  }
+
+  if (matches.length === 0) {
+    box.innerHTML = `<div style="padding:10px 12px; font-size:12px; color:#94A3B8;">Nessun contatto trovato per "${_escPersHtml(query)}".</div>`;
+    box.style.display = 'block';
+    return;
+  }
+
+  box.innerHTML = matches.map(({ idx, c }) => {
+    const extra = c.telefono ? `<span style="color:#94A3B8; font-size:11.5px; margin-left:6px;">${_escPersHtml(c.telefono)}</span>` : '';
+    return `
+      <div onclick="onSelectPersonaleContactSuggestion(${idx})"
+           onmouseover="this.style.background='rgba(52,211,153,0.14)'"
+           onmouseout="this.style.background='transparent'"
+           style="padding:9px 12px; cursor:pointer; border-bottom:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:space-between; font-size:13px; color:#F8FAFC; font-weight:600;">
+        <span>${_escPersHtml(c.nome)}</span>
+        ${extra}
+      </div>
+    `;
+  }).join('');
+  box.style.display = 'block';
+}
+
+function onSelectPersonaleContactSuggestion(idx) {
+  const contacts = Array.isArray(window._persModalImportedContacts) ? window._persModalImportedContacts : [];
+  const c = contacts[idx];
+  if (!c) return;
+  const nomeEl = document.getElementById('pModalNome');
+  const tgEl = document.getElementById('pModalTelegram');
+  const telEl = document.getElementById('pModalTelefono');
+  const box = document.getElementById('pModalContactSuggestions');
+  if (nomeEl && c.nome) nomeEl.value = c.nome;
+  if (tgEl) tgEl.value = (c.username || '').replace('@', '');
+  if (telEl) telEl.value = c.telefono || '';
+  if (box) box.style.display = 'none';
 }
 
 function onPersonaleRepartoChange(newReparto) {
