@@ -710,13 +710,13 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                 <button type="button" onclick="openAssegnaCaposquadraModal('${campoSafeJs}')"
                   style="background:linear-gradient(135deg, #059669, #10B981); color:#FFFFFF; border:none; border-radius:8px; padding:8px 14px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.28);">
                   <span>👤</span>
-                  <span>Assegna Caposquadra</span>
+                  <span>Aggiungi Caposquadra</span>
                 </button>
               ` : `
                 <button type="button" disabled title="Assegna prima un prodotto in raccolta a questo campo"
                   style="background:rgba(255,255,255,0.07); color:#64748B; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 14px; font-size:12px; font-weight:800; opacity:0.65; cursor:not-allowed; display:inline-flex; align-items:center; gap:6px; box-shadow:none;">
                   <span>👤</span>
-                  <span>Assegna Caposquadra</span>
+                  <span>Aggiungi Caposquadra</span>
                 </button>
               `}
             </td>
@@ -1717,7 +1717,7 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
         <h3 style="margin:0; font-size:16px; font-weight:800; color:#34D399; display:flex; align-items:center; gap:8px;">
           <span>${isEdit ? '👥' : (currentRep === 'campo' && assegnazionePreimpostata) ? '🌾' : assegnazionePreimpostata === 'Mulettista' ? '⚖️' : assegnazionePreimpostata === 'Responsabile Linea Trasformazione' ? '⚙️' : assegnazionePreimpostata === 'Titolare' ? '👔' : assegnazionePreimpostata === 'Ragioniere' ? '🧾' : '👥'}</span>
-          <span>${isEdit ? 'Modifica Scheda Collaboratore' : (currentRep === 'campo' && assegnazionePreimpostata) ? ('Assegna Caposquadra — ' + assegnazionePreimpostata) : assegnazionePreimpostata === 'Mulettista' ? 'Nuovo Mulettista' : assegnazionePreimpostata === 'Responsabile Linea Trasformazione' ? 'Nuovo Responsabile Linea Trasformazione' : assegnazionePreimpostata === 'Titolare' ? 'Nuovo Titolare' : assegnazionePreimpostata === 'Ragioniere' ? 'Nuovo Ragioniere' : 'Nuovo Collaboratore Operativo'}</span>
+          <span>${isEdit ? 'Modifica Scheda Collaboratore' : (currentRep === 'campo' && assegnazionePreimpostata) ? ('Aggiungi Caposquadra — ' + assegnazionePreimpostata) : assegnazionePreimpostata === 'Mulettista' ? 'Nuovo Mulettista' : assegnazionePreimpostata === 'Responsabile Linea Trasformazione' ? 'Nuovo Responsabile Linea Trasformazione' : assegnazionePreimpostata === 'Titolare' ? 'Nuovo Titolare' : assegnazionePreimpostata === 'Ragioniere' ? 'Nuovo Ragioniere' : 'Nuovo Collaboratore Operativo'}</span>
         </h3>
         <button type="button" onclick="closePersonaleModal()" style="background:none; border:none; color:#94A3B8; font-size:22px; cursor:pointer; font-weight:bold;">&times;</button>
       </div>
