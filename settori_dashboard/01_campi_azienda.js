@@ -606,7 +606,7 @@ function _renderCampiColtivazioneModalContent() {
       <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid rgba(52,211,153,0.22); gap:12px; flex-wrap:wrap;">
         <div>
           <div style="font-size:17px; font-weight:900; color:#F8FAFC;">🗺️ Campi in Raccolta</div>
-          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Assegna a ogni campo il prodotto destinato al raccolto (da Prodotti in Coltivazione).</div>
+          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Assegna a ogni campo il prodotto destinato al raccolto (da Prodotti in Raccolta).</div>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
           <button type="button" onclick="closeCampiColtivazioneModal(); openNewFieldModal();"
@@ -621,7 +621,7 @@ function _renderCampiColtivazioneModalContent() {
       <div style="padding:16px 20px; overflow-y:auto;">
         ${sortedProds.length === 0 ? `
           <div style="margin-bottom:12px; padding:10px 14px; border-radius:10px; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.35); color:#FCD34D; font-size:12.5px; font-weight:700;">
-            ⚠️ Nessun prodotto configurato in <strong>Setup Azienda → Prodotti in Coltivazione</strong>. Aggiungi prima i prodotti lì per poterli assegnare ai campi.
+            ⚠️ Nessun prodotto configurato in <strong>Setup Azienda → Prodotti in Raccolta</strong>. Aggiungi prima i prodotti lì per poterli assegnare ai campi.
           </div>
         ` : ''}
         <div style="border-radius:12px; border:1px solid rgba(52,211,153,0.25); overflow-x:auto;">

@@ -739,7 +739,7 @@ function openMagTareModal(rowId) {
   }).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
 
   if (!existing && cropChoices.length === 0) {
-    if (typeof showToast === 'function') showToast('Inserisci prima i prodotti in "Prodotti in Coltivazione" o assegnali in "Campi in Raccolta".');
+    if (typeof showToast === 'function') showToast('Inserisci prima i prodotti in "Prodotti in Raccolta" o assegnali in "Campi in Raccolta".');
     return;
   }
 

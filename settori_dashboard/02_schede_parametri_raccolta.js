@@ -317,7 +317,7 @@ function _renderProductModalForm({ isNew, cropId, name, icon, weeks, container, 
 function openNewProductModal() {
   const allowedList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
   if (allowedList.length === 0) {
-    showToast('Aggiungi prima i prodotti nella scheda "Prodotti in Coltivazione".');
+    showToast('Aggiungi prima i prodotti nella scheda "Prodotti in Raccolta".');
     return;
   }
   const first = allowedList[0];
@@ -701,7 +701,7 @@ function renderPlantingSection() {
         <tbody>
           ${visibleHarvests.length === 0 ? `
             <tr>
-              <td colspan="4" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato. Inserisci prima i prodotti in <strong>Prodotti in Coltivazione</strong> e poi clicca <strong>➕ Nuovo Contenitore per il Campo</strong>.</td>
+              <td colspan="4" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato. Inserisci prima i prodotti in <strong>Prodotti in Raccolta</strong> e poi clicca <strong>➕ Nuovo Contenitore per il Campo</strong>.</td>
             </tr>
           ` : visibleHarvests.map(c => {
             ensureCropPackagingParams(c);
