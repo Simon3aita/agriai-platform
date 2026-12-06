@@ -4860,18 +4860,37 @@ async def aggiorna_lavorazione_magazzino(request: Request):
 @app.post("/api/magazzino/chat/svuota")
 async def svuota_chat_magazzino(request: Request):
     azienda_id, state = _load_company_state_for_api(request)
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            body = {}
+    except Exception:
+        body = {}
+
+    is_mag_msg = lambda m: isinstance(m, dict) and (
+        str(m.get("role") or "").lower() == "magazzino"
+        or str(m.get("reparto") or "").lower() == "magazzino"
+        or "magazzino" in str(m.get("channel") or "").lower()
+    )
+
     feed = state.get("telegramFeed")
     if not isinstance(feed, list):
         feed = []
+
+    req_ids = [str(x).strip() for x in (body.get("msgIds") or []) if str(x or "").strip()]
+    state_mag_ids = [str(m.get("id")).strip() for m in feed if is_mag_msg(m) and m.get("id")]
+    all_mag_ids = list(set(req_ids + state_mag_ids))
+
+    if all_mag_ids:
+        try:
+            database.clear_telegram_feed_messages(azienda_id=azienda_id, msg_ids=all_mag_ids)
+        except Exception as e:
+            print(f"[DB] Errore svuotamento chat Magazzino: {e}")
+
+    id_set = set(all_mag_ids)
     new_feed = [
         m for m in feed
-        if not (
-            isinstance(m, dict) and (
-                str(m.get("role") or "").lower() == "magazzino"
-                or str(m.get("reparto") or "").lower() == "magazzino"
-                or "magazzino" in str(m.get("channel") or "").lower()
-            )
-        )
+        if not is_mag_msg(m) and str((m or {}).get("id") or "") not in id_set
     ]
     state["telegramFeed"] = new_feed
     save_company_state_file(azienda_id, state)

@@ -775,11 +775,23 @@ async function cancellaRegistroPesateMagazzino() {
 window.cancellaRegistroPesateMagazzino = cancellaRegistroPesateMagazzino;
 
 async function svuotaChatMagazzino() {
+  if (!window.confirm('Sei sicuro di voler svuotare tutti i messaggi della Chat Magazzino?')) return;
+  const feed = (typeof getRealTelegramFeed === 'function')
+    ? getRealTelegramFeed()
+    : (Array.isArray(window.telegramFeed) ? window.telegramFeed : []);
+  const msgIds = feed
+    .filter(m => m && (
+      String(m.role || '').toLowerCase() === 'magazzino' ||
+      String(m.reparto || '').toLowerCase() === 'magazzino' ||
+      String(m.channel || '').toLowerCase().includes('magazzino')
+    ))
+    .map(m => m.id)
+    .filter(Boolean);
   try {
     const resp = await fetch('/api/magazzino/chat/svuota', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({})
+      body: JSON.stringify({ msgIds })
     });
     const data = await resp.json();
     if (data && data.ok) {
