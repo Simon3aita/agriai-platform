@@ -231,10 +231,10 @@ function renderHarvestFieldsOverview() {
         <thead>
           <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Campo</th>
-            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Tipologia &amp; Superficie</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Destinato a</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Caposquadra</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Raccolto Oggi</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Peso Previsto</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Registro</th>
           </tr>
         </thead>
@@ -256,6 +256,8 @@ function renderHarvestFieldsOverview() {
               return ds === todayStr;
             });
             const todayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+            const todayKg = todayLots.reduce((sum, l) => sum + (Number(l.kgStimati || l.totalKg) || 0), 0);
+            const todayQliStr = (todayKg / 100).toFixed(2).replace('.', ',') + ' Q.li';
 
             // Coltura e Contenitore (priorità a Raccolto Destinato da Campi in Raccolta, valido solo se presente in Prodotti in Raccolta)
             const rawDestName = String(ff.raccoltoDestinato || '').trim();
@@ -305,9 +307,6 @@ function renderHarvestFieldsOverview() {
                     <span style="font-size: 15px; font-weight: 850; color: #FFFFFF;">${ff.name}</span>
                   </div>
                 </td>
-                <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">
-                  ${ff.type || 'Serra'} <span style="color:#64748B;">•</span> <span style="color:#94A3B8;">${ff.sqm ? ff.sqm.toLocaleString('it-IT') + ' mq' : 'Appezzamento'}</span>
-                </td>
                 <td style="padding: 13px 16px; white-space: nowrap;">
                   <div style="display:inline-flex; align-items:center; gap:7px; font-size:13.5px; font-weight:800; color:#34D399;">
                     <span style="font-size:16px;">${cropIcon}</span>
@@ -323,6 +322,9 @@ function renderHarvestFieldsOverview() {
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
                   <span style="font-size: 18px; font-weight: 900; color: #F8FAFC;">${todayUnits.toLocaleString('it-IT')}</span>
                   <div style="font-size: 11px; color: #94A3B8; font-weight: 600; margin-top: 1px;">Contenitori (${containerName})</div>
+                </td>
+                <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                  <span style="font-size: 15.5px; font-weight: 900; color: ${todayKg > 0 ? '#34D399' : '#64748B'};">${todayQliStr}</span>
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
                   <button type="button" onclick="event.stopPropagation(); apriDettaglioCampo('${ff.id}')"
