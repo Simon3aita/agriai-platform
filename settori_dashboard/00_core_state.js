@@ -253,6 +253,8 @@ function ensureCropPackagingParams(c) {
 // Stato Globale dell'Applicazione
 let farmFields = loadFarmFields();
 let harvests = loadHarvests();
+window.farmFields = farmFields;
+window.harvests = harvests;
 syncAssignedFieldsWithRegistry();
 
 let activeCropFilter = 'all';
@@ -626,6 +628,7 @@ function applyLoadedState(data) {
   }
   if (Array.isArray(data.farmFields)) {
     farmFields = data.farmFields;
+    window.farmFields = farmFields;
     farmFields.forEach(ff => {
       ensureFieldDimensions(ff);
       ensureFieldHarvestCycles(ff);
@@ -633,6 +636,7 @@ function applyLoadedState(data) {
   }
   if (Array.isArray(data.harvests)) {
     harvests = data.harvests;
+    window.harvests = harvests;
     harvests.forEach(ensureCropPackagingParams);
   }
   if (Array.isArray(data.lottiRaccolto)) {
@@ -831,6 +835,8 @@ function syncAssignedFieldsWithRegistry() {
 function resetCropsData() {
   farmFields = JSON.parse(JSON.stringify(DEFAULT_FARM_FIELDS));
   harvests = JSON.parse(JSON.stringify(DEFAULT_HARVESTS));
+  window.farmFields = farmFields;
+  window.harvests = harvests;
   dismissedAlerts = [];
   trucksState = { t1: 'done', t2: 'transit', t3: 'prep' };
   ['mag-alert-1', 'comm-alert-1'].forEach(id => {

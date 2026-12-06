@@ -353,12 +353,24 @@ function _fieldMatchesPers(assignedVal, ff) {
   return c1 === c2 || (c3 && c1 === c3) || (c2 && (c1.includes(c2) || c2.includes(c1)));
 }
 
+function _getFarmFieldsListPers() {
+  if (typeof farmFields !== 'undefined' && Array.isArray(farmFields)) return farmFields;
+  if (Array.isArray(window.farmFields)) return window.farmFields;
+  return [];
+}
+
+function _getHarvestsListPers() {
+  if (typeof harvests !== 'undefined' && Array.isArray(harvests)) return harvests;
+  if (Array.isArray(window.harvests)) return window.harvests;
+  return [];
+}
+
 function _getCampoRaccoltoDisplay(ff) {
   if (!ff || typeof ff !== 'object') {
     return { nome: 'Da assegnare', icon: '—', assigned: false };
   }
   const prodList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
-  const hList = (window.harvests && Array.isArray(window.harvests)) ? window.harvests : [];
+  const hList = _getHarvestsListPers();
 
   const rawDest = String(ff.raccoltoDestinato || '').trim();
   if (rawDest) {
@@ -389,7 +401,7 @@ function getColturaInfoPerCampo(campoNome) {
   if (!campoNome) return { nome: 'Ortaggi di stagione', icon: '🌱' };
   
   // 1. Cerca nei farmFields (raccoltoDestinato o harvestCycles)
-  const fList = (window.farmFields && Array.isArray(window.farmFields)) ? window.farmFields : [];
+  const fList = _getFarmFieldsListPers();
   const f = fList.find(x => 
     (x.name && x.name.toLowerCase() === campoNome.toLowerCase()) ||
     (x.id && x.id.toLowerCase() === campoNome.toLowerCase())
@@ -661,7 +673,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
     </div>
 
     ${normKey === 'campo' ? (() => {
-      const fields = Array.isArray(window.farmFields) ? window.farmFields : [];
+      const fields = _getFarmFieldsListPers();
       const assignedIds = new Set();
       const rowsHtml = fields.map(ff => {
         const racInfo = _getCampoRaccoltoDisplay(ff);
@@ -1561,7 +1573,7 @@ function openAssegnaCaposquadraModal(fieldName) {
     document.body.appendChild(modal);
   }
 
-  const fields = Array.isArray(window.farmFields) ? window.farmFields : [];
+  const fields = _getFarmFieldsListPers();
   const ff = fields.find(x => String(x?.name || '').trim().toLowerCase() === String(fieldName || '').trim().toLowerCase()) || { name: fieldName };
   const racInfo = _getCampoRaccoltoDisplay(ff);
   const list = getPersonaleList().filter(p => _resolvePersonaleReparto(p) === 'campo');
@@ -1859,7 +1871,7 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
           </label>
           ${currentRep === 'campo' ? `
             <select id="pModalAssegnazione" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
-              ${(window.farmFields || []).map(ff => {
+              ${_getFarmFieldsListPers().map(ff => {
                 const isSel = isEdit
                   ? (p.assegnazione === ff.name || p.assegnazione === ff.id || p.campoAssegnato === ff.name)
                   : (!!assegnazionePreimpostata && (String(ff.name || '').toLowerCase() === String(assegnazionePreimpostata).toLowerCase()));
@@ -1933,7 +1945,7 @@ function onPersonaleRepartoChange(newReparto) {
       wrap.innerHTML = `
         <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Campo Assegnato (Caposquadra) *</label>
         <select id="pModalAssegnazione" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
-          ${(window.farmFields || []).map(ff => `<option value="${ff.name}">${ff.name} (${ff.type || 'Campo'})</option>`).join('') || `
+          ${_getFarmFieldsListPers().map(ff => `<option value="${ff.name}">${ff.name} (${ff.type || 'Campo'})</option>`).join('') || `
             <option value="Campo 1">Campo 1 (Fragole)</option>
             <option value="Campo 2">Campo 2 (Pomodoro)</option>
             <option value="Campo 3">Campo 3</option>
