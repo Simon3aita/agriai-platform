@@ -1112,7 +1112,22 @@
             </div>
           </button>
 
-          <!-- Scheda 2: Prodotti Destinati al Raccolto -->
+          <!-- Scheda 2 (Riga 1 Destra): Personale & Ruoli Operativi -->
+          <button type="button" class="setup-hub-card-btn" onclick="if(typeof resetPersonaleRepartoView==='function'){resetPersonaleRepartoView();} openSetupDedicated('personale');">
+            <div class="setup-hub-card-header">
+              <div class="setup-hub-icon-wrap" style="background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.35);">👥</div>
+              <div class="setup-hub-content">
+                <div class="setup-hub-title">Personale &amp; Ruoli Operativi</div>
+                <div class="setup-hub-desc">Campo (Capisquadra), Magazzino (Mulettista, Resp. Linea Trasformazione) e Direzione (Titolare, Ragioniere).</div>
+              </div>
+            </div>
+            <div class="setup-hub-footer">
+              <span class="setup-hub-badge" id="setupBadge_personale" style="background:rgba(16,185,129,0.18); color:#34D399; font-weight:800;">6 Addetti</span>
+              <span class="setup-hub-action">Entra nella scheda ➔</span>
+            </div>
+          </button>
+
+          <!-- Scheda 3 (Riga 2 Sinistra): Prodotti Destinati al Raccolto -->
           <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('prodotti_raccolto')" style="border-color: rgba(16, 185, 129, 0.42);">
             <div class="setup-hub-card-header">
               <div class="setup-hub-icon-wrap" style="background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.45);">🌱</div>
@@ -1127,7 +1142,22 @@
             </div>
           </button>
 
-          <!-- Scheda 3: Contenitori per la raccolta nei campi -->
+          <!-- Scheda 4 (Riga 2 Destra): Setup Pesi & Tare Magazzino -->
+          <button type="button" class="setup-hub-card-btn" onclick="openMagazzinoSetupFromAnywhere()" style="border-color: rgba(16, 185, 129, 0.42);">
+            <div class="setup-hub-card-header">
+              <div class="setup-hub-icon-wrap" style="background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.45);">⚖️</div>
+              <div class="setup-hub-content">
+                <div class="setup-hub-title" style="color: #34D399;">Setup Pesi &amp; Tare Magazzino</div>
+                <div class="setup-hub-desc">1. Pedana EPAL, Pedana Leggera e Bin • 2. Cassetta o Cartone su Pedana • 3. Prodotto.</div>
+              </div>
+            </div>
+            <div class="setup-hub-footer">
+              <span class="setup-hub-badge" id="setupBadge_magazzino_pesi" style="background: rgba(16, 185, 129, 0.18); color: #34D399; font-weight: 800;">3 Livelli Tare</span>
+              <span class="setup-hub-action" style="color: #34D399; font-weight: 700;">Configura Pesi ➔</span>
+            </div>
+          </button>
+
+          <!-- Scheda 5 (Riga 3 Sinistra): Contenitori per la raccolta nei campi -->
           <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('piantumazione')">
             <div class="setup-hub-card-header">
               <div class="setup-hub-icon-wrap" aria-hidden="true">
@@ -1151,22 +1181,7 @@
             </div>
           </button>
 
-          <!-- Scheda 5: Setup Pesi & Tare Magazzino -->
-          <button type="button" class="setup-hub-card-btn" onclick="openMagazzinoSetupFromAnywhere()" style="border-color: rgba(16, 185, 129, 0.42);">
-            <div class="setup-hub-card-header">
-              <div class="setup-hub-icon-wrap" style="background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.45);">⚖️</div>
-              <div class="setup-hub-content">
-                <div class="setup-hub-title" style="color: #34D399;">Setup Pesi &amp; Tare Magazzino</div>
-                <div class="setup-hub-desc">1. Pedana EPAL, Pedana Leggera e Bin • 2. Cassetta o Cartone su Pedana • 3. Prodotto.</div>
-              </div>
-            </div>
-            <div class="setup-hub-footer">
-              <span class="setup-hub-badge" id="setupBadge_magazzino_pesi" style="background: rgba(16, 185, 129, 0.18); color: #34D399; font-weight: 800;">3 Livelli Tare</span>
-              <span class="setup-hub-action" style="color: #34D399; font-weight: 700;">Configura Pesi ➔</span>
-            </div>
-          </button>
-
-          <!-- Scheda 6: Tipologie di Confezionamento -->
+          <!-- Scheda 6 (Riga 3 Destra): Tipologie di Confezionamento -->
           <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('confezionamento')" style="border-color: rgba(16, 185, 129, 0.42);">
             <div class="setup-hub-card-header">
               <div class="setup-hub-icon-wrap" style="background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.45);" aria-hidden="true">
@@ -1188,21 +1203,6 @@
             <div class="setup-hub-footer">
               <span class="setup-hub-badge" id="setupBadge_confezionamento" style="background: rgba(16, 185, 129, 0.18); color: #34D399; font-weight: 800;">0 tipologie</span>
               <span class="setup-hub-action" style="color: #34D399; font-weight: 700;">Configura Confezioni ➔</span>
-            </div>
-          </button>
-
-          <!-- Scheda 7: Personale & Ruoli Operativi -->
-          <button type="button" class="setup-hub-card-btn" onclick="if(typeof resetPersonaleRepartoView==='function'){resetPersonaleRepartoView();} openSetupDedicated('personale');">
-            <div class="setup-hub-card-header">
-              <div class="setup-hub-icon-wrap" style="background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.35);">👥</div>
-              <div class="setup-hub-content">
-                <div class="setup-hub-title">Personale &amp; Ruoli Operativi</div>
-                <div class="setup-hub-desc">Campo (Capisquadra), Magazzino (Mulettista, Resp. Linea Trasformazione) e Direzione (Titolare, Ragioniere).</div>
-              </div>
-            </div>
-            <div class="setup-hub-footer">
-              <span class="setup-hub-badge" id="setupBadge_personale" style="background:rgba(16,185,129,0.18); color:#34D399; font-weight:800;">6 Addetti</span>
-              <span class="setup-hub-action">Entra nella scheda ➔</span>
             </div>
           </button>
         </div>
