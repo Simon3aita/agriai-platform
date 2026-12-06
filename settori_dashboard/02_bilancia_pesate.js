@@ -357,7 +357,11 @@ function _getMagazzinoLiveStats(cropObj = null) {
     : allPesate;
 
   const allMagMsgs = cropObj
-    ? allMagMsgsRaw.filter(m => _matchesMagCrop(_resolveRecCropText(m) || m.text || m.aiSummary || '', cropObj))
+    ? allMagMsgsRaw.filter(m => {
+        const eff = _resolveRecCropText(m);
+        if (eff) return _matchesMagCrop(eff, cropObj);
+        return true; // Messaggio generico del Bot Magazzino senza prodotto esplicito: mostralo sempre in chat
+      })
     : allMagMsgsRaw;
 
   const todayLoads = lots.filter(l => l && _isSameDayLocalMag(l.timestamp, todayStr));
