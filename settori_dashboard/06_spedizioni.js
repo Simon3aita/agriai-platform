@@ -826,7 +826,6 @@ const PRODOTTI_RACCOLTO_CATALOG = {
   ],
   frutta: [
     { icon: '🍓', name: 'Fragole' },
-    { icon: '🍓', name: 'Fragole per Industria' },
     { icon: '🍉', name: 'Anguria' },
     { icon: '🍈', name: 'Melone Retato' },
     { icon: '🍈', name: 'Melone Giallo' },
