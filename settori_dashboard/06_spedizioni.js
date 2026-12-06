@@ -918,7 +918,9 @@ function _renderProdottiRaccoltoPickerModalContent() {
   if (!overlay) return;
 
   const activeTab = window._prodRaccPickerTab || 'ortaggi';
-  const items = PRODOTTI_RACCOLTO_CATALOG[activeTab] || [];
+  const items = [...(PRODOTTI_RACCOLTO_CATALOG[activeTab] || [])].sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' })
+  );
   const selectedNames = new Set(_getProdottiRaccoltoList().map(c => String(c.name || '').toLowerCase().trim()));
 
   const tabBtn = (key, label) => {
@@ -945,7 +947,7 @@ function _renderProdottiRaccoltoPickerModalContent() {
         ${tabBtn('frutta', '🍓 Frutta')}
       </div>
 
-      <div style="padding:10px 20px 20px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(175px, 1fr)); gap:10px;">
+      <div style="padding:10px 20px 20px; overflow-y:auto; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;">
         ${items.map(it => {
           const isSel = selectedNames.has(it.name.toLowerCase());
           return `
