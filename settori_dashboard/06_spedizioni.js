@@ -459,10 +459,9 @@ function renderSpedizioniPanel() {
             </div>
             <div>
               <label style="${fLbl}">Tipo di confezione</label>
-              <input id="spedNewConfezione" list="spedPackagingDatalist" type="text" placeholder="Es. Cassetta 5 kg" oninput="onSpedNewOrderCalcChange()" onchange="onSpedNewOrderCalcChange()" style="${fIn}" />
-              <datalist id="spedPackagingDatalist">
-                ${_getPackagingTypesList().map(p => `<option value="${_escSped(p.nome)}">${_escSped(p.prodotto)} • ${p.pesoNettoKg} kg • Scarto ${p.scartoPct}%</option>`).join('')}
-              </datalist>
+              <select id="spedNewConfezione" onchange="onSpedNewOrderCalcChange()" style="${fIn}">
+                ${PACKAGING_PRESET_OPTIONS_HTML}
+              </select>
             </div>
             <div>
               <label style="${fLbl}">N° Confezioni</label>
@@ -697,6 +696,16 @@ function deletePackagingTypeConfig(pkgId) {
 }
 window.deletePackagingTypeConfig = deletePackagingTypeConfig;
 
+const PACKAGING_PRESET_OPTIONS_HTML = `
+  <optgroup label="Cartone">
+    <option value="Cartone — Poliform">Cartone — Poliform</option>
+    <option value="Cartone — Vaschetta PE">Cartone — Vaschetta PE</option>
+    <option value="Cartone — Busta PE">Cartone — Busta PE</option>
+  </optgroup>
+  <option value="Cassa">Cassa</option>
+  <option value="Bins/Cassone">Bins/Cassone</option>
+`;
+
 function renderConfezionamentoSetupSection() {
   const cont = document.getElementById('confezionamentoSetupContainer');
   if (!cont) return;
@@ -723,7 +732,9 @@ function renderConfezionamentoSetupSection() {
         </div>
         <div>
           <label style="${fLbl}">Tipologia Confezione *</label>
-          <input id="pkgNewNome" type="text" placeholder="Es. Cassetta 5 kg, Platoncino 2 kg" style="${fIn}" />
+          <select id="pkgNewNome" style="${fIn}">
+            ${PACKAGING_PRESET_OPTIONS_HTML}
+          </select>
         </div>
         <div>
           <label style="${fLbl}">Peso Netto / Confezione (kg) *</label>
