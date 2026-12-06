@@ -794,6 +794,7 @@ window.renderConfezionamentoSetupSection = renderConfezionamentoSetupSection;
 
 const PRODOTTI_RACCOLTO_CATALOG = {
   ortaggi: [
+    { icon: '🍅', name: 'Pomodoro' },
     { icon: '🍅', name: 'Pomodoro Datterino' },
     { icon: '🍅', name: 'Pomodoro Ciliegino' },
     { icon: '🍅', name: 'Pomodoro San Marzano' },
