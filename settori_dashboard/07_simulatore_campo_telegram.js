@@ -197,7 +197,15 @@ function renderHarvestFieldsOverview() {
   const pageSub = document.getElementById('harvestPageSubtitle');
   if (pageSub) pageSub.textContent = 'Seleziona un campo per monitorare i carichi raccolti e i messaggi Telegram in tempo reale.';
   const headerRight = document.getElementById('harvestHeaderRight');
-  if (headerRight) headerRight.innerHTML = '';
+  if (headerRight) {
+    headerRight.innerHTML = `
+      <button type="button" onclick="openCampiColtivazioneModal()"
+        style="background:linear-gradient(135deg, #10B981, #059669); color:#042F2E; border:none; border-radius:10px; padding:9px 16px; font-size:13px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:7px; box-shadow:0 4px 14px rgba(16,185,129,0.28);">
+        <span>🗺️</span>
+        <span>Campi in Coltivazione</span>
+      </button>
+    `;
+  }
 
   const todayStr = getRealTodayStr();
   const allLots = getRealHarvestLots();
