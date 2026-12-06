@@ -471,9 +471,15 @@ function renderHarvestFieldDetail() {
   if (btnBack) btnBack.style.display = 'inline-flex';
   const pageTitle = document.getElementById('harvestPageTitle');
   if (pageTitle) {
+    const destName = String(currField.raccoltoDestinato || '').trim();
+    const prodList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
+    const prodMatch = destName
+      ? prodList.find(p => String(p.name || '').trim().toLowerCase() === destName.toLowerCase())
+      : null;
     const colturaInfo = window.getColturaInfoPerCampo ? window.getColturaInfoPerCampo(currField.name) : null;
-    const activeCropName = (currCrop && (currCrop.nome || currCrop.name)) || (colturaInfo && colturaInfo.nome) || '';
-    const activeCropIcon = (currCrop && currCrop.icon) || (colturaInfo && colturaInfo.icon) || '';
+    let activeCropName = destName || (currCrop && (currCrop.nome || currCrop.name)) || (colturaInfo && colturaInfo.nome) || '';
+    if (activeCropName.toLowerCase() === 'pomodoro normale / da tavola') activeCropName = 'Pomodoro';
+    const activeCropIcon = (prodMatch && prodMatch.icon) || (currCrop && currCrop.icon) || (colturaInfo && colturaInfo.icon) || '';
     const cropBadgeHtml = activeCropName
       ? `<span style="font-size:13px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.3); padding:4px 12px; border-radius:999px; display:inline-flex; align-items:center; gap:5px;">${activeCropIcon ? `<span>${activeCropIcon}</span>` : ''}<span>${activeCropName}</span></span>`
       : '';
