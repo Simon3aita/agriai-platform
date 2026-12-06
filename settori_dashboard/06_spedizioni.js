@@ -268,18 +268,18 @@ function renderSpedizioniPanel() {
     if (titleEl) titleEl.textContent = '🧾 Ordini di Lavorazioni';
     if (subEl) subEl.textContent = 'Ordini provenienti dal Ragioniere o dal Titolare. Clicca una riga per aprire il registro avanzamento preparazione.';
 
-    const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+    const cropList = _getProdottiRaccoltoList();
     const sortedCrops = [...cropList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
 
     const tableRows = rows.length > 0 ? rows : sortedCrops.map(c => ({
       id: null,
       prodotto: c.name || c.id,
-      icon: c.icon || '🌱',
+      icon: c.icon || _getSpedCropIcon(c.name),
       cliente: '—',
       provenienza: '—',
       dettaglioOrdine: '—',
       pesoKg: 0,
-      tipoConfezione: c.saleContainer || c.harvestContainer || 'Confezione',
+      tipoConfezione: '—',
       tipoTrasporto: '—',
       stato: null
     }));
@@ -302,7 +302,7 @@ function renderSpedizioniPanel() {
             ${tableRows.length === 0 ? `
               <tr>
                 <td colspan="7" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
-                  Nessun prodotto configurato in azienda.
+                  Nessun prodotto in raccolta configurato.
                 </td>
               </tr>
             ` : tableRows.map(r => {
@@ -397,7 +397,7 @@ function renderSpedizioniPanel() {
     </button>`;
   };
 
-  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const cropList = _getProdottiRaccoltoList();
   const sortedCrops = [...cropList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
   const fLbl = 'display:block; font-size:11px; font-weight:800; color:#94A3B8; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.4px;';
   const fIn = 'width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.35); color:#F8FAFC; border-radius:8px; padding:8px 10px; font-size:12.5px; font-weight:600; box-sizing:border-box;';
