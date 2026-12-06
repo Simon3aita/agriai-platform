@@ -1355,10 +1355,44 @@ window.openMagazzinoSetupFromAnywhere = openMagazzinoSetupFromAnywhere;
 // FRIGORIFERO: 1) PESATO DIRETTAMENTE DAL CAMPO | 2) LAVORATO PRONTO VENDITA
 // ============================================================================
 
+function _getFrigoProductsList() {
+  if (!Array.isArray(window.frigoProductsConfig)) {
+    window.frigoProductsConfig = [];
+  }
+  const prodRacc = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
+  let changed = false;
+  prodRacc.forEach(p => {
+    const pName = String((p && p.name) || '').trim();
+    if (!pName) return;
+    const exists = window.frigoProductsConfig.some(
+      fp => String((fp && fp.name) || '').trim().toLowerCase() === pName.toLowerCase()
+    );
+    if (!exists) {
+      window.frigoProductsConfig.push({ id: p.id || ('frg_' + Date.now() + '_' + Math.floor(Math.random() * 1000)), name: pName, icon: (p && p.icon) || '🌱' });
+      changed = true;
+    }
+  });
+  if (changed && typeof saveHarvests === 'function') saveHarvests();
+  return window.frigoProductsConfig;
+}
+
+function deleteMagFrigoProductRow(cropName) {
+  const key = String(cropName || '').trim().toLowerCase();
+  if (!key) return;
+  if (!window.confirm(`Eliminare "${cropName}" dalla Cella Frigorifera?`)) return;
+  window.frigoProductsConfig = _getFrigoProductsList().filter(
+    fp => String((fp && fp.name) || '').trim().toLowerCase() !== key
+  );
+  if (typeof saveHarvests === 'function') saveHarvests();
+  renderMagFrigoPanel();
+  if (typeof showToast === 'function') showToast(`"${cropName}" rimosso dalla Cella Frigorifera.`);
+}
+window.deleteMagFrigoProductRow = deleteMagFrigoProductRow;
+
 function _computeMagFrigoInventory() {
   const rawCrops = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
-  const prodRacc = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
-  const effectiveCrops = prodRacc.map(p => {
+  const frigoList = _getFrigoProductsList();
+  const effectiveCrops = frigoList.map(p => {
     const pName = String((p && p.name) || '').trim();
     const h = rawCrops.find(c => String((c && c.name) || '').trim().toLowerCase() === pName.toLowerCase());
     if (h) return { ...h, icon: (p && p.icon) || h.icon || '🌱' };
@@ -1511,21 +1545,23 @@ function renderMagFrigoPanel() {
     <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
       <table style="width: 100%; border-collapse: collapse; min-width: 620px; table-layout: fixed; text-align: left; font-variant-numeric: tabular-nums;">
         <colgroup>
-          <col style="width: 40%;">
-          <col style="width: 30%;">
-          <col style="width: 30%;">
+          <col style="width: 36%;">
+          <col style="width: 27%;">
+          <col style="width: 27%;">
+          <col style="width: 10%;">
         </colgroup>
         <thead>
           <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
             <th style="${thStyle}">Prodotto</th>
             <th style="${thStyle} text-align: center;">Pesato Raccolto</th>
             <th style="${thStyle} text-align: center;">Confezionato</th>
+            <th style="${thStyle} text-align: right;">Azioni</th>
           </tr>
         </thead>
         <tbody>
           ${inv.items.length === 0 ? `
             <tr>
-              <td colspan="3" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato in azienda.</td>
+              <td colspan="4" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto in cella frigorifera.</td>
             </tr>
           ` : inv.items.map(it => {
             const hasAny = it.campoKg > 0 || it.lavoratoKg > 0;
@@ -1545,6 +1581,10 @@ function renderMagFrigoPanel() {
                 </td>
                 <td style="padding: 13px 12px; text-align: center; white-space: nowrap;">
                   ${renderEditableCell('lavorato', it.crop.id, cname, it.lavoratoKg, it.lavoratoKgRaw, '#34D399')}
+                </td>
+                <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                  <button type="button" onclick="deleteMagFrigoProductRow('${_escapeMagHtml(cname)}')" title="Elimina riga dalla Cella Frigorifera"
+                    style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#F87171; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:800; cursor:pointer;">🗑</button>
                 </td>
               </tr>
             `;

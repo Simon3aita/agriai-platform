@@ -413,6 +413,7 @@ function buildFullJsonPayload() {
     spedizioniLive: window.spedizioniLive || [],
     packagingTypesConfig: window.packagingTypesConfig || [],
     prodottiRaccoltoConfig: window.prodottiRaccoltoConfig || [],
+    frigoProductsConfig: window.frigoProductsConfig || [],
     telegramFeed: window.telegramFeed || [],
     personale: (typeof getPersonaleList === 'function') ? getPersonaleList() : (window.personale || []),
     magazzinoSetup: (typeof getMagazzinoSetupObj === 'function') ? getMagazzinoSetupObj() : (window.magazzinoSetup || null)
@@ -660,6 +661,9 @@ function applyLoadedState(data) {
   }
   if (Array.isArray(data.prodottiRaccoltoConfig)) {
     window.prodottiRaccoltoConfig = data.prodottiRaccoltoConfig;
+  }
+  if (Array.isArray(data.frigoProductsConfig)) {
+    window.frigoProductsConfig = data.frigoProductsConfig;
   }
   if (typeof updateConfezionamentoSetupBadge === 'function') {
     updateConfezionamentoSetupBadge();
