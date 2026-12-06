@@ -753,11 +753,19 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
               `}
             </td>
             <td style="padding:14px 16px; text-align:right; white-space:nowrap;">
-              <button type="button" onclick="openAssegnaCaposquadraModal('${campoSafeJs}')"
-                style="background:linear-gradient(135deg, #059669, #10B981); color:#FFFFFF; border:none; border-radius:8px; padding:8px 14px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.28);">
-                <span>👤</span>
-                <span>Assegna Caposquadra</span>
-              </button>
+              ${racInfo.assigned ? `
+                <button type="button" onclick="openAssegnaCaposquadraModal('${campoSafeJs}')"
+                  style="background:linear-gradient(135deg, #059669, #10B981); color:#FFFFFF; border:none; border-radius:8px; padding:8px 14px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.28);">
+                  <span>👤</span>
+                  <span>Assegna Caposquadra</span>
+                </button>
+              ` : `
+                <button type="button" disabled title="Assegna prima un prodotto in raccolta a questo campo"
+                  style="background:rgba(255,255,255,0.07); color:#64748B; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 14px; font-size:12px; font-weight:800; opacity:0.65; cursor:not-allowed; display:inline-flex; align-items:center; gap:6px; box-shadow:none;">
+                  <span>👤</span>
+                  <span>Assegna Caposquadra</span>
+                </button>
+              `}
             </td>
           </tr>
         `;
@@ -1530,6 +1538,16 @@ async function onCambiaRuoloRapido(pId, nuovoRuolo) {
 // ========================================================
 
 function openAssegnaCaposquadraModal(fieldName) {
+  const fields = _getFarmFieldsListPers();
+  const ff = fields.find(x => String(x?.name || '').trim().toLowerCase() === String(fieldName || '').trim().toLowerCase()) || { name: fieldName };
+  const racInfo = _getCampoRaccoltoDisplay(ff);
+  if (!racInfo.assigned) {
+    if (typeof showToast === 'function') {
+      showToast('⚠️ Assegna prima un prodotto in raccolta a questo campo.');
+    }
+    return;
+  }
+
   let modal = document.getElementById('assegnaCaposquadraModal');
   if (!modal) {
     modal = document.createElement('div');
@@ -1548,9 +1566,6 @@ function openAssegnaCaposquadraModal(fieldName) {
     document.body.appendChild(modal);
   }
 
-  const fields = _getFarmFieldsListPers();
-  const ff = fields.find(x => String(x?.name || '').trim().toLowerCase() === String(fieldName || '').trim().toLowerCase()) || { name: fieldName };
-  const racInfo = _getCampoRaccoltoDisplay(ff);
   const list = getPersonaleList().filter(p => _resolvePersonaleReparto(p) === 'campo');
 
   const fieldSafeHtml = _escPersHtml(fieldName);
