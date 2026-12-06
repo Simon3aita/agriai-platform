@@ -236,13 +236,13 @@ function _renderProductModalForm({ isNew, cropId, name, icon, weeks, container, 
   const titleEl = document.getElementById('cropPlantingModalTitle');
   if (titleEl) {
     titleEl.innerHTML = isNew
-      ? '➕ Nuovo Prodotto Aziendale'
+      ? '➕ Nuovo Contenitore per il Raccolto'
       : `${_escProdHtml(icon)} Imposta Parametri: <strong>${_escProdHtml(name)}</strong>`;
   }
 
   const saveBtn = document.getElementById('cropPlantingModalSaveBtn');
   if (saveBtn) {
-    saveBtn.textContent = isNew ? '➕ Crea Prodotto' : '💾 Applica Parametri';
+    saveBtn.textContent = isNew ? '➕ Salva Contenitore' : '💾 Applica Parametri';
   }
 
   const bodyEl = document.getElementById('cropPlantingModalBody');
