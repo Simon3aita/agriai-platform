@@ -641,50 +641,6 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
   const addetti = list.filter(p => _resolvePersonaleReparto(p) === normKey);
 
   container.innerHTML = `
-    <!-- HEADER DI NAVIGAZIONE DEL REPARTO -->
-    <div style="background:var(--surface); border:1.5px solid ${cfg.border}; border-radius:14px; padding:18px 20px; margin-bottom:18px; box-shadow:0 6px 20px rgba(0,0,0,0.32);">
-      
-      <!-- 1. RIGA UNICA: FRECCIA INDIETRO + TITOLO A SINISTRA E AZIONI A DESTRA -->
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
-        <div style="display:flex; align-items:center; gap:12px;">
-          <button type="button" class="btn-back-setup" onclick="chiudiDettaglioReparto()" title="Torna ai Reparti" aria-label="Torna indietro">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
-          </button>
-          <div style="font-size:26px; background:${cfg.bg}; border:1px solid ${cfg.border}; width:46px; height:46px; border-radius:12px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-            ${cfg.icon}
-          </div>
-          <div>
-            <div style="font-size:18px; font-weight:800; color:white; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-              <span>${cfg.title}</span>
-              <span style="font-size:11px; padding:3px 9px; border-radius:6px; background:${cfg.badgeBg}; color:${cfg.color}; font-weight:750;">
-                ${addetti.length} Addetti Assegnati
-              </span>
-            </div>
-            <div style="font-size:12px; color:#94A3B8; margin-top:3px;">
-              Canale operativo: <strong style="color:#38BDF8;">${cfg.botHandle}</strong> • Ricezione automatica attività giornaliera
-            </div>
-          </div>
-        </div>
-
-        <!-- Azioni Operative del Reparto -->
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <button type="button" onclick="syncPersonaleWithServer(true)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.18); color:#CBD5E1; padding:8px 14px; border-radius:8px; font-size:12px; font-weight:750; cursor:pointer; display:inline-flex; align-items:center; gap:6px;" title="Aggiorna i collegamenti bot Telegram">
-            <span>🔄</span>
-            <span>Aggiorna Bot</span>
-          </button>
-
-          <button type="button" onclick="openInizioTurnoModal('${cfg.id}')" style="background:linear-gradient(135deg, #0284C7, #38BDF8); color:white; border:none; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(56,189,248,0.3);">
-            <span>📢 Notifica Turno a questo Reparto</span>
-          </button>
-
-          <button type="button" onclick="openPersonaleModal(null, '${cfg.id}')" style="background:linear-gradient(135deg, #059669, #10B981); color:white; border:none; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.3);">
-            <span>➕ Aggiungi Addetto</span>
-          </button>
-        </div>
-      </div>
-
-    </div>
-
     ${normKey === 'campo' ? (() => {
       const fields = _getFarmFieldsListPers();
       const assignedIds = new Set();
