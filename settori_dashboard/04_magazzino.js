@@ -368,22 +368,21 @@ function _renderMagPesateProductsHub() {
   const hubCont = document.getElementById('magPesateProductsHubView');
   if (!hubCont) return;
 
+  const fieldsArr = (typeof farmFields !== 'undefined' && Array.isArray(farmFields)) ? farmFields : [];
   const activeFieldCropNames = new Set(
-    (typeof farmFields !== 'undefined' && Array.isArray(farmFields) ? farmFields : [])
+    fieldsArr
       .map(ff => String((ff && ff.raccoltoDestinato) || '').trim().toLowerCase())
       .filter(Boolean)
   );
   const allHarvests = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
-  const matchedHarvests = allHarvests.filter(c => activeFieldCropNames.has(String((c && c.name) || '').trim().toLowerCase()));
-  const matchedNames = new Set(matchedHarvests.map(c => String((c && c.name) || '').trim().toLowerCase()));
   const prodList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
-  const extraFromFields = Array.from(activeFieldCropNames)
-    .filter(n => !matchedNames.has(n))
-    .map(n => {
-      const p = prodList.find(x => String((x && x.name) || '').trim().toLowerCase() === n);
-      return p ? { id: p.id, name: p.name, icon: p.icon || '🌱' } : { id: 'fld_' + n, name: n.charAt(0).toUpperCase() + n.slice(1), icon: '🌱' };
-    });
-  const cropList = [...matchedHarvests, ...extraFromFields].sort((a, b) =>
+  const cropList = Array.from(activeFieldCropNames).map(n => {
+    const h = allHarvests.find(c => String((c && c.name) || '').trim().toLowerCase() === n);
+    const p = prodList.find(x => String((x && x.name) || '').trim().toLowerCase() === n);
+    if (h) return { ...h, icon: (p && p.icon) || h.icon || '🌱' };
+    if (p) return { id: p.id, name: p.name, icon: p.icon || '🌱' };
+    return { id: 'fld_' + n, name: n.charAt(0).toUpperCase() + n.slice(1), icon: '🌱' };
+  }).sort((a, b) =>
     String((a && a.name) || '').localeCompare(String((b && b.name) || ''), 'it', { sensitivity: 'base' })
   );
 
@@ -399,8 +398,7 @@ function _renderMagPesateProductsHub() {
           <thead>
             <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
               <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Prodotto</th>
-              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Supporto</th>
-              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Imballaggio</th>
+              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Campo di Raccolta</th>
               <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Oggi</th>
               <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Registro</th>
             </tr>
@@ -408,11 +406,12 @@ function _renderMagPesateProductsHub() {
           <tbody>
             ${cropList.map(crop => {
               const st = _getMagazzinoLiveStats(crop);
-              const bd = (typeof computeProductLoadBreakdown === 'function') ? computeProductLoadBreakdown(crop.id) : null;
-              const mezzoLabel = bd && bd.mezzo ? bd.mezzo.nome : 'Pedana';
-              const imbLabel = bd && bd.isBin
-                ? 'Diretto nel Bin'
-                : (bd && bd.imballo ? bd.imballo.nome : (crop.harvestContainer || 'Colli'));
+              const cropKey = String((crop && crop.name) || '').trim().toLowerCase();
+              const campiNomi = fieldsArr
+                .filter(ff => String((ff && ff.raccoltoDestinato) || '').trim().toLowerCase() === cropKey)
+                .map(ff => ff.name)
+                .filter(Boolean);
+              const campoLabel = campiNomi.length > 0 ? campiNomi.join(', ') : '—';
               const qliTodayTxt = _formatMagQli(st.todayPesateKg);
               const hasActivity = st.todayPesate.length > 0;
               const baseBg = hasActivity ? 'rgba(52,211,153,0.05)' : 'transparent';
@@ -432,11 +431,8 @@ function _renderMagPesateProductsHub() {
                       <span style="font-size: 15px; font-weight: 850; color: #F8FAFC;">${_escapeMagHtml(crop.name || crop.id)}</span>
                     </div>
                   </td>
-                  <td style="padding: 13px 16px; font-size: 13px; color: #CBD5E1; white-space: nowrap;">
-                    ${_escapeMagHtml(mezzoLabel)}
-                  </td>
-                  <td style="padding: 13px 16px; font-size: 13px; color: #94A3B8; white-space: nowrap;">
-                    ${_escapeMagHtml(imbLabel)}
+                  <td style="padding: 13px 16px; font-size: 13.5px; font-weight: 750; color: #CBD5E1; white-space: nowrap;">
+                    🌾 ${_escapeMagHtml(campoLabel)}
                   </td>
                   <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
                     <span style="font-size: 17px; font-weight: 900; color: #34D399;">${qliTodayTxt}</span>
