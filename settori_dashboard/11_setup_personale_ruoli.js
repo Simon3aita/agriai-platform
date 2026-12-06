@@ -1521,14 +1521,12 @@ async function assegnaCaposquadraAlCampo(pId, fieldName) {
 
 function openAssegnaRuoloRepartoModal(repartoKey, roleName) {
   const repNorm = (repartoKey === 'direzione') ? 'direzione' : 'magazzino';
+  openPersonaleModal(null, repNorm, roleName);
+  return;
   const cfg = getRepartoConfig(repNorm);
   const altriAddetti = getPersonaleList().filter(
     p => _resolvePersonaleReparto(p) === repNorm && _resolvePersonaleRuolo(p) !== roleName
   );
-  if (altriAddetti.length === 0) {
-    openPersonaleModal(null, repNorm, roleName);
-    return;
-  }
 
   let modal = document.getElementById('assegnaRuoloRepartoModal');
   if (!modal) {
@@ -1717,8 +1715,8 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
       
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
         <h3 style="margin:0; font-size:16px; font-weight:800; color:#34D399; display:flex; align-items:center; gap:8px;">
-          <span>👥</span>
-          <span>${isEdit ? 'Modifica Scheda Collaboratore' : 'Nuovo Collaboratore Operativo'}</span>
+          <span>${isEdit ? '👥' : (currentRep === 'campo' && assegnazionePreimpostata) ? '🌾' : assegnazionePreimpostata === 'Mulettista' ? '⚖️' : assegnazionePreimpostata === 'Responsabile Linea Trasformazione' ? '⚙️' : assegnazionePreimpostata === 'Titolare' ? '👔' : assegnazionePreimpostata === 'Ragioniere' ? '🧾' : '👥'}</span>
+          <span>${isEdit ? 'Modifica Scheda Collaboratore' : (currentRep === 'campo' && assegnazionePreimpostata) ? ('Assegna Caposquadra — ' + assegnazionePreimpostata) : assegnazionePreimpostata === 'Mulettista' ? 'Nuovo Mulettista' : assegnazionePreimpostata === 'Responsabile Linea Trasformazione' ? 'Nuovo Responsabile Linea Trasformazione' : assegnazionePreimpostata === 'Titolare' ? 'Nuovo Titolare' : assegnazionePreimpostata === 'Ragioniere' ? 'Nuovo Ragioniere' : 'Nuovo Collaboratore Operativo'}</span>
         </h3>
         <button type="button" onclick="closePersonaleModal()" style="background:none; border:none; color:#94A3B8; font-size:22px; cursor:pointer; font-weight:bold;">&times;</button>
       </div>
@@ -1757,21 +1755,7 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
           <input type="text" id="pModalNome" value="${isEdit ? p.nome : ''}" placeholder="Es: Mario Rossi" style="width:100%; background:#0D2A1C; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:600; outline:none; box-sizing:border-box;">
         </div>
 
-        <!-- Username Telegram -->
-        <div>
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Username Telegram (senza @) *</label>
-          <div style="position:relative; display:flex; align-items:center;">
-            <span style="position:absolute; left:10px; color:#38BDF8; font-weight:800;">@</span>
-            <input type="text" id="pModalTelegram" value="${isEdit ? (p.telegramUsername || '').replace('@','') : ''}" placeholder="Simone_ti" style="width:100%; background:#0D2A1C; border:1px solid rgba(56,189,248,0.4); border-radius:8px; padding:8px 12px 8px 28px; color:#38BDF8; font-size:13px; font-weight:700; outline:none; box-sizing:border-box;">
-          </div>
-          <div id="pModalBotHint" style="font-size:10.5px; color:#94A3B8; margin-top:3px;">
-            ${currentRep === 'campo' 
-              ? `🌾 Sul Bot Centrale (${_getCentralBotHandleForStaff()}) sarà autorizzato come Caposquadra per il campo assegnato.` 
-              : currentRep === 'magazzino' 
-                ? `📦 Sul Bot Centrale (${_getCentralBotHandleForStaff()}) sarà autorizzato per le attività Magazzino (Mulettista / Linea Trasformazione).` 
-                : `💼 Sul Bot Centrale (${_getCentralBotHandleForStaff()}) avrà accesso Direzione (Titolare / Ragioniere).`}
-          </div>
-        </div>
+        <input type="hidden" id="pModalTelegram" value="${isEdit ? (p.telegramUsername || '').replace('@','') : ''}">
 
         <!-- Chat ID Telegram Numerico (Nascosto) -->
         <input type="hidden" id="pModalChatId" value="${isEdit ? (p.telegramChatId || '') : ''}">
@@ -1808,17 +1792,8 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
           `}
         </div>
 
-        <!-- Telefono & Note -->
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-          <div>
-            <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Telefono / WhatsApp</label>
-            <input type="text" id="pModalTelefono" value="${isEdit ? (p.telefono || '') : ''}" placeholder="+39 340 1234567" style="width:100%; background:#0D2A1C; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:white; font-size:12.5px; outline:none; box-sizing:border-box;">
-          </div>
-          <div>
-            <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Note Operative</label>
-            <input type="text" id="pModalNote" value="${isEdit ? (p.note || '') : ''}" placeholder="Es: Turno mattina" style="width:100%; background:#0D2A1C; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:white; font-size:12.5px; outline:none; box-sizing:border-box;">
-          </div>
-        </div>
+        <input type="hidden" id="pModalTelefono" value="${isEdit ? (p.telefono || '') : ''}">
+        <input type="hidden" id="pModalNote" value="${isEdit ? (p.note || '') : ''}">
 
       </div>
 
@@ -1898,10 +1873,7 @@ async function salvaPersonaleModal() {
     alert('Inserisci il nome e cognome del collaboratore.');
     return;
   }
-  if (!tgUserRaw && !telefono) {
-    alert('Inserisci lo username Telegram oppure il numero di telefono.');
-    return;
-  }
+
   if (!assegnazione) {
     alert('Specifica il ruolo o campo assegnato.');
     return;
