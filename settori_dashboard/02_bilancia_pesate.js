@@ -830,6 +830,8 @@ function openMagazzinoHub() {
     backBtn.title = 'Torna al Magazzino';
   }
   if (saveBtn) saveBtn.style.display = 'none';
+  const frigoHdrBtn = document.getElementById('magFrigoHeaderEditBtn');
+  if (frigoHdrBtn) frigoHdrBtn.style.display = 'none';
   if (title) title.textContent = '📦 Settore Magazzino';
   if (sub) sub.textContent = 'Scegli una delle tre sezioni per gestire pesate, giacenze in cella frigorifera o lavorazioni ordini dal Commerciale.';
 

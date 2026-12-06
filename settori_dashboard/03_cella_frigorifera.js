@@ -195,14 +195,10 @@ function renderMagFrigoPanel() {
     `;
   };
 
+  const hdrEditBtn = document.getElementById('magFrigoHeaderEditBtn');
+  if (hdrEditBtn) hdrEditBtn.style.display = (window._activeMagazzinoSection === 'frigo') ? 'inline-flex' : 'none';
+
   cont.innerHTML = `
-    <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
-      <button type="button" onclick="openMagFrigoGiacenzeModal()"
-        style="background: linear-gradient(135deg, #059669, #10B981); border: 1px solid rgba(52,211,153,0.6); color: #FFFFFF; font-weight: 800; font-size: 13px; padding: 9px 16px; border-radius: 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; box-shadow: 0 4px 14px rgba(16,185,129,0.32);">
-        <span>✏️</span>
-        <span>Modifica Giacenze Magazzino</span>
-      </button>
-    </div>
     <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
       <table style="width: 100%; border-collapse: collapse; min-width: 620px; table-layout: fixed; text-align: left; font-variant-numeric: tabular-nums;">
         <colgroup>
