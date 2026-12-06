@@ -309,10 +309,10 @@ function getRepartoConfig(rep) {
         subTitle: 'Mulettista • Responsabile Linea Trasformazione',
         desc: 'Pesatura colli alla bilancia e gestione celle (Mulettista) e coordinamento lavorazioni (Responsabile Linea Trasformazione).',
         ruoli: ['Mulettista', 'Responsabile Linea Trasformazione'],
-        color: '#38BDF8',
-        bg: 'rgba(56,189,248,0.12)',
-        border: 'rgba(56,189,248,0.35)',
-        badgeBg: 'rgba(56,189,248,0.18)',
+        color: '#34D399',
+        bg: 'rgba(52,211,153,0.12)',
+        border: 'rgba(52,211,153,0.35)',
+        badgeBg: 'rgba(52,211,153,0.18)',
         botName: 'Bot Centrale (Ruolo Magazzino)',
         botHandle: centralHandle,
         botLink: centralLink
@@ -326,10 +326,10 @@ function getRepartoConfig(rep) {
         subTitle: 'Titolare • Ragioniere',
         desc: 'Direzione aziendale, ordini di lavorazione, amministrazione e supervisione completa dei reparti.',
         ruoli: ['Titolare', 'Ragioniere'],
-        color: '#F59E0B',
-        bg: 'rgba(245,158,11,0.12)',
-        border: 'rgba(245,158,11,0.35)',
-        badgeBg: 'rgba(245,158,11,0.18)',
+        color: '#34D399',
+        bg: 'rgba(52,211,153,0.12)',
+        border: 'rgba(52,211,153,0.35)',
+        badgeBg: 'rgba(52,211,153,0.18)',
         botName: 'Bot Centrale (Ruolo Direzione)',
         botHandle: centralHandle,
         botLink: centralLink
@@ -795,11 +795,11 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
         magazzino: {
           headerIcon: '📦',
           headerTitle: 'Ruoli Magazzino &amp; Assegnazione Addetti',
-          hoverBg: 'rgba(56,189,248,0.05)',
-          headBorder: 'rgba(56,189,248,0.22)',
-          pillBorder: 'rgba(56,189,248,0.28)',
-          btnGradient: 'linear-gradient(135deg, #0284C7, #38BDF8)',
-          btnShadow: 'rgba(56,189,248,0.28)',
+          hoverBg: 'rgba(52,211,153,0.05)',
+          headBorder: 'rgba(52,211,153,0.22)',
+          pillBorder: 'rgba(52,211,153,0.28)',
+          btnGradient: 'linear-gradient(135deg, #059669, #10B981)',
+          btnShadow: 'rgba(16,185,129,0.28)',
           roles: [
             {
               ruolo: 'Mulettista',
@@ -818,11 +818,11 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
         direzione: {
           headerIcon: '💼',
           headerTitle: 'Ruoli Direzione &amp; Assegnazione Addetti',
-          hoverBg: 'rgba(245,158,11,0.05)',
-          headBorder: 'rgba(245,158,11,0.22)',
-          pillBorder: 'rgba(245,158,11,0.3)',
-          btnGradient: 'linear-gradient(135deg, #D97706, #F59E0B)',
-          btnShadow: 'rgba(245,158,11,0.28)',
+          hoverBg: 'rgba(52,211,153,0.05)',
+          headBorder: 'rgba(52,211,153,0.22)',
+          pillBorder: 'rgba(52,211,153,0.28)',
+          btnGradient: 'linear-gradient(135deg, #059669, #10B981)',
+          btnShadow: 'rgba(16,185,129,0.28)',
           roles: [
             {
               ruolo: 'Titolare',
