@@ -382,7 +382,11 @@ function renderHarvestFieldDetail() {
     }
   }
 
-  const currCrop = harvests.find(c => c.id === harvestMonitorState.selectedCropId) || harvests[0];
+  const destFieldName = String(currField.raccoltoDestinato || '').trim().toLowerCase();
+  const currCrop = (destFieldName
+    ? (harvests.find(c => String(c.name || '').trim().toLowerCase() === destFieldName && Number(c.harvestContainerWeight) > 0)
+       || harvests.find(c => String(c.name || '').trim().toLowerCase() === destFieldName))
+    : null) || harvests.find(c => c.id === harvestMonitorState.selectedCropId) || harvests[0];
 
   // Helper per matching flessibile del nome campo (es: "Campo 2", "campo 2", "2")
   const fieldMatches = (lCampo, f) => {
@@ -1119,7 +1123,11 @@ function ensureRealtimeTelegramPolling() {
 // Modal per registrare manualmente un carico o fare test
 function openQuickManualHarvestModal() {
   const currField = farmFields.find(f => f.id === harvestMonitorState.selectedFieldId) || farmFields[0];
-  const currCrop = harvests.find(c => c.id === harvestMonitorState.selectedCropId) || harvests[0];
+  const destFieldName = String(currField.raccoltoDestinato || '').trim().toLowerCase();
+  const currCrop = (destFieldName
+    ? (harvests.find(c => String(c.name || '').trim().toLowerCase() === destFieldName && Number(c.harvestContainerWeight) > 0)
+       || harvests.find(c => String(c.name || '').trim().toLowerCase() === destFieldName))
+    : null) || harvests.find(c => c.id === harvestMonitorState.selectedCropId) || harvests[0];
   const containerName = currCrop ? (currCrop.harvestContainer || 'Cassa') : 'Cassa';
   const containerKg = currCrop ? (currCrop.harvestContainerWeight || 5) : 5;
 
