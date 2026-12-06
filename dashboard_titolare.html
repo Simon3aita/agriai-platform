@@ -1142,21 +1142,6 @@
             </div>
           </button>
 
-          <!-- Scheda 4: Campi Azienda -->
-          <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('campi')">
-            <div class="setup-hub-card-header">
-              <div class="setup-hub-icon-wrap">🗺️</div>
-              <div class="setup-hub-content">
-                <div class="setup-hub-title">Campi in Coltivazione</div>
-                <div class="setup-hub-desc">Anagrafica appezzamenti, serre, tunnel e superfici (m² / ettari).</div>
-              </div>
-            </div>
-            <div class="setup-hub-footer">
-              <span class="setup-hub-badge" id="setupBadge_campi">5 campi</span>
-              <span class="setup-hub-action">Entra nella scheda ➔</span>
-            </div>
-          </button>
-
           <!-- Scheda 5: Setup Pesi & Tare Magazzino -->
           <button type="button" class="setup-hub-card-btn" onclick="openMagazzinoSetupFromAnywhere()" style="border-color: rgba(16, 185, 129, 0.42);">
             <div class="setup-hub-card-header">
@@ -1323,7 +1308,11 @@
           </div>
         </div>
         <div id="harvestHeaderRight" style="display:flex; align-items:center; gap:10px;">
-          <!-- Esci / Logout eliminato come richiesto -->
+          <button type="button" onclick="openCampiColtivazioneModal()"
+            style="background:linear-gradient(135deg, #10B981, #059669); color:#042F2E; border:none; border-radius:10px; padding:9px 16px; font-size:13px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:7px; box-shadow:0 4px 14px rgba(16,185,129,0.28);">
+            <span>🗺️</span>
+            <span>Campi in Coltivazione</span>
+          </button>
         </div>
       </div>
 

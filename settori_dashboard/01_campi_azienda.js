@@ -550,3 +550,128 @@ function renderFarmFieldsSection() {
     `;
   }).join('');
 }
+
+// ========================================================
+// POP-UP MODALE: CAMPI IN COLTIVAZIONE (DESTINA RACCOLTO AL CAMPO)
+// ========================================================
+function openCampiColtivazioneModal() {
+  let overlay = document.getElementById('campiColtivazioneModalOverlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'campiColtivazioneModalOverlay';
+    overlay.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.72); backdrop-filter:blur(4px); z-index:9998; display:flex; align-items:center; justify-content:center; padding:16px;';
+    overlay.onclick = (e) => { if (e.target === overlay) closeCampiColtivazioneModal(); };
+    document.body.appendChild(overlay);
+  }
+  overlay.style.display = 'flex';
+  _renderCampiColtivazioneModalContent();
+}
+window.openCampiColtivazioneModal = openCampiColtivazioneModal;
+
+function closeCampiColtivazioneModal() {
+  const overlay = document.getElementById('campiColtivazioneModalOverlay');
+  if (overlay) overlay.style.display = 'none';
+}
+window.closeCampiColtivazioneModal = closeCampiColtivazioneModal;
+
+function setFieldCropQuick(fieldId, cropName) {
+  const ff = farmFields.find(x => x.id === fieldId);
+  if (!ff) return;
+  ff.raccoltoDestinato = String(cropName || '').trim();
+  if (typeof saveHarvests === 'function') saveHarvests();
+  if (typeof renderFarmFieldsSection === 'function') renderFarmFieldsSection();
+  if (typeof renderFieldSimulatorSection === 'function') renderFieldSimulatorSection();
+  if (typeof showToast === 'function') {
+    showToast(ff.raccoltoDestinato
+      ? `${ff.name} destinato a ${ff.raccoltoDestinato}!`
+      : `Destinazione rimossa da ${ff.name}.`);
+  }
+}
+window.setFieldCropQuick = setFieldCropQuick;
+
+function _renderCampiColtivazioneModalContent() {
+  const overlay = document.getElementById('campiColtivazioneModalOverlay');
+  if (!overlay) return;
+
+  const prodList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
+  const sortedProds = [...prodList].sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' })
+  );
+  const esc = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  const thS = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:11px 14px; white-space:nowrap;';
+
+  overlay.innerHTML = `
+    <div style="width:100%; max-width:860px; max-height:86vh; display:flex; flex-direction:column; background:linear-gradient(145deg, #091B12 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.45); border-radius:16px; box-shadow:0 20px 50px rgba(0,0,0,0.6); overflow:hidden;">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid rgba(52,211,153,0.22); gap:12px; flex-wrap:wrap;">
+        <div>
+          <div style="font-size:17px; font-weight:900; color:#F8FAFC;">🗺️ Campi in Coltivazione</div>
+          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Assegna a ogni campo il prodotto destinato al raccolto (da Prodotti in Coltivazione).</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button type="button" onclick="closeCampiColtivazioneModal(); openNewFieldModal();"
+            style="background:linear-gradient(135deg, #10B981, #059669); color:#042F2E; border:none; border-radius:9px; padding:8px 14px; font-size:12.5px; font-weight:900; cursor:pointer;">
+            ➕ Nuovo Campo
+          </button>
+          <button type="button" onclick="closeCampiColtivazioneModal()"
+            style="width:34px; height:34px; border-radius:9px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); color:#E2E8F0; font-size:16px; font-weight:800; cursor:pointer;">✕</button>
+        </div>
+      </div>
+
+      <div style="padding:16px 20px; overflow-y:auto;">
+        ${sortedProds.length === 0 ? `
+          <div style="margin-bottom:12px; padding:10px 14px; border-radius:10px; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.35); color:#FCD34D; font-size:12.5px; font-weight:700;">
+            ⚠️ Nessun prodotto configurato in <strong>Setup Azienda → Prodotti in Coltivazione</strong>. Aggiungi prima i prodotti lì per poterli assegnare ai campi.
+          </div>
+        ` : ''}
+        <div style="border-radius:12px; border:1px solid rgba(52,211,153,0.25); overflow-x:auto;">
+          <table style="width:100%; border-collapse:collapse; min-width:620px; text-align:left;">
+            <thead>
+              <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
+                <th style="${thS}">Campo</th>
+                <th style="${thS}">Tipologia &amp; Metratura</th>
+                <th style="${thS}">Raccolto Destinato</th>
+                <th style="${thS} text-align:right;">Azioni</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${farmFields.length === 0 ? `
+                <tr><td colspan="4" style="padding:28px 16px; text-align:center; color:#94A3B8; font-size:13px;">Nessun campo configurato.</td></tr>
+              ` : farmFields.map(ff => {
+                ensureFieldDimensions(ff);
+                const cur = String(ff.raccoltoDestinato || '').trim();
+                const opts = `<option value="">— Da assegnare —</option>` +
+                  sortedProds.map(p => `<option value="${esc(p.name)}" ${String(p.name || '').toLowerCase() === cur.toLowerCase() ? 'selected' : ''}>${esc((p.icon || '🌱') + ' ' + p.name)}</option>`).join('');
+                return `
+                  <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+                    <td style="padding:11px 14px; font-size:14.5px; font-weight:850; color:#F8FAFC; white-space:nowrap;">${esc(ff.name)}</td>
+                    <td style="padding:11px 14px; font-size:12.5px; color:#94A3B8; white-space:nowrap;">
+                      ${esc(ff.type || 'Pieno Campo')} • <strong style="color:#34D399;">${ff.sqm.toLocaleString('it-IT')} m²</strong>
+                    </td>
+                    <td style="padding:11px 14px;">
+                      <select onchange="setFieldCropQuick('${esc(ff.id)}', this.value)"
+                        style="width:100%; min-width:210px; background:#07130D; border:1px solid rgba(52,211,153,0.4); color:#F8FAFC; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:750;">
+                        ${opts}
+                      </select>
+                    </td>
+                    <td style="padding:11px 14px; text-align:right; white-space:nowrap;">
+                      <button type="button" onclick="closeCampiColtivazioneModal(); openEditFieldModal('${esc(ff.id)}');"
+                        style="padding:6px 10px; font-size:12px; font-weight:750; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#F8FAFC; border-radius:8px; cursor:pointer;">✏️ Modifica</button>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="padding:12px 20px; border-top:1px solid rgba(52,211,153,0.22); display:flex; justify-content:flex-end;">
+        <button type="button" onclick="closeCampiColtivazioneModal()"
+          style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:9px 20px; border-radius:9px; font-size:13px; font-weight:900; cursor:pointer;">
+          ✓ Chiudi
+        </button>
+      </div>
+    </div>
+  `;
+}
