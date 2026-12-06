@@ -728,18 +728,11 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
             <td style="padding:14px 16px;">
               ${capis.length > 0 ? `
                 <div style="display:flex; flex-direction:column; gap:6px;">
-                  ${capis.map(p => {
-                    const cleanUser = (p.telegramUsername || '').replace('@', '');
-                    return `
+                  ${capis.map(p => `
                       <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:rgba(8,28,18,0.85); border:1px solid rgba(52,211,153,0.28); border-radius:10px; padding:7px 10px;">
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;">
                           <span style="font-size:13px;">👤</span>
                           <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(p.nome)}</span>
-                          ${cleanUser ? `
-                            <span style="font-size:11px; font-weight:750; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.28); padding:2px 7px; border-radius:6px;">
-                              @${_escPersHtml(cleanUser)}
-                            </span>
-                          ` : ''}
                           ${p.telegramChatId ? `
                             <span style="font-size:10.5px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.32); padding:2px 7px; border-radius:6px;">🟢 Attivo</span>
                           ` : `
@@ -748,12 +741,10 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                         </div>
                         <div style="display:flex; align-items:center; gap:5px;">
                           <button type="button" onclick="invitaPersonaleSuWhatsApp('${_escPersJs(p.id)}')" style="background:rgba(37,211,102,0.18); border:1px solid rgba(37,211,102,0.5); color:#4ADE80; border-radius:6px; padding:3px 7px; font-size:10.5px; font-weight:800; cursor:pointer;" title="Invita via WhatsApp">📲 WA</button>
-                          <button type="button" onclick="openPersonaleModal('${_escPersJs(p.id)}')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#CBD5E1; border-radius:6px; padding:3px 7px; font-size:11px; cursor:pointer;" title="Modifica Scheda">✏️</button>
                           <button type="button" onclick="eliminaPersonaleConfirm('${_escPersJs(p.id)}')" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); color:#FCA5A5; border-radius:6px; padding:3px 7px; font-size:11px; cursor:pointer;" title="Rimuovi Addetto">🗑️</button>
                         </div>
                       </div>
-                    `;
-                  }).join('')}
+                    `).join('')}
                 </div>
               ` : `
                 <span style="font-size:12px; font-weight:700; color:#94A3B8; background:rgba(255,255,255,0.05); border:1px dashed rgba(255,255,255,0.16); padding:5px 11px; border-radius:8px; display:inline-block;">
@@ -825,7 +816,6 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                     <span style="font-size:11px; color:#94A3B8;">(${_escPersHtml(p.campoAssegnato || p.assegnazione || 'Nessun campo')})</span>
                   </div>
                   <div style="display:flex; align-items:center; gap:6px;">
-                    <button type="button" onclick="openPersonaleModal('${_escPersJs(p.id)}')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#CBD5E1; border-radius:6px; padding:4px 8px; font-size:11.5px; cursor:pointer;" title="Modifica Scheda">✏️</button>
                     <button type="button" onclick="eliminaPersonaleConfirm('${_escPersJs(p.id)}')" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); color:#FCA5A5; border-radius:6px; padding:4px 8px; font-size:11.5px; cursor:pointer;" title="Rimuovi Addetto">🗑️</button>
                   </div>
                 </div>
@@ -918,18 +908,11 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
             <td style="padding:14px 16px;">
               ${assignedStaff.length > 0 ? `
                 <div style="display:flex; flex-direction:column; gap:6px;">
-                  ${assignedStaff.map(p => {
-                    const cleanUser = (p.telegramUsername || '').replace('@', '');
-                    return `
+                  ${assignedStaff.map(p => `
                       <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:rgba(8,28,18,0.85); border:1px solid ${tblCfg.pillBorder}; border-radius:10px; padding:7px 10px;">
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;">
                           <span style="font-size:13px;">👤</span>
                           <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(p.nome)}</span>
-                          ${cleanUser ? `
-                            <span style="font-size:11px; font-weight:750; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.28); padding:2px 7px; border-radius:6px;">
-                              @${_escPersHtml(cleanUser)}
-                            </span>
-                          ` : ''}
                           ${p.telegramChatId ? `
                             <span style="font-size:10.5px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.32); padding:2px 7px; border-radius:6px;">🟢 Attivo</span>
                           ` : `
@@ -938,12 +921,10 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                         </div>
                         <div style="display:flex; align-items:center; gap:5px;">
                           <button type="button" onclick="invitaPersonaleSuWhatsApp('${_escPersJs(p.id)}')" style="background:rgba(37,211,102,0.18); border:1px solid rgba(37,211,102,0.5); color:#4ADE80; border-radius:6px; padding:3px 7px; font-size:10.5px; font-weight:800; cursor:pointer;" title="Invita via WhatsApp">📲 WA</button>
-                          <button type="button" onclick="openPersonaleModal('${_escPersJs(p.id)}')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#CBD5E1; border-radius:6px; padding:3px 7px; font-size:11px; cursor:pointer;" title="Modifica Scheda">✏️</button>
                           <button type="button" onclick="eliminaPersonaleConfirm('${_escPersJs(p.id)}')" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); color:#FCA5A5; border-radius:6px; padding:3px 7px; font-size:11px; cursor:pointer;" title="Rimuovi Addetto">🗑️</button>
                         </div>
                       </div>
-                    `;
-                  }).join('')}
+                    `).join('')}
                 </div>
               ` : `
                 <span style="font-size:12px; font-weight:700; color:#94A3B8; background:rgba(255,255,255,0.05); border:1px dashed rgba(255,255,255,0.16); padding:5px 11px; border-radius:8px; display:inline-block;">
@@ -990,10 +971,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
     })() : `
       <!-- ELENCO DETTAGLIATO OPERATORI: NOMI, MANSIONE & USERNAME TELEGRAM -->
       <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:14px;">
-        ${addetti.map(p => {
-          const cleanUser = (p.telegramUsername || '').replace('@','');
-
-          return `
+        ${addetti.map(p => `
             <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid ${cfg.border}; border-radius:14px; padding:16px 18px; display:flex; flex-direction:column; justify-content:space-between; gap:12px; box-shadow:0 6px 20px rgba(0,0,0,0.32);">
               
               <div>
@@ -1016,9 +994,6 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                   <div style="display:flex; align-items:center; gap:6px;">
                     <button type="button" onclick="invitaPersonaleSuWhatsApp('${p.id}')" style="background:rgba(37,211,102,0.18); border:1px solid rgba(37,211,102,0.5); color:#4ADE80; border-radius:6px; padding:4px 8px; font-size:11px; font-weight:800; cursor:pointer;" title="Genera link monouso e invita ${p.nome} via WhatsApp">
                       📲 WA
-                    </button>
-                    <button type="button" onclick="openPersonaleModal('${p.id}')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#CBD5E1; border-radius:6px; padding:4px 8px; font-size:11.5px; cursor:pointer;" title="Modifica Scheda">
-                      ✏️
                     </button>
                     <button type="button" onclick="eliminaPersonaleConfirm('${p.id}')" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); color:#FCA5A5; border-radius:6px; padding:4px 8px; font-size:11.5px; cursor:pointer;" title="Rimuovi Addetto">
                       🗑️
@@ -1062,24 +1037,8 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                 ` : ''}
               </div>
 
-              <!-- 4. Username Telegram (non cliccabile) & Badge Canale Attivo -->
-              <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <div>
-                  <div style="font-size:10px; font-weight:700; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">
-                    Account Telegram:
-                  </div>
-                  ${cleanUser ? `
-                    <span style="font-size:12px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:3px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px; user-select:text;">
-                      <span>✈️</span>
-                      <span>@${cleanUser}</span>
-                    </span>
-                  ` : `
-                    <span style="font-size:11.5px; color:#64748B; font-weight:600; font-style:italic;">
-                      Nessun account associato
-                    </span>
-                  `}
-                </div>
-
+              <!-- 4. Badge Canale Attivo -->
+              <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px;">
                 <!-- Badge Stato Canale Attivo -->
                 <div>
                   ${p.telegramChatId ? `
@@ -1097,8 +1056,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
               </div>
 
             </div>
-          `;
-        }).join('')}
+          `).join('')}
       </div>
 
       <!-- Nessun collaboratore in questo reparto -->
@@ -1620,7 +1578,6 @@ function openAssegnaCaposquadraModal(fieldName) {
       <div style="display:flex; flex-direction:column; gap:8px; max-height:280px; overflow-y:auto; margin-bottom:16px;">
         ${list.length > 0 ? list.map(p => {
           const isHere = _fieldMatchesPers(p.campoAssegnato || p.assegnazione, ff);
-          const cleanUser = (p.telegramUsername || '').replace('@', '');
           const currentCampo = p.campoAssegnato || p.assegnazione || 'Nessun campo';
           return `
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:rgba(255,255,255,0.03); border:1px solid ${isHere ? 'rgba(52,211,153,0.45)' : 'rgba(255,255,255,0.1)'}; border-radius:10px; padding:10px 12px;">
@@ -1628,7 +1585,6 @@ function openAssegnaCaposquadraModal(fieldName) {
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                   <span>👤</span>
                   <span style="font-size:13.5px; font-weight:800; color:#FFFFFF;">${_escPersHtml(p.nome)}</span>
-                  ${cleanUser ? `<span style="font-size:11px; color:#38BDF8; font-weight:700;">@${_escPersHtml(cleanUser)}</span>` : ''}
                 </div>
                 <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
                   Attualmente su: <strong style="color:#CBD5E1;">${_escPersHtml(currentCampo)}</strong>
@@ -1740,7 +1696,6 @@ function openAssegnaRuoloRepartoModal(repartoKey, roleName) {
 
       <div style="display:flex; flex-direction:column; gap:8px; max-height:240px; overflow-y:auto; margin-bottom:16px;">
         ${altriAddetti.map(p => {
-          const cleanUser = (p.telegramUsername || '').replace('@', '');
           const curRuolo = _resolvePersonaleRuolo(p);
           return `
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:10px 12px;">
@@ -1748,7 +1703,6 @@ function openAssegnaRuoloRepartoModal(repartoKey, roleName) {
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                   <span>👤</span>
                   <span style="font-size:13.5px; font-weight:800; color:#FFFFFF;">${_escPersHtml(p.nome)}</span>
-                  ${cleanUser ? `<span style="font-size:11px; color:#38BDF8; font-weight:700;">@${_escPersHtml(cleanUser)}</span>` : ''}
                 </div>
                 <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
                   Ruolo attuale: <strong style="color:#CBD5E1;">${_escPersHtml(curRuolo)}</strong>
