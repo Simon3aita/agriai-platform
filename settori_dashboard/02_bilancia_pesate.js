@@ -573,14 +573,21 @@ function _renderMagPesateLivePanel() {
   const tblWrap = document.getElementById('magPesateTableWrap');
   if (tblWrap) {
     tblWrap.innerHTML = `
-      <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
+      <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left; table-layout:fixed;">
+        <colgroup>
+          <col style="width:12%;">
+          <col style="width:18%;">
+          <col style="width:22%;">
+          <col style="width:33%;">
+          <col style="width:15%;">
+        </colgroup>
         <thead style="position:sticky; top:0; z-index:2;">
           <tr style="background:#0F172A; color:#94A3B8; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); font-size:11px; text-transform:uppercase; letter-spacing:0.4px;">
-            <th style="padding:10px 12px;">Ora / Data</th>
-            <th style="padding:10px 12px;">Campo di Provenienza</th>
-            <th style="padding:10px 12px;">Mezzo / Colli</th>
-            <th style="padding:10px 12px;">Lordo / Tara</th>
-            <th style="padding:10px 12px;">Peso Netto</th>
+            <th style="padding:10px 10px;">Ora / Data</th>
+            <th style="padding:10px 10px;">Campo di Provenienza</th>
+            <th style="padding:10px 10px;">Mezzo / Colli</th>
+            <th style="padding:10px 10px;">Lordo / Tara</th>
+            <th style="padding:10px 10px; text-align:right;">Peso Netto</th>
           </tr>
         </thead>
         <tbody>
@@ -597,11 +604,26 @@ function _renderMagPesateLivePanel() {
             const ora = (dt && !isNaN(dt.getTime())) ? dt.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '--:--';
             const data = (dt && !isNaN(dt.getTime())) ? dt.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
             const campoOriginTxt = p.campo ? _escapeMagHtml(p.campo) : '—';
+            const shortMezzo = (raw) => {
+              const s = String(raw || '').trim();
+              const low = s.toLowerCase();
+              if (low.includes('pedan')) return 'Pedana';
+              if (low.includes('bin')) return 'Bin';
+              return s;
+            };
+            const shortCont = (raw) => {
+              const s = String(raw || '').trim();
+              const low = s.toLowerCase();
+              if (low.includes('cass')) return 'Cassetta';
+              if (low.includes('carton')) return 'Cartone';
+              if (low.includes('bin')) return 'Bin';
+              return s || 'Cassetta';
+            };
             const mezzoStr = p.mezzoTrasporto
-              ? `${p.numeroMezzi && Number(p.numeroMezzi) > 1 ? `${p.numeroMezzi}× ` : ''}${_escapeMagHtml(p.mezzoTrasporto)}`
+              ? `${p.numeroMezzi && Number(p.numeroMezzi) > 1 ? `${p.numeroMezzi}× ` : ''}${_escapeMagHtml(shortMezzo(p.mezzoTrasporto))}`
               : '';
             const colliStr = p.unita
-              ? `${p.unita} ${_escapeMagHtml(p.contenitore || 'colli')}`
+              ? `${p.unita} ${_escapeMagHtml(shortCont(p.contenitore))}`
               : '';
             const lordoTxt = p.pesoLordo != null ? _formatMagQli(p.pesoLordo) : '—';
 
@@ -626,19 +648,19 @@ function _renderMagPesateLivePanel() {
             const netto = p.pesoNetto != null ? _formatMagQli(p.pesoNetto) : '—';
             return `
               <tr style="border-bottom:1px solid rgba(255,255,255,0.05); background:${idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)'};">
-                <td style="padding:10px 12px; font-weight:700; color:white;">
+                <td style="padding:10px 10px; font-weight:700; color:white; white-space:nowrap;">
                   <div>${ora}</div>
                   <div style="font-size:10.5px; color:#94A3B8;">${data}</div>
                 </td>
-                <td style="padding:10px 12px; font-weight:700; color:white;">
+                <td style="padding:10px 10px; font-weight:700; color:white; white-space:nowrap;">
                   ${campoOriginTxt}
                 </td>
-                <td style="padding:10px 12px; font-weight:800; color:white;">
+                <td style="padding:10px 10px; font-weight:800; color:white; white-space:nowrap;">
                   ${mezzoStr ? `<div>${mezzoStr}</div>` : ''}
                   ${colliStr ? `<div style="margin-top:2px; color:#CBD5E1; font-weight:700;">${colliStr}</div>` : ''}
                   ${(!mezzoStr && !colliStr) ? `<div>${_escapeMagHtml(p.prodotto || 'Merce')}</div>` : ''}
                 </td>
-                <td style="padding:10px 12px; color:#CBD5E1;">
+                <td style="padding:10px 10px; color:#CBD5E1; white-space:nowrap;">
                   <div style="font-weight:700; margin-bottom:3px;">Lordo ${lordoTxt}</div>
                   <div style="font-size:10.5px; color:#94A3B8; line-height:1.45;">
                     <div>Peso cassette: ${_formatMagQli(pesoCassetteKg)}</div>
@@ -646,7 +668,7 @@ function _renderMagPesateLivePanel() {
                     <div style="font-weight:700; color:#CBD5E1;">Totale: ${_formatMagQli(taraTotKg)}</div>
                   </div>
                 </td>
-                <td style="padding:10px 12px; font-weight:800; color:#FCD34D; white-space:nowrap;">
+                <td style="padding:10px 10px; font-weight:800; color:#FCD34D; white-space:nowrap; text-align:right;">
                   ${netto}
                 </td>
               </tr>
