@@ -630,8 +630,8 @@ function _renderMagPesateLivePanel() {
             // Calcolo dettaglio tara: peso cassette, peso pedane, totale
             const numMezzi = Number(p.numeroMezzi) || (p.mezzoTrasporto ? 1 : 0);
             const numColli = Number(p.unita) || 0;
-            let pesoCassetteKg = p.taraContenitori != null ? Number(p.taraContenitori) : (p.taraCassette != null ? Number(p.taraCassette) : null);
-            let pesoPedaneKg = p.taraMezzi != null ? Number(p.taraMezzi) : (p.taraPedane != null ? Number(p.taraPedane) : null);
+            let pesoCassetteKg = p.taraImballi != null ? Number(p.taraImballi) : (p.tara_imballi_kg != null ? Number(p.tara_imballi_kg) : (p.taraContenitori != null ? Number(p.taraContenitori) : null));
+            let pesoPedaneKg = p.taraMezzo != null ? Number(p.taraMezzo) : (p.tara_mezzo_kg != null ? Number(p.tara_mezzo_kg) : (p.taraMezzi != null ? Number(p.taraMezzi) : null));
             if ((pesoCassetteKg === null || pesoPedaneKg === null) && typeof _getMagTareRows === 'function') {
               const tareRows = _getMagTareRows() || [];
               const prodLow = String(p.prodotto || (selectedCrop && selectedCrop.name) || '').trim().toLowerCase();
