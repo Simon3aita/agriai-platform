@@ -233,29 +233,37 @@ function renderSpedizioniPanel() {
   const backBtn = document.getElementById('spedizioniHeaderBackBtn');
   const titleEl = document.getElementById('spedizioniHeaderTitle');
   const subEl = document.getElementById('spedizioniHeaderSubtitle');
-  const openRegBtn = document.getElementById('spedizioniOpenRegisterBtn');
-  const pillEl = document.getElementById('spedizioniLivePill');
 
-  if (pillEl) {
-    pillEl.innerHTML = `<span class="live-dot"></span>${rows.length} ${rows.length === 1 ? 'Spedizione' : 'Spedizioni'}`;
-  }
-
-  const thStyle = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:13px 14px; white-space:nowrap;';
+  const thStyle = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:13px 16px; white-space:nowrap;';
 
   // =========================================================================
-  // VISTA 1: TABELLA PRINCIPALE SPEDIZIONI (6 COLONNE RICHIESTE)
+  // VISTA 1: TABELLA PRINCIPALE SPEDIZIONI (6 COLONNE RICHIESTE — STILE UNIFICATO)
   // =========================================================================
   if (window._spedizioniViewMode !== 'register') {
     if (backBtn) backBtn.style.display = 'none';
-    if (openRegBtn) openRegBtn.style.display = 'inline-flex';
     if (titleEl) titleEl.textContent = '🚚 Spedizioni';
     if (subEl) subEl.textContent = 'Riepilogo spedizioni per prodotto, cliente, dettaglio ordine, confezionato, confezione e trasporto. Clicca una riga per aprire il registro avanzamento.';
 
+    const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+    const sortedCrops = [...cropList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
+
+    const tableRows = rows.length > 0 ? rows : sortedCrops.map(c => ({
+      id: null,
+      prodotto: c.name || c.id,
+      icon: c.icon || '🌱',
+      cliente: '—',
+      dettaglioOrdine: '—',
+      pesoKg: 0,
+      tipoConfezione: c.saleContainer || c.harvestContainer || 'Confezione',
+      tipoTrasporto: '—',
+      stato: null
+    }));
+
     cont.innerHTML = `
-      <div style="background:linear-gradient(145deg, #0A1624 0%, #0E1F33 100%); border:1.5px solid rgba(59,130,246,0.28); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
+      <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.25); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
         <table style="width:100%; border-collapse:collapse; min-width:920px; text-align:left; font-variant-numeric:tabular-nums;">
           <thead>
-            <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(59,130,246,0.25);">
+            <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
               <th style="${thStyle}">Prodotto</th>
               <th style="${thStyle}">Cliente</th>
               <th style="${thStyle}">Dettaglio ordine</th>
@@ -265,45 +273,45 @@ function renderSpedizioniPanel() {
             </tr>
           </thead>
           <tbody>
-            ${rows.length === 0 ? `
+            ${tableRows.length === 0 ? `
               <tr>
-                <td colspan="6" style="padding:36px 18px; text-align:center; color:#94A3B8; font-size:13.5px;">
-                  Nessuna spedizione presente. Apri il <strong style="color:#60A5FA; cursor:pointer; text-decoration:underline;" onclick="openSpedizioniRegister(null)">Registro Avanzamento Preparazioni</strong> per aggiungerne una oppure completa una lavorazione in Magazzino.
+                <td colspan="6" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
+                  Nessun prodotto configurato in azienda.
                 </td>
               </tr>
-            ` : rows.map(r => {
-              const st = _getSpedStatusMeta(r.stato);
+            ` : tableRows.map(r => {
+              const hasQty = r.pesoKg > 0 || r.id !== null;
+              const baseBg = hasQty ? 'rgba(52,211,153,0.04)' : 'transparent';
+              const st = r.stato ? _getSpedStatusMeta(r.stato) : null;
               return `
                 <tr onclick="openSpedizioniRegister('${_escSped(r.prodotto)}')"
-                  style="cursor:pointer; border-bottom:1px solid rgba(255,255,255,0.06); transition:background 0.18s ease;"
-                  onmouseenter="this.style.background='rgba(59,130,246,0.10)';"
-                  onmouseleave="this.style.background='transparent';">
-                  <td style="padding:13px 14px; white-space:nowrap;">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                      <div style="width:34px; height:34px; flex-shrink:0; border-radius:10px; background:rgba(59,130,246,0.16); border:1px solid rgba(59,130,246,0.4); display:flex; align-items:center; justify-content:center; font-size:18px;">
+                  style="cursor:pointer; border-bottom:1px solid rgba(255,255,255,0.06); background:${baseBg}; transition:background 0.18s ease;"
+                  onmouseenter="this.style.background='rgba(52,211,153,0.10)';"
+                  onmouseleave="this.style.background='${baseBg}';">
+                  <td style="padding:13px 16px; white-space:nowrap;">
+                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                      <div style="width:34px; height:34px; flex-shrink:0; border-radius:10px; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.4); display:flex; align-items:center; justify-content:center; font-size:18px;">
                         ${_escSped(r.icon)}
                       </div>
-                      <div style="min-width:0;">
-                        <div style="font-size:14.5px; font-weight:850; color:#F8FAFC;">${_escSped(r.prodotto)}</div>
-                        <span style="display:inline-block; margin-top:3px; font-size:10.5px; font-weight:800; color:${st.color}; background:${st.bg}; border:1px solid ${st.border}; padding:1px 7px; border-radius:999px;">${st.icon} ${st.label}</span>
-                      </div>
+                      <span style="font-size:15px; font-weight:850; color:#F8FAFC;">${_escSped(r.prodotto)}</span>
+                      ${st ? `<span style="font-size:10.5px; font-weight:800; color:${st.color}; background:${st.bg}; border:1px solid ${st.border}; padding:2px 7px; border-radius:999px;">${st.icon} ${st.label}</span>` : ''}
                     </div>
                   </td>
-                  <td style="padding:13px 14px; font-size:13.5px; font-weight:800; color:#E2E8F0;">
+                  <td style="padding:13px 16px; font-size:13.5px; font-weight:700; color:${r.cliente === '—' ? '#64748B' : '#E2E8F0'};">
                     ${_escSped(r.cliente)}
                   </td>
-                  <td style="padding:13px 14px; font-size:13px; color:#CBD5E1; max-width:280px;">
+                  <td style="padding:13px 16px; font-size:13px; color:${r.dettaglioOrdine === '—' ? '#64748B' : '#CBD5E1'}; max-width:280px;">
                     ${_escSped(r.dettaglioOrdine)}
                   </td>
-                  <td style="padding:13px 14px; text-align:center; white-space:nowrap;">
+                  <td style="padding:13px 16px; text-align:center; white-space:nowrap;">
                     ${r.pesoKg > 0
-                      ? `<span style="font-size:15.5px; font-weight:900; color:#34D399;">${_fmtSpedQli(r.pesoKg)}</span> <span style="font-size:11.5px; color:#94A3B8; font-weight:600;">(${Math.round(r.pesoKg).toLocaleString('it-IT')} kg)</span>`
+                      ? `<span style="font-size:16px; font-weight:900; color:#34D399;">${_fmtSpedQli(r.pesoKg)}</span> <span style="font-size:11.5px; color:#94A3B8; font-weight:600;">(${Math.round(r.pesoKg).toLocaleString('it-IT')} kg)</span>`
                       : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
                   </td>
-                  <td style="padding:13px 14px; text-align:center; font-size:13px; font-weight:700; color:#CBD5E1; white-space:nowrap;">
+                  <td style="padding:13px 16px; text-align:center; font-size:13.5px; color:#CBD5E1; font-weight:700; white-space:nowrap;">
                     ${_escSped(r.tipoConfezione)}
                   </td>
-                  <td style="padding:13px 14px; text-align:right; font-size:13px; font-weight:800; color:#93C5FD; white-space:nowrap;">
+                  <td style="padding:13px 16px; text-align:right; font-size:13.5px; font-weight:700; color:${r.tipoTrasporto === '—' ? '#64748B' : '#34D399'}; white-space:nowrap;">
                     ${_escSped(r.tipoTrasporto)}
                   </td>
                 </tr>
@@ -321,7 +329,6 @@ function renderSpedizioniPanel() {
   // =========================================================================
   const prodFilter = window._selectedSpedProductFilter;
   if (backBtn) backBtn.style.display = 'inline-flex';
-  if (openRegBtn) openRegBtn.style.display = 'none';
   if (titleEl) {
     titleEl.textContent = prodFilter
       ? `📋 Registro Avanzamento Preparazioni — ${prodFilter}`
@@ -354,7 +361,7 @@ function renderSpedizioniPanel() {
   const pillBtn = (key, label, count) => {
     const active = activeFilter === key;
     return `<button type="button" onclick="setSpedRegisterStatusFilter('${key}')"
-      style="padding:6px 11px; border-radius:9px; font-size:12px; font-weight:800; cursor:pointer; border:1px solid ${active ? 'rgba(59,130,246,0.6)' : 'rgba(255,255,255,0.12)'}; background:${active ? 'rgba(59,130,246,0.22)' : 'rgba(255,255,255,0.04)'}; color:${active ? '#93C5FD' : '#CBD5E1'};">
+      style="padding:6px 11px; border-radius:9px; font-size:12px; font-weight:800; cursor:pointer; border:1px solid ${active ? 'rgba(52,211,153,0.55)' : 'rgba(255,255,255,0.12)'}; background:${active ? 'rgba(16,185,129,0.20)' : 'rgba(255,255,255,0.04)'}; color:${active ? '#34D399' : '#CBD5E1'};">
       ${label} <span style="opacity:0.85;">(${count})</span>
     </button>`;
   };
@@ -362,7 +369,7 @@ function renderSpedizioniPanel() {
   const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
   const sortedCrops = [...cropList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
   const fLbl = 'display:block; font-size:11px; font-weight:800; color:#94A3B8; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.4px;';
-  const fIn = 'width:100%; background:#0B1320; border:1px solid rgba(59,130,246,0.35); color:#F8FAFC; border-radius:8px; padding:8px 10px; font-size:12.5px; font-weight:600; box-sizing:border-box;';
+  const fIn = 'width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.35); color:#F8FAFC; border-radius:8px; padding:8px 10px; font-size:12.5px; font-weight:600; box-sizing:border-box;';
 
   const renderActionBtn = (r) => {
     if (r.stato === 'da_preparare') {
@@ -394,14 +401,14 @@ function renderSpedizioniPanel() {
         <div style="display:flex; gap:8px; align-items:center;">
           ${prodFilter ? `<button type="button" onclick="openSpedizioniRegister(null)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#CBD5E1; padding:7px 11px; border-radius:9px; font-size:12px; font-weight:700; cursor:pointer;">Mostra Tutti i Prodotti</button>` : ''}
           <button type="button" onclick="toggleSpedNewForm()"
-            style="background:linear-gradient(135deg, #3B82F6, #2563EB); border:none; color:#FFFFFF; padding:7px 13px; border-radius:9px; font-size:12px; font-weight:850; cursor:pointer;">
+            style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:7px 13px; border-radius:9px; font-size:12px; font-weight:900; cursor:pointer;">
             ${window._spedShowNewForm ? '✕ Chiudi' : '➕ Nuova Preparazione'}
           </button>
         </div>
       </div>
 
       ${window._spedShowNewForm ? `
-        <div style="background:linear-gradient(145deg, #091524 0%, #0E2036 100%); border:1.5px solid rgba(59,130,246,0.45); border-radius:12px; padding:14px 16px; margin-bottom:14px;">
+        <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.45); border-radius:12px; padding:14px 16px; margin-bottom:14px;">
           <div style="font-size:13.5px; font-weight:850; color:#F8FAFC; margin-bottom:10px;">➕ Registra nuova preparazione prodotto per la spedizione</div>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px;">
             <div>
