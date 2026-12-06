@@ -586,7 +586,7 @@ function _renderMagPesateLivePanel() {
             <th style="padding:10px 10px;">Ora / Data</th>
             <th style="padding:10px 10px;">Campo di Provenienza</th>
             <th style="padding:10px 10px;">Mezzo / Colli</th>
-            <th style="padding:10px 10px;">Lordo / Tara</th>
+            <th style="padding:10px 10px;">Tara</th>
             <th style="padding:10px 10px; text-align:right;">Peso Netto</th>
           </tr>
         </thead>
@@ -661,11 +661,10 @@ function _renderMagPesateLivePanel() {
                   ${(!mezzoStr && !colliStr) ? `<div>${_escapeMagHtml(p.prodotto || 'Merce')}</div>` : ''}
                 </td>
                 <td style="padding:10px 10px; color:#CBD5E1; white-space:nowrap;">
-                  <div style="font-weight:700; margin-bottom:3px;">Lordo ${lordoTxt}</div>
-                  <div style="font-size:10.5px; color:#94A3B8; line-height:1.45;">
-                    <div>Peso cassette: ${_formatMagQli(pesoCassetteKg)}</div>
+                  <div style="font-size:11px; color:#94A3B8; line-height:1.5;">
                     <div>Peso pedane: ${_formatMagQli(pesoPedaneKg)}</div>
-                    <div style="font-weight:700; color:#CBD5E1;">Totale: ${_formatMagQli(taraTotKg)}</div>
+                    <div>Peso cassette: ${_formatMagQli(pesoCassetteKg)}</div>
+                    <div style="font-weight:700; color:#F8FAFC;">Totale: ${_formatMagQli(taraTotKg)}</div>
                   </div>
                 </td>
                 <td style="padding:10px 10px; font-weight:800; color:#FCD34D; white-space:nowrap; text-align:right;">
