@@ -1305,6 +1305,9 @@ def get_crop_for_field(c_nome: str, company_state: dict, fallback_crop: str = "P
     crops_map = {h.get("id"): h.get("name", h.get("id")) for h in company_state.get("harvests", [])}
     for f in company_state.get("farmFields", []):
         if f.get("name", "").lower() == str(c_nome).lower() or f.get("id", "").lower() == str(c_nome).lower():
+            dest = str(f.get("raccoltoDestinato") or "").strip()
+            if dest:
+                return dest
             cycles = f.get("harvestCycles", [])
             if cycles and cycles[0].get("cropId"):
                 return crops_map.get(cycles[0].get("cropId"), fallback_crop)
@@ -1313,8 +1316,13 @@ def get_crop_for_field(c_nome: str, company_state: dict, fallback_crop: str = "P
 def resolve_field_crop_info(c_nome: str, company_state: dict) -> tuple:
     cn = str(c_nome).lower()
     crops_map = {h.get("id"): h for h in company_state.get("harvests", [])}
+    crops_by_name = {str(h.get("name") or "").strip().lower(): h for h in company_state.get("harvests", [])}
     for f in company_state.get("farmFields", []) + company_state.get("campi", []):
         if str(f.get("name", "")).lower() == cn or str(f.get("id", "")).lower() == cn:
+            dest = str(f.get("raccoltoDestinato") or "").strip()
+            if dest:
+                h_match = crops_by_name.get(dest.lower(), {})
+                return (dest, h_match.get("icon", "🍅" if "pomodor" in dest.lower() else "🌱"))
             cycles = f.get("harvestCycles", [])
             if cycles and cycles[0].get("cropId"):
                 cid = cycles[0].get("cropId")
