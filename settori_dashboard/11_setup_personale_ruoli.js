@@ -1506,100 +1506,7 @@ function openAssegnaCaposquadraModal(fieldName) {
     return;
   }
 
-  let modal = document.getElementById('assegnaCaposquadraModal');
-  if (!modal) {
-    modal = document.createElement('div');
-    modal.id = 'assegnaCaposquadraModal';
-    modal.style.position = 'fixed';
-    modal.style.top = '0';
-    modal.style.left = '0';
-    modal.style.width = '100vw';
-    modal.style.height = '100vh';
-    modal.style.background = 'rgba(0,0,0,0.78)';
-    modal.style.display = 'flex';
-    modal.style.alignItems = 'center';
-    modal.style.justifyContent = 'center';
-    modal.style.zIndex = '99999';
-    modal.style.backdropFilter = 'blur(4px)';
-    document.body.appendChild(modal);
-  }
-
-  const list = getPersonaleList().filter(p => _resolvePersonaleReparto(p) === 'campo');
-
-  const fieldSafeHtml = _escPersHtml(fieldName);
-  const fieldSafeJs = _escPersJs(fieldName);
-
-  modal.innerHTML = `
-    <div style="background:#081C12; border:1.5px solid #34D399; border-radius:16px; width:92%; max-width:520px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.7); color:white; font-family:inherit;">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
-        <div>
-          <h3 style="margin:0; font-size:16px; font-weight:850; color:#34D399; display:flex; align-items:center; gap:8px;">
-            <span>🌾</span>
-            <span>Assegna Caposquadra — ${fieldSafeHtml}</span>
-          </h3>
-          <div style="font-size:12px; color:#94A3B8; margin-top:4px;">
-            Prodotto in raccolta: <strong style="color:#E2E8F0;">${racInfo.icon} ${_escPersHtml(racInfo.nome)}</strong>
-          </div>
-        </div>
-        <button type="button" onclick="closeAssegnaCaposquadraModal()" style="background:none; border:none; color:#94A3B8; font-size:22px; cursor:pointer; font-weight:bold;">&times;</button>
-      </div>
-
-      <div style="font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px;">
-        Seleziona un Caposquadra esistente
-      </div>
-
-      <div style="display:flex; flex-direction:column; gap:8px; max-height:280px; overflow-y:auto; margin-bottom:16px;">
-        ${list.length > 0 ? list.map(p => {
-          const isHere = _fieldMatchesPers(p.campoAssegnato || p.assegnazione, ff);
-          const currentCampo = p.campoAssegnato || p.assegnazione || 'Nessun campo';
-          return `
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:rgba(255,255,255,0.03); border:1px solid ${isHere ? 'rgba(52,211,153,0.45)' : 'rgba(255,255,255,0.1)'}; border-radius:10px; padding:10px 12px;">
-              <div style="min-width:0;">
-                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <span>👤</span>
-                  <span style="font-size:13.5px; font-weight:800; color:#FFFFFF;">${_escPersHtml(p.nome)}</span>
-                </div>
-                <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
-                  Attualmente su: <strong style="color:#CBD5E1;">${_escPersHtml(currentCampo)}</strong>
-                </div>
-              </div>
-              <div>
-                ${isHere ? `
-                  <span style="font-size:11.5px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.16); border:1px solid rgba(52,211,153,0.35); padding:5px 10px; border-radius:7px; display:inline-block;">
-                    ✓ Assegnato qui
-                  </span>
-                ` : `
-                  <button type="button" onclick="assegnaCaposquadraAlCampo('${_escPersJs(p.id)}', '${fieldSafeJs}')"
-                    style="background:linear-gradient(135deg, #059669, #10B981); border:none; color:#FFFFFF; font-size:11.5px; font-weight:800; padding:6px 12px; border-radius:7px; cursor:pointer;">
-                    ✓ Assegna a ${fieldSafeHtml}
-                  </button>
-                `}
-              </div>
-            </div>
-          `;
-        }).join('') : `
-          <div style="background:rgba(255,255,255,0.03); border:1px dashed rgba(255,255,255,0.14); border-radius:10px; padding:14px; text-align:center; font-size:12px; color:#94A3B8;">
-            Nessun caposquadra registrato. Creane uno qui sotto.
-          </div>
-        `}
-      </div>
-
-      <div style="border-top:1px solid rgba(255,255,255,0.1); padding-top:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <button type="button" onclick="closeAssegnaCaposquadraModal(); openPersonaleModal(null, 'campo', '${fieldSafeJs}');"
-          style="background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.45); color:#38BDF8; font-weight:800; font-size:12px; padding:8px 14px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
-          <span>➕</span>
-          <span>Crea e Assegna Nuovo Caposquadra</span>
-        </button>
-
-        <button type="button" onclick="closeAssegnaCaposquadraModal()"
-          style="background:rgba(255,255,255,0.08); border:none; color:#CBD5E1; font-weight:700; font-size:12px; padding:8px 16px; border-radius:8px; cursor:pointer;">
-          Chiudi
-        </button>
-      </div>
-    </div>
-  `;
-
-  modal.style.display = 'flex';
+  openPersonaleModal(null, 'campo', ff.name || fieldName);
 }
 
 function closeAssegnaCaposquadraModal() {
@@ -1730,6 +1637,51 @@ async function assegnaAddettoRuoloMagazzino(pId, roleName) {
   await assegnaAddettoRuoloReparto(pId, roleName);
 }
 
+function _getImportedContactsForPersonale() {
+  let rawList = [];
+  if (window.telegramBots && Array.isArray(window.telegramBots.extraContacts)) {
+    rawList = window.telegramBots.extraContacts;
+  } else {
+    try {
+      const saved = localStorage.getItem('agri_telegram_bots');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && Array.isArray(parsed.extraContacts)) rawList = parsed.extraContacts;
+      }
+    } catch (e) {}
+  }
+
+  const seen = new Set();
+  const out = [];
+  rawList.forEach(c => {
+    if (!c || typeof c !== 'object') return;
+    const nome = String(c.nome || '').trim();
+    const username = String(c.username || c.telegramUsername || '').replace(/^@+/, '').trim();
+    const telefono = String(c.telefono || c.phone || '').trim();
+    if (!nome && !username && !telefono) return;
+    const key = `${nome.toLowerCase()}|${telefono}|${username.toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ nome: nome || (username ? '@' + username : telefono), username, telefono });
+  });
+
+  out.sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+  return out;
+}
+
+function onSelectImportedContactForPersonaleModal(idxStr) {
+  const idx = parseInt(idxStr, 10);
+  const contacts = window._persModalImportedContacts || [];
+  if (isNaN(idx) || idx < 0 || idx >= contacts.length) return;
+  const c = contacts[idx];
+  const nomeEl = document.getElementById('pModalNome');
+  const tgEl = document.getElementById('pModalTelegram');
+  const telEl = document.getElementById('pModalTelefono');
+  if (nomeEl) nomeEl.value = c.nome || '';
+  if (tgEl) tgEl.value = c.username || '';
+  if (telEl && c.telefono) telEl.value = c.telefono;
+}
+
 function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazionePreimpostata = null) {
   let modal = document.getElementById('personaleModal');
   if (!modal) {
@@ -1757,6 +1709,8 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
     ? 'magazzino'
     : ((rawRep === 'titolare' || rawRep === 'supervisore') ? 'direzione' : rawRep);
   const currentRuolo = isEdit ? _resolvePersonaleRuolo(p) : '';
+  const importedContacts = !isEdit ? _getImportedContactsForPersonale() : [];
+  window._persModalImportedContacts = importedContacts;
 
   modal.innerHTML = `
     <div style="background:#081C12; border:1.5px solid #34D399; border-radius:16px; width:92%; max-width:520px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.7); color:white; font-family:inherit;">
@@ -1782,6 +1736,20 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
             <option value="direzione" ${currentRep === 'direzione' ? 'selected' : ''}>💼 Direzione (Titolare / Ragioniere)</option>
           </select>
         </div>
+
+        <!-- Seleziona dai contatti caricati -->
+        ${!isEdit && importedContacts.length > 0 ? `
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:700; color:#34D399; margin-bottom:5px;">📇 Seleziona dai Contatti Caricati</label>
+            <select id="pModalContactPicker" onchange="onSelectImportedContactForPersonaleModal(this.value)" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
+              <option value="">-- Scegli un contatto dalla rubrica (${importedContacts.length}) --</option>
+              ${importedContacts.map((c, idx) => {
+                const extra = c.telefono ? ` • ${c.telefono}` : (c.username ? ` • @${c.username}` : '');
+                return `<option value="${idx}">${_escPersHtml(c.nome)}${_escPersHtml(extra)}</option>`;
+              }).join('')}
+            </select>
+          </div>
+        ` : ''}
 
         <!-- Nome e Cognome -->
         <div>
@@ -1930,8 +1898,8 @@ async function salvaPersonaleModal() {
     alert('Inserisci il nome e cognome del collaboratore.');
     return;
   }
-  if (!tgUserRaw) {
-    alert('Inserisci lo username Telegram.');
+  if (!tgUserRaw && !telefono) {
+    alert('Inserisci lo username Telegram oppure il numero di telefono.');
     return;
   }
   if (!assegnazione) {
@@ -2124,6 +2092,7 @@ window.onCambiaRuoloRapido = onCambiaRuoloRapido;
 window._resolvePersonaleReparto = _resolvePersonaleReparto;
 window._resolvePersonaleRuolo = _resolvePersonaleRuolo;
 window.openPersonaleModal = openPersonaleModal;
+window.onSelectImportedContactForPersonaleModal = onSelectImportedContactForPersonaleModal;
 window.openAssegnaCaposquadraModal = openAssegnaCaposquadraModal;
 window.closeAssegnaCaposquadraModal = closeAssegnaCaposquadraModal;
 window.assegnaCaposquadraAlCampo = assegnaCaposquadraAlCampo;
