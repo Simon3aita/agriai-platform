@@ -107,12 +107,18 @@ async function callPersonaleApi(endpoint, options = {}) {
     ? [localBase + endpoint, cloudBase + endpoint]
     : [endpoint, cloudBase + endpoint];
 
+  const fetchOpts = {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    ...options
+  };
+
   let lastErr = null;
   for (let url of targets) {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 7000);
-      const res = await fetch(url, { ...options, signal: controller.signal });
+      const res = await fetch(url, { ...fetchOpts, signal: controller.signal });
       clearTimeout(timeoutId);
       if (res.ok) {
         return res;
@@ -130,20 +136,20 @@ async function callPersonaleApi(endpoint, options = {}) {
 // ========================================================
 
 function getPersonaleList() {
-  if (Array.isArray(window.personale) && window.personale.length > 0) {
+  if (Array.isArray(window.personale)) {
     return window.personale;
   }
   const saved = localStorage.getItem('agri_personale');
   if (saved !== null) {
     try {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
         window.personale = parsed;
         return window.personale;
       }
     } catch (e) {}
   }
-  window.personale = JSON.parse(JSON.stringify(DEFAULT_PERSONALE));
+  window.personale = [];
   return window.personale;
 }
 
@@ -159,11 +165,14 @@ async function syncPersonaleWithServer(userFeedback = false) {
     const res = await callPersonaleApi('/api/personale');
     if (res && res.ok) {
       const data = await res.json();
-      if (Array.isArray(data.personale) && data.personale.length > 0) {
+      if (Array.isArray(data.personale)) {
         const current = getPersonaleList();
         // Unisci i dati preservando e integrando i telegramChatId
         const merged = data.personale.map(serverP => {
-          const localP = current.find(x => x.id === serverP.id || (serverP.telegramUsername && x.telegramUsername === serverP.telegramUsername));
+          const localP = current.find(x =>
+            String(x?.id ?? '') === String(serverP?.id ?? '') ||
+            (serverP.telegramUsername && x.telegramUsername === serverP.telegramUsername)
+          );
           if (!serverP.telegramChatId && localP && localP.telegramChatId) {
             serverP.telegramChatId = localP.telegramChatId;
           }
@@ -1494,9 +1503,10 @@ async function inviaMessaggioTurnoTelegram() {
 
 async function onCambiaAssegnazioneRapida(pId, nuovaAssegnazione) {
   const list = getPersonaleList();
-  const p = list.find(x => x.id === pId);
+  const p = list.find(x => String(x?.id ?? '') === String(pId ?? ''));
   if (!p) return;
 
+  window._tgLastLocalMutationAt = Date.now();
   p.assegnazione = nuovaAssegnazione;
   if (_resolvePersonaleReparto(p) === 'campo') {
     p.campoAssegnato = nuovaAssegnazione;
@@ -1511,6 +1521,7 @@ async function onCambiaAssegnazioneRapida(pId, nuovaAssegnazione) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: pId, assegnazione: nuovaAssegnazione })
     });
+    window._tgLastLocalMutationAt = Date.now();
   } catch (err) {
     console.warn('[PERSONALE] Errore sincronizzazione assegnazione:', err);
   }
@@ -1524,9 +1535,10 @@ async function onCambiaAssegnazioneRapida(pId, nuovaAssegnazione) {
 
 async function onCambiaRuoloRapido(pId, nuovoRuolo) {
   const list = getPersonaleList();
-  const p = list.find(x => x.id === pId);
+  const p = list.find(x => String(x?.id ?? '') === String(pId ?? ''));
   if (!p) return;
 
+  window._tgLastLocalMutationAt = Date.now();
   p.reparto = _resolvePersonaleReparto(p);
   p.ruolo = nuovoRuolo;
   p.assegnazione = nuovoRuolo;
@@ -1539,6 +1551,7 @@ async function onCambiaRuoloRapido(pId, nuovoRuolo) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(p)
     });
+    window._tgLastLocalMutationAt = Date.now();
   } catch (err) {
     console.warn('[PERSONALE] Errore sincronizzazione ruolo:', err);
   }
@@ -1806,7 +1819,7 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
   }
 
   const list = getPersonaleList();
-  const p = pId ? list.find(x => x.id === pId) : null;
+  const p = pId ? list.find(x => String(x?.id ?? '') === String(pId ?? '')) : null;
   const isEdit = !!p;
   const rawRep = p ? _resolvePersonaleReparto(p) : (repartoPreimpostato || activeRepartoView || 'campo');
   const currentRep = (rawRep === 'ordini' || rawRep === 'commerciale' || rawRep === 'spedizioni')
@@ -1996,7 +2009,7 @@ async function salvaPersonaleModal() {
   }
 
   const list = getPersonaleList();
-  let targetP = pId ? list.find(x => x.id === pId) : null;
+  let targetP = pId ? list.find(x => String(x?.id ?? '') === String(pId ?? '')) : null;
 
   // Ruolo / Mansione automatica basata sul reparto
   const ruolo = reparto === 'campo'
@@ -2032,6 +2045,7 @@ async function salvaPersonaleModal() {
     targetP.note = note;
   }
 
+  window._tgLastLocalMutationAt = Date.now();
   window.personale = list;
   localStorage.setItem('agri_personale', JSON.stringify(list));
 
@@ -2041,6 +2055,7 @@ async function salvaPersonaleModal() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(targetP)
     });
+    window._tgLastLocalMutationAt = Date.now();
   } catch (err) {
     console.warn('[PERSONALE] Errore salvataggio server:', err);
   }
@@ -2053,28 +2068,111 @@ async function salvaPersonaleModal() {
   }
 }
 
-async function eliminaPersonaleConfirm(pId) {
+function closeConfermaEliminaPersonaleModal() {
+  const modal = document.getElementById('confermaEliminaPersonaleModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function eliminaPersonaleConfirm(pId) {
   const list = getPersonaleList();
-  const p = list.find(x => x.id === pId);
+  const p = list.find(x => String(x?.id ?? '') === String(pId ?? ''));
   if (!p) return;
 
-  const ok = confirm(`Vuoi rimuovere il collaboratore ${p.nome} (${p.ruolo})?`);
-  if (!ok) return;
+  let modal = document.getElementById('confermaEliminaPersonaleModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'confermaEliminaPersonaleModal';
+    modal.style.position = 'fixed';
+    modal.style.top = '0';
+    modal.style.left = '0';
+    modal.style.width = '100vw';
+    modal.style.height = '100vh';
+    modal.style.background = 'rgba(0,0,0,0.78)';
+    modal.style.display = 'flex';
+    modal.style.alignItems = 'center';
+    modal.style.justifyContent = 'center';
+    modal.style.zIndex = '99999';
+    modal.style.backdropFilter = 'blur(4px)';
+    document.body.appendChild(modal);
+  }
 
-  window.personale = list.filter(x => x.id !== pId);
-  localStorage.setItem('agri_personale', JSON.stringify(window.personale));
+  const pIdJs = _escPersJs(p.id);
+  const nomeHtml = _escPersHtml(p.nome || 'Collaboratore');
+  const ruoloHtml = _escPersHtml(_resolvePersonaleReparto(p) === 'campo' ? formatMansioneEstesa(p) : _resolvePersonaleRuolo(p));
+
+  modal.innerHTML = `
+    <div style="background:#081C12; border:1.5px solid rgba(239,68,68,0.6); border-radius:16px; width:92%; max-width:440px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.75); color:white; font-family:inherit;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:10px;">
+        <h3 style="margin:0; font-size:16px; font-weight:850; color:#FCA5A5; display:flex; align-items:center; gap:8px;">
+          <span>🗑️</span>
+          <span>Rimuovi Collaboratore</span>
+        </h3>
+        <button type="button" onclick="closeConfermaEliminaPersonaleModal()" style="background:none; border:none; color:#94A3B8; font-size:22px; cursor:pointer; font-weight:bold;">&times;</button>
+      </div>
+      <div style="font-size:13.5px; color:#E2E8F0; line-height:1.5; margin-bottom:18px;">
+        Vuoi rimuovere il collaboratore <strong>${nomeHtml}</strong>
+        <span style="color:#94A3B8;">(${ruoloHtml})</span>?
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; border-top:1px solid rgba(255,255,255,0.1); padding-top:14px;">
+        <button type="button" onclick="closeConfermaEliminaPersonaleModal()"
+          style="background:rgba(255,255,255,0.08); border:none; color:#CBD5E1; font-weight:700; font-size:12.5px; padding:8px 16px; border-radius:8px; cursor:pointer;">
+          Annulla
+        </button>
+        <button type="button" onclick="eseguiEliminaPersonale('${pIdJs}')"
+          style="background:linear-gradient(135deg, #DC2626, #EF4444); border:none; color:#FFFFFF; font-weight:800; font-size:12.5px; padding:8px 18px; border-radius:8px; cursor:pointer; box-shadow:0 4px 12px rgba(239,68,68,0.35);">
+          🗑️ Elimina definitivamente
+        </button>
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'flex';
+}
+
+async function eseguiEliminaPersonale(pId) {
+  closeConfermaEliminaPersonaleModal();
+
+  const list = getPersonaleList();
+  const p = list.find(x => String(x?.id ?? '') === String(pId ?? ''));
+  if (!p) return;
+
+  window._tgLastLocalMutationAt = Date.now();
+  const nextList = list.filter(x => String(x?.id ?? '') !== String(pId ?? ''));
+  window.personale = nextList;
+  localStorage.setItem('agri_personale', JSON.stringify(nextList));
+
+  updatePersonaleBadge();
+  renderPersonaleSetupSection();
+  if (typeof renderFieldSimulatorSection === 'function') {
+    renderFieldSimulatorSection();
+  }
 
   try {
-    await callPersonaleApi('/api/personale/elimina', {
+    const res = await callPersonaleApi('/api/personale/elimina', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: pId })
+      body: JSON.stringify({
+        id: p.id,
+        nome: p.nome || '',
+        telegramUsername: p.telegramUsername || ''
+      })
     });
+    if (res && res.ok) {
+      const data = await res.json();
+      if (data && Array.isArray(data.personale)) {
+        window._tgLastLocalMutationAt = Date.now();
+        window.personale = data.personale;
+        localStorage.setItem('agri_personale', JSON.stringify(data.personale));
+        updatePersonaleBadge();
+        renderPersonaleSetupSection();
+        if (typeof renderFieldSimulatorSection === 'function') {
+          renderFieldSimulatorSection();
+        }
+      }
+    }
   } catch (err) {
     console.warn('[PERSONALE] Errore cancellazione server:', err);
   }
-
-  renderPersonaleSetupSection();
 
   if (typeof showToast === 'function') {
     showToast(`🗑️ Collaboratore ${p.nome} rimosso.`);
@@ -2108,6 +2206,8 @@ window.closePersonaleModal = closePersonaleModal;
 window.onPersonaleRepartoChange = onPersonaleRepartoChange;
 window.salvaPersonaleModal = salvaPersonaleModal;
 window.eliminaPersonaleConfirm = eliminaPersonaleConfirm;
+window.eseguiEliminaPersonale = eseguiEliminaPersonale;
+window.closeConfermaEliminaPersonaleModal = closeConfermaEliminaPersonaleModal;
 window.openInizioTurnoModal = openInizioTurnoModal;
 window.closeInizioTurnoModal = closeInizioTurnoModal;
 window.onCambiaDestinatariTurno = onCambiaDestinatariTurno;

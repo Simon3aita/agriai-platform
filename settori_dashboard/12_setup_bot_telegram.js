@@ -171,7 +171,7 @@ function updateTelegramBadge() {
 }
 
 function _getPersonaleForInvites() {
-  if (Array.isArray(window.personale) && window.personale.length > 0) {
+  if (Array.isArray(window.personale)) {
     return window.personale;
   }
   try {

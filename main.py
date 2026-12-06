@@ -5011,12 +5011,34 @@ async def elimina_personale(request: Request):
             state = json.load(f)
             
     body = await request.json()
-    target_id = body.get("id") or body.get("caposquadraId")
-    removed_records = [p for p in state.get("personale", []) if isinstance(p, dict) and p.get("id") == target_id]
-    state["personale"] = [p for p in state.get("personale", []) if p.get("id") != target_id]
-    state["capisquadra"] = [cs for cs in state.get("capisquadra", []) if cs.get("id") != target_id]
+    target_id = str(body.get("id") or body.get("caposquadraId") or "").strip()
+    target_nome = str(body.get("nome") or "").strip().lower()
+    target_user = str(body.get("telegramUsername") or "").strip().lstrip("@").lower()
+
+    def _matches_target(item: dict) -> bool:
+        if not isinstance(item, dict):
+            return False
+        item_id = str(item.get("id") or "").strip()
+        if target_id:
+            return item_id == target_id
+        item_nome = str(item.get("nome") or "").strip().lower()
+        item_user = str(item.get("telegramUsername") or "").strip().lstrip("@").lower()
+        if target_user and item_user:
+            return item_user == target_user and (not target_nome or item_nome == target_nome)
+        return bool(target_nome and item_nome == target_nome)
+
+    pers_list = state.get("personale", []) if isinstance(state.get("personale"), list) else []
+    cs_list = state.get("capisquadra", []) if isinstance(state.get("capisquadra"), list) else []
+    removed_records = [p for p in pers_list if _matches_target(p)]
+    state["personale"] = [p for p in pers_list if not _matches_target(p)]
+    state["capisquadra"] = [cs for cs in cs_list if not _matches_target(cs)]
     save_company_state_file(azienda_id, state)
-    notified = await _notify_telegram_role_removed(state, removed_records) if removed_records else []
+    notified = []
+    if removed_records:
+        try:
+            notified = await _notify_telegram_role_removed(state, removed_records)
+        except Exception as exc:
+            print(f"[PERSONALE ELIMINA] Errore notifica Telegram rimozione: {exc}")
     return JSONResponse(content={"ok": True, "personale": state["personale"], "capisquadra": state["capisquadra"], "notifiedRemoved": notified})
 
 @app.post("/api/personale/notifica-turno")
