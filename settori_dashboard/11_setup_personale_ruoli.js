@@ -798,7 +798,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
           roles: [
             {
               ruolo: 'Mulettista',
-              icon: '⚖️',
+              icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M5 17H3v-5l2-4h5v9"/><path d="M10 17h4v-7h-4"/><path d="M14 5v12"/><path d="M14 15h7"/><path d="M14 17h7"/><rect x="16" y="10" width="5" height="5" rx="0.6" fill="rgba(52,211,153,0.22)"/><circle cx="6.5" cy="17.5" r="2" fill="#081C12"/><circle cx="12.5" cy="17.5" r="1.7" fill="#081C12"/></svg>',
               desc: 'Pesatura colli alla bilancia, controllo tara e movimentazione celle frigorifere',
               btnLabel: 'Aggiungi Mulettista'
             },
@@ -1716,7 +1716,7 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
       
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
         <h3 style="margin:0; font-size:16px; font-weight:800; color:#34D399; display:flex; align-items:center; gap:8px;">
-          <span>${isEdit ? '👥' : (currentRep === 'campo' && assegnazionePreimpostata) ? '🌾' : assegnazionePreimpostata === 'Mulettista' ? '⚖️' : assegnazionePreimpostata === 'Responsabile Linea Trasformazione' ? '⚙️' : assegnazionePreimpostata === 'Titolare' ? '👔' : assegnazionePreimpostata === 'Ragioniere' ? '🧾' : '👥'}</span>
+          <span>${isEdit ? '👥' : (currentRep === 'campo' && assegnazionePreimpostata) ? '🌾' : assegnazionePreimpostata === 'Mulettista' ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M5 17H3v-5l2-4h5v9"/><path d="M10 17h4v-7h-4"/><path d="M14 5v12"/><path d="M14 15h7"/><path d="M14 17h7"/><rect x="16" y="10" width="5" height="5" rx="0.6" fill="rgba(52,211,153,0.22)"/><circle cx="6.5" cy="17.5" r="2" fill="#081C12"/><circle cx="12.5" cy="17.5" r="1.7" fill="#081C12"/></svg>' : assegnazionePreimpostata === 'Responsabile Linea Trasformazione' ? '⚙️' : assegnazionePreimpostata === 'Titolare' ? '👔' : assegnazionePreimpostata === 'Ragioniere' ? '🧾' : '👥'}</span>
           <span>${isEdit ? 'Modifica Scheda Collaboratore' : (currentRep === 'campo' && assegnazionePreimpostata) ? ('Aggiungi Caposquadra — ' + assegnazionePreimpostata) : assegnazionePreimpostata === 'Mulettista' ? 'Nuovo Mulettista' : assegnazionePreimpostata === 'Responsabile Linea Trasformazione' ? 'Nuovo Responsabile Linea Trasformazione' : assegnazionePreimpostata === 'Titolare' ? 'Nuovo Titolare' : assegnazionePreimpostata === 'Ragioniere' ? 'Nuovo Ragioniere' : 'Nuovo Collaboratore Operativo'}</span>
         </h3>
         <button type="button" onclick="closePersonaleModal()" style="background:none; border:none; color:#94A3B8; font-size:22px; cursor:pointer; font-weight:bold;">&times;</button>
