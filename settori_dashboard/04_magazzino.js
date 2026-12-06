@@ -693,7 +693,14 @@ function renderMagazzinoSetupPanel() {
   const setup = getMagazzinoSetupObj();
   const pedaneList = setup.mezziTrasporto.filter(m => m.supportaImballi);
   const rawCropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
-  const cropList = [...rawCropList].sort((a, b) =>
+  const coltList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
+  const effectiveRawCrops = coltList.length > 0
+    ? coltList.map(p => {
+        const match = rawCropList.find(h => String(h.name || '').trim().toLowerCase() === String(p.name || '').trim().toLowerCase());
+        return match || { id: p.id, name: p.name, icon: p.icon || '🌱' };
+      })
+    : rawCropList;
+  const cropList = [...effectiveRawCrops].sort((a, b) =>
     String((a && a.name) || '').localeCompare(String((b && b.name) || ''), 'it', { sensitivity: 'base' })
   );
 
@@ -974,7 +981,8 @@ function renderMagazzinoSetupPanel() {
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
         <span style="font-size:11px; font-weight:850; text-transform:uppercase; color:#34D399; background:rgba(16,185,129,0.15); border:1px solid rgba(52,211,153,0.35); padding:4px 10px; border-radius:999px;">3️⃣ Livello 3</span>
-        <span style="font-size:16px; font-weight:850; color:#F8FAFC;">Abbinamento Prodotto, Mezzo, Imballo e Peso Netto</span>
+        <span style="font-size:16px; font-weight:850; color:#F8FAFC;">Modalità di Peso in Magazzino per Prodotto</span>
+        <span style="font-size:11.5px; color:#94A3B8; font-weight:600;">(Peso Netto = Bilancia − Tara Mezzo − N° Colli × Tara Contenitore)</span>
       </div>
       <span style="font-size:12px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.28); padding:4px 11px; border-radius:999px;">${cropList.length} Prodotti</span>
     </div>
