@@ -202,7 +202,7 @@ function renderHarvestFieldsOverview() {
       <button type="button" onclick="openCampiColtivazioneModal()"
         style="background:linear-gradient(135deg, #10B981, #059669); color:#042F2E; border:none; border-radius:10px; padding:9px 16px; font-size:13px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:7px; box-shadow:0 4px 14px rgba(16,185,129,0.28);">
         <span>🗺️</span>
-        <span>Campi in Coltivazione</span>
+        <span>Campi in Raccolta</span>
       </button>
     `;
   }
@@ -256,7 +256,7 @@ function renderHarvestFieldsOverview() {
             });
             const todayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
 
-            // Coltura e Contenitore (priorità a Raccolto Destinato da Setup Azienda -> Campi in Coltivazione)
+            // Coltura e Contenitore (priorità a Raccolto Destinato da Campi in Raccolta)
             const destName = String(ff.raccoltoDestinato || '').trim();
             const prodList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
             const prodMatch = destName

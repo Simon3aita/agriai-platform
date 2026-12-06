@@ -967,7 +967,7 @@ function openSetupDedicated(tabId) {
   if (sub) sub.textContent = '';
 
   if (tabId === 'campi') {
-    if (title) title.textContent = '🗺️ Campi in Coltivazione';
+    if (title) title.textContent = '🗺️ Campi in Raccolta';
     if (sub) sub.textContent = 'Gestisci i campi aziendali, la tipologia, il raccolto destinato e la superficie in metri quadrati.';
   } else if (tabId === 'piantumazione') {
     if (title) title.textContent = '🌾 Contenitori per la raccolta nei campi';

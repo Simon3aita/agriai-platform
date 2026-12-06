@@ -605,7 +605,7 @@ function _renderCampiColtivazioneModalContent() {
     <div style="width:100%; max-width:860px; max-height:86vh; display:flex; flex-direction:column; background:linear-gradient(145deg, #091B12 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.45); border-radius:16px; box-shadow:0 20px 50px rgba(0,0,0,0.6); overflow:hidden;">
       <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid rgba(52,211,153,0.22); gap:12px; flex-wrap:wrap;">
         <div>
-          <div style="font-size:17px; font-weight:900; color:#F8FAFC;">🗺️ Campi in Coltivazione</div>
+          <div style="font-size:17px; font-weight:900; color:#F8FAFC;">🗺️ Campi in Raccolta</div>
           <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Assegna a ogni campo il prodotto destinato al raccolto (da Prodotti in Coltivazione).</div>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">

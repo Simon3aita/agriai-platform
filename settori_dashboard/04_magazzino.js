@@ -390,7 +390,7 @@ function _renderMagPesateProductsHub() {
   hubCont.innerHTML = `
     ${cropList.length === 0 ? `
       <div class="card" style="text-align:center; padding:28px; color:#94A3B8;">
-        Nessun prodotto attualmente in coltivazione nei campi. Assegna i raccolti ai campi in <strong>Raccolta nei Campi Aziendali → Campi in Coltivazione</strong>.
+        Nessun prodotto attualmente in raccolta nei campi. Assegna i raccolti ai campi in <strong>Raccolta nei Campi Aziendali → Campi in Raccolta</strong>.
       </div>
     ` : `
       <!-- Tabella Prodotti Magazzino -->
