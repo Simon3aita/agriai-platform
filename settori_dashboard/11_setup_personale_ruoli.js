@@ -135,8 +135,40 @@ async function callPersonaleApi(endpoint, options = {}) {
 // RECUPERO STATO PERSONALE
 // ========================================================
 
+function _dedupePersonaleList(arr) {
+  if (!Array.isArray(arr)) return [];
+  const byKey = new Map();
+  arr.forEach(p => {
+    if (!p) return;
+    const nome = String(p.nome || '').trim().toLowerCase();
+    const rep = _resolvePersonaleReparto(p);
+    const ass = String(p.assegnazione || p.campoAssegnato || p.ruolo || '').trim().toLowerCase();
+    const key = `${nome}||${rep}||${ass}`;
+    if (!nome) {
+      byKey.set(`__anon_${p.id || Math.random()}`, p);
+      return;
+    }
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, p);
+    } else {
+      const existingActive = !!(existing.telegramChatId || existing.chatId);
+      const currActive = !!(p.telegramChatId || p.chatId);
+      if (currActive && !existingActive) {
+        byKey.set(key, p);
+      }
+    }
+  });
+  return Array.from(byKey.values());
+}
+
 function getPersonaleList() {
   if (Array.isArray(window.personale)) {
+    const deduped = _dedupePersonaleList(window.personale);
+    if (deduped.length !== window.personale.length) {
+      window.personale = deduped;
+      try { localStorage.setItem('agri_personale', JSON.stringify(window.personale)); } catch (e) {}
+    }
     return window.personale;
   }
   const saved = localStorage.getItem('agri_personale');
@@ -144,7 +176,7 @@ function getPersonaleList() {
     try {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed)) {
-        window.personale = parsed;
+        window.personale = _dedupePersonaleList(parsed);
         return window.personale;
       }
     } catch (e) {}
