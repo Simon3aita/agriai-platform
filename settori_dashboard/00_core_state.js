@@ -974,7 +974,7 @@ function openSetupDedicated(tabId) {
     if (title) title.textContent = '🗺️ Campi in Raccolta';
     if (sub) sub.textContent = 'Gestisci i campi aziendali, la tipologia, il raccolto destinato e la superficie in metri quadrati.';
   } else if (tabId === 'piantumazione') {
-    if (title) title.textContent = '🌾 Contenitori per la raccolta nei campi';
+    if (title) title.textContent = '🗃️ Contenitori per la raccolta nei campi';
     if (sub) sub.textContent = 'Imposta per ogni prodotto il contenitore di raccolta, il peso lordo e la durata del raccolto.';
   } else if (tabId === 'raccolti') {
     if (title) title.textContent = '📅 Pianificazione Rotazioni & Raccolti per Singolo Campo';
@@ -989,7 +989,7 @@ function openSetupDedicated(tabId) {
     if (title) title.textContent = '📡 Configurazione Canali di Comunicazione';
     if (sub) sub.textContent = 'Collega il Bot Telegram Centrale aziendale e i permessi operativi dei collaboratori.';
   } else if (tabId === 'confezionamento') {
-    if (title) title.textContent = '📦 Tipologie di Confezionamento';
+    if (title) title.textContent = '🧺 Tipologie di Confezionamento';
     if (sub) sub.textContent = 'Stabilisci per ogni prodotto le tipologie di confezione e il peso netto per calcolare in automatico il raccolto necessario.';
   } else if (tabId === 'prodotti_raccolto') {
     if (title) title.textContent = '🌱 Prodotti in Raccolta';
