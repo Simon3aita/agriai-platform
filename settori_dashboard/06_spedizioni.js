@@ -1,10 +1,11 @@
 /**
  * AiGrario — Dashboard Titolare
  * Modulo: 06_spedizioni.js
- * Settore: 🚚 Spedizioni & Logistica (sector-spedizioni)
- * Descrizione: Tabella riepilogativa delle spedizioni (Prodotto, Cliente, Dettaglio ordine,
- *              Confezionato in Quintali, Tipo di confezione, Tipo di trasporto) e
- *              pannello dedicato al Registro dell'Avanzamento delle Preparazioni per la Spedizione.
+ * Settore: 🧾 Ordini (sector-spedizioni)
+ * Descrizione: Tabella riepilogativa degli ordini provenienti dal Ragioniere o dal Titolare
+ *              (Prodotto, Cliente, Provenienza, Dettaglio ordine, Confezionato in Quintali,
+ *              Tipo di confezione, Tipo di trasporto, Stato) e pannello dedicato al Registro
+ *              dell'Avanzamento delle Preparazioni.
  */
 
 window._spedizioniViewMode = window._spedizioniViewMode || 'table'; // 'table' | 'register'
@@ -39,28 +40,28 @@ function _getSpedCropIcon(prodName) {
 
 function _normalizeSpedStatus(st) {
   const s = String(st || '').toLowerCase().trim();
-  if (s === 'done' || s === 'consegnato') return 'done';
-  if (s === 'transit' || s === 'in_consegna' || s === 'partito') return 'transit';
-  if (s === 'ready' || s === 'pronto' || s === 'pronto_spedizione' || s === 'prep') return 'ready';
-  if (s === 'in_preparazione' || s === 'in_lavorazione') return 'in_preparazione';
-  return 'da_preparare';
+  if (s === 'evaso' || s === 'done' || s === 'consegnato') return 'evaso';
+  if (s === 'pronto' || s === 'ready' || s === 'pronto_spedizione' || s === 'transit' || s === 'in_consegna') return 'pronto';
+  if (s === 'in_lavorazione' || s === 'in lavorazione' || s === 'in_preparazione' || s === 'prep') return 'in_lavorazione';
+  if (s === 'ricevuto') return 'ricevuto';
+  return 'inviato';
 }
 
 function _getSpedStatusMeta(st) {
   const norm = _normalizeSpedStatus(st);
   switch (norm) {
-    case 'da_preparare':
-      return { key: 'da_preparare', label: 'Da Preparare', icon: '🕒', pct: 15, color: '#94A3B8', bg: 'rgba(148,163,184,0.14)', border: 'rgba(148,163,184,0.35)' };
-    case 'in_preparazione':
-      return { key: 'in_preparazione', label: 'In Preparazione', icon: '⚙️', pct: 45, color: '#FBBF24', bg: 'rgba(251,191,36,0.14)', border: 'rgba(251,191,36,0.35)' };
-    case 'ready':
-      return { key: 'ready', label: 'Pronto in Banchina', icon: '📦', pct: 75, color: '#34D399', bg: 'rgba(52,211,153,0.14)', border: 'rgba(52,211,153,0.35)' };
-    case 'transit':
-      return { key: 'transit', label: 'In Consegna', icon: '🚚', pct: 90, color: '#60A5FA', bg: 'rgba(59,130,246,0.15)', border: 'rgba(59,130,246,0.40)' };
-    case 'done':
-      return { key: 'done', label: 'Consegnato', icon: '🟢', pct: 100, color: '#34D399', bg: 'rgba(16,185,129,0.18)', border: 'rgba(52,211,153,0.45)' };
+    case 'inviato':
+      return { key: 'inviato', label: 'Inviato', icon: '📤', pct: 20, color: '#94A3B8', bg: 'rgba(148,163,184,0.14)', border: 'rgba(148,163,184,0.35)' };
+    case 'ricevuto':
+      return { key: 'ricevuto', label: 'Ricevuto', icon: '📥', pct: 40, color: '#60A5FA', bg: 'rgba(59,130,246,0.15)', border: 'rgba(59,130,246,0.40)' };
+    case 'in_lavorazione':
+      return { key: 'in_lavorazione', label: 'In lavorazione', icon: '⚙️', pct: 65, color: '#FBBF24', bg: 'rgba(251,191,36,0.14)', border: 'rgba(251,191,36,0.35)' };
+    case 'pronto':
+      return { key: 'pronto', label: 'Pronto', icon: '📦', pct: 85, color: '#34D399', bg: 'rgba(52,211,153,0.14)', border: 'rgba(52,211,153,0.35)' };
+    case 'evaso':
+      return { key: 'evaso', label: 'Evaso', icon: '✅', pct: 100, color: '#10B981', bg: 'rgba(16,185,129,0.20)', border: 'rgba(52,211,153,0.50)' };
     default:
-      return { key: 'da_preparare', label: 'Da Preparare', icon: '🕒', pct: 15, color: '#94A3B8', bg: 'rgba(148,163,184,0.14)', border: 'rgba(148,163,184,0.35)' };
+      return { key: 'inviato', label: 'Inviato', icon: '📤', pct: 20, color: '#94A3B8', bg: 'rgba(148,163,184,0.14)', border: 'rgba(148,163,184,0.35)' };
   }
 }
 
@@ -81,6 +82,7 @@ function _extractShipmentFields(sp) {
 
   const prodotto = sp.prodotto || (prodotti.length > 0 ? Array.from(new Set(prodotti)).join(' + ') : 'Prodotto Misto');
   const cliente = sp.cliente || 'Cliente';
+  const provenienza = sp.provenienza || sp.richiestoDa || 'Titolare';
   const dettaglioParts = [];
   if (sp.dettaglioOrdine) {
     dettaglioParts.push(sp.dettaglioOrdine);
@@ -102,6 +104,7 @@ function _extractShipmentFields(sp) {
     prodotto,
     icon: _getSpedCropIcon(prodotto),
     cliente,
+    provenienza,
     dettaglioOrdine,
     pesoKg,
     tipoConfezione,
@@ -157,6 +160,7 @@ function addNewSpedizionePreparation() {
   };
   const prodotto = g('spedNewProdotto');
   const cliente = g('spedNewCliente');
+  const provenienza = g('spedNewProvenienza') || 'Titolare';
   const dettaglioOrdine = g('spedNewDettaglio');
   const qliVal = parseFloat(g('spedNewQli').replace(',', '.')) || 0;
   const tipoConfezione = g('spedNewConfezione') || 'Cassette';
@@ -170,15 +174,16 @@ function addNewSpedizionePreparation() {
 
   const list = _getAllShipmentsList();
   list.unshift({
-    id: 'sped_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+    id: 'ord_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
     prodotto,
     cliente,
+    provenienza,
     dettaglioOrdine: dettaglioOrdine || `${prodotto} — Ordine cliente`,
     pesoNettoKg: Math.round(qliVal * 100),
     tipoConfezione,
     tipoTrasporto,
     dataConsegna,
-    stato: 'da_preparare',
+    stato: 'inviato',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   });
@@ -186,7 +191,7 @@ function addNewSpedizionePreparation() {
   window._spedShowNewForm = false;
   renderSpedizioniPanel();
   if (typeof saveHarvests === 'function') saveHarvests();
-  if (typeof showToast === 'function') showToast('Preparazione spedizione aggiunta al registro!');
+  if (typeof showToast === 'function') showToast('Ordine aggiunto al registro!');
 }
 window.addNewSpedizionePreparation = addNewSpedizionePreparation;
 
@@ -199,7 +204,7 @@ function updateSpedizioneStatus(spId, newStatus) {
   renderSpedizioniPanel();
   if (typeof saveHarvests === 'function') saveHarvests();
   const meta = _getSpedStatusMeta(item.stato);
-  if (typeof showToast === 'function') showToast(`Stato aggiornato: ${meta.label}`);
+  if (typeof showToast === 'function') showToast(`Stato ordine aggiornato: ${meta.label}`);
 }
 window.updateSpedizioneStatus = updateSpedizioneStatus;
 
@@ -208,18 +213,18 @@ function deleteSpedizioneItem(spId) {
   window.spedizioniLive = window.spedizioniLive.filter(s => s && s.id !== spId);
   renderSpedizioniPanel();
   if (typeof saveHarvests === 'function') saveHarvests();
-  if (typeof showToast === 'function') showToast('Voce rimossa dal registro spedizioni.');
+  if (typeof showToast === 'function') showToast('Ordine rimosso dal registro.');
 }
 window.deleteSpedizioneItem = deleteSpedizioneItem;
 
 // Retrocompatibilità con chiamate esistenti
 function startLiveShipment(spId) {
-  updateSpedizioneStatus(spId, 'transit');
+  updateSpedizioneStatus(spId, 'pronto');
 }
 window.startLiveShipment = startLiveShipment;
 
 function completeLiveShipment(spId) {
-  updateSpedizioneStatus(spId, 'done');
+  updateSpedizioneStatus(spId, 'evaso');
 }
 window.completeLiveShipment = completeLiveShipment;
 
@@ -237,12 +242,12 @@ function renderSpedizioniPanel() {
   const thStyle = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:13px 16px; white-space:nowrap;';
 
   // =========================================================================
-  // VISTA 1: TABELLA PRINCIPALE SPEDIZIONI (6 COLONNE RICHIESTE — STILE UNIFICATO)
+  // VISTA 1: TABELLA PRINCIPALE ORDINI (CON COLONNA STATO E PROVENIENZA)
   // =========================================================================
   if (window._spedizioniViewMode !== 'register') {
     if (backBtn) backBtn.style.display = 'none';
-    if (titleEl) titleEl.textContent = '🚚 Spedizioni';
-    if (subEl) subEl.textContent = 'Riepilogo spedizioni per prodotto, cliente, dettaglio ordine, confezionato, confezione e trasporto. Clicca una riga per aprire il registro avanzamento.';
+    if (titleEl) titleEl.textContent = '🧾 Ordini';
+    if (subEl) subEl.textContent = 'Ordini provenienti dal Ragioniere o dal Titolare. Clicca una riga per aprire il registro avanzamento preparazione.';
 
     const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
     const sortedCrops = [...cropList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
@@ -252,6 +257,7 @@ function renderSpedizioniPanel() {
       prodotto: c.name || c.id,
       icon: c.icon || '🌱',
       cliente: '—',
+      provenienza: '—',
       dettaglioOrdine: '—',
       pesoKg: 0,
       tipoConfezione: c.saleContainer || c.harvestContainer || 'Confezione',
@@ -261,7 +267,7 @@ function renderSpedizioniPanel() {
 
     cont.innerHTML = `
       <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.25); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
-        <table style="width:100%; border-collapse:collapse; min-width:920px; text-align:left; font-variant-numeric:tabular-nums;">
+        <table style="width:100%; border-collapse:collapse; min-width:1020px; text-align:left; font-variant-numeric:tabular-nums;">
           <thead>
             <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
               <th style="${thStyle}">Prodotto</th>
@@ -269,13 +275,14 @@ function renderSpedizioniPanel() {
               <th style="${thStyle}">Dettaglio ordine</th>
               <th style="${thStyle} text-align:center;">Confezionato (Quintali)</th>
               <th style="${thStyle} text-align:center;">Tipo di confezione</th>
-              <th style="${thStyle} text-align:right;">Tipo di trasporto</th>
+              <th style="${thStyle} text-align:center;">Tipo di trasporto</th>
+              <th style="${thStyle} text-align:right;">Stato</th>
             </tr>
           </thead>
           <tbody>
             ${tableRows.length === 0 ? `
               <tr>
-                <td colspan="6" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
+                <td colspan="7" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
                   Nessun prodotto configurato in azienda.
                 </td>
               </tr>
@@ -294,13 +301,13 @@ function renderSpedizioniPanel() {
                         ${_escSped(r.icon)}
                       </div>
                       <span style="font-size:15px; font-weight:850; color:#F8FAFC;">${_escSped(r.prodotto)}</span>
-                      ${st ? `<span style="font-size:10.5px; font-weight:800; color:${st.color}; background:${st.bg}; border:1px solid ${st.border}; padding:2px 7px; border-radius:999px;">${st.icon} ${st.label}</span>` : ''}
                     </div>
                   </td>
-                  <td style="padding:13px 16px; font-size:13.5px; font-weight:700; color:${r.cliente === '—' ? '#64748B' : '#E2E8F0'};">
-                    ${_escSped(r.cliente)}
+                  <td style="padding:13px 16px;">
+                    <div style="font-size:13.5px; font-weight:750; color:${r.cliente === '—' ? '#64748B' : '#E2E8F0'};">${_escSped(r.cliente)}</div>
+                    ${r.provenienza && r.provenienza !== '—' ? `<div style="font-size:11px; color:#94A3B8; margin-top:2px;">Da: <strong style="color:#CBD5E1;">${_escSped(r.provenienza)}</strong></div>` : ''}
                   </td>
-                  <td style="padding:13px 16px; font-size:13px; color:${r.dettaglioOrdine === '—' ? '#64748B' : '#CBD5E1'}; max-width:280px;">
+                  <td style="padding:13px 16px; font-size:13px; color:${r.dettaglioOrdine === '—' ? '#64748B' : '#CBD5E1'}; max-width:260px;">
                     ${_escSped(r.dettaglioOrdine)}
                   </td>
                   <td style="padding:13px 16px; text-align:center; white-space:nowrap;">
@@ -311,8 +318,13 @@ function renderSpedizioniPanel() {
                   <td style="padding:13px 16px; text-align:center; font-size:13.5px; color:#CBD5E1; font-weight:700; white-space:nowrap;">
                     ${_escSped(r.tipoConfezione)}
                   </td>
-                  <td style="padding:13px 16px; text-align:right; font-size:13.5px; font-weight:700; color:${r.tipoTrasporto === '—' ? '#64748B' : '#34D399'}; white-space:nowrap;">
+                  <td style="padding:13px 16px; text-align:center; font-size:13.5px; font-weight:700; color:${r.tipoTrasporto === '—' ? '#64748B' : '#CBD5E1'}; white-space:nowrap;">
                     ${_escSped(r.tipoTrasporto)}
+                  </td>
+                  <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
+                    ${st
+                      ? `<span style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:800; color:${st.color}; background:${st.bg}; border:1px solid ${st.border}; padding:4px 10px; border-radius:999px;">${st.icon} ${st.label}</span>`
+                      : `<span style="font-size:13px; font-weight:700; color:#64748B;">—</span>`}
                   </td>
                 </tr>
               `;
@@ -325,19 +337,19 @@ function renderSpedizioniPanel() {
   }
 
   // =========================================================================
-  // VISTA 2: REGISTRO AVANZAMENTO PREPARAZIONI PER LA SPEDIZIONE
+  // VISTA 2: REGISTRO AVANZAMENTO PREPARAZIONI ORDINI
   // =========================================================================
   const prodFilter = window._selectedSpedProductFilter;
   if (backBtn) backBtn.style.display = 'inline-flex';
   if (titleEl) {
     titleEl.textContent = prodFilter
-      ? `📋 Registro Avanzamento Preparazioni — ${prodFilter}`
-      : '📋 Registro Avanzamento Preparazioni per la Spedizione';
+      ? `📋 Registro Avanzamento Ordini — ${prodFilter}`
+      : '📋 Registro Avanzamento Preparazioni Ordini';
   }
   if (subEl) {
     subEl.textContent = prodFilter
-      ? `Monitora e aggiorna lo stato di avanzamento della preparazione per la spedizione di ${prodFilter}.`
-      : 'Monitora e aggiorna lo stato di avanzamento di tutte le preparazioni del prodotto per la spedizione.';
+      ? `Monitora e aggiorna lo stato degli ordini (Inviato → Ricevuto → In lavorazione → Pronto → Evaso) per ${prodFilter}.`
+      : 'Monitora e aggiorna lo stato degli ordini provenienti dal Ragioniere o dal Titolare.';
   }
 
   const byProduct = prodFilter
@@ -346,11 +358,11 @@ function renderSpedizioniPanel() {
 
   const counts = {
     all: byProduct.length,
-    da_preparare: byProduct.filter(r => r.stato === 'da_preparare').length,
-    in_preparazione: byProduct.filter(r => r.stato === 'in_preparazione').length,
-    ready: byProduct.filter(r => r.stato === 'ready').length,
-    transit: byProduct.filter(r => r.stato === 'transit').length,
-    done: byProduct.filter(r => r.stato === 'done').length
+    inviato: byProduct.filter(r => r.stato === 'inviato').length,
+    ricevuto: byProduct.filter(r => r.stato === 'ricevuto').length,
+    in_lavorazione: byProduct.filter(r => r.stato === 'in_lavorazione').length,
+    pronto: byProduct.filter(r => r.stato === 'pronto').length,
+    evaso: byProduct.filter(r => r.stato === 'evaso').length
   };
 
   const activeFilter = window._spedRegisterStatusFilter || 'all';
@@ -372,19 +384,19 @@ function renderSpedizioniPanel() {
   const fIn = 'width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.35); color:#F8FAFC; border-radius:8px; padding:8px 10px; font-size:12.5px; font-weight:600; box-sizing:border-box;';
 
   const renderActionBtn = (r) => {
-    if (r.stato === 'da_preparare') {
-      return `<button type="button" class="action-btn" style="padding:6px 10px; font-size:11.5px;" onclick="updateSpedizioneStatus('${_escSped(r.id)}','in_preparazione')">▶ Avvia Preparazione</button>`;
+    if (r.stato === 'inviato') {
+      return `<button type="button" class="action-btn" style="padding:6px 10px; font-size:11.5px;" onclick="updateSpedizioneStatus('${_escSped(r.id)}','ricevuto')">📥 Segna Ricevuto</button>`;
     }
-    if (r.stato === 'in_preparazione') {
-      return `<button type="button" class="action-btn" style="padding:6px 10px; font-size:11.5px;" onclick="updateSpedizioneStatus('${_escSped(r.id)}','ready')">📦 Segna Pronto</button>`;
+    if (r.stato === 'ricevuto') {
+      return `<button type="button" class="action-btn" style="padding:6px 10px; font-size:11.5px;" onclick="updateSpedizioneStatus('${_escSped(r.id)}','in_lavorazione')">⚙️ Avvia Lavorazione</button>`;
     }
-    if (r.stato === 'ready') {
-      return `<button type="button" class="action-btn blue" style="padding:6px 10px; font-size:11.5px;" onclick="updateSpedizioneStatus('${_escSped(r.id)}','transit')">🚚 Segna Partito</button>`;
+    if (r.stato === 'in_lavorazione') {
+      return `<button type="button" class="action-btn" style="padding:6px 10px; font-size:11.5px;" onclick="updateSpedizioneStatus('${_escSped(r.id)}','pronto')">📦 Segna Pronto</button>`;
     }
-    if (r.stato === 'transit') {
-      return `<button type="button" class="action-btn" style="padding:6px 10px; font-size:11.5px;" onclick="updateSpedizioneStatus('${_escSped(r.id)}','done')">✓ Conferma Consegna</button>`;
+    if (r.stato === 'pronto') {
+      return `<button type="button" class="action-btn" style="padding:6px 10px; font-size:11.5px;" onclick="updateSpedizioneStatus('${_escSped(r.id)}','evaso')">✅ Segna Evaso</button>`;
     }
-    return `<span style="font-size:11.5px; font-weight:800; color:#34D399;">✅ Completata</span>`;
+    return `<span style="font-size:11.5px; font-weight:800; color:#34D399;">✅ Evaso</span>`;
   };
 
   cont.innerHTML = `
@@ -392,25 +404,32 @@ function renderSpedizioniPanel() {
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
           ${pillBtn('all', 'Tutti', counts.all)}
-          ${pillBtn('da_preparare', 'Da Preparare', counts.da_preparare)}
-          ${pillBtn('in_preparazione', 'In Preparazione', counts.in_preparazione)}
-          ${pillBtn('ready', 'Pronti', counts.ready)}
-          ${pillBtn('transit', 'In Consegna', counts.transit)}
-          ${pillBtn('done', 'Consegnati', counts.done)}
+          ${pillBtn('inviato', 'Inviato', counts.inviato)}
+          ${pillBtn('ricevuto', 'Ricevuto', counts.ricevuto)}
+          ${pillBtn('in_lavorazione', 'In lavorazione', counts.in_lavorazione)}
+          ${pillBtn('pronto', 'Pronto', counts.pronto)}
+          ${pillBtn('evaso', 'Evaso', counts.evaso)}
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           ${prodFilter ? `<button type="button" onclick="openSpedizioniRegister(null)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#CBD5E1; padding:7px 11px; border-radius:9px; font-size:12px; font-weight:700; cursor:pointer;">Mostra Tutti i Prodotti</button>` : ''}
           <button type="button" onclick="toggleSpedNewForm()"
             style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:7px 13px; border-radius:9px; font-size:12px; font-weight:900; cursor:pointer;">
-            ${window._spedShowNewForm ? '✕ Chiudi' : '➕ Nuova Preparazione'}
+            ${window._spedShowNewForm ? '✕ Chiudi' : '➕ Nuovo Ordine'}
           </button>
         </div>
       </div>
 
       ${window._spedShowNewForm ? `
         <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.45); border-radius:12px; padding:14px 16px; margin-bottom:14px;">
-          <div style="font-size:13.5px; font-weight:850; color:#F8FAFC; margin-bottom:10px;">➕ Registra nuova preparazione prodotto per la spedizione</div>
+          <div style="font-size:13.5px; font-weight:850; color:#F8FAFC; margin-bottom:10px;">➕ Registra nuovo ordine (da Ragioniere o Titolare)</div>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px;">
+            <div>
+              <label style="${fLbl}">Provenienza *</label>
+              <select id="spedNewProvenienza" style="${fIn}">
+                <option value="Titolare">👤 Titolare</option>
+                <option value="Ragioniere">🧾 Ragioniere</option>
+              </select>
+            </div>
             <div>
               <label style="${fLbl}">Prodotto *</label>
               ${sortedCrops.length > 0 ? `
@@ -447,21 +466,21 @@ function renderSpedizioniPanel() {
           <div style="margin-top:10px; display:flex; justify-content:flex-end;">
             <button type="button" onclick="addNewSpedizionePreparation()"
               style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:900; cursor:pointer;">
-              ✓ Salva nel Registro
+              ✓ Salva Ordine
             </button>
           </div>
         </div>
       ` : ''}
 
       <div style="overflow-x:auto; border-radius:10px; border:1px solid rgba(255,255,255,0.08);">
-        <table style="width:100%; border-collapse:collapse; min-width:920px; font-size:12.5px; text-align:left; font-variant-numeric:tabular-nums;">
+        <table style="width:100%; border-collapse:collapse; min-width:940px; font-size:12.5px; text-align:left; font-variant-numeric:tabular-nums;">
           <thead>
             <tr style="background:#0F172A; color:#94A3B8; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); font-size:11px; text-transform:uppercase; letter-spacing:0.4px;">
               <th style="${thStyle}">Prodotto &amp; Cliente</th>
               <th style="${thStyle}">Dettaglio ordine</th>
               <th style="${thStyle} text-align:center;">Confezionato &amp; Confezione</th>
               <th style="${thStyle}">Tipo di trasporto</th>
-              <th style="${thStyle}">Avanzamento Preparazione</th>
+              <th style="${thStyle}">Stato Avanzamento</th>
               <th style="${thStyle} text-align:right;">Azioni</th>
             </tr>
           </thead>
@@ -469,7 +488,7 @@ function renderSpedizioniPanel() {
             ${filteredRows.length === 0 ? `
               <tr>
                 <td colspan="6" style="padding:30px 16px; text-align:center; color:#94A3B8;">
-                  Nessuna preparazione trovata per questo filtro.
+                  Nessun ordine trovato per questo filtro.
                 </td>
               </tr>
             ` : filteredRows.map(r => {
@@ -478,7 +497,7 @@ function renderSpedizioniPanel() {
                 <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
                   <td style="padding:12px 14px;">
                     <div style="font-weight:850; color:#F8FAFC; font-size:13.5px;">${_escSped(r.icon)} ${_escSped(r.prodotto)}</div>
-                    <div style="font-size:12px; color:#94A3B8; margin-top:2px;">${_escSped(r.cliente)}</div>
+                    <div style="font-size:12px; color:#94A3B8; margin-top:2px;">${_escSped(r.cliente)} • <strong style="color:#CBD5E1;">${_escSped(r.provenienza)}</strong></div>
                   </td>
                   <td style="padding:12px 14px; color:#CBD5E1; max-width:240px;">
                     ${_escSped(r.dettaglioOrdine)}
@@ -487,7 +506,7 @@ function renderSpedizioniPanel() {
                     <div style="font-weight:900; color:#34D399; font-size:13.5px;">${_fmtSpedQli(r.pesoKg)}</div>
                     <div style="font-size:11.5px; color:#94A3B8;">${_escSped(r.tipoConfezione)}</div>
                   </td>
-                  <td style="padding:12px 14px; color:#93C5FD; font-weight:750;">
+                  <td style="padding:12px 14px; color:#CBD5E1; font-weight:750;">
                     ${_escSped(r.tipoTrasporto)}
                   </td>
                   <td style="padding:12px 14px; min-width:190px;">
@@ -502,7 +521,7 @@ function renderSpedizioniPanel() {
                   <td style="padding:12px 14px; text-align:right; white-space:nowrap;">
                     <div style="display:inline-flex; align-items:center; gap:6px;">
                       ${renderActionBtn(r)}
-                      <button type="button" onclick="deleteSpedizioneItem('${_escSped(r.id)}')" title="Elimina voce"
+                      <button type="button" onclick="deleteSpedizioneItem('${_escSped(r.id)}')" title="Elimina ordine"
                         style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#F87171; border-radius:7px; padding:5px 8px; font-size:11.5px; font-weight:800; cursor:pointer;">🗑</button>
                     </div>
                   </td>
