@@ -328,24 +328,77 @@ function getRepartoConfig(rep) {
   }
 }
 
+// Helper di escaping e matching campo
+function _escPersHtml(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function _escPersJs(val) {
+  return String(val ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'");
+}
+
+function _fieldMatchesPers(assignedVal, ff) {
+  if (!assignedVal || !ff) return false;
+  const c1 = String(assignedVal).toLowerCase().replace(/\s+/g, '').replace('@', '');
+  const c2 = String(ff.name || '').toLowerCase().replace(/\s+/g, '');
+  const c3 = String(ff.id || '').toLowerCase().replace(/\s+/g, '');
+  if (!c1) return false;
+  return c1 === c2 || (c3 && c1 === c3) || (c2 && (c1.includes(c2) || c2.includes(c1)));
+}
+
+function _getCampoRaccoltoDisplay(ff) {
+  if (!ff || typeof ff !== 'object') {
+    return { nome: 'Da assegnare', icon: '—', assigned: false };
+  }
+  const prodList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
+  const hList = (window.harvests && Array.isArray(window.harvests)) ? window.harvests : [];
+
+  const rawDest = String(ff.raccoltoDestinato || '').trim();
+  if (rawDest) {
+    const prodMatch = prodList.find(p => String(p?.name || '').trim().toLowerCase() === rawDest.toLowerCase());
+    if (prodList.length === 0 || prodMatch) {
+      const crp = hList.find(h => String(h?.name || '').trim().toLowerCase() === rawDest.toLowerCase());
+      return {
+        nome: rawDest,
+        icon: (prodMatch && prodMatch.icon) || (crp && crp.icon) || '🌱',
+        assigned: true
+      };
+    }
+  }
+
+  if (Array.isArray(ff.harvestCycles) && ff.harvestCycles.length > 0) {
+    const cropId = ff.harvestCycles[0].cropId;
+    const h = hList.find(x => x.id === cropId);
+    if (h) {
+      return { nome: h.name, icon: h.icon || '🌱', assigned: true };
+    }
+  }
+
+  return { nome: 'Da assegnare', icon: '—', assigned: false };
+}
+
 // Helper per identificare la coltura/raccolto associata a un campo
 function getColturaInfoPerCampo(campoNome) {
   if (!campoNome) return { nome: 'Ortaggi di stagione', icon: '🌱' };
   
-  // 1. Cerca nei farmFields e harvestCycles in memoria
+  // 1. Cerca nei farmFields (raccoltoDestinato o harvestCycles)
   const fList = (window.farmFields && Array.isArray(window.farmFields)) ? window.farmFields : [];
-  const hList = (window.harvests && Array.isArray(window.harvests)) ? window.harvests : [];
-
   const f = fList.find(x => 
     (x.name && x.name.toLowerCase() === campoNome.toLowerCase()) ||
     (x.id && x.id.toLowerCase() === campoNome.toLowerCase())
   );
 
-  if (f && Array.isArray(f.harvestCycles) && f.harvestCycles.length > 0) {
-    const cropId = f.harvestCycles[0].cropId;
-    const h = hList.find(x => x.id === cropId);
-    if (h) {
-      return { nome: h.name, icon: h.icon || '🌱' };
+  if (f) {
+    const info = _getCampoRaccoltoDisplay(f);
+    if (info.assigned) {
+      return { nome: info.nome, icon: info.icon };
     }
   }
 
@@ -607,83 +660,202 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
 
     </div>
 
-    <!-- ELENCO DETTAGLIATO OPERATORI: NOMI, MANSIONE & USERNAME TELEGRAM -->
-    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:14px;">
-      ${addetti.map(p => {
-        const cleanUser = (p.telegramUsername || '').replace('@','');
+    ${normKey === 'campo' ? (() => {
+      const fields = Array.isArray(window.farmFields) ? window.farmFields : [];
+      const assignedIds = new Set();
+      const rowsHtml = fields.map(ff => {
+        const racInfo = _getCampoRaccoltoDisplay(ff);
+        const capis = addetti.filter(p => _fieldMatchesPers(p.campoAssegnato || p.assegnazione, ff));
+        capis.forEach(c => assignedIds.add(String(c.id)));
+        const campoSafeHtml = _escPersHtml(ff.name);
+        const campoSafeJs = _escPersJs(ff.name);
 
         return `
-          <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid ${cfg.border}; border-radius:14px; padding:16px 18px; display:flex; flex-direction:column; justify-content:space-between; gap:12px; box-shadow:0 6px 20px rgba(0,0,0,0.32);">
-            
-            <div>
-              <!-- 1. Nome della Persona e Azioni Modifica/Elimina -->
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
-                <div style="display:flex; align-items:center; gap:10px;">
-                  <div style="font-size:20px; background:${cfg.bg}; border:1px solid ${cfg.border}; width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center;">
-                    👤
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.06); transition:background 0.16s ease;"
+              onmouseenter="this.style.background='rgba(52,211,153,0.05)';"
+              onmouseleave="this.style.background='transparent';">
+            <td style="padding:14px 16px; white-space:nowrap;">
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div style="width:36px; height:36px; flex-shrink:0; border-radius:10px; overflow:hidden; background:rgba(52,211,153,0.12); border:1.5px solid rgba(52,211,153,0.35); display:flex; align-items:center; justify-content:center;">
+                  <img src="/bot_avatars/icon_campo.jpg" alt="Campo" style="width:100%; height:100%; object-fit:cover; display:block;"
+                    onerror="this.style.display='none'; this.parentElement.textContent='🌾';">
+                </div>
+                <div>
+                  <div style="font-size:14.5px; font-weight:850; color:#FFFFFF;">${campoSafeHtml}</div>
+                  <div style="font-size:11.5px; color:#94A3B8; font-weight:600;">
+                    ${_escPersHtml(ff.type || 'Serra')} • ${ff.sqm ? ff.sqm.toLocaleString('it-IT') + ' mq' : 'Appezzamento'}
                   </div>
-                  <div>
-                    <div style="font-size:15.5px; font-weight:800; color:white;">
-                      ${p.nome}
+                </div>
+              </div>
+            </td>
+            <td style="padding:14px 16px; white-space:nowrap;">
+              ${racInfo.assigned ? `
+                <span style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.35); padding:5px 11px; border-radius:999px;">
+                  <span>${racInfo.icon}</span>
+                  <span>${_escPersHtml(racInfo.nome)}</span>
+                </span>
+              ` : `
+                <span style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:#94A3B8; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); padding:5px 11px; border-radius:999px;">
+                  Da assegnare
+                </span>
+              `}
+            </td>
+            <td style="padding:14px 16px;">
+              ${capis.length > 0 ? `
+                <div style="display:flex; flex-direction:column; gap:6px;">
+                  ${capis.map(p => {
+                    const cleanUser = (p.telegramUsername || '').replace('@', '');
+                    return `
+                      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:rgba(8,28,18,0.85); border:1px solid rgba(52,211,153,0.28); border-radius:10px; padding:7px 10px;">
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;">
+                          <span style="font-size:13px;">👤</span>
+                          <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(p.nome)}</span>
+                          ${cleanUser ? `
+                            <span style="font-size:11px; font-weight:750; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.28); padding:2px 7px; border-radius:6px;">
+                              @${_escPersHtml(cleanUser)}
+                            </span>
+                          ` : ''}
+                          ${p.telegramChatId ? `
+                            <span style="font-size:10.5px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.32); padding:2px 7px; border-radius:6px;">🟢 Attivo</span>
+                          ` : `
+                            <span style="font-size:10.5px; font-weight:800; color:#F59E0B; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.3); padding:2px 7px; border-radius:6px;">🟡 In attesa</span>
+                          `}
+                        </div>
+                        <div style="display:flex; align-items:center; gap:5px;">
+                          <button type="button" onclick="invitaPersonaleSuWhatsApp('${_escPersJs(p.id)}')" style="background:rgba(37,211,102,0.18); border:1px solid rgba(37,211,102,0.5); color:#4ADE80; border-radius:6px; padding:3px 7px; font-size:10.5px; font-weight:800; cursor:pointer;" title="Invita via WhatsApp">📲 WA</button>
+                          <button type="button" onclick="openPersonaleModal('${_escPersJs(p.id)}')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#CBD5E1; border-radius:6px; padding:3px 7px; font-size:11px; cursor:pointer;" title="Modifica Scheda">✏️</button>
+                          <button type="button" onclick="eliminaPersonaleConfirm('${_escPersJs(p.id)}')" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); color:#FCA5A5; border-radius:6px; padding:3px 7px; font-size:11px; cursor:pointer;" title="Rimuovi Addetto">🗑️</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : `
+                <span style="font-size:12px; font-weight:700; color:#94A3B8; background:rgba(255,255,255,0.05); border:1px dashed rgba(255,255,255,0.16); padding:5px 11px; border-radius:8px; display:inline-block;">
+                  Nessun caposquadra assegnato
+                </span>
+              `}
+            </td>
+            <td style="padding:14px 16px; text-align:right; white-space:nowrap;">
+              <button type="button" onclick="openAssegnaCaposquadraModal('${campoSafeJs}')"
+                style="background:linear-gradient(135deg, #059669, #10B981); color:#FFFFFF; border:none; border-radius:8px; padding:8px 14px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.28);">
+                <span>👤</span>
+                <span>Assegna Caposquadra</span>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const unmappedAddetti = addetti.filter(p => !assignedIds.has(String(p.id)));
+
+      return `
+        <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid ${cfg.border}; border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:14px 18px; border-bottom:1px solid rgba(52,211,153,0.2); background:rgba(0,0,0,0.22);">
+            <div style="font-size:14px; font-weight:850; color:#F8FAFC; display:flex; align-items:center; gap:8px;">
+              <span>🗺️</span>
+              <span>Campi in Raccolta &amp; Assegnazione Capisquadra</span>
+            </div>
+            <span style="font-size:11.5px; font-weight:750; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.3); padding:3px 10px; border-radius:999px;">
+              ${fields.length} ${fields.length === 1 ? 'Campo' : 'Campi'}
+            </span>
+          </div>
+          <table style="width:100%; border-collapse:collapse; min-width:760px; text-align:left;">
+            <thead>
+              <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
+                <th style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:12px 16px; white-space:nowrap;">Campo</th>
+                <th style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:12px 16px; white-space:nowrap;">Prodotto in Raccolta</th>
+                <th style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:12px 16px; white-space:nowrap;">Caposquadra Assegnato</th>
+                <th style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:12px 16px; white-space:nowrap; text-align:right;">Azione</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${fields.length > 0 ? rowsHtml : `
+                <tr>
+                  <td colspan="4" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
+                    <div>Nessun campo in raccolta configurato.</div>
+                    ${typeof openCampiColtivazioneModal === 'function' ? `
+                      <button type="button" onclick="openCampiColtivazioneModal()" style="margin-top:12px; background:linear-gradient(135deg, #10B981, #059669); color:#042F2E; border:none; border-radius:8px; padding:8px 16px; font-size:12.5px; font-weight:900; cursor:pointer;">
+                        🗺️ Configura Campi in Raccolta
+                      </button>
+                    ` : ''}
+                  </td>
+                </tr>
+              `}
+            </tbody>
+          </table>
+        </div>
+
+        ${unmappedAddetti.length > 0 ? `
+          <div style="margin-top:16px; background:rgba(8,28,18,0.85); border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:14px 16px;">
+            <div style="font-size:12px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">
+              Altri Capisquadra non associati a un campo attivo (${unmappedAddetti.length})
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              ${unmappedAddetti.map(p => `
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 12px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:9px;">
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span>👤</span>
+                    <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(p.nome)}</span>
+                    <span style="font-size:11px; color:#94A3B8;">(${_escPersHtml(p.campoAssegnato || p.assegnazione || 'Nessun campo')})</span>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <button type="button" onclick="openPersonaleModal('${_escPersJs(p.id)}')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#CBD5E1; border-radius:6px; padding:4px 8px; font-size:11.5px; cursor:pointer;" title="Modifica Scheda">✏️</button>
+                    <button type="button" onclick="eliminaPersonaleConfirm('${_escPersJs(p.id)}')" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); color:#FCA5A5; border-radius:6px; padding:4px 8px; font-size:11.5px; cursor:pointer;" title="Rimuovi Addetto">🗑️</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      `;
+    })() : `
+      <!-- ELENCO DETTAGLIATO OPERATORI: NOMI, MANSIONE & USERNAME TELEGRAM -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:14px;">
+        ${addetti.map(p => {
+          const cleanUser = (p.telegramUsername || '').replace('@','');
+
+          return `
+            <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid ${cfg.border}; border-radius:14px; padding:16px 18px; display:flex; flex-direction:column; justify-content:space-between; gap:12px; box-shadow:0 6px 20px rgba(0,0,0,0.32);">
+              
+              <div>
+                <!-- 1. Nome della Persona e Azioni Modifica/Elimina -->
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <div style="font-size:20px; background:${cfg.bg}; border:1px solid ${cfg.border}; width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center;">
+                      👤
                     </div>
-                    ${normKey === 'campo' ? (() => {
-                      const campo = p.campoAssegnato || p.assegnazione || 'Campo 1';
-                      const coltura = getColturaInfoPerCampo(campo);
-                      const colturaNome = coltura && coltura.nome ? coltura.nome : 'Ortaggi';
-                      return `
-                        <!-- Riga 1: Mansione -->
-                        <div style="font-size:12px; font-weight:750; color:${cfg.color}; margin-top:2px;">
-                          Caposquadra ${campo}
-                        </div>
-                        <!-- Riga 2: Raccolto -->
-                        <div style="font-size:11.5px; font-weight:650; color:#34D399; margin-top:1px;">
-                          Raccolta ${colturaNome}
-                        </div>
-                      `;
-                    })() : `
+                    <div>
+                      <div style="font-size:15.5px; font-weight:800; color:white;">
+                        ${p.nome}
+                      </div>
                       <div style="font-size:12px; font-weight:700; color:${cfg.color}; margin-top:2px;">
                         ${_resolvePersonaleRuolo(p)}
                       </div>
-                    `}
+                    </div>
+                  </div>
+
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <button type="button" onclick="invitaPersonaleSuWhatsApp('${p.id}')" style="background:rgba(37,211,102,0.18); border:1px solid rgba(37,211,102,0.5); color:#4ADE80; border-radius:6px; padding:4px 8px; font-size:11px; font-weight:800; cursor:pointer;" title="Genera link monouso e invita ${p.nome} via WhatsApp">
+                      📲 WA
+                    </button>
+                    <button type="button" onclick="openPersonaleModal('${p.id}')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#CBD5E1; border-radius:6px; padding:4px 8px; font-size:11.5px; cursor:pointer;" title="Modifica Scheda">
+                      ✏️
+                    </button>
+                    <button type="button" onclick="eliminaPersonaleConfirm('${p.id}')" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); color:#FCA5A5; border-radius:6px; padding:4px 8px; font-size:11.5px; cursor:pointer;" title="Rimuovi Addetto">
+                      🗑️
+                    </button>
                   </div>
                 </div>
 
-                <div style="display:flex; align-items:center; gap:6px;">
-                  <button type="button" onclick="invitaPersonaleSuWhatsApp('${p.id}')" style="background:rgba(37,211,102,0.18); border:1px solid rgba(37,211,102,0.5); color:#4ADE80; border-radius:6px; padding:4px 8px; font-size:11px; font-weight:800; cursor:pointer;" title="Genera link monouso e invita ${p.nome} via WhatsApp">
-                    📲 WA
-                  </button>
-                  <button type="button" onclick="openPersonaleModal('${p.id}')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#CBD5E1; border-radius:6px; padding:4px 8px; font-size:11.5px; cursor:pointer;" title="Modifica Scheda">
-                    ✏️
-                  </button>
-                  <button type="button" onclick="eliminaPersonaleConfirm('${p.id}')" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); color:#FCA5A5; border-radius:6px; padding:4px 8px; font-size:11.5px; cursor:pointer;" title="Rimuovi Addetto">
-                    🗑️
-                  </button>
-                </div>
-              </div>
+                <!-- 2. Ruolo / Campo Assegnato Oggi -->
+                <div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:10px 12px; margin:10px 0;">
+                  <div style="margin-bottom:6px;">
+                    <span style="font-size:10.5px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px;">
+                      📍 Ruolo Operativo Assegnato:
+                    </span>
+                  </div>
 
-              <!-- 2. Ruolo / Campo Assegnato Oggi -->
-              <div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:10px 12px; margin:10px 0;">
-                <div style="margin-bottom:6px;">
-                  <span style="font-size:10.5px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px;">
-                    ${normKey === 'campo' ? '📍 Campo Assegnato (Caposquadra):' : '📍 Ruolo Operativo Assegnato:'}
-                  </span>
-                </div>
-
-                ${normKey === 'campo' ? `
-                  <!-- Dropdown Rapido Assegnazione Campo per Caposquadra -->
-                  <select onchange="onCambiaAssegnazioneRapida('${p.id}', this.value)" style="width:100%; background:#081C12; border:1.5px solid rgba(52,211,153,0.45); color:white; font-size:12.5px; font-weight:800; border-radius:7px; padding:6px 8px; cursor:pointer;">
-                    ${(window.farmFields || []).map(ff => {
-                      const isSel = (p.assegnazione === ff.name || p.assegnazione === ff.id || p.campoAssegnato === ff.name);
-                      return `<option value="${ff.name}" ${isSel ? 'selected' : ''}>${ff.name} (${ff.type || 'Campo'})</option>`;
-                    }).join('') || `
-                      <option value="Campo 1" ${p.assegnazione === 'Campo 1' ? 'selected' : ''}>Campo 1 (Fragole)</option>
-                      <option value="Campo 2" ${p.assegnazione === 'Campo 2' ? 'selected' : ''}>Campo 2 (Pomodoro)</option>
-                      <option value="Campo 3" ${p.assegnazione === 'Campo 3' ? 'selected' : ''}>Campo 3</option>
-                      <option value="Campo 4" ${p.assegnazione === 'Campo 4' ? 'selected' : ''}>Campo 4</option>
-                      <option value="Campo 5" ${p.assegnazione === 'Campo 5' ? 'selected' : ''}>Campo 5</option>
-                    `}
-                  </select>
-                ` : `
                   <!-- Dropdown Rapido Ruolo per Magazzino / Direzione -->
                   <select onchange="onCambiaRuoloRapido('${p.id}', this.value)" style="width:100%; background:#081C12; border:1.5px solid ${cfg.border}; color:white; font-size:12.5px; font-weight:800; border-radius:7px; padding:6px 8px; cursor:pointer;">
                     ${(REPARTO_RUOLI_OPTIONS[normKey] || []).map(opt => {
@@ -692,74 +864,74 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                       return `<option value="${opt}" ${isSel ? 'selected' : ''}>${opt}</option>`;
                     }).join('')}
                   </select>
-                `}
-              </div>
-
-              <!-- 3. Telefono & Note (se presenti) -->
-              ${(p.telefono || p.note) ? `
-                <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:8px;">
-                  ${p.telefono ? `
-                    <div style="font-size:11px; color:#94A3B8; display:flex; align-items:center; gap:5px;">
-                      <span>📞</span>
-                      <span style="font-weight:600; color:#CBD5E1;">${p.telefono}</span>
-                    </div>
-                  ` : ''}
-                  ${p.note ? `
-                    <div style="font-size:11px; color:#94A3B8; font-style:italic; line-height:1.3;">
-                      "${p.note}"
-                    </div>
-                  ` : ''}
                 </div>
-              ` : ''}
-            </div>
 
-            <!-- 4. Username Telegram (non cliccabile) & Badge Canale Attivo -->
-            <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-              <div>
-                <div style="font-size:10px; font-weight:700; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">
-                  Account Telegram:
+                <!-- 3. Telefono & Note (se presenti) -->
+                ${(p.telefono || p.note) ? `
+                  <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:8px;">
+                    ${p.telefono ? `
+                      <div style="font-size:11px; color:#94A3B8; display:flex; align-items:center; gap:5px;">
+                        <span>📞</span>
+                        <span style="font-weight:600; color:#CBD5E1;">${p.telefono}</span>
+                      </div>
+                    ` : ''}
+                    ${p.note ? `
+                      <div style="font-size:11px; color:#94A3B8; font-style:italic; line-height:1.3;">
+                        "${p.note}"
+                      </div>
+                    ` : ''}
+                  </div>
+                ` : ''}
+              </div>
+
+              <!-- 4. Username Telegram (non cliccabile) & Badge Canale Attivo -->
+              <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <div>
+                  <div style="font-size:10px; font-weight:700; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">
+                    Account Telegram:
+                  </div>
+                  ${cleanUser ? `
+                    <span style="font-size:12px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:3px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px; user-select:text;">
+                      <span>✈️</span>
+                      <span>@${cleanUser}</span>
+                    </span>
+                  ` : `
+                    <span style="font-size:11.5px; color:#64748B; font-weight:600; font-style:italic;">
+                      Nessun account associato
+                    </span>
+                  `}
                 </div>
-                ${cleanUser ? `
-                  <span style="font-size:12px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:3px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px; user-select:text;">
-                    <span>✈️</span>
-                    <span>@${cleanUser}</span>
-                  </span>
-                ` : `
-                  <span style="font-size:11.5px; color:#64748B; font-weight:600; font-style:italic;">
-                    Nessun account associato
-                  </span>
-                `}
+
+                <!-- Badge Stato Canale Attivo -->
+                <div>
+                  ${p.telegramChatId ? `
+                    <span style="font-size:11px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.35); padding:4px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;" title="Canale Telegram attivo: ${p.telegramChatId}">
+                      <span>🟢</span>
+                      <span>Canale Attivo</span>
+                    </span>
+                  ` : `
+                    <span style="font-size:11px; font-weight:800; color:#F59E0B; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3); padding:4px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;" title="In attesa di attivazione canale">
+                      <span>🟡</span>
+                      <span>In attesa</span>
+                    </span>
+                  `}
+                </div>
               </div>
 
-              <!-- Badge Stato Canale Attivo -->
-              <div>
-                ${p.telegramChatId ? `
-                  <span style="font-size:11px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.35); padding:4px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;" title="Canale Telegram attivo: ${p.telegramChatId}">
-                    <span>🟢</span>
-                    <span>Canale Attivo</span>
-                  </span>
-                ` : `
-                  <span style="font-size:11px; font-weight:800; color:#F59E0B; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3); padding:4px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;" title="In attesa di attivazione canale">
-                    <span>🟡</span>
-                    <span>In attesa</span>
-                  </span>
-                `}
-              </div>
             </div>
-
-          </div>
-        `;
-      }).join('')}
-    </div>
-
-    <!-- Nessun collaboratore in questo reparto -->
-    ${addetti.length === 0 ? `
-      <div style="background:var(--surface); border:1px dashed var(--border); border-radius:14px; padding:32px; text-align:center; color:#94A3B8; margin-top:16px;">
-        <div style="font-size:32px; margin-bottom:8px;">👥</div>
-        <div style="font-size:14px; font-weight:700; color:white;">Nessun collaboratore in ${cfg.title}</div>
-        <div style="font-size:12px; margin-top:4px;">Clicca su "Aggiungi Addetto" per registrare il personale per questo reparto.</div>
+          `;
+        }).join('')}
       </div>
-    ` : ''}
+
+      <!-- Nessun collaboratore in questo reparto -->
+      ${addetti.length === 0 ? `
+        <div style="background:var(--surface); border:1px dashed var(--border); border-radius:14px; padding:32px; text-align:center; color:#94A3B8; margin-top:16px;">
+          <div style="font-size:32px; margin-bottom:8px;">👥</div>
+          <div style="font-size:14px; font-weight:700; color:white;">Nessun collaboratore in ${cfg.title}</div>
+          <div style="font-size:12px; margin-top:4px;">Clicca su "Aggiungi Addetto" per registrare il personale per questo reparto.</div>
+        </div>
+      ` : ''}
+    `}
   `;
 }
 
@@ -1214,10 +1386,122 @@ async function onCambiaRuoloRapido(pId, nuovoRuolo) {
 }
 
 // ========================================================
-// 5. MODALE AGGIUNGI / MODIFICA ADDETTO
+// 5. MODALE AGGIUNGI / MODIFICA ADDETTO & ASSEGNA CAPOSQUADRA
 // ========================================================
 
-function openPersonaleModal(pId = null, repartoPreimpostato = null) {
+function openAssegnaCaposquadraModal(fieldName) {
+  let modal = document.getElementById('assegnaCaposquadraModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'assegnaCaposquadraModal';
+    modal.style.position = 'fixed';
+    modal.style.top = '0';
+    modal.style.left = '0';
+    modal.style.width = '100vw';
+    modal.style.height = '100vh';
+    modal.style.background = 'rgba(0,0,0,0.78)';
+    modal.style.display = 'flex';
+    modal.style.alignItems = 'center';
+    modal.style.justifyContent = 'center';
+    modal.style.zIndex = '99999';
+    modal.style.backdropFilter = 'blur(4px)';
+    document.body.appendChild(modal);
+  }
+
+  const fields = Array.isArray(window.farmFields) ? window.farmFields : [];
+  const ff = fields.find(x => String(x?.name || '').trim().toLowerCase() === String(fieldName || '').trim().toLowerCase()) || { name: fieldName };
+  const racInfo = _getCampoRaccoltoDisplay(ff);
+  const list = getPersonaleList().filter(p => _resolvePersonaleReparto(p) === 'campo');
+
+  const fieldSafeHtml = _escPersHtml(fieldName);
+  const fieldSafeJs = _escPersJs(fieldName);
+
+  modal.innerHTML = `
+    <div style="background:#081C12; border:1.5px solid #34D399; border-radius:16px; width:92%; max-width:520px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.7); color:white; font-family:inherit;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
+        <div>
+          <h3 style="margin:0; font-size:16px; font-weight:850; color:#34D399; display:flex; align-items:center; gap:8px;">
+            <span>🌾</span>
+            <span>Assegna Caposquadra — ${fieldSafeHtml}</span>
+          </h3>
+          <div style="font-size:12px; color:#94A3B8; margin-top:4px;">
+            Prodotto in raccolta: <strong style="color:#E2E8F0;">${racInfo.icon} ${_escPersHtml(racInfo.nome)}</strong>
+          </div>
+        </div>
+        <button type="button" onclick="closeAssegnaCaposquadraModal()" style="background:none; border:none; color:#94A3B8; font-size:22px; cursor:pointer; font-weight:bold;">&times;</button>
+      </div>
+
+      <div style="font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px;">
+        Seleziona un Caposquadra esistente
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px; max-height:280px; overflow-y:auto; margin-bottom:16px;">
+        ${list.length > 0 ? list.map(p => {
+          const isHere = _fieldMatchesPers(p.campoAssegnato || p.assegnazione, ff);
+          const cleanUser = (p.telegramUsername || '').replace('@', '');
+          const currentCampo = p.campoAssegnato || p.assegnazione || 'Nessun campo';
+          return `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:rgba(255,255,255,0.03); border:1px solid ${isHere ? 'rgba(52,211,153,0.45)' : 'rgba(255,255,255,0.1)'}; border-radius:10px; padding:10px 12px;">
+              <div style="min-width:0;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span>👤</span>
+                  <span style="font-size:13.5px; font-weight:800; color:#FFFFFF;">${_escPersHtml(p.nome)}</span>
+                  ${cleanUser ? `<span style="font-size:11px; color:#38BDF8; font-weight:700;">@${_escPersHtml(cleanUser)}</span>` : ''}
+                </div>
+                <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
+                  Attualmente su: <strong style="color:#CBD5E1;">${_escPersHtml(currentCampo)}</strong>
+                </div>
+              </div>
+              <div>
+                ${isHere ? `
+                  <span style="font-size:11.5px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.16); border:1px solid rgba(52,211,153,0.35); padding:5px 10px; border-radius:7px; display:inline-block;">
+                    ✓ Assegnato qui
+                  </span>
+                ` : `
+                  <button type="button" onclick="assegnaCaposquadraAlCampo('${_escPersJs(p.id)}', '${fieldSafeJs}')"
+                    style="background:linear-gradient(135deg, #059669, #10B981); border:none; color:#FFFFFF; font-size:11.5px; font-weight:800; padding:6px 12px; border-radius:7px; cursor:pointer;">
+                    ✓ Assegna a ${fieldSafeHtml}
+                  </button>
+                `}
+              </div>
+            </div>
+          `;
+        }).join('') : `
+          <div style="background:rgba(255,255,255,0.03); border:1px dashed rgba(255,255,255,0.14); border-radius:10px; padding:14px; text-align:center; font-size:12px; color:#94A3B8;">
+            Nessun caposquadra registrato. Creane uno qui sotto.
+          </div>
+        `}
+      </div>
+
+      <div style="border-top:1px solid rgba(255,255,255,0.1); padding-top:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <button type="button" onclick="closeAssegnaCaposquadraModal(); openPersonaleModal(null, 'campo', '${fieldSafeJs}');"
+          style="background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.45); color:#38BDF8; font-weight:800; font-size:12px; padding:8px 14px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+          <span>➕</span>
+          <span>Crea e Assegna Nuovo Caposquadra</span>
+        </button>
+
+        <button type="button" onclick="closeAssegnaCaposquadraModal()"
+          style="background:rgba(255,255,255,0.08); border:none; color:#CBD5E1; font-weight:700; font-size:12px; padding:8px 16px; border-radius:8px; cursor:pointer;">
+          Chiudi
+        </button>
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'flex';
+}
+
+function closeAssegnaCaposquadraModal() {
+  const modal = document.getElementById('assegnaCaposquadraModal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function assegnaCaposquadraAlCampo(pId, fieldName) {
+  await onCambiaAssegnazioneRapida(pId, fieldName);
+  closeAssegnaCaposquadraModal();
+}
+
+function openPersonaleModal(pId = null, repartoPreimpostato = null, campoPreimpostato = null) {
   let modal = document.getElementById('personaleModal');
   if (!modal) {
     modal = document.createElement('div');
@@ -1303,7 +1587,9 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null) {
           ${currentRep === 'campo' ? `
             <select id="pModalAssegnazione" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
               ${(window.farmFields || []).map(ff => {
-                const isSel = isEdit ? (p.assegnazione === ff.name || p.assegnazione === ff.id || p.campoAssegnato === ff.name) : false;
+                const isSel = isEdit
+                  ? (p.assegnazione === ff.name || p.assegnazione === ff.id || p.campoAssegnato === ff.name)
+                  : (!!campoPreimpostato && (String(ff.name || '').toLowerCase() === String(campoPreimpostato).toLowerCase()));
                 return `<option value="${ff.name}" ${isSel ? 'selected' : ''}>${ff.name} (${ff.type || 'Campo'})</option>`;
               }).join('') || `
                 <option value="Campo 1">Campo 1 (Fragole)</option>
@@ -1522,6 +1808,9 @@ window.onCambiaRuoloRapido = onCambiaRuoloRapido;
 window._resolvePersonaleReparto = _resolvePersonaleReparto;
 window._resolvePersonaleRuolo = _resolvePersonaleRuolo;
 window.openPersonaleModal = openPersonaleModal;
+window.openAssegnaCaposquadraModal = openAssegnaCaposquadraModal;
+window.closeAssegnaCaposquadraModal = closeAssegnaCaposquadraModal;
+window.assegnaCaposquadraAlCampo = assegnaCaposquadraAlCampo;
 window.closePersonaleModal = closePersonaleModal;
 window.onPersonaleRepartoChange = onPersonaleRepartoChange;
 window.salvaPersonaleModal = salvaPersonaleModal;
