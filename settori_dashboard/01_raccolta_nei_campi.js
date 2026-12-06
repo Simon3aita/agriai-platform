@@ -189,7 +189,7 @@ function renderHarvestFieldsOverview() {
     pageTitle.style.alignItems = 'center';
     pageTitle.style.gap = '10px';
     pageTitle.style.flexWrap = 'wrap';
-    pageTitle.innerHTML = `<span>🌾 Raccolta nei Campi Aziendali</span><span style="font-size:12px; background:rgba(52,211,153,0.18); color:#34D399; border:1px solid rgba(52,211,153,0.32); padding:3px 11px; border-radius:999px; font-weight:800;">${farmFields.length} ${farmFields.length === 1 ? 'Campo Attivo' : 'Campi Attivi'}</span>`;
+    pageTitle.innerHTML = `<img src="/bot_avatars/icon_campo.jpg" alt="Campo" style="width:28px; height:28px; border-radius:8px; object-fit:cover; flex-shrink:0;" onerror="this.outerHTML='<span>🌾</span>';"><span>Raccolta nei Campi Aziendali</span><span style="font-size:12px; background:rgba(52,211,153,0.18); color:#34D399; border:1px solid rgba(52,211,153,0.32); padding:3px 11px; border-radius:999px; font-weight:800;">${farmFields.length} ${farmFields.length === 1 ? 'Campo Attivo' : 'Campi Attivi'}</span>`;
     pageTitle.style.cursor = 'default';
     pageTitle.onclick = null;
     pageTitle.title = '';
