@@ -256,12 +256,16 @@ function renderHarvestFieldsOverview() {
             });
             const todayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
 
-            // Coltura e Contenitore (priorità a Raccolto Destinato da Campi in Raccolta)
-            const destName = String(ff.raccoltoDestinato || '').trim();
+            // Coltura e Contenitore (priorità a Raccolto Destinato da Campi in Raccolta, valido solo se presente in Prodotti in Raccolta)
+            const rawDestName = String(ff.raccoltoDestinato || '').trim();
             const prodList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
-            const prodMatch = destName
-              ? prodList.find(p => String(p.name || '').trim().toLowerCase() === destName.toLowerCase())
+            const prodMatch = rawDestName
+              ? prodList.find(p => String(p.name || '').trim().toLowerCase() === rawDestName.toLowerCase())
               : null;
+            const destName = (rawDestName && (prodList.length === 0 || prodMatch)) ? rawDestName : '';
+            if (rawDestName && !destName) {
+              ff.raccoltoDestinato = '';
+            }
             const crp = destName
               ? harvests.find(h => String(h.name || '').trim().toLowerCase() === destName.toLowerCase())
               : null;
