@@ -1948,11 +1948,15 @@ function renderMagLavorazioniPanel() {
   if (!window._selectedMagLavCropId) {
     const inv = _computeMagFrigoInventory();
     const invByCropId = {};
+    const frigoCrops = [];
     (inv.items || []).forEach(it => {
-      if (it && it.crop) invByCropId[it.crop.id] = it;
+      if (it && it.crop) {
+        invByCropId[it.crop.id] = it;
+        frigoCrops.push(it.crop);
+      }
     });
 
-    const readyRows = sortedCropsAll.map(c => {
+    const readyRows = frigoCrops.map(c => {
       const cname = c.name || c.id;
       const icon = c.icon || '🌱';
       const defaultPack = c.saleContainer || c.harvestContainer || 'Confezione';
@@ -2005,8 +2009,8 @@ function renderMagLavorazioniPanel() {
             <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
               <th style="${thReady}">Prodotto</th>
               <th style="${thReady} text-align:center;">In lavorazione</th>
-              <th style="${thReady} text-align:center;">Confezionato (Quintali)</th>
               <th style="${thReady} text-align:center;">Tipo di confezione</th>
+              <th style="${thReady} text-align:center;">Confezionato</th>
               <th style="${thReady} text-align:center;">Quantità confezioni</th>
               <th style="${thReady} text-align:right;">Scarto</th>
             </tr>
@@ -2014,7 +2018,7 @@ function renderMagLavorazioniPanel() {
           <tbody>
             ${readyRows.length === 0 ? `
               <tr>
-                <td colspan="6" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">Nessun prodotto configurato in azienda.</td>
+                <td colspan="6" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">Nessun prodotto presente in Cella Frigorifera.</td>
               </tr>
             ` : readyRows.map(row => {
               const hasQty = row.kg > 0 || row.colli > 0 || row.prepCount > 0 || row.inLavorazioneKg > 0 || row.scartoKg > 0;
@@ -2038,13 +2042,13 @@ function renderMagLavorazioniPanel() {
                       ? `<span style="font-size:15.5px; font-weight:900; color:#7DD3FC;">${_formatMagQli(row.inLavorazioneKg)}</span> <span style="font-size:11.5px; font-weight:600; color:#94A3B8;">(${Math.round(row.inLavorazioneKg).toLocaleString('it-IT')} kg)</span>`
                       : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
                   </td>
+                  <td style="padding:13px 12px; text-align:center; font-size:13.5px; color:#CBD5E1; font-weight:700; white-space:nowrap;">
+                    ${_escapeMagHtml(row.packType)}
+                  </td>
                   <td style="padding:13px 12px; text-align:center; white-space:nowrap;">
                     ${row.kg > 0
                       ? `<span style="font-size:16px; font-weight:900; color:#34D399;">${_formatMagQli(row.kg)}</span> <span style="font-size:11.5px; color:#94A3B8; font-weight:600;">(${Math.round(row.kg).toLocaleString('it-IT')} kg)</span>`
                       : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
-                  </td>
-                  <td style="padding:13px 12px; text-align:center; font-size:13.5px; color:#CBD5E1; font-weight:700; white-space:nowrap;">
-                    ${_escapeMagHtml(row.packType)}
                   </td>
                   <td style="padding:13px 12px; text-align:center; white-space:nowrap;">
                     ${row.colli > 0
