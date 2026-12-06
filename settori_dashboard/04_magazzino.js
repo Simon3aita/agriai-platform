@@ -723,25 +723,9 @@ function openMagTareModal(rowId) {
   const rows = _getMagTareRows();
   const existing = rowId ? rows.find(r => r && r.id === rowId) : null;
 
-  const activeFieldCropNames = new Set(
-    (typeof farmFields !== 'undefined' && Array.isArray(farmFields) ? farmFields : [])
-      .map(ff => String((ff && ff.raccoltoDestinato) || '').trim().toLowerCase())
-      .filter(Boolean)
-  );
-  const prodList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
-  const targetNames = activeFieldCropNames.size > 0
-    ? Array.from(activeFieldCropNames)
-    : prodList.map(p => String((p && p.name) || '').trim().toLowerCase()).filter(Boolean);
-
-  const cropChoices = targetNames.map(n => {
-    const p = prodList.find(x => String((x && x.name) || '').trim().toLowerCase() === n);
-    return p ? { name: p.name, icon: p.icon || '🌱' } : { name: n.charAt(0).toUpperCase() + n.slice(1), icon: '🌱' };
-  }).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
-
-  if (!existing && cropChoices.length === 0) {
-    if (typeof showToast === 'function') showToast('Inserisci prima i prodotti in "Prodotti in Raccolta" o assegnali in "Campi in Raccolta".');
-    return;
-  }
+  const catalog = window.PRODOTTI_RACCOLTO_CATALOG || { ortaggi: [], frutta: [] };
+  const ortaggi = [...(catalog.ortaggi || [])].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
+  const frutta = [...(catalog.frutta || [])].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
 
   let overlay = document.getElementById('magTareModalOverlay');
   if (!overlay) {
@@ -753,7 +737,7 @@ function openMagTareModal(rowId) {
   }
   overlay.style.display = 'flex';
 
-  const curProd = existing ? existing.prodotto : (cropChoices[0] ? cropChoices[0].name : '');
+  const curProd = existing ? existing.prodotto : (ortaggi[0] ? ortaggi[0].name : '');
   const curCont = existing ? existing.contenitoreTipo : 'Cassa';
   const curTaraCont = existing ? Number(existing.taraContenitoreKg) : 1.5;
   const curMezzo = existing ? existing.mezzoTipo : 'Pedana in EPAL';
@@ -762,9 +746,13 @@ function openMagTareModal(rowId) {
   const fLbl = 'display:block; font-size:11px; font-weight:800; color:#94A3B8; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.4px;';
   const fIn = 'width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.4); color:#F8FAFC; border-radius:8px; padding:9px 11px; font-size:13.5px; font-weight:750; box-sizing:border-box;';
 
-  const prodOptions = cropChoices.map(c =>
-    `<option value="${_escapeMagHtml(c.name)}" data-icon="${_escapeMagHtml(c.icon)}" ${c.name.toLowerCase() === String(curProd).toLowerCase() ? 'selected' : ''}>${_escapeMagHtml(c.icon + ' ' + c.name)}</option>`
+  const renderOpts = (arr) => arr.map(c =>
+    `<option value="${_escapeMagHtml(c.name)}" data-icon="${_escapeMagHtml(c.icon || '🌱')}" ${c.name.toLowerCase() === String(curProd).toLowerCase() ? 'selected' : ''}>${_escapeMagHtml((c.icon || '🌱') + ' ' + c.name)}</option>`
   ).join('');
+  const prodOptions = `
+    <optgroup label="🥬 Ortaggi">${renderOpts(ortaggi)}</optgroup>
+    <optgroup label="🍓 Frutta">${renderOpts(frutta)}</optgroup>
+  `;
 
   overlay.innerHTML = `
     <div style="width:100%; max-width:560px; background:linear-gradient(145deg, #091B12 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.45); border-radius:16px; box-shadow:0 20px 50px rgba(0,0,0,0.6); overflow:hidden;">

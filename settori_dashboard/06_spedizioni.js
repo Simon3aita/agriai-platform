@@ -848,6 +848,7 @@ const PRODOTTI_RACCOLTO_CATALOG = {
     { icon: '🥭', name: 'Fichi' }
   ]
 };
+window.PRODOTTI_RACCOLTO_CATALOG = PRODOTTI_RACCOLTO_CATALOG;
 
 window._prodRaccPickerTab = window._prodRaccPickerTab || 'ortaggi';
 
@@ -897,20 +898,8 @@ function _confirmAndCascadeDeleteProdottoRaccolto(targetName) {
   const fieldsArr = (typeof farmFields !== 'undefined' && Array.isArray(farmFields)) ? farmFields : [];
   const linkedFields = fieldsArr.filter(ff => String((ff && ff.raccoltoDestinato) || '').trim().toLowerCase() === key);
 
-  const setup = (typeof getMagazzinoSetupObj === 'function') ? getMagazzinoSetupObj() : null;
-  const tareRows = (setup && Array.isArray(setup.tareRighe)) ? setup.tareRighe : [];
-  const linkedTare = tareRows.filter(r => String((r && r.prodotto) || '').trim().toLowerCase() === key);
-
-  const details = [];
-  if (linkedFields.length > 0) {
-    details.push(`• la destinazione del raccolto nei campi: ${linkedFields.map(f => f.name).join(', ')}`);
-  }
-  if (linkedTare.length > 0) {
-    details.push(`• ${linkedTare.length} ${linkedTare.length === 1 ? 'configurazione di pesi e mezzi di trasporto' : 'configurazioni di pesi e mezzi di trasporto'} in Setup Pesi & Tare`);
-  }
-
-  const msg = details.length > 0
-    ? `Eliminare "${targetName}" dai Prodotti in Raccolta?\n\nAttenzione: verranno eliminati anche:\n${details.join('\n')}\n\nVuoi procedere?`
+  const msg = linkedFields.length > 0
+    ? `Eliminare "${targetName}" dai Prodotti in Raccolta?\n\nAttenzione: verrà eliminata anche la destinazione del raccolto nei campi: ${linkedFields.map(f => f.name).join(', ')}.\n\nVuoi procedere?`
     : `Eliminare "${targetName}" dai Prodotti in Raccolta?`;
 
   if (!window.confirm(msg)) return false;
@@ -920,24 +909,16 @@ function _confirmAndCascadeDeleteProdottoRaccolto(targetName) {
     c => String((c && c.name) || '').trim().toLowerCase() !== key
   );
 
-  // 2. Rimuovi la destinazione del raccolto dai campi collegati
+  // 2. Rimuovi la destinazione del raccolto dai campi collegati (NON tocca Setup Pesi & Tare)
   linkedFields.forEach(ff => { ff.raccoltoDestinato = ''; });
-
-  // 3. Rimuovi i pesi relativi ai mezzi di trasporto collegati
-  if (setup && Array.isArray(setup.tareRighe)) {
-    setup.tareRighe = setup.tareRighe.filter(
-      r => String((r && r.prodotto) || '').trim().toLowerCase() !== key
-    );
-  }
 
   if (typeof saveHarvests === 'function') saveHarvests();
   renderProdottiRaccoltoSetupSection();
   updateProdottiRaccoltoSetupBadge();
   if (typeof renderFarmFieldsSection === 'function') renderFarmFieldsSection();
   if (typeof renderFieldSimulatorSection === 'function') renderFieldSimulatorSection();
-  if (typeof renderMagazzinoSetupPanel === 'function') renderMagazzinoSetupPanel();
   if (typeof renderPlantingSection === 'function') renderPlantingSection();
-  if (typeof showToast === 'function') showToast(`"${targetName}" eliminato insieme ai collegamenti nei campi e nei pesi trasporto.`);
+  if (typeof showToast === 'function') showToast(`"${targetName}" eliminato dai Prodotti in Raccolta.`);
   return true;
 }
 
