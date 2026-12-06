@@ -293,8 +293,8 @@ function renderHarvestFieldsOverview() {
 
             return `
               <tr
-                onclick="apriDettaglioCampo('${ff.id}')"
-                style="cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;"
+                ${destName ? `onclick="apriDettaglioCampo('${ff.id}')"` : ''}
+                style="cursor: ${destName ? 'pointer' : 'default'}; border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;"
                 onmouseenter="this.style.background='rgba(52,211,153,0.08)';"
                 onmouseleave="this.style.background='transparent';"
               >
@@ -327,11 +327,19 @@ function renderHarvestFieldsOverview() {
                   <span style="font-size: 15.5px; font-weight: 900; color: ${todayKg > 0 ? '#34D399' : '#64748B'};">${todayQliStr}</span>
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
-                  <button type="button" onclick="event.stopPropagation(); apriDettaglioCampo('${ff.id}')"
-                    style="background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.45); color: #34D399; font-weight: 800; font-size: 12px; padding: 7px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                    <span>📋</span>
-                    <span>Registro${fieldLots.length > 0 ? ` (${fieldLots.length})` : ''}</span>
-                  </button>
+                  ${destName ? `
+                    <button type="button" onclick="event.stopPropagation(); apriDettaglioCampo('${ff.id}')"
+                      style="background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.45); color: #34D399; font-weight: 800; font-size: 12px; padding: 7px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                      <span>📋</span>
+                      <span>Registro${fieldLots.length > 0 ? ` (${fieldLots.length})` : ''}</span>
+                    </button>
+                  ` : `
+                    <button type="button" disabled title="Assegna prima un prodotto a questo campo"
+                      style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #64748B; font-weight: 800; font-size: 12px; padding: 7px 12px; border-radius: 8px; cursor: not-allowed; opacity: 0.55; display: inline-flex; align-items: center; gap: 6px;">
+                      <span>📋</span>
+                      <span>Registro</span>
+                    </button>
+                  `}
                 </td>
               </tr>
             `;
