@@ -491,7 +491,7 @@ function renderHarvestFieldDetail() {
     pageTitle.style.alignItems = 'center';
     pageTitle.style.gap = '10px';
     pageTitle.style.flexWrap = 'wrap';
-    pageTitle.innerHTML = `<span>🌾 Raccolto ${fieldLabel}</span>${cropBadgeHtml}${capoBadgeHtml}`;
+    pageTitle.innerHTML = `<span>${activeCropIcon || '🌾'} Raccolto ${fieldLabel}</span>${cropBadgeHtml}${capoBadgeHtml}`;
     pageTitle.style.cursor = 'pointer';
     pageTitle.onclick = tornaAPanoramicaCampi;
     pageTitle.title = 'Torna alle Schede Campi';
