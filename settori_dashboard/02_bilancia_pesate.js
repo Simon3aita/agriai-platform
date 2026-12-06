@@ -463,6 +463,7 @@ function _renderMagPesateLivePanel() {
   }
 
   // Aggiorna la griglia dei prodotti se siamo nella sottosezione hub
+  _ensureMagazzinoLivePolling();
   if (window._selectedMagPesateCropId === null) {
     _renderMagPesateProductsHub();
     return;
@@ -701,8 +702,8 @@ function _ensureMagazzinoLivePolling() {
     const sec = document.getElementById('sector-magazzino');
     if (!sec || !sec.classList.contains('active')) return;
     if (typeof fetchLiveTelegramUpdates === 'function') {
-      const changed = await fetchLiveTelegramUpdates();
-      if (changed) refreshMagazzinoUI();
+      await fetchLiveTelegramUpdates();
+      refreshMagazzinoUI();
     }
   }, 4000);
 }
