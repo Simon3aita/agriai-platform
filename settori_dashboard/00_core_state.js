@@ -984,7 +984,7 @@ function openSetupDedicated(tabId) {
     if (sub) sub.textContent = 'Dati anagrafici, partita IVA, sede legale e coordinate di fatturazione aziendale.';
   } else if (tabId === 'personale') {
     if (title) title.textContent = '👥 Personale & Ruoli Operativi';
-    if (sub) sub.textContent = 'Gestisci collaboratori, capisquadra, magazzinieri, linea produttiva e assegnazioni.';
+    if (sub) sub.textContent = 'Gestisci il personale suddiviso in Campo (Capisquadra), Magazzino (Mulettista e Resp. Linea Trasformazione) e Direzione (Titolare e Ragioniere).';
   } else if (tabId === 'telegram') {
     if (title) title.textContent = '📡 Configurazione Canali di Comunicazione';
     if (sub) sub.textContent = 'Collega il Bot Telegram Centrale aziendale e i permessi operativi dei collaboratori.';

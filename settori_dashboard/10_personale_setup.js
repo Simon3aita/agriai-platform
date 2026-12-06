@@ -3,13 +3,19 @@
  * Modulo: 10_personale_setup.js
  * Settore: 👥 Personale & Ruoli Operativi (Setup Azienda)
  * Descrizione: Gestione essenziale dei 3 Reparti Operativi dell'Azienda:
- *              1. 🌾 Personale di Campo (Capisquadra)
- *              2. 📦 Personale Magazzino (Controllo & Pesa Raccolto)
- *              3. 💼 Personale Ordini e Spedizioni (Confezionamento & Bancali)
- *              - Vista principale: solo le 3 Card con i nomi delle persone assegnate
- *              - Vista dettaglio: apertura card con nomi, mansione, username Telegram e bot
+ *              1. 🌾 Campo (Caposquadra per campo)
+ *              2. 📦 Magazzino (Mulettista, Responsabile Linea Trasformazione)
+ *              3. 👑 Direzione (Titolare, Ragioniere)
+ *              - Vista principale: solo le 3 Card con i nomi e ruoli assegnati
+ *              - Vista dettaglio: apertura card con nomi, ruolo/campo, username Telegram e bot
  *              - Comunicazione Inizio Turno: notifica e invio canali Telegram operativi
  */
+
+const REPARTO_RUOLI_OPTIONS = {
+  campo: ['Caposquadra'],
+  magazzino: ['Mulettista', 'Responsabile Linea Trasformazione'],
+  direzione: ['Titolare', 'Ragioniere']
+};
 
 const DEFAULT_PERSONALE = [
   {
@@ -42,53 +48,53 @@ const DEFAULT_PERSONALE = [
     id: "pers_3",
     reparto: "magazzino",
     nome: "Antonio Esposito",
-    ruolo: "Addetto Controllo & Pesa Raccolto",
+    ruolo: "Mulettista",
     telegramUsername: "esposito_magazzino",
     telegramChatId: "",
-    assegnazione: "Bilancia Pesa Ricevimento",
+    assegnazione: "Mulettista",
     telefono: "+39 338 9988776",
     attivo: true,
-    note: "Controllo qualità e verifica pesata colli in arrivo dal campo"
+    note: "Pesatura colli alla bilancia e movimentazione celle frigorifere"
   },
   {
     id: "pers_4",
     reparto: "magazzino",
     nome: "Luca Bianchi",
-    ruolo: "Gestione Celle Frigorifere",
-    telegramUsername: "luca_celle",
+    ruolo: "Responsabile Linea Trasformazione",
+    telegramUsername: "luca_trasformazione",
     telegramChatId: "",
-    assegnazione: "Celle Frigo 1 & 2",
+    assegnazione: "Responsabile Linea Trasformazione",
     telefono: "+39 333 4455667",
     attivo: true,
-    note: "Stoccaggio refrigerato e controllo temperatura catena del freddo"
+    note: "Coordinamento linea di trasformazione e confezionamento"
   },
   {
     id: "pers_5",
-    reparto: "ordini",
+    reparto: "direzione",
     nome: "Marco Romano",
-    ruolo: "Responsabile Confezionamento",
-    telegramUsername: "romano_pack",
+    ruolo: "Titolare",
+    telegramUsername: "romano_titolare",
     telegramChatId: "",
-    assegnazione: "Linea Confezionamento Vaschette",
+    assegnazione: "Titolare",
     telefono: "+39 349 1122334",
     attivo: true,
-    note: "Calibratura e confezionamento per ordini clienti GDO"
+    note: "Direzione generale e supervisione aziendale"
   },
   {
     id: "pers_6",
-    reparto: "ordini",
+    reparto: "direzione",
     nome: "Davide Moretti",
-    ruolo: "Preparazione Spedizioni & Pedane",
-    telegramUsername: "davide_spedizioni",
+    ruolo: "Ragioniere",
+    telegramUsername: "davide_ragioniere",
     telegramChatId: "",
-    assegnazione: "Banco Pallettizzazione B2B",
+    assegnazione: "Ragioniere",
     telefono: "+39 320 5566778",
     attivo: true,
-    note: "Preparazione bancali, reggiatura ed etichettatura per trasporto su bilico"
+    note: "Amministrazione, ordini clienti e contabilità"
   }
 ];
 
-// Stato navigazione: null = mostra le 3 card principali; 'campo' | 'magazzino' | 'ordini' = dettaglio reparto
+// Stato navigazione: null = mostra le 3 card principali; 'campo' | 'magazzino' | 'direzione' = dettaglio reparto
 let activeRepartoView = null;
 
 // Helper URL e chiamate API con fallback automatico (Local Server & AiGrario Cloud)
@@ -186,6 +192,67 @@ async function syncPersonaleWithServer(userFeedback = false) {
   }
 }
 
+// Helper di normalizzazione retrocompatibile reparti e ruoli
+function _resolvePersonaleReparto(p) {
+  if (!p || typeof p !== 'object') return 'campo';
+  const rep = String(p.reparto || '').trim().toLowerCase();
+  if (rep === 'campo') return 'campo';
+  if (rep === 'magazzino') return 'magazzino';
+  if (rep === 'direzione' || rep === 'titolare' || rep === 'supervisore') return 'direzione';
+  if (rep === 'ordini' || rep === 'commerciale' || rep === 'spedizioni') {
+    const txt = `${p.ruolo || ''} ${p.assegnazione || ''}`.toLowerCase();
+    if (
+      txt.includes('ragionier') ||
+      txt.includes('titolar') ||
+      txt.includes('direzion') ||
+      txt.includes('amministr')
+    ) {
+      return 'direzione';
+    }
+    return 'magazzino';
+  }
+  return 'campo';
+}
+
+function _resolvePersonaleRuolo(p) {
+  if (!p || typeof p !== 'object') return '';
+  const rep = _resolvePersonaleReparto(p);
+  const txt = `${p.ruolo || ''} ${p.assegnazione || ''}`.toLowerCase();
+  if (rep === 'campo') {
+    return p.campoAssegnato || p.assegnazione || 'Campo 1';
+  }
+  if (rep === 'magazzino') {
+    if (
+      txt.includes('trasformaz') ||
+      txt.includes('linea') ||
+      txt.includes('confezion') ||
+      txt.includes('spedizion')
+    ) {
+      return 'Responsabile Linea Trasformazione';
+    }
+    if (
+      txt.includes('mulett') ||
+      txt.includes('bilancia') ||
+      txt.includes('pesa') ||
+      txt.includes('frigo') ||
+      txt.includes('cella')
+    ) {
+      return 'Mulettista';
+    }
+    return p.ruolo || p.assegnazione || 'Mulettista';
+  }
+  if (rep === 'direzione') {
+    if (txt.includes('ragionier') || txt.includes('contab') || txt.includes('amministr')) {
+      return 'Ragioniere';
+    }
+    if (txt.includes('titolar') || txt.includes('direzion') || txt.includes('supervis')) {
+      return 'Titolare';
+    }
+    return p.ruolo || p.assegnazione || 'Titolare';
+  }
+  return p.ruolo || p.assegnazione || '';
+}
+
 // Meta per i 3 Reparti
 function _getCentralBotHandleForStaff() {
   const tb = window.telegramBots || {};
@@ -205,14 +272,18 @@ function getRepartoConfig(rep) {
   const centralHandle = _getCentralBotHandleForStaff();
   const centralClean = centralHandle.replace(/^@+/, '');
   const centralLink = `https://t.me/${centralClean}`;
-  switch (rep) {
+  const normRep = (rep === 'ordini' || rep === 'commerciale' || rep === 'spedizioni')
+    ? 'magazzino'
+    : ((rep === 'titolare' || rep === 'supervisore') ? 'direzione' : rep);
+  switch (normRep) {
     case 'campo':
       return {
         id: 'campo',
         icon: '🌾',
-        title: 'Personale di Campo',
-        subTitle: 'Capisquadra Raccolta',
-        desc: 'Supervisione della raccolta nei campi aziendali e invio report carichi al Bot Centrale (ruolo Campo).',
+        title: 'Campo',
+        subTitle: 'Caposquadra per campo',
+        desc: 'Gestione dei capisquadra assegnati ai singoli campi aziendali e invio report carichi al Bot Centrale.',
+        ruoli: ['Caposquadra per campo'],
         color: '#34D399',
         bg: 'rgba(52,211,153,0.12)',
         border: 'rgba(52,211,153,0.35)',
@@ -225,9 +296,10 @@ function getRepartoConfig(rep) {
       return {
         id: 'magazzino',
         icon: '📦',
-        title: 'Personale Magazzino',
-        subTitle: 'Controllo Qualità & Pesa Raccolto',
-        desc: 'Ricevimento colli dai campi, verifica del peso reale alla bilancia e stoccaggio refrigerato in cella.',
+        title: 'Magazzino',
+        subTitle: 'Mulettista • Responsabile Linea Trasformazione',
+        desc: 'Pesatura colli alla bilancia e gestione celle (Mulettista) e coordinamento lavorazioni (Responsabile Linea Trasformazione).',
+        ruoli: ['Mulettista', 'Responsabile Linea Trasformazione'],
         color: '#38BDF8',
         bg: 'rgba(56,189,248,0.12)',
         border: 'rgba(56,189,248,0.35)',
@@ -236,18 +308,20 @@ function getRepartoConfig(rep) {
         botHandle: centralHandle,
         botLink: centralLink
       };
-    case 'ordini':
+    case 'direzione':
+    default:
       return {
-        id: 'ordini',
-        icon: '💼',
-        title: 'Personale Ordine e Spedizioni',
-        subTitle: 'Confezionamento & Pedane Spedizione',
-        desc: 'Confezionamento in vaschette/bauletti per clienti GDO, preparazione bancali e carico bilico.',
+        id: 'direzione',
+        icon: '👑',
+        title: 'Direzione',
+        subTitle: 'Titolare • Ragioniere',
+        desc: 'Direzione aziendale, ordini di lavorazione, amministrazione e supervisione completa dei reparti.',
+        ruoli: ['Titolare', 'Ragioniere'],
         color: '#F59E0B',
         bg: 'rgba(245,158,11,0.12)',
         border: 'rgba(245,158,11,0.35)',
         badgeBg: 'rgba(245,158,11,0.18)',
-        botName: 'Bot Centrale (Ruolo Commerciale)',
+        botName: 'Bot Centrale (Ruolo Direzione)',
         botHandle: centralHandle,
         botLink: centralLink
       };
@@ -294,16 +368,14 @@ function getColturaInfoPerCampo(campoNome) {
 
 // Helper per formattare la mansione estesa ed esplicita (es. "Caposquadra Campo 1 - Raccolta Fragole")
 function formatMansioneEstesa(p) {
-  if (p.reparto === 'campo') {
+  const rep = _resolvePersonaleReparto(p);
+  if (rep === 'campo') {
     const campo = p.campoAssegnato || p.assegnazione || 'Campo 1';
     const coltura = getColturaInfoPerCampo(campo);
     const colturaTxt = coltura && coltura.nome ? ` - Raccolta ${coltura.nome}` : '';
     return `Caposquadra ${campo}${colturaTxt}`;
-  } else if (p.reparto === 'magazzino') {
-    return p.ruolo || p.assegnazione || 'Magazzino & Pesa';
-  } else {
-    return p.ruolo || p.assegnazione || 'Ordini & Spedizioni';
   }
+  return _resolvePersonaleRuolo(p);
 }
 
 // ========================================================
@@ -335,14 +407,14 @@ function renderPersonaleSetupSection(forceOverview = false) {
 // ========================================================
 
 function renderTreCardReparti(container, list) {
-  const reparti = ['campo', 'magazzino', 'ordini'];
+  const reparti = ['campo', 'magazzino', 'direzione'];
 
   container.innerHTML = `
     <!-- GRIGLIA ESCLUSIVA CON LE 3 CARD REPARTO -->
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:18px;">
       ${reparti.map(repKey => {
         const cfg = getRepartoConfig(repKey);
-        const addettiRep = list.filter(p => p.reparto === repKey);
+        const addettiRep = list.filter(p => _resolvePersonaleReparto(p) === repKey);
 
         return `
           <div onclick="apriDettaglioReparto('${cfg.id}')" style="background:linear-gradient(145deg, #0E261B 0%, #143526 100%); border:1.5px solid ${cfg.border}; border-radius:16px; padding:20px; cursor:pointer; transition:all 0.25s cubic-bezier(0.4, 0, 0.2, 1); box-shadow:0 8px 24px rgba(0,0,0,0.35); display:flex; flex-direction:column; justify-content:space-between; position:relative; overflow:hidden;" onmouseenter="this.style.transform='translateY(-3px)'; this.style.borderColor='${cfg.color}';" onmouseleave="this.style.transform='none'; this.style.borderColor='${cfg.border}';">
@@ -370,8 +442,17 @@ function renderTreCardReparti(container, list) {
               </div>
 
               <!-- Descrizione sintetica del reparto -->
-              <div style="font-size:12px; color:#94A3B8; line-height:1.4; margin-bottom:14px;">
+              <div style="font-size:12px; color:#94A3B8; line-height:1.4; margin-bottom:10px;">
                 ${cfg.desc}
+              </div>
+
+              <!-- Chip Ruoli Previsti nel Reparto -->
+              <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;">
+                ${(cfg.ruoli || []).map((rLabel, idx) => `
+                  <span style="font-size:10.5px; font-weight:750; color:${cfg.color}; background:${cfg.bg}; border:1px solid ${cfg.border}; padding:3px 9px; border-radius:999px;">
+                    ${String.fromCharCode(97 + idx)}. ${rLabel}
+                  </span>
+                `).join('')}
               </div>
 
               <!-- BOX IN EVIDENZA: TABELLA COLLABORATORI DESTINATI A QUESTO RUOLO -->
@@ -420,24 +501,27 @@ function renderTreCardReparti(container, list) {
                     `}
                   </div>
                 ` : `
-                  <!-- ALTRI REPARTI (MAGAZZINO, ORDINI) -->
+                  <!-- ALTRI REPARTI (MAGAZZINO, DIREZIONE) -->
                   <div style="display:flex; justify-content:space-between; align-items:center; padding:0 8px 6px 8px; font-size:10px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; border-bottom:1px solid rgba(255,255,255,0.08); margin-bottom:6px;">
                     <div>Nome</div>
-                    <div style="text-align:right;">Mansione Assegnata</div>
+                    <div style="text-align:right;">Ruolo</div>
                   </div>
 
                   <div style="display:flex; flex-direction:column; gap:6px;">
-                    ${addettiRep.length > 0 ? addettiRep.map(p => `
+                    ${addettiRep.length > 0 ? addettiRep.map(p => {
+                      const ruoloLabel = _resolvePersonaleRuolo(p);
+                      return `
                       <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:rgba(255,255,255,0.03); border-radius:8px; border:1px solid rgba(255,255,255,0.05); gap:10px;">
                         <div style="display:flex; align-items:center; gap:8px; min-width:80px;">
                           <span style="font-size:13px;">👤</span>
                           <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${p.nome}</span>
                         </div>
-                        <span style="font-size:11px; font-weight:700; color:${cfg.color}; background:${cfg.badgeBg}; border:1px solid ${cfg.border}; padding:3px 9px; border-radius:6px; text-align:right; max-width:65%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${formatMansioneEstesa(p)}">
-                          ${formatMansioneEstesa(p)}
+                        <span style="font-size:11px; font-weight:700; color:${cfg.color}; background:${cfg.badgeBg}; border:1px solid ${cfg.border}; padding:3px 9px; border-radius:6px; text-align:right; max-width:65%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${ruoloLabel}">
+                          ${ruoloLabel}
                         </span>
                       </div>
-                    `).join('') : `
+                    `;
+                    }).join('') : `
                       <div style="font-size:12px; color:#64748B; font-style:italic; padding:6px 0;">
                         Nessun collaboratore inserito per questo reparto.
                       </div>
@@ -472,8 +556,11 @@ function renderTreCardReparti(container, list) {
 // ========================================================
 
 function renderRepartoDetailPanel(container, list, repartoKey) {
-  const cfg = getRepartoConfig(repartoKey);
-  const addetti = list.filter(p => p.reparto === repartoKey);
+  const normKey = (repartoKey === 'ordini' || repartoKey === 'commerciale' || repartoKey === 'spedizioni')
+    ? 'magazzino'
+    : ((repartoKey === 'titolare' || repartoKey === 'supervisore') ? 'direzione' : repartoKey);
+  const cfg = getRepartoConfig(normKey);
+  const addetti = list.filter(p => _resolvePersonaleReparto(p) === normKey);
 
   container.innerHTML = `
     <!-- HEADER DI NAVIGAZIONE DEL REPARTO -->
@@ -539,11 +626,10 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                     <div style="font-size:15.5px; font-weight:800; color:white;">
                       ${p.nome}
                     </div>
-                    ${p.reparto === 'campo' ? (() => {
+                    ${normKey === 'campo' ? (() => {
                       const campo = p.campoAssegnato || p.assegnazione || 'Campo 1';
                       const coltura = getColturaInfoPerCampo(campo);
                       const colturaNome = coltura && coltura.nome ? coltura.nome : 'Ortaggi';
-                      const icon = coltura && coltura.icon ? coltura.icon : '🌾';
                       return `
                         <!-- Riga 1: Mansione -->
                         <div style="font-size:12px; font-weight:750; color:${cfg.color}; margin-top:2px;">
@@ -556,7 +642,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                       `;
                     })() : `
                       <div style="font-size:12px; font-weight:700; color:${cfg.color}; margin-top:2px;">
-                        ${formatMansioneEstesa(p)}
+                        ${_resolvePersonaleRuolo(p)}
                       </div>
                     `}
                   </div>
@@ -575,19 +661,19 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                 </div>
               </div>
 
-              <!-- 2. Mansione Operativa & Destinazione Assegnata -->
+              <!-- 2. Ruolo / Campo Assegnato Oggi -->
               <div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:10px 12px; margin:10px 0;">
                 <div style="margin-bottom:6px;">
                   <span style="font-size:10.5px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px;">
-                    📍 Mansione / Destinazione Oggi:
+                    ${normKey === 'campo' ? '📍 Campo Assegnato (Caposquadra):' : '📍 Ruolo Operativo Assegnato:'}
                   </span>
                 </div>
 
-                ${p.reparto === 'campo' ? `
+                ${normKey === 'campo' ? `
                   <!-- Dropdown Rapido Assegnazione Campo per Caposquadra -->
                   <select onchange="onCambiaAssegnazioneRapida('${p.id}', this.value)" style="width:100%; background:#081C12; border:1.5px solid rgba(52,211,153,0.45); color:white; font-size:12.5px; font-weight:800; border-radius:7px; padding:6px 8px; cursor:pointer;">
                     ${(window.farmFields || []).map(ff => {
-                      const isSel = (p.assegnazione === ff.name || p.assegnazione === ff.id);
+                      const isSel = (p.assegnazione === ff.name || p.assegnazione === ff.id || p.campoAssegnato === ff.name);
                       return `<option value="${ff.name}" ${isSel ? 'selected' : ''}>${ff.name} (${ff.type || 'Campo'})</option>`;
                     }).join('') || `
                       <option value="Campo 1" ${p.assegnazione === 'Campo 1' ? 'selected' : ''}>Campo 1 (Fragole)</option>
@@ -598,10 +684,14 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                     `}
                   </select>
                 ` : `
-                  <div style="font-size:13px; font-weight:750; color:#FFFFFF; display:flex; align-items:center; gap:6px;">
-                    <span>📌</span>
-                    <span>${p.assegnazione || 'Assegnazione Generale'}</span>
-                  </div>
+                  <!-- Dropdown Rapido Ruolo per Magazzino / Direzione -->
+                  <select onchange="onCambiaRuoloRapido('${p.id}', this.value)" style="width:100%; background:#081C12; border:1.5px solid ${cfg.border}; color:white; font-size:12.5px; font-weight:800; border-radius:7px; padding:6px 8px; cursor:pointer;">
+                    ${(REPARTO_RUOLI_OPTIONS[normKey] || []).map(opt => {
+                      const curRuolo = _resolvePersonaleRuolo(p);
+                      const isSel = (curRuolo === opt);
+                      return `<option value="${opt}" ${isSel ? 'selected' : ''}>${opt}</option>`;
+                    }).join('')}
+                  </select>
                 `}
               </div>
 
@@ -708,31 +798,37 @@ function generaMessaggioPersonalizzatoSingolo(p, notaExtra = '') {
   const d = new Date();
   const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
   const dataOggiStr = d.toLocaleDateString('it-IT', options);
-  const cfg = getRepartoConfig(p.reparto || 'campo');
+  const rep = _resolvePersonaleReparto(p);
+  const cfg = getRepartoConfig(rep);
   const assegnazione = p.campoAssegnato || p.assegnazione || p.ruolo || 'Reparto Operativo';
 
   let msg = `☀️ <b>AiGrario — BRIEFING INIZIO TURNO</b>\n`;
   msg += `📅 <i>${dataOggiStr.charAt(0).toUpperCase() + dataOggiStr.slice(1)}</i>\n\n`;
 
-  if (p.reparto === 'campo') {
+  if (rep === 'campo') {
     const coltura = getColturaInfoPerCampo(assegnazione);
     msg += `🌾 Ciao <b>${p.nome}</b>!\n`;
     msg += `📍 <b>Oggi ti occuperai esclusivamente di:</b>\n`;
-    msg += `👉 <b>${assegnazione}</b>\n`;
+    msg += `👉 <b>Caposquadra — ${assegnazione}</b>\n`;
     msg += `${coltura.icon} <b>Tipo di Raccolto:</b> <b>${coltura.nome}</b>\n\n`;
     msg += `🤖 <b>Canale Telegram per report & invio carichi:</b>\n${cfg.botHandle}\n`;
-  } else if (p.reparto === 'magazzino') {
+  } else if (rep === 'magazzino') {
+    const ruoloMag = _resolvePersonaleRuolo(p);
+    const attivitaMag = ruoloMag === 'Responsabile Linea Trasformazione'
+      ? 'Coordinamento linea di trasformazione, lavorazioni ordini e confezionamento'
+      : 'Pesatura colli alla bilancia, controllo tara e stoccaggio in cella frigorifera';
     msg += `📦 Ciao <b>${p.nome}</b>!\n`;
-    msg += `📍 <b>Oggi ti occuperai di:</b>\n`;
-    msg += `👉 <b>${assegnazione}</b>\n`;
-    msg += `⚖️ <b>Attività:</b> Controllo tara, peso reale colli e stoccaggio refrigerato\n\n`;
-    msg += `🤖 <b>Canale Telegram per bilancia e celle:</b>\n${cfg.botHandle}\n`;
+    msg += `📍 <b>Ruolo assegnato oggi:</b>\n`;
+    msg += `👉 <b>${ruoloMag}</b>\n`;
+    msg += `⚙️ <b>Attività:</b> ${attivitaMag}\n\n`;
+    msg += `🤖 <b>Canale Telegram per bilancia, celle e linea:</b>\n${cfg.botHandle}\n`;
   } else {
-    msg += `💼 Ciao <b>${p.nome}</b>!\n`;
-    msg += `📍 <b>Oggi ti occuperai di:</b>\n`;
-    msg += `👉 <b>${assegnazione}</b>\n`;
-    msg += `📦 <b>Attività:</b> Calibratura, confezionamento ordini clienti e bilico\n\n`;
-    msg += `🤖 <b>Canale Telegram per ordini e spedizioni:</b>\n${cfg.botHandle}\n`;
+    const ruoloDir = _resolvePersonaleRuolo(p);
+    msg += `👑 Ciao <b>${p.nome}</b>!\n`;
+    msg += `📍 <b>Ruolo Direzione:</b>\n`;
+    msg += `👉 <b>${ruoloDir}</b>\n`;
+    msg += `📊 <b>Attività:</b> Direzione operativa, ordini clienti e supervisione aziendale\n\n`;
+    msg += `🤖 <b>Canale Telegram Direzione:</b>\n${cfg.botHandle}\n`;
   }
 
   if (notaExtra && notaExtra.trim()) {
@@ -754,14 +850,16 @@ function generaTestoInizioTurno(repartoTarget = null) {
 
   const compilaSezione = (repKey) => {
     const cfg = getRepartoConfig(repKey);
-    const addetti = list.filter(p => p.reparto === repKey);
+    const addetti = list.filter(p => _resolvePersonaleReparto(p) === repKey);
     if (addetti.length === 0) return '';
 
     let sec = `${cfg.icon} <b>${cfg.title.toUpperCase()}:</b>\n`;
     addetti.forEach(p => {
-      const crp = (p.reparto === 'campo') ? getColturaInfoPerCampo(p.campoAssegnato || p.assegnazione) : null;
+      const rep = _resolvePersonaleReparto(p);
+      const crp = (rep === 'campo') ? getColturaInfoPerCampo(p.campoAssegnato || p.assegnazione) : null;
       const colturaTxt = crp ? ` (${crp.icon} ${crp.nome})` : '';
-      sec += `• <b>${p.nome}</b>: ${p.assegnazione || p.ruolo}${colturaTxt}\n`;
+      const ruoloLabel = rep === 'campo' ? (p.campoAssegnato || p.assegnazione || 'Campo 1') : _resolvePersonaleRuolo(p);
+      sec += `• <b>${p.nome}</b>: ${ruoloLabel}${colturaTxt}\n`;
     });
     sec += `👉 <b>Canale Telegram per invio attività:</b> ${cfg.botHandle}\n\n`;
     return sec;
@@ -770,7 +868,7 @@ function generaTestoInizioTurno(repartoTarget = null) {
   if (!repartoTarget || repartoTarget === 'all') {
     msg += compilaSezione('campo');
     msg += compilaSezione('magazzino');
-    msg += compilaSezione('ordini');
+    msg += compilaSezione('direzione');
   } else {
     msg += compilaSezione(repartoTarget);
   }
@@ -799,10 +897,15 @@ function openInizioTurnoModal(repartoPredefinito = null) {
   }
 
   turnoModalActiveReparto = repartoPredefinito || activeRepartoView || 'campo';
+  if (turnoModalActiveReparto === 'ordini' || turnoModalActiveReparto === 'commerciale' || turnoModalActiveReparto === 'spedizioni') {
+    turnoModalActiveReparto = 'magazzino';
+  } else if (turnoModalActiveReparto === 'titolare' || turnoModalActiveReparto === 'supervisore') {
+    turnoModalActiveReparto = 'direzione';
+  }
   const list = getPersonaleList();
   const targetAddetti = (turnoModalActiveReparto === 'all') 
     ? list 
-    : list.filter(p => p.reparto === turnoModalActiveReparto);
+    : list.filter(p => _resolvePersonaleReparto(p) === turnoModalActiveReparto);
 
   turnoModalSelectedPersonId = (targetAddetti.length > 0) ? targetAddetti[0].id : null;
 
@@ -817,7 +920,7 @@ function renderInizioTurnoModalContent(modalEl = null) {
   const list = getPersonaleList();
   const targetAddetti = (turnoModalActiveReparto === 'all') 
     ? list 
-    : list.filter(p => p.reparto === turnoModalActiveReparto);
+    : list.filter(p => _resolvePersonaleReparto(p) === turnoModalActiveReparto);
 
   // Seleziona la persona corrente per l'anteprima
   let personaSelezionata = targetAddetti.find(p => p.id === turnoModalSelectedPersonId);
@@ -860,10 +963,10 @@ function renderInizioTurnoModalContent(modalEl = null) {
       <div style="margin-bottom:12px;">
         <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Destinatari del Messaggio:</label>
         <select id="turnoModalRepartoSelect" onchange="onCambiaDestinatariTurno(this.value)" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(56,189,248,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
-          <option value="campo" ${turnoModalActiveReparto === 'campo' ? 'selected' : ''}>🌾 Solo Personale di Campo (Capisquadra ➔ ${_getCentralBotHandleForStaff()})</option>
-          <option value="magazzino" ${turnoModalActiveReparto === 'magazzino' ? 'selected' : ''}>📦 Solo Personale Magazzino (Pesa &amp; Celle ➔ ${_getCentralBotHandleForStaff()})</option>
-          <option value="ordini" ${turnoModalActiveReparto === 'ordini' ? 'selected' : ''}>💼 Solo Personale Ordine e Spedizioni (➔ ${_getCentralBotHandleForStaff()})</option>
-          <option value="all" ${turnoModalActiveReparto === 'all' ? 'selected' : ''}>🌐 Tutto il Personale (Campo, Magazzino, Ordini)</option>
+          <option value="campo" ${turnoModalActiveReparto === 'campo' ? 'selected' : ''}>🌾 Solo Campo (Capisquadra ➔ ${_getCentralBotHandleForStaff()})</option>
+          <option value="magazzino" ${turnoModalActiveReparto === 'magazzino' ? 'selected' : ''}>📦 Solo Magazzino (Mulettista &amp; Resp. Linea Trasformazione ➔ ${_getCentralBotHandleForStaff()})</option>
+          <option value="direzione" ${turnoModalActiveReparto === 'direzione' ? 'selected' : ''}>👑 Solo Direzione (Titolare &amp; Ragioniere ➔ ${_getCentralBotHandleForStaff()})</option>
+          <option value="all" ${turnoModalActiveReparto === 'all' ? 'selected' : ''}>🌐 Tutto il Personale (Campo, Magazzino, Direzione)</option>
         </select>
       </div>
 
@@ -876,15 +979,16 @@ function renderInizioTurnoModalContent(modalEl = null) {
           <div style="display:flex; flex-wrap:wrap; gap:6px;">
             ${targetAddetti.map(p => {
               const isSel = (p.id === turnoModalSelectedPersonId);
-              const campoTxt = p.campoAssegnato || p.assegnazione || p.ruolo;
-              const crp = (p.reparto === 'campo') ? getColturaInfoPerCampo(campoTxt) : null;
-              const colturaBadge = crp ? `${crp.icon} ${crp.nome}` : campoTxt;
+              const rep = _resolvePersonaleReparto(p);
+              const campoTxt = rep === 'campo' ? (p.campoAssegnato || p.assegnazione || 'Campo 1') : _resolvePersonaleRuolo(p);
+              const crp = (rep === 'campo') ? getColturaInfoPerCampo(campoTxt) : null;
+              const badgeTxt = crp ? `${campoTxt} (${crp.icon} ${crp.nome})` : campoTxt;
               return `
                 <button type="button" onclick="onSelezionaPersonaAnteprima('${p.id}')" style="background:${isSel ? 'rgba(56,189,248,0.25)' : 'rgba(255,255,255,0.06)'}; border:1.5px solid ${isSel ? '#38BDF8' : 'rgba(255,255,255,0.12)'}; color:${isSel ? '#38BDF8' : '#CBD5E1'}; font-weight:${isSel ? '800' : '600'}; font-size:11.5px; padding:5px 10px; border-radius:7px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
                   <span>👤</span>
                   <span>${p.nome}</span>
                   <span style="font-size:10px; background:rgba(0,0,0,0.3); padding:1px 5px; border-radius:4px; color:${isSel ? '#7DD3FC' : '#94A3B8'};">
-                    ${campoTxt} (${colturaBadge})
+                    ${badgeTxt}
                   </span>
                 </button>
               `;
@@ -940,7 +1044,7 @@ function onCambiaDestinatariTurno(nuovoRep) {
   const list = getPersonaleList();
   const targetAddetti = (turnoModalActiveReparto === 'all') 
     ? list 
-    : list.filter(p => p.reparto === turnoModalActiveReparto);
+    : list.filter(p => _resolvePersonaleReparto(p) === turnoModalActiveReparto);
   turnoModalSelectedPersonId = (targetAddetti.length > 0) ? targetAddetti[0].id : null;
   renderInizioTurnoModalContent();
 }
@@ -954,7 +1058,7 @@ function onAggiornaNotaGenerale(nuovaNota) {
   const list = getPersonaleList();
   const targetAddetti = (turnoModalActiveReparto === 'all') 
     ? list 
-    : list.filter(p => p.reparto === turnoModalActiveReparto);
+    : list.filter(p => _resolvePersonaleReparto(p) === turnoModalActiveReparto);
   const p = targetAddetti.find(x => x.id === turnoModalSelectedPersonId);
   const area = document.getElementById('turnoModalTesto');
   if (p && area) {
@@ -989,7 +1093,7 @@ async function inviaMessaggioTurnoTelegram() {
   const list = getPersonaleList();
   const targetAddetti = (turnoModalActiveReparto === 'all') 
     ? list 
-    : list.filter(p => p.reparto === turnoModalActiveReparto);
+    : list.filter(p => _resolvePersonaleReparto(p) === turnoModalActiveReparto);
 
   const notaInput = document.getElementById('turnoModalNotaGenerale');
   const notaExtra = notaInput ? notaInput.value : '';
@@ -1057,8 +1161,9 @@ async function onCambiaAssegnazioneRapida(pId, nuovaAssegnazione) {
   if (!p) return;
 
   p.assegnazione = nuovaAssegnazione;
-  if (p.reparto === 'campo') {
+  if (_resolvePersonaleReparto(p) === 'campo') {
     p.campoAssegnato = nuovaAssegnazione;
+    p.ruolo = `Caposquadra ${nuovaAssegnazione}`;
   }
 
   localStorage.setItem('agri_personale', JSON.stringify(list));
@@ -1077,6 +1182,34 @@ async function onCambiaAssegnazioneRapida(pId, nuovaAssegnazione) {
 
   if (typeof showToast === 'function') {
     showToast(`✅ ${p.nome} assegnato a "${nuovaAssegnazione}"!`);
+  }
+}
+
+async function onCambiaRuoloRapido(pId, nuovoRuolo) {
+  const list = getPersonaleList();
+  const p = list.find(x => x.id === pId);
+  if (!p) return;
+
+  p.reparto = _resolvePersonaleReparto(p);
+  p.ruolo = nuovoRuolo;
+  p.assegnazione = nuovoRuolo;
+
+  localStorage.setItem('agri_personale', JSON.stringify(list));
+
+  try {
+    await callPersonaleApi('/api/personale', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(p)
+    });
+  } catch (err) {
+    console.warn('[PERSONALE] Errore sincronizzazione ruolo:', err);
+  }
+
+  renderPersonaleSetupSection();
+
+  if (typeof showToast === 'function') {
+    showToast(`✅ ${p.nome} impostato come "${nuovoRuolo}"!`);
   }
 }
 
@@ -1106,7 +1239,11 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null) {
   const list = getPersonaleList();
   const p = pId ? list.find(x => x.id === pId) : null;
   const isEdit = !!p;
-  const currentRep = p ? p.reparto : (repartoPreimpostato || activeRepartoView || 'campo');
+  const rawRep = p ? _resolvePersonaleReparto(p) : (repartoPreimpostato || activeRepartoView || 'campo');
+  const currentRep = (rawRep === 'ordini' || rawRep === 'commerciale' || rawRep === 'spedizioni')
+    ? 'magazzino'
+    : ((rawRep === 'titolare' || rawRep === 'supervisore') ? 'direzione' : rawRep);
+  const currentRuolo = isEdit ? _resolvePersonaleRuolo(p) : '';
 
   modal.innerHTML = `
     <div style="background:#081C12; border:1.5px solid #34D399; border-radius:16px; width:92%; max-width:520px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.7); color:white; font-family:inherit;">
@@ -1127,9 +1264,9 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null) {
         <div>
           <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Reparto Operativo Aziendale *</label>
           <select id="pModalReparto" onchange="onPersonaleRepartoChange(this.value)" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
-            <option value="campo" ${currentRep === 'campo' ? 'selected' : ''}>🌾 Personale di Campo (Capisquadra Raccolta)</option>
-            <option value="magazzino" ${currentRep === 'magazzino' ? 'selected' : ''}>📦 Personale Magazzino (Controllo &amp; Pesa Raccolto / Celle)</option>
-            <option value="ordini" ${currentRep === 'ordini' ? 'selected' : ''}>💼 Personale Ordine e Spedizioni (Confezionamento &amp; Bilico)</option>
+            <option value="campo" ${currentRep === 'campo' ? 'selected' : ''}>🌾 Campo (Caposquadra per campo)</option>
+            <option value="magazzino" ${currentRep === 'magazzino' ? 'selected' : ''}>📦 Magazzino (Mulettista / Responsabile Linea Trasformazione)</option>
+            <option value="direzione" ${currentRep === 'direzione' ? 'selected' : ''}>👑 Direzione (Titolare / Ragioniere)</option>
           </select>
         </div>
 
@@ -1148,23 +1285,25 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null) {
           </div>
           <div id="pModalBotHint" style="font-size:10.5px; color:#94A3B8; margin-top:3px;">
             ${currentRep === 'campo' 
-              ? `🌾 Sul Bot Centrale (${_getCentralBotHandleForStaff()}) sarà autorizzato solo per carichi e segnalazioni Campo.` 
+              ? `🌾 Sul Bot Centrale (${_getCentralBotHandleForStaff()}) sarà autorizzato come Caposquadra per il campo assegnato.` 
               : currentRep === 'magazzino' 
-                ? `📦 Sul Bot Centrale (${_getCentralBotHandleForStaff()}) sarà autorizzato solo per pesature e lavorazioni Magazzino.` 
-                : `💼 Sul Bot Centrale (${_getCentralBotHandleForStaff()}) sarà autorizzato solo per ordini e spedizioni Commerciale.`}
+                ? `📦 Sul Bot Centrale (${_getCentralBotHandleForStaff()}) sarà autorizzato per le attività Magazzino (Mulettista / Linea Trasformazione).` 
+                : `👑 Sul Bot Centrale (${_getCentralBotHandleForStaff()}) avrà accesso Direzione (Titolare / Ragioniere).`}
           </div>
         </div>
 
         <!-- Chat ID Telegram Numerico (Nascosto) -->
         <input type="hidden" id="pModalChatId" value="${isEdit ? (p.telegramChatId || '') : ''}">
 
-        <!-- Assegnazione Principale / Destinazione -->
+        <!-- Assegnazione Campo / Ruolo nel Reparto -->
         <div id="pModalAssegnazioneWrap">
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">${currentRep === 'campo' ? 'Campo Assegnato *' : 'Postazione / Destinazione Assegnata *'}</label>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">
+            ${currentRep === 'campo' ? 'Campo Assegnato (Caposquadra) *' : (currentRep === 'magazzino' ? 'Ruolo in Magazzino *' : 'Ruolo in Direzione *')}
+          </label>
           ${currentRep === 'campo' ? `
             <select id="pModalAssegnazione" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
               ${(window.farmFields || []).map(ff => {
-                const isSel = isEdit ? (p.assegnazione === ff.name || p.assegnazione === ff.id) : false;
+                const isSel = isEdit ? (p.assegnazione === ff.name || p.assegnazione === ff.id || p.campoAssegnato === ff.name) : false;
                 return `<option value="${ff.name}" ${isSel ? 'selected' : ''}>${ff.name} (${ff.type || 'Campo'})</option>`;
               }).join('') || `
                 <option value="Campo 1">Campo 1 (Fragole)</option>
@@ -1175,7 +1314,12 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null) {
               `}
             </select>
           ` : `
-            <input type="text" id="pModalAssegnazione" value="${isEdit ? p.assegnazione : (currentRep === 'magazzino' ? 'Bilancia Pesa Ricevimento' : 'Linea Confezionamento Vaschette')}" placeholder="Es: Bilancia Pesa / Cella Frigo 1 / Pedane B2B" style="width:100%; background:#0D2A1C; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:600; outline:none; box-sizing:border-box;">
+            <select id="pModalAssegnazione" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
+              ${(REPARTO_RUOLI_OPTIONS[currentRep] || []).map(opt => {
+                const isSel = isEdit ? (currentRuolo === opt) : false;
+                return `<option value="${opt}" ${isSel ? 'selected' : ''}>${opt}</option>`;
+              }).join('')}
+            </select>
           `}
         </div>
 
@@ -1215,18 +1359,18 @@ function onPersonaleRepartoChange(newReparto) {
   if (hint) {
     const ch = _getCentralBotHandleForStaff();
     if (newReparto === 'campo') {
-      hint.textContent = `🌾 Sul Bot Centrale (${ch}) sarà autorizzato solo per carichi e segnalazioni Campo.`;
+      hint.textContent = `🌾 Sul Bot Centrale (${ch}) sarà autorizzato come Caposquadra per il campo assegnato.`;
     } else if (newReparto === 'magazzino') {
-      hint.textContent = `📦 Sul Bot Centrale (${ch}) sarà autorizzato solo per pesature e lavorazioni Magazzino.`;
+      hint.textContent = `📦 Sul Bot Centrale (${ch}) sarà autorizzato per le attività Magazzino (Mulettista / Linea Trasformazione).`;
     } else {
-      hint.textContent = `💼 Sul Bot Centrale (${ch}) sarà autorizzato solo per ordini e spedizioni Commerciale.`;
+      hint.textContent = `👑 Sul Bot Centrale (${ch}) avrà accesso Direzione (Titolare / Ragioniere).`;
     }
   }
 
   if (wrap) {
     if (newReparto === 'campo') {
       wrap.innerHTML = `
-        <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Campo di Raccolta Assegnato *</label>
+        <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Campo Assegnato (Caposquadra) *</label>
         <select id="pModalAssegnazione" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
           ${(window.farmFields || []).map(ff => `<option value="${ff.name}">${ff.name} (${ff.type || 'Campo'})</option>`).join('') || `
             <option value="Campo 1">Campo 1 (Fragole)</option>
@@ -1238,9 +1382,13 @@ function onPersonaleRepartoChange(newReparto) {
         </select>
       `;
     } else {
+      const labelTxt = newReparto === 'magazzino' ? 'Ruolo in Magazzino *' : 'Ruolo in Direzione *';
+      const opts = REPARTO_RUOLI_OPTIONS[newReparto] || [];
       wrap.innerHTML = `
-        <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Postazione / Destinazione Assegnata *</label>
-        <input type="text" id="pModalAssegnazione" value="${newReparto === 'magazzino' ? 'Bilancia Pesa Ricevimento' : 'Linea Confezionamento Vaschette'}" placeholder="Es: Bilancia Pesa / Cella Frigo 1 / Pedane B2B" style="width:100%; background:#0D2A1C; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:600; outline:none; box-sizing:border-box;">
+        <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">${labelTxt}</label>
+        <select id="pModalAssegnazione" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
+          ${opts.map(opt => `<option value="${opt}">${opt}</option>`).join('')}
+        </select>
       `;
     }
   }
@@ -1270,17 +1418,17 @@ async function salvaPersonaleModal() {
     return;
   }
   if (!assegnazione) {
-    alert('Specifica la posizione o campo assegnato.');
+    alert('Specifica il ruolo o campo assegnato.');
     return;
   }
 
   const list = getPersonaleList();
   let targetP = pId ? list.find(x => x.id === pId) : null;
 
-  // Ruolo / Mansione automatica basata sulla posizione/assegnazione
+  // Ruolo / Mansione automatica basata sul reparto
   const ruolo = reparto === 'campo'
     ? `Caposquadra ${assegnazione}`
-    : (targetP?.ruolo || assegnazione);
+    : assegnazione;
 
   const telegramUsername = tgUserRaw.replace('@', '');
 
@@ -1293,6 +1441,7 @@ async function salvaPersonaleModal() {
       telegramUsername: telegramUsername,
       telegramChatId: tgChatIdRaw,
       assegnazione: assegnazione,
+      campoAssegnato: reparto === 'campo' ? assegnazione : '',
       telefono: telefono,
       attivo: true,
       note: note
@@ -1305,12 +1454,9 @@ async function salvaPersonaleModal() {
     targetP.telegramUsername = telegramUsername;
     if (tgChatIdRaw) targetP.telegramChatId = tgChatIdRaw;
     targetP.assegnazione = assegnazione;
+    targetP.campoAssegnato = reparto === 'campo' ? assegnazione : '';
     targetP.telefono = telefono;
     targetP.note = note;
-  }
-
-  if (targetP.reparto === 'campo') {
-    targetP.campoAssegnato = targetP.assegnazione;
   }
 
   window.personale = list;
@@ -1372,6 +1518,9 @@ window.apriDettaglioReparto = apriDettaglioReparto;
 window.chiudiDettaglioReparto = chiudiDettaglioReparto;
 window.resetPersonaleRepartoView = resetPersonaleRepartoView;
 window.onCambiaAssegnazioneRapida = onCambiaAssegnazioneRapida;
+window.onCambiaRuoloRapido = onCambiaRuoloRapido;
+window._resolvePersonaleReparto = _resolvePersonaleReparto;
+window._resolvePersonaleRuolo = _resolvePersonaleRuolo;
 window.openPersonaleModal = openPersonaleModal;
 window.closePersonaleModal = closePersonaleModal;
 window.onPersonaleRepartoChange = onPersonaleRepartoChange;

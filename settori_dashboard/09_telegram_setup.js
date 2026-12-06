@@ -185,8 +185,10 @@ function _getPersonaleForInvites() {
 }
 
 function _getRoleKeyByReparto(reparto) {
-  if (reparto === 'magazzino') return 'botMagazzino';
-  if (reparto === 'commerciale' || reparto === 'spedizioni') return 'botCommerciale';
+  const rep = String(reparto || '').trim().toLowerCase();
+  if (rep === 'magazzino') return 'botMagazzino';
+  if (rep === 'commerciale' || rep === 'spedizioni' || rep === 'ordini') return 'botCommerciale';
+  if (rep === 'direzione' || rep === 'titolare' || rep === 'supervisore') return 'botTitolare';
   return 'botCampo';
 }
 
@@ -3989,7 +3991,11 @@ window.invitaContattoViaWhatsApp = invitaContattoViaWhatsApp;
 window.invitaOperatoreWhatsApp = async function(personObj) {
   if (!personObj) return;
   const rep = (personObj.reparto || 'campo').toLowerCase();
-  const roleKey = rep === 'magazzino' ? 'botMagazzino' : ((rep === 'ordini' || rep === 'commerciale') ? 'botCommerciale' : (rep === 'supervisore' ? 'botTitolare' : 'botCampo'));
+  const roleKey = rep === 'magazzino'
+    ? 'botMagazzino'
+    : ((rep === 'ordini' || rep === 'commerciale' || rep === 'spedizioni')
+      ? 'botCommerciale'
+      : ((rep === 'direzione' || rep === 'titolare' || rep === 'supervisore') ? 'botTitolare' : 'botCampo'));
   await _eseguiInvitoWhatsApp({
     contactId: personObj.id || '',
     contactSource: 'personale',

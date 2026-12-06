@@ -1664,6 +1664,10 @@ def get_mansione_label(person: Optional[dict], role: str) -> str:
             return "Caposquadra"
 
         if reparto == "magazzino" or role_key == "botMagazzino":
+            if "mulettist" in ruolo_low:
+                return "Mulettista"
+            if "trasformaz" in ruolo_low or "linea" in ruolo_low:
+                return "Responsabile Linea Trasformazione"
             if "carrellista" in ruolo_low:
                 return "Carrellista"
             return "Magazziniere"
@@ -1676,6 +1680,8 @@ def get_mansione_label(person: Optional[dict], role: str) -> str:
             return "Addetto Commerciale"
 
         if reparto in ("titolare", "direzione") or role_key == "botTitolare":
+            if "ragionier" in ruolo_low:
+                return "Ragioniere"
             return "Titolare"
 
     if role == ROLE_CAMPO:
@@ -5037,7 +5043,8 @@ async def notifica_inizio_turno(request: Request):
     tokens = {
         "campo": central_tok or tb.get("botCampo", {}).get("token", ""),
         "magazzino": central_tok or tb.get("botMagazzino", {}).get("token", "") or tb.get("botCampo", {}).get("token", ""),
-        "ordini": central_tok or tb.get("botCommerciale", {}).get("token", "") or tb.get("botCampo", {}).get("token", "")
+        "ordini": central_tok or tb.get("botCommerciale", {}).get("token", "") or tb.get("botCampo", {}).get("token", ""),
+        "direzione": central_tok or tb.get("botTitolare", {}).get("token", "") or tb.get("botCampo", {}).get("token", ""),
     }
     default_token = central_tok or tb.get("botCampo", {}).get("token", "")
 
@@ -5467,7 +5474,7 @@ async def api_genera_invito_whatsapp(request: Request):
 
     # Assicura che il collaboratore sia presente/aggiornato nello stato aziendale (e rimosso da eventuali revokedContacts)
     person_id = contact_id
-    if reparto in ("supervisore", "titolare", "direzione"):
+    if reparto in ("supervisore", "titolare", "direzione") and contact_source != "personale":
         sup_list = tb.setdefault("supervisori", [])
         found = None
         for s in sup_list:
