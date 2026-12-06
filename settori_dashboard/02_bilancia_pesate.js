@@ -285,29 +285,34 @@ function _matchesMagCrop(rawText, crop) {
   const cid = String(crop.id || '').toLowerCase();
   const cname = String(crop.name || '').toLowerCase();
 
-  // Disambiguazioni per prodotti simili
-  if (cid === 'fragole') {
-    if (txt.includes('industria') && txt.includes('fragol')) return false;
-    return txt.includes('fragol') || txt === 'fragole';
+  // Match esatto prioritario
+  if (cname && txt === cname) return true;
+  if (cid && txt === cid) return true;
+
+  // Disambiguazioni per prodotti simili e varietà
+  if (cid === 'fragole' || cname === 'fragole') {
+    if (txt.includes('industria')) return false;
+    return txt.includes('fragol');
   }
-  if (cid === 'fragole_industria') {
+  if (cid === 'fragole_industria' || (cname.includes('fragol') && cname.includes('industria'))) {
     return txt.includes('fragole_industria') || (txt.includes('fragol') && txt.includes('industria'));
   }
-  if (cid === 'datterino') {
-    return txt.includes('datterin') || txt.includes('ciliegin');
+  if (cname.includes('ciliegin')) {
+    return txt.includes('ciliegin');
   }
-  if (cid === 'pomodoro_industria') {
+  if (cid === 'datterino' || cname.includes('datterin')) {
+    return txt.includes('datterin');
+  }
+  if (cid === 'pomodoro_industria' || (cname.includes('pomodor') && cname.includes('industria'))) {
     return txt.includes('pomodoro_industria') || (txt.includes('pomodor') && txt.includes('industria'));
   }
-  if (cid === 'pomodoro_normale') {
+  if (cid === 'pomodoro_normale' || cname === 'pomodoro' || cname.startsWith('pomodoro ')) {
     if (txt.includes('datterin') || txt.includes('ciliegin') || txt.includes('industria')) return false;
-    return txt.includes('pomodor') || txt.includes('tavola');
+    return txt === 'pomodoro' || txt === 'pomodori' || txt.includes('pomodoro normale') || txt.includes('tavola');
   }
 
-  if (cid && txt.includes(cid)) return true;
-  if (cname && (txt.includes(cname) || cname.includes(txt))) return true;
-  const firstWord = cname.split(/[\s/]+/)[0];
-  if (firstWord && firstWord.length >= 4 && txt.includes(firstWord)) return true;
+  if (cname && txt.includes(cname)) return true;
+  if (cid && !cid.startsWith('frg_') && !cid.startsWith('prod_') && txt.includes(cid)) return true;
   return false;
 }
 
