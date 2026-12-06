@@ -4857,6 +4857,32 @@ async def aggiorna_lavorazione_magazzino(request: Request):
     })
 
 
+@app.post("/api/magazzino/pesate/elimina")
+async def elimina_pesate_magazzino(request: Request):
+    azienda_id, state = _load_company_state_for_api(request)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    pesate = state.get("pesateMagazzino")
+    if not isinstance(pesate, list):
+        pesate = []
+
+    if body.get("clearAll"):
+        ids_to_remove = set(str(x) for x in (body.get("ids") or []) if x)
+        if ids_to_remove:
+            pesate = [p for p in pesate if str((p or {}).get("id") or "") not in ids_to_remove]
+        else:
+            pesate = []
+    elif body.get("pesataId"):
+        pid = str(body.get("pesataId"))
+        pesate = [p for p in pesate if str((p or {}).get("id") or "") != pid]
+
+    state["pesateMagazzino"] = pesate
+    save_company_state(azienda_id, state)
+    return {"ok": True, "pesateMagazzino": pesate}
+
+
 @app.post("/api/magazzino/frigo/aggiorna")
 async def aggiorna_frigo_magazzino(request: Request):
     azienda_id, state = _load_company_state_for_api(request)

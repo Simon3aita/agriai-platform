@@ -600,11 +600,12 @@ function _renderMagPesateLivePanel() {
     tblWrap.innerHTML = `
       <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left; table-layout:fixed;">
         <colgroup>
-          <col style="width:12%;">
-          <col style="width:18%;">
-          <col style="width:22%;">
-          <col style="width:33%;">
-          <col style="width:15%;">
+          <col style="width:11%;">
+          <col style="width:16%;">
+          <col style="width:20%;">
+          <col style="width:31%;">
+          <col style="width:14%;">
+          <col style="width:8%;">
         </colgroup>
         <thead style="position:sticky; top:0; z-index:2;">
           <tr style="background:#0F172A; color:#94A3B8; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); font-size:11px; text-transform:uppercase; letter-spacing:0.4px;">
@@ -613,12 +614,13 @@ function _renderMagPesateLivePanel() {
             <th style="padding:10px 10px;">Mezzo / Colli</th>
             <th style="padding:10px 10px;">Tara</th>
             <th style="padding:10px 10px; text-align:right;">Peso Netto</th>
+            <th style="padding:10px 8px; text-align:right;"></th>
           </tr>
         </thead>
         <tbody>
           ${pesate.length === 0 ? `
             <tr>
-              <td colspan="5" style="text-align:center; padding:32px 16px; color:#94A3B8;">
+              <td colspan="6" style="text-align:center; padding:32px 16px; color:#94A3B8;">
                 <div style="font-size:24px; margin-bottom:6px;">⚖️</div>
                 <div style="font-weight:700; color:white; font-size:13px;">Nessuna pesata registrata${selectedCrop ? ` per ${_escapeMagHtml(selectedCrop.name || selectedCrop.id)}` : ''}</div>
                 <div style="font-size:11.5px; margin-top:3px; color:#94A3B8;">Quando il magazziniere o mulettista invia un messaggio o nota vocale a Telegram, la pesata apparirà qui.</div>
@@ -705,6 +707,10 @@ function _renderMagPesateLivePanel() {
                 <td style="padding:10px 10px; font-weight:800; color:#FCD34D; white-space:nowrap; text-align:right;">
                   ${netto}
                 </td>
+                <td style="padding:10px 8px; text-align:right; white-space:nowrap;">
+                  <button type="button" onclick="eliminaSingolaPesataMagazzino('${_escapeMagHtml(p.id || '')}')" title="Elimina questa pesata"
+                    style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#F87171; border-radius:6px; padding:4px 7px; font-size:11.5px; cursor:pointer;">🗑</button>
+                </td>
               </tr>
             `;
           }).join('')}
@@ -714,6 +720,58 @@ function _renderMagPesateLivePanel() {
   }
 }
 
+
+async function eliminaSingolaPesataMagazzino(pesataId) {
+  if (!pesataId) return;
+  if (!window.confirm('Eliminare questa pesata dal registro?')) return;
+  try {
+    const resp = await fetch('/api/magazzino/pesate/elimina', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pesataId })
+    });
+    const data = await resp.json();
+    if (data && data.ok) {
+      window.pesateMagazzino = Array.isArray(data.pesateMagazzino) ? data.pesateMagazzino : [];
+      refreshMagazzinoUI();
+      if (typeof showToast === 'function') showToast('Pesata eliminata.');
+    }
+  } catch (err) {
+    console.error('Errore eliminazione pesata:', err);
+  }
+}
+window.eliminaSingolaPesataMagazzino = eliminaSingolaPesataMagazzino;
+
+async function cancellaRegistroPesateMagazzino() {
+  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const selectedCrop = (window._selectedMagPesateCropId && window._selectedMagPesateCropId !== 'ALL')
+    ? (cropList.find(c => c.id === window._selectedMagPesateCropId) || null)
+    : null;
+  const stats = _getMagazzinoLiveStats(selectedCrop);
+  const ids = (stats.pesate || []).map(p => p && p.id).filter(Boolean);
+  if (ids.length === 0) {
+    if (typeof showToast === 'function') showToast('Il registro è già vuoto.');
+    return;
+  }
+  const label = selectedCrop ? ` di ${selectedCrop.name || selectedCrop.id}` : '';
+  if (!window.confirm(`Cancellare tutte le ${ids.length} pesate${label} dal registro?`)) return;
+  try {
+    const resp = await fetch('/api/magazzino/pesate/elimina', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clearAll: true, ids })
+    });
+    const data = await resp.json();
+    if (data && data.ok) {
+      window.pesateMagazzino = Array.isArray(data.pesateMagazzino) ? data.pesateMagazzino : [];
+      refreshMagazzinoUI();
+      if (typeof showToast === 'function') showToast('Registro pesate svuotato.');
+    }
+  } catch (err) {
+    console.error('Errore svuotamento registro pesate:', err);
+  }
+}
+window.cancellaRegistroPesateMagazzino = cancellaRegistroPesateMagazzino;
 
 function _ensureMagazzinoLivePolling() {
   if (window._magazzinoPollTimer) return;
