@@ -256,8 +256,6 @@ function renderHarvestFieldsOverview() {
               return ds === todayStr;
             });
             const todayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
-            const todayKg = todayLots.reduce((sum, l) => sum + _computeLotNetEstimatedKg(l, null), 0);
-            const todayQliStr = (todayKg / 100).toFixed(2).replace('.', ',') + ' Q.li';
 
             // Coltura e Contenitore (priorità a Raccolto Destinato da Campi in Raccolta, valido solo se presente in Prodotti in Raccolta)
             const rawDestName = String(ff.raccoltoDestinato || '').trim();
@@ -270,8 +268,10 @@ function renderHarvestFieldsOverview() {
               ff.raccoltoDestinato = '';
             }
             const crp = destName
-              ? harvests.find(h => String(h.name || '').trim().toLowerCase() === destName.toLowerCase())
+              ? ([...harvests].reverse().find(h => String(h.name || '').trim().toLowerCase() === destName.toLowerCase()))
               : null;
+            const todayKg = todayLots.reduce((sum, l) => sum + _computeLotNetEstimatedKg(l, crp), 0);
+            const todayQliStr = (todayKg / 100).toFixed(2).replace('.', ',') + ' Q.li';
             const cropIcon = destName ? ((prodMatch && prodMatch.icon) || (crp && crp.icon) || '🌱') : '—';
             const cropName = destName || 'Da assegnare';
             const containerName = (crp && crp.harvestContainer) ? crp.harvestContainer : 'Cassa';
@@ -813,13 +813,17 @@ function _computeLotNetEstimatedKg(lot, fallbackCrop) {
 
   // 1) Peso lordo unitario dal setup Contenitori per la raccolta nei campi (harvests)
   let lordoUnitKg = 0;
-  const allCrops = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const allCrops = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? [...harvests].reverse() : [];
   if (prodName) {
     const exactCrop = allCrops.find(h =>
       String((h && h.name) || '').trim().toLowerCase() === prodName &&
+      Number(h.harvestContainerWeight || h.unitWeight) > 0 &&
       (!contNorm || normCont(h.harvestContainer || h.container) === contNorm)
     );
-    const anyCrop = exactCrop || allCrops.find(h => String((h && h.name) || '').trim().toLowerCase() === prodName);
+    const anyCrop = exactCrop || allCrops.find(h =>
+      String((h && h.name) || '').trim().toLowerCase() === prodName &&
+      Number(h.harvestContainerWeight || h.unitWeight) > 0
+    );
     if (anyCrop) {
       lordoUnitKg = Number(anyCrop.harvestContainerWeight || anyCrop.unitWeight) || 0;
     }
