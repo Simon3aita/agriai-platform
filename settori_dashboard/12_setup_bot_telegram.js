@@ -564,44 +564,12 @@ function renderTelegramSetupSection() {
   const container = document.getElementById('telegramSetupContainer');
   if (!container) return;
 
-  const tb = _ensureTelegramContactsStore();
   const centralCfg = _getCentralBotConfig();
   const centralHandle = _cleanTgHandle(centralCfg.name || '');
   const centralCardCfg = BOT_CARD_CONFIG.botCentrale;
 
-  const renderRoleInviteCard = (roleKey) => {
-    const cfg = BOT_CARD_CONFIG[roleKey];
-    const counts = _countAuthorizedForRole(roleKey);
-    const badgeLabel = counts.total > 0
-      ? `${counts.connected}/${counts.total} Attivi`
-      : 'Nessun addetto';
-    const badgeStyle = counts.connected > 0
-      ? 'background:rgba(16,185,129,0.2); color:#34D399; border:1px solid rgba(16,185,129,0.4);'
-      : 'background:rgba(148,163,184,0.14); color:#94A3B8; border:1px solid rgba(148,163,184,0.28);';
-
-    return `
-      <div class="card" role="button" tabindex="0" onclick="apriPopupInvitiTelegram('${roleKey}', true)"
-        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriPopupInvitiTelegram('${roleKey}', true);}"
-        style="border:1.5px solid ${cfg.border}; background:#0E261B; border-radius:14px; padding:20px 22px; cursor:pointer; transition:all 0.2s ease; display:flex; flex-direction:column; gap:14px;"
-        onmouseenter="this.style.borderColor='${cfg.borderHover}'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 10px 28px rgba(0,0,0,0.35)';"
-        onmouseleave="this.style.borderColor='${cfg.border}'; this.style.transform='translateY(0)'; this.style.boxShadow='none';"
-      >
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
-          <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-            ${_renderBotAvatarBadgeHtml(cfg, 46, 11)}
-            <div style="min-width:0;">
-              <h4 style="font-size:15.5px; color:#F8FAFC; margin:0 0 3px 0; font-weight:800;">${cfg.title}</h4>
-              <span style="font-size:11.5px; color:#94A3B8; display:block;">${cfg.subtitle}</span>
-            </div>
-          </div>
-          <span id="roleCardCountBadge_${roleKey}" style="font-size:11px; padding:3px 9px; border-radius:6px; font-weight:750; white-space:nowrap; ${badgeStyle}">${badgeLabel}</span>
-        </div>
-      </div>
-    `;
-  };
-
   container.innerHTML = `
-    <!-- Header informativo e pulsanti principali -->
+    <!-- Header informativo e pulsanti principali (integrato in Personale & Ruoli Operativi) -->
     <div class="card" style="margin-bottom:20px; background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1px solid var(--border);">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
         <div style="flex:1; min-width:260px; display:flex; align-items:flex-start; gap:14px;">
@@ -651,35 +619,6 @@ function renderTelegramSetupSection() {
           <input type="file" id="tgTopImportContactsInput" accept=".json,.vcf,.csv" style="display:none;" onchange="importaContattiDaFileTelegram(event)">
         </div>
       </div>
-    </div>
-
-    <!-- Titolo Griglia Ruoli -->
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-      <div>
-        <h4 style="font-size:14.5px; color:#F8FAFC; margin:0; font-weight:800;">👥 Abilitazioni &amp; Inviti WhatsApp per Ruolo Autorizzato</h4>
-        <span style="font-size:12px; color:#94A3B8;">Seleziona un reparto per gestire il personale abilitato e inviare i link di accesso personali al Bot Centrale.</span>
-      </div>
-    </div>
-
-    <!-- Griglia 2x2 dei 4 Ruoli Autorizzati -->
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(430px, 1fr)); gap:18px; margin-bottom:24px;">
-      ${renderRoleInviteCard('botCampo')}
-      ${renderRoleInviteCard('botMagazzino')}
-      ${renderRoleInviteCard('botCommerciale')}
-      ${renderRoleInviteCard('botTitolare')}
-    </div>
-
-    <!-- Mini-Guida per BotFather -->
-    <div class="card" style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); padding:20px; border-radius:12px;">
-      <h4 style="color:#F8FAFC; font-size:14px; margin-bottom:8px; display:flex; align-items:center; gap:8px;">
-        💡 Come configurare l'unico Bot Centrale su Telegram in 1 minuto:
-      </h4>
-      <ol style="margin-left:20px; font-size:12.5px; color:#94A3B8; line-height:1.6;">
-        <li>Apri Telegram e cerca l'utente ufficiale <code>@BotFather</code>.</li>
-        <li>Invia <code>/newbot</code> una sola volta scegliendo il nome aziendale (es. <em>Azienda Rossi Bot</em>) e uno username che termina con <em>_bot</em>.</li>
-        <li>Clicca su <strong>⚙️ Configura Telegram</strong> in alto a destra per inserire Username, Token e attivare il webhook centrale.</li>
-        <li>Collega <strong>📲 Collega WhatsApp</strong> e usa i 4 riquadri ruolo qui sotto per abilitare e invitare Capisquadra, Magazzinieri, Commerciali e Supervisori: il bot filtrerà automaticamente i messaggi in base al ruolo di ciascuno!</li>
-      </ol>
     </div>
   `;
 
@@ -1003,6 +942,7 @@ function salvaSingoloBotDaPopup(roleKey = 'botCentrale', keepOpen = false) {
     saveHarvests();
   }
   renderTelegramSetupSection();
+  if (typeof renderPersonaleSetupSection === 'function') renderPersonaleSetupSection();
   aggiornaAnteprimaInvitoTelegram();
 
   const modalSt = document.getElementById('modal_status_' + targetKey);

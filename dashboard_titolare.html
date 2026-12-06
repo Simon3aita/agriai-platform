@@ -1205,21 +1205,6 @@
               <span class="setup-hub-action">Entra nella scheda ➔</span>
             </div>
           </button>
-
-          <!-- Scheda 8: Configurazione Bot Telegram Centrale -->
-          <button type="button" class="setup-hub-card-btn setup-hub-card-telegram" onclick="openSetupDedicated('telegram')" style="background: linear-gradient(135deg, rgba(14,38,27,0.95) 0%, rgba(10,36,56,0.92) 100%); border: 1.5px solid rgba(56, 189, 248, 0.4); box-shadow: 0 6px 20px rgba(0,0,0,0.35);">
-            <div class="setup-hub-card-header">
-              <div class="setup-hub-icon-wrap" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4);">🤖</div>
-              <div class="setup-hub-content">
-                <div class="setup-hub-title" style="color: #38BDF8;">Bot Telegram Centrale</div>
-                <div class="setup-hub-desc">Collega l'unico Bot Telegram dell'azienda con riconoscimento ruolo e inviti per reparto.</div>
-              </div>
-            </div>
-            <div class="setup-hub-footer">
-              <span class="setup-hub-badge" id="setupBadge_telegram" style="background: rgba(56, 189, 248, 0.18); color: #38BDF8; font-weight: 800;">Bot Centrale</span>
-              <span class="setup-hub-action" style="color: #38BDF8; font-weight: 700;">Configura Bot ➔</span>
-            </div>
-          </button>
         </div>
       </div>
 
@@ -1287,14 +1272,10 @@
           <div id="aziendaFatturazioneContainer"></div>
         </div>
 
-        <!-- Sotto-Pannello 5: Personale & Ruoli Operativi -->
+        <!-- Sotto-Pannello 5: Personale & Ruoli Operativi (con Bot Telegram Centrale integrato) -->
         <div id="setupSub_personale" class="setup-sub-panel" style="display:none;">
-          <div id="personaleSetupContainer"></div>
-        </div>
-
-        <!-- Sotto-Pannello 6: Configurazione 4 Bot Telegram -->
-        <div id="setupSub_telegram" class="setup-sub-panel" style="display:none;">
           <div id="telegramSetupContainer"></div>
+          <div id="personaleSetupContainer"></div>
         </div>
 
         <!-- Sotto-Pannello 7: Tipologie di Confezionamento -->
@@ -1679,7 +1660,7 @@
        - 13_campi_azienda.js: 🗺️ Campi Azienda
        - 14_pianificazione_raccolti.js: 📅 Pianificazione Raccolti
        ======================================================== -->
-  <script src="settori_dashboard/00_core_state.js?v=4.2"></script>
+  <script src="settori_dashboard/00_core_state.js?v=4.3"></script>
   <script src="settori_dashboard/01_raccolta_nei_campi.js?v=1.0"></script>
   <script src="settori_dashboard/02_bilancia_pesate.js?v=1.0"></script>
   <script src="settori_dashboard/03_cella_frigorifera.js?v=1.0"></script>
@@ -1690,8 +1671,8 @@
   <script src="settori_dashboard/08_setup_contenitori_raccolta.js?v=1.0"></script>
   <script src="settori_dashboard/09_setup_pesi_tare_magazzino.js?v=1.0"></script>
   <script src="settori_dashboard/10_setup_tipologie_confezionamento.js?v=1.0"></script>
-  <script src="settori_dashboard/11_setup_personale_ruoli.js?v=1.5"></script>
-  <script src="settori_dashboard/12_setup_bot_telegram.js?v=1.1"></script>
+  <script src="settori_dashboard/11_setup_personale_ruoli.js?v=1.6"></script>
+  <script src="settori_dashboard/12_setup_bot_telegram.js?v=1.2"></script>
   <script src="settori_dashboard/13_campi_azienda.js?v=1.0"></script>
   <script src="settori_dashboard/14_pianificazione_raccolti.js?v=1.0"></script>
 

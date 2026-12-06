@@ -460,6 +460,10 @@ function renderPersonaleSetupSection(forceOverview = false) {
   if (forceOverview === true) {
     activeRepartoView = null;
   }
+  const tgContainer = document.getElementById('telegramSetupContainer');
+  if (tgContainer) {
+    tgContainer.style.display = activeRepartoView ? 'none' : 'block';
+  }
   const container = document.getElementById('personaleSetupContainer');
   if (!container) return;
 

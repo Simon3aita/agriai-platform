@@ -956,7 +956,10 @@ function openSetupHub() {
 window.openSetupHub = openSetupHub;
 
 function openSetupDedicated(tabId) {
-  if (!['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram', 'confezionamento', 'prodotti_raccolto'].includes(tabId)) {
+  if (tabId === 'telegram') {
+    tabId = 'personale';
+  }
+  if (!['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'confezionamento', 'prodotti_raccolto'].includes(tabId)) {
     tabId = 'campi';
   }
   activeSetupTab = tabId;
@@ -1002,7 +1005,7 @@ function openSetupDedicated(tabId) {
     if (sub) sub.textContent = 'Definisci e gestisci i prodotti in raccolta destinati alla raccolta aziendale.';
   }
 
-  ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'telegram', 'confezionamento', 'prodotti_raccolto'].forEach(id => {
+  ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'confezionamento', 'prodotti_raccolto'].forEach(id => {
     const el = document.getElementById('setupSub_' + id);
     if (el) el.style.display = (id === tabId) ? 'block' : 'none';
   });
@@ -1022,12 +1025,12 @@ function openSetupDedicated(tabId) {
     } else if (typeof chiudiDettaglioReparto === 'function') {
       chiudiDettaglioReparto();
     }
+    if (typeof renderTelegramSetupSection === 'function') {
+      renderTelegramSetupSection();
+    }
     if (typeof renderPersonaleSetupSection === 'function') {
       renderPersonaleSetupSection(true);
     }
-  }
-  if (tabId === 'telegram' && typeof renderTelegramSetupSection === 'function') {
-    renderTelegramSetupSection();
   }
   if (tabId === 'confezionamento' && typeof renderConfezionamentoSetupSection === 'function') {
     renderConfezionamentoSetupSection();
