@@ -748,13 +748,12 @@ async function cancellaRegistroPesateMagazzino() {
     ? (cropList.find(c => c.id === window._selectedMagPesateCropId) || null)
     : null;
   const stats = _getMagazzinoLiveStats(selectedCrop);
-  const ids = (stats.pesate || []).map(p => p && p.id).filter(Boolean);
-  if (ids.length === 0) {
+  const pesateList = stats.pesate || [];
+  if (pesateList.length === 0) {
     if (typeof showToast === 'function') showToast('Il registro è già vuoto.');
     return;
   }
-  const label = selectedCrop ? ` di ${selectedCrop.name || selectedCrop.id}` : '';
-  if (!window.confirm(`Cancellare tutte le ${ids.length} pesate${label} dal registro?`)) return;
+  const ids = pesateList.map(p => p && p.id).filter(Boolean);
   try {
     const resp = await fetch('/api/magazzino/pesate/elimina', {
       method: 'POST',

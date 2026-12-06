@@ -4879,8 +4879,8 @@ async def elimina_pesate_magazzino(request: Request):
         pesate = [p for p in pesate if str((p or {}).get("id") or "") != pid]
 
     state["pesateMagazzino"] = pesate
-    save_company_state(azienda_id, state)
-    return {"ok": True, "pesateMagazzino": pesate}
+    save_company_state_file(azienda_id, state)
+    return JSONResponse(content={"ok": True, "pesateMagazzino": pesate})
 
 
 @app.post("/api/magazzino/frigo/aggiorna")
