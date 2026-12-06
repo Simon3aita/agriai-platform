@@ -1673,7 +1673,7 @@ function renderMagFrigoPanel() {
         <thead>
           <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
             <th style="${thStyle}">Prodotto</th>
-            <th style="${thStyle} text-align: center;">Pesato dal Campo</th>
+            <th style="${thStyle} text-align: center;">Pesato Raccolto</th>
             <th style="${thStyle} text-align: center;">In lavorazione</th>
             <th style="${thStyle} text-align: center;">Confezionato</th>
             <th style="${thStyle} text-align: right;">Scarto</th>
@@ -1779,7 +1779,7 @@ function openMagFrigoHub() {
     backBtn.title = 'Torna al Magazzino';
   }
   if (title) title.textContent = '❄️ Cella Frigorifera';
-  if (sub) sub.textContent = 'Riepilogo per prodotto tra pesato dal campo, in lavorazione, confezionato e scarto.';
+  if (sub) sub.textContent = 'Riepilogo per prodotto tra pesato raccolto, in lavorazione, confezionato e scarto.';
   renderMagFrigoPanel();
 }
 window.openMagFrigoHub = openMagFrigoHub;
