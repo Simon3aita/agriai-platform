@@ -1252,6 +1252,7 @@
                 <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
                   <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Nome Campo Aziendale</th>
                   <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Tipologia</th>
+                  <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Raccolto Destinato</th>
                   <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Metratura (m²)</th>
                   <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Azioni</th>
                 </tr>
@@ -1583,6 +1584,11 @@
         </div>
       </div>
 
+      <div class="modal-field">
+        <label>Raccolto Destinato (da Prodotti in Coltivazione)</label>
+        <select id="newFieldCrop"></select>
+      </div>
+
       <div class="modal-field" style="margin-bottom:0;">
         <label>Note / Riferimento (opzionale)</label>
         <input type="text" id="newFieldNotes" placeholder="Es. Irrigazione a goccia, esposto a sud">
@@ -1620,6 +1626,11 @@
           <label>Metratura Totale (m²) * <span id="editFieldHaPreview" style="color:var(--teal); font-weight:800;">(0,30 ha)</span></label>
           <input type="number" id="editFieldSqm" min="50" step="100" oninput="onEditModalSqmInput()">
         </div>
+      </div>
+
+      <div class="modal-field">
+        <label>Raccolto Destinato (da Prodotti in Coltivazione)</label>
+        <select id="editFieldCrop"></select>
       </div>
 
       <div class="modal-field" style="margin-bottom:0;">

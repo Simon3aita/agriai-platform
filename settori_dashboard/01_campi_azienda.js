@@ -9,9 +9,22 @@
 // ========================================================
 // MODALE NUOVO CAMPO AZIENDALE
 // ========================================================
+function _populateFieldCropSelect(selectId, selectedVal) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  const list = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
+  const sorted = [...list].sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' })
+  );
+  const esc = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  sel.innerHTML = `<option value="">— Seleziona prodotto in coltivazione —</option>` +
+    sorted.map(p => `<option value="${esc(p.name)}" ${String(p.name || '').toLowerCase() === String(selectedVal || '').toLowerCase() ? 'selected' : ''}>${esc((p.icon || '🌱') + ' ' + p.name)}</option>`).join('');
+}
+
 function openNewFieldModal() {
   const overlay = document.getElementById('newFieldModalOverlay');
   if (!overlay) return;
+  _populateFieldCropSelect('newFieldCrop', '');
   overlay.classList.add('open');
   onModalFieldTypeChange();
   setTimeout(() => {
@@ -138,6 +151,7 @@ function addNewFarmField() {
   const widthEl = document.getElementById('newFieldWidth');
   const lengthEl = document.getElementById('newFieldLength');
   const sqmEl = document.getElementById('newFieldSqm');
+  const cropEl = document.getElementById('newFieldCrop');
   const notesEl = document.getElementById('newFieldNotes');
 
   const name = (nameEl.value || '').trim();
@@ -158,6 +172,7 @@ function addNewFarmField() {
     widthM,
     lengthM,
     sqm,
+    raccoltoDestinato: cropEl ? String(cropEl.value || '').trim() : '',
     notes: (notesEl.value || '').trim()
   });
 
@@ -186,6 +201,7 @@ function openEditFieldModal(fieldId) {
   if (editWEl) editWEl.value = ff.widthM;
   if (editLEl) editLEl.value = ff.lengthM;
   document.getElementById('editFieldSqm').value = ff.sqm;
+  _populateFieldCropSelect('editFieldCrop', ff.raccoltoDestinato || '');
   document.getElementById('editFieldNotes').value = ff.notes || '';
   document.getElementById('editFieldModalTitle').innerHTML = `✏️ Modifica Parametri: <strong>${ff.name}</strong>`;
 
@@ -329,6 +345,7 @@ function saveEditedFarmField() {
   const sqm = Math.max(50, parseInt(document.getElementById('editFieldSqm')?.value) || ff.sqm || 3000);
   const widthM = wEl ? Math.max(1, parseFloat(wEl.value) || 50) : (ff.widthM || 50);
   const lengthM = lEl ? Math.max(1, parseFloat(lEl.value) || 60) : Math.max(1, Math.round(sqm / widthM));
+  const cropEl = document.getElementById('editFieldCrop');
   const notes = (document.getElementById('editFieldNotes').value || '').trim();
 
   ff.name = name;
@@ -336,6 +353,7 @@ function saveEditedFarmField() {
   ff.widthM = widthM;
   ff.lengthM = lengthM;
   ff.sqm = sqm;
+  ff.raccoltoDestinato = cropEl ? String(cropEl.value || '').trim() : (ff.raccoltoDestinato || '');
   ff.notes = notes;
 
   // Sincronizza anche nei raccolti che usano questo campo
@@ -470,7 +488,7 @@ function renderFarmFieldsSection() {
   if (farmFields.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="4" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun campo registrato in azienda.</td>
+        <td colspan="5" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun campo registrato in azienda.</td>
       </tr>
     `;
     return;
@@ -508,6 +526,17 @@ function renderFarmFieldsSection() {
           </div>
         </td>
         <td style="padding: 13px 16px; white-space: nowrap;">${typeBadgeHtml}</td>
+        <td style="padding: 13px 16px; white-space: nowrap;">
+          ${(() => {
+            const cropName = String(ff.raccoltoDestinato || '').trim();
+            if (!cropName) return `<span style="font-size: 13px; color: #64748B; font-weight: 700;">—</span>`;
+            const list = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
+            const found = list.find(p => String(p.name || '').toLowerCase() === cropName.toLowerCase());
+            const ic = (found && found.icon) ? found.icon : '🌱';
+            const safeCrop = cropName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return `<span style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:8px; font-size:12.5px; font-weight:800; background:rgba(16,185,129,0.14); color:#34D399; border:1px solid rgba(52,211,153,0.35);">${ic} ${safeCrop}</span>`;
+          })()}
+        </td>
         <td style="padding: 13px 16px; white-space: nowrap;">
           <span style="font-size: 15px; font-weight: 850; color: #34D399;">${ff.sqm.toLocaleString('it-IT')} m²</span>
         </td>
