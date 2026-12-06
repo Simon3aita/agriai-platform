@@ -248,19 +248,18 @@ function renderHarvestFieldsOverview() {
             });
             const todayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
 
-            // Coltura e Contenitore
-            const cyc = (ff.harvestCycles && ff.harvestCycles.length > 0) ? ff.harvestCycles[0] : null;
-            let crp = cyc ? harvests.find(h => h.id === cyc.cropId) : null;
-            const colturaInfo = window.getColturaInfoPerCampo ? window.getColturaInfoPerCampo(ff.name) : null;
-            if (!crp && colturaInfo && colturaInfo.nome) {
-              crp = harvests.find(h => h.name.toLowerCase().includes(colturaInfo.nome.toLowerCase()) || colturaInfo.nome.toLowerCase().includes(h.name.toLowerCase()));
-            }
-            if (!crp) {
-              crp = harvests[0] || { icon: '🌱', name: 'Ortaggi' };
-            }
-            const cropIcon = (colturaInfo && colturaInfo.icon) ? colturaInfo.icon : (crp.icon || '🌱');
-            const cropName = (colturaInfo && colturaInfo.nome) ? colturaInfo.nome : (crp.name || 'Coltura');
-            const containerName = crp.harvestContainer || 'casse';
+            // Coltura e Contenitore (priorità a Raccolto Destinato da Setup Azienda -> Campi in Coltivazione)
+            const destName = String(ff.raccoltoDestinato || '').trim();
+            const prodList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
+            const prodMatch = destName
+              ? prodList.find(p => String(p.name || '').trim().toLowerCase() === destName.toLowerCase())
+              : null;
+            const crp = destName
+              ? harvests.find(h => String(h.name || '').trim().toLowerCase() === destName.toLowerCase())
+              : null;
+            const cropIcon = destName ? ((prodMatch && prodMatch.icon) || (crp && crp.icon) || '🌱') : '—';
+            const cropName = destName || 'Da assegnare';
+            const containerName = (crp && crp.harvestContainer) ? crp.harvestContainer : 'Cassa';
 
             // Caposquadra assegnato
             const capis = getCapisquadraForField(ff);
