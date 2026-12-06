@@ -711,8 +711,8 @@ function renderConfezionamentoSetupSection() {
   updateConfezionamentoSetupBadge();
 
   const list = _getPackagingTypesList();
-  const cropList = _getProdottiRaccoltoList();
-  const sortedCrops = [...cropList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
+  const ortaggi = [...(PRODOTTI_RACCOLTO_CATALOG.ortaggi || [])].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
+  const frutta = [...(PRODOTTI_RACCOLTO_CATALOG.frutta || [])].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
 
   const fLbl = 'display:block; font-size:11px; font-weight:800; color:#94A3B8; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.4px;';
   const fIn = 'width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.35); color:#F8FAFC; border-radius:8px; padding:8px 10px; font-size:12.5px; font-weight:600; box-sizing:border-box;';
@@ -726,7 +726,12 @@ function renderConfezionamentoSetupSection() {
           <label style="${fLbl}">Prodotto</label>
           <select id="pkgNewProdotto" style="${fIn}">
             <option value="Tutti i prodotti">🌱 Tutti i prodotti</option>
-            ${sortedCrops.map(c => `<option value="${_escSped(c.name || c.id)}">${_escSped((c.icon || '') + ' ' + (c.name || c.id))}</option>`).join('')}
+            <optgroup label="🥬 Ortaggi">
+              ${ortaggi.map(c => `<option value="${_escSped(c.name)}">${_escSped((c.icon || '') + ' ' + c.name)}</option>`).join('')}
+            </optgroup>
+            <optgroup label="🍓 Frutta">
+              ${frutta.map(c => `<option value="${_escSped(c.name)}">${_escSped((c.icon || '') + ' ' + c.name)}</option>`).join('')}
+            </optgroup>
           </select>
         </div>
         <div>
