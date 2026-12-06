@@ -577,7 +577,7 @@ function _renderMagPesateLivePanel() {
         <thead style="position:sticky; top:0; z-index:2;">
           <tr style="background:#0F172A; color:#94A3B8; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); font-size:11px; text-transform:uppercase; letter-spacing:0.4px;">
             <th style="padding:10px 12px;">Ora / Data</th>
-            <th style="padding:10px 12px;">Operatore</th>
+            <th style="padding:10px 12px;">Campo di Provenienza</th>
             <th style="padding:10px 12px;">Mezzo / Colli</th>
             <th style="padding:10px 12px;">Lordo / Tara</th>
             <th style="padding:10px 12px;">Peso Netto</th>
@@ -596,18 +596,33 @@ function _renderMagPesateLivePanel() {
             const dt = p.timestamp ? new Date(p.timestamp) : null;
             const ora = (dt && !isNaN(dt.getTime())) ? dt.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '--:--';
             const data = (dt && !isNaN(dt.getTime())) ? dt.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
-            const rawOper = String(p.operatore || 'Magazziniere').trim();
-            const cleanOper = _escapeMagHtml(rawOper.replace(/\s*\(.*?\)\s*/g, ' ').trim() || rawOper);
+            const campoOriginTxt = p.campo ? _escapeMagHtml(p.campo) : '—';
             const mezzoStr = p.mezzoTrasporto
               ? `${p.numeroMezzi && Number(p.numeroMezzi) > 1 ? `${p.numeroMezzi}× ` : ''}${_escapeMagHtml(p.mezzoTrasporto)}`
               : '';
             const colliStr = p.unita
               ? `${p.unita} ${_escapeMagHtml(p.contenitore || 'colli')}`
               : '';
-            const mezzoColliMain = [mezzoStr, colliStr].filter(Boolean).join(' • ') || _escapeMagHtml(p.prodotto || 'Merce');
-            const campoOrigin = p.campo ? `<div style="font-size:10.5px; color:#94A3B8;">${_escapeMagHtml(p.campo)}</div>` : '';
             const lordoTxt = p.pesoLordo != null ? _formatMagQli(p.pesoLordo) : '—';
-            const taraTxt = p.tara != null ? `Tara ${_formatMagQli(p.tara)}` : '';
+
+            // Calcolo dettaglio tara: peso cassette, peso pedane, totale
+            const numMezzi = Number(p.numeroMezzi) || (p.mezzoTrasporto ? 1 : 0);
+            const numColli = Number(p.unita) || 0;
+            let pesoCassetteKg = p.taraContenitori != null ? Number(p.taraContenitori) : (p.taraCassette != null ? Number(p.taraCassette) : null);
+            let pesoPedaneKg = p.taraMezzi != null ? Number(p.taraMezzi) : (p.taraPedane != null ? Number(p.taraPedane) : null);
+            if ((pesoCassetteKg === null || pesoPedaneKg === null) && typeof _getMagTareRows === 'function') {
+              const tareRows = _getMagTareRows() || [];
+              const prodLow = String(p.prodotto || (selectedCrop && selectedCrop.name) || '').trim().toLowerCase();
+              const tr = tareRows.find(r => String((r && r.prodotto) || '').trim().toLowerCase() === prodLow);
+              if (tr) {
+                if (pesoCassetteKg === null) pesoCassetteKg = Number((numColli * (Number(tr.taraContenitoreKg) || 0)).toFixed(2));
+                if (pesoPedaneKg === null) pesoPedaneKg = Number((numMezzi * (Number(tr.taraMezzoKg) || 0)).toFixed(2));
+              }
+            }
+            const taraTotKg = p.tara != null ? Number(p.tara) : Number(((pesoCassetteKg || 0) + (pesoPedaneKg || 0)).toFixed(2));
+            if (pesoCassetteKg === null) pesoCassetteKg = 0;
+            if (pesoPedaneKg === null) pesoPedaneKg = Math.max(0, Number((taraTotKg - pesoCassetteKg).toFixed(2)));
+
             const netto = p.pesoNetto != null ? _formatMagQli(p.pesoNetto) : '—';
             return `
               <tr style="border-bottom:1px solid rgba(255,255,255,0.05); background:${idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)'};">
@@ -616,15 +631,20 @@ function _renderMagPesateLivePanel() {
                   <div style="font-size:10.5px; color:#94A3B8;">${data}</div>
                 </td>
                 <td style="padding:10px 12px; font-weight:700; color:white;">
-                  ${cleanOper}
+                  ${campoOriginTxt}
                 </td>
                 <td style="padding:10px 12px; font-weight:800; color:white;">
-                  <div>${mezzoColliMain}</div>
-                  ${campoOrigin}
+                  ${mezzoStr ? `<div>${mezzoStr}</div>` : ''}
+                  ${colliStr ? `<div style="margin-top:2px; color:#CBD5E1; font-weight:700;">${colliStr}</div>` : ''}
+                  ${(!mezzoStr && !colliStr) ? `<div>${_escapeMagHtml(p.prodotto || 'Merce')}</div>` : ''}
                 </td>
                 <td style="padding:10px 12px; color:#CBD5E1;">
-                  <div style="font-weight:700;">Lordo ${lordoTxt}</div>
-                  ${taraTxt ? `<div style="font-size:10.5px; color:#94A3B8;">${taraTxt}</div>` : ''}
+                  <div style="font-weight:700; margin-bottom:3px;">Lordo ${lordoTxt}</div>
+                  <div style="font-size:10.5px; color:#94A3B8; line-height:1.45;">
+                    <div>Peso cassette: ${_formatMagQli(pesoCassetteKg)}</div>
+                    <div>Peso pedane: ${_formatMagQli(pesoPedaneKg)}</div>
+                    <div style="font-weight:700; color:#CBD5E1;">Totale: ${_formatMagQli(taraTotKg)}</div>
+                  </div>
                 </td>
                 <td style="padding:10px 12px; font-weight:800; color:#FCD34D; white-space:nowrap;">
                   ${netto}
