@@ -789,8 +789,67 @@ function renderConfezionamentoSetupSection() {
 window.renderConfezionamentoSetupSection = renderConfezionamentoSetupSection;
 
 // =========================================================================
-// SETUP AZIENDA: PRODOTTI DESTINATI AL RACCOLTO
+// SETUP AZIENDA: PRODOTTI DESTINATI AL RACCOLTO (CON POP-UP ORTAGGI / FRUTTA)
 // =========================================================================
+
+const PRODOTTI_RACCOLTO_CATALOG = {
+  ortaggi: [
+    { icon: '🍅', name: 'Pomodoro Datterino' },
+    { icon: '🍅', name: 'Pomodoro Ciliegino' },
+    { icon: '🍅', name: 'Pomodoro San Marzano' },
+    { icon: '🍅', name: 'Pomodoro Cuore di Bue' },
+    { icon: '🥬', name: 'Finocchi' },
+    { icon: '🥬', name: 'Lattuga' },
+    { icon: '🥬', name: 'Rucola' },
+    { icon: '🥬', name: 'Spinaci' },
+    { icon: '🥬', name: 'Cavolfiore' },
+    { icon: '🥦', name: 'Broccoli' },
+    { icon: '🍆', name: 'Melanzane' },
+    { icon: '🫑', name: 'Peperoni' },
+    { icon: '🌶️', name: 'Peperoncini' },
+    { icon: '🥒', name: 'Zucchine' },
+    { icon: '🥒', name: 'Cetrioli' },
+    { icon: '🥕', name: 'Carote' },
+    { icon: '🧅', name: 'Cipolle' },
+    { icon: '🧄', name: 'Aglio' },
+    { icon: '🥔', name: 'Patate' },
+    { icon: '🫛', name: 'Piselli' },
+    { icon: '🫛', name: 'Fagiolini' },
+    { icon: '🫛', name: 'Fave' },
+    { icon: '🌽', name: 'Mais Dolce' },
+    { icon: '🎃', name: 'Zucca' },
+    { icon: '🌿', name: 'Carciofi' },
+    { icon: '🌿', name: 'Sedano' },
+    { icon: '🌿', name: 'Asparagi' },
+    { icon: '🥗', name: 'Scarola / Cicoria' }
+  ],
+  frutta: [
+    { icon: '🍓', name: 'Fragole' },
+    { icon: '🍓', name: 'Fragole per Industria' },
+    { icon: '🍉', name: 'Anguria' },
+    { icon: '🍈', name: 'Melone Retato' },
+    { icon: '🍈', name: 'Melone Giallo' },
+    { icon: '🍑', name: 'Pesche' },
+    { icon: '🍑', name: 'Nettarine' },
+    { icon: '🍑', name: 'Albicocche' },
+    { icon: '🍒', name: 'Ciliegie' },
+    { icon: '🍇', name: 'Uva da Tavola' },
+    { icon: '🍊', name: 'Arance' },
+    { icon: '🍊', name: 'Clementine' },
+    { icon: '🍋', name: 'Limoni' },
+    { icon: '🍐', name: 'Pere' },
+    { icon: '🍎', name: 'Mele' },
+    { icon: '🥝', name: 'Kiwi' },
+    { icon: '🫐', name: 'Mirtilli' },
+    { icon: '🫐', name: 'More' },
+    { icon: '🍓', name: 'Lamponi' },
+    { icon: '🫒', name: 'Olive' },
+    { icon: '🌰', name: 'Castagne' },
+    { icon: '🥭', name: 'Fichi' }
+  ]
+};
+
+window._prodRaccPickerTab = window._prodRaccPickerTab || 'ortaggi';
 
 function _getProdottiRaccoltoList() {
   if (!Array.isArray(window.prodottiRaccoltoConfig)) {
@@ -807,33 +866,110 @@ function updateProdottiRaccoltoSetupBadge() {
 }
 window.updateProdottiRaccoltoSetupBadge = updateProdottiRaccoltoSetupBadge;
 
-function addProdottoRaccoltoSetup() {
-  const el = document.getElementById('prodRaccNewName');
-  const name = el ? String(el.value || '').trim() : '';
-
-  if (!name) {
-    if (typeof showToast === 'function') showToast('Inserisci il nome del prodotto.');
-    return;
+function openProdottiRaccoltoPickerModal() {
+  let overlay = document.getElementById('prodottiRaccoltoPickerOverlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'prodottiRaccoltoPickerOverlay';
+    overlay.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.72); backdrop-filter:blur(4px); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;';
+    overlay.onclick = (e) => { if (e.target === overlay) closeProdottiRaccoltoPickerModal(); };
+    document.body.appendChild(overlay);
   }
+  overlay.style.display = 'flex';
+  _renderProdottiRaccoltoPickerModalContent();
+}
+window.openProdottiRaccoltoPickerModal = openProdottiRaccoltoPickerModal;
 
+function closeProdottiRaccoltoPickerModal() {
+  const overlay = document.getElementById('prodottiRaccoltoPickerOverlay');
+  if (overlay) overlay.style.display = 'none';
+}
+window.closeProdottiRaccoltoPickerModal = closeProdottiRaccoltoPickerModal;
+
+function setProdottiRaccoltoPickerTab(tab) {
+  window._prodRaccPickerTab = (tab === 'frutta') ? 'frutta' : 'ortaggi';
+  _renderProdottiRaccoltoPickerModalContent();
+}
+window.setProdottiRaccoltoPickerTab = setProdottiRaccoltoPickerTab;
+
+function selectProdottoRaccoltoFromCatalog(name, icon) {
   const list = _getProdottiRaccoltoList();
-  const exists = list.some(c => String(c.name || '').toLowerCase().trim() === name.toLowerCase());
-  if (exists) {
-    if (typeof showToast === 'function') showToast(`Il prodotto "${name}" è già presente.`);
-    return;
+  const existingIdx = list.findIndex(c => String(c.name || '').toLowerCase().trim() === String(name || '').toLowerCase().trim());
+  if (existingIdx !== -1) {
+    list.splice(existingIdx, 1);
+    if (typeof showToast === 'function') showToast(`"${name}" rimosso dalla tabella.`);
+  } else {
+    list.push({
+      id: 'pr_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      name,
+      icon: icon || '🌱'
+    });
+    if (typeof showToast === 'function') showToast(`"${name}" aggiunto ai prodotti destinati al raccolto!`);
   }
-
-  list.push({
-    id: 'pr_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-    name
-  });
-
   if (typeof saveHarvests === 'function') saveHarvests();
   renderProdottiRaccoltoSetupSection();
   updateProdottiRaccoltoSetupBadge();
-  if (typeof showToast === 'function') showToast(`Prodotto "${name}" aggiunto!`);
+  _renderProdottiRaccoltoPickerModalContent();
 }
-window.addProdottoRaccoltoSetup = addProdottoRaccoltoSetup;
+window.selectProdottoRaccoltoFromCatalog = selectProdottoRaccoltoFromCatalog;
+
+function _renderProdottiRaccoltoPickerModalContent() {
+  const overlay = document.getElementById('prodottiRaccoltoPickerOverlay');
+  if (!overlay) return;
+
+  const activeTab = window._prodRaccPickerTab || 'ortaggi';
+  const items = PRODOTTI_RACCOLTO_CATALOG[activeTab] || [];
+  const selectedNames = new Set(_getProdottiRaccoltoList().map(c => String(c.name || '').toLowerCase().trim()));
+
+  const tabBtn = (key, label) => {
+    const isAct = activeTab === key;
+    return `<button type="button" onclick="setProdottiRaccoltoPickerTab('${key}')"
+      style="flex:1; padding:10px 14px; border-radius:10px; font-size:13.5px; font-weight:850; cursor:pointer; border:1.5px solid ${isAct ? 'rgba(52,211,153,0.65)' : 'rgba(255,255,255,0.12)'}; background:${isAct ? 'rgba(16,185,129,0.22)' : 'rgba(255,255,255,0.04)'}; color:${isAct ? '#34D399' : '#CBD5E1'}; transition:all 0.15s;">
+      ${label}
+    </button>`;
+  };
+
+  overlay.innerHTML = `
+    <div style="width:100%; max-width:740px; max-height:85vh; display:flex; flex-direction:column; background:linear-gradient(145deg, #091B12 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.45); border-radius:16px; box-shadow:0 20px 50px rgba(0,0,0,0.6); overflow:hidden;">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid rgba(52,211,153,0.22);">
+        <div>
+          <div style="font-size:16px; font-weight:900; color:#F8FAFC;">🌱 Seleziona Prodotti da Raccolta</div>
+          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Clicca sui prodotti per aggiungerli o rimuoverli dalla tabella aziendale.</div>
+        </div>
+        <button type="button" onclick="closeProdottiRaccoltoPickerModal()"
+          style="width:34px; height:34px; border-radius:9px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); color:#E2E8F0; font-size:16px; font-weight:800; cursor:pointer;">✕</button>
+      </div>
+
+      <div style="display:flex; gap:10px; padding:14px 20px 10px;">
+        ${tabBtn('ortaggi', '🥬 Ortaggi')}
+        ${tabBtn('frutta', '🍓 Frutta')}
+      </div>
+
+      <div style="padding:10px 20px 20px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(175px, 1fr)); gap:10px;">
+        ${items.map(it => {
+          const isSel = selectedNames.has(it.name.toLowerCase());
+          return `
+            <button type="button" onclick="selectProdottoRaccoltoFromCatalog('${_escSped(it.name)}', '${_escSped(it.icon)}')"
+              style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:11px 12px; border-radius:11px; text-align:left; cursor:pointer; border:1.5px solid ${isSel ? 'rgba(52,211,153,0.75)' : 'rgba(255,255,255,0.10)'}; background:${isSel ? 'rgba(16,185,129,0.20)' : 'rgba(255,255,255,0.03)'}; color:#F8FAFC; transition:all 0.15s;">
+              <span style="display:flex; align-items:center; gap:8px; min-width:0;">
+                <span style="font-size:20px; flex-shrink:0;">${_escSped(it.icon)}</span>
+                <span style="font-size:13px; font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_escSped(it.name)}</span>
+              </span>
+              ${isSel ? '<span style="font-size:12px; font-weight:900; color:#34D399; flex-shrink:0;">✓</span>' : '<span style="font-size:12px; color:#64748B; flex-shrink:0;">+</span>'}
+            </button>
+          `;
+        }).join('')}
+      </div>
+
+      <div style="padding:12px 20px; border-top:1px solid rgba(52,211,153,0.22); display:flex; justify-content:flex-end;">
+        <button type="button" onclick="closeProdottiRaccoltoPickerModal()"
+          style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:9px 20px; border-radius:9px; font-size:13px; font-weight:900; cursor:pointer;">
+          ✓ Fine Selezione
+        </button>
+      </div>
+    </div>
+  `;
+}
 
 function deleteProdottoRaccoltoSetup(prodId) {
   window.prodottiRaccoltoConfig = _getProdottiRaccoltoList().filter(c => c && c.id !== prodId);
@@ -853,25 +989,15 @@ function renderProdottiRaccoltoSetupSection() {
     String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' })
   );
 
-  const fLbl = 'display:block; font-size:11px; font-weight:800; color:#94A3B8; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.4px;';
-  const fIn = 'width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.35); color:#F8FAFC; border-radius:8px; padding:8px 10px; font-size:12.5px; font-weight:600; box-sizing:border-box;';
   const thStyle = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:13px 16px; white-space:nowrap;';
 
   cont.innerHTML = `
-    <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.35); border-radius:14px; padding:16px 18px; margin-bottom:16px; box-shadow:0 6px 20px rgba(0,0,0,0.3);">
-      <div style="font-size:14px; font-weight:850; color:#F8FAFC; margin-bottom:12px;">➕ Aggiungi Prodotto Destinato al Raccolto</div>
-      <div style="display:grid; grid-template-columns:1fr auto; gap:10px; align-items:end;">
-        <div>
-          <label style="${fLbl}">Nome Prodotto *</label>
-          <input id="prodRaccNewName" type="text" placeholder="Es. Pomodoro Datterino, Finocchi" onkeydown="if(event.key==='Enter') addProdottoRaccoltoSetup()" style="${fIn}" />
-        </div>
-        <div>
-          <button type="button" onclick="addProdottoRaccoltoSetup()"
-            style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:9px 18px; border-radius:8px; font-size:12.5px; font-weight:900; cursor:pointer; white-space:nowrap;">
-            ✓ Aggiungi Prodotto
-          </button>
-        </div>
-      </div>
+    <div style="display:flex; justify-content:flex-end; align-items:center; margin-bottom:14px;">
+      <button type="button" onclick="openProdottiRaccoltoPickerModal()"
+        style="background:linear-gradient(135deg, #10B981, #059669); color:#042F2E; border:none; border-radius:10px; padding:10px 18px; font-size:13px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:7px; box-shadow:0 4px 14px rgba(16,185,129,0.28);">
+        <span>➕</span>
+        <span>Aggiungi Prodotto</span>
+      </button>
     </div>
 
     <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.25); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
@@ -886,13 +1012,18 @@ function renderProdottiRaccoltoSetupSection() {
           ${list.length === 0 ? `
             <tr>
               <td colspan="2" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
-                Nessun prodotto inserito. Aggiungi il primo prodotto qui sopra.
+                Nessun prodotto inserito. Clicca su <strong style="color:#34D399; cursor:pointer;" onclick="openProdottiRaccoltoPickerModal()">➕ Aggiungi Prodotto</strong> per selezionare ortaggi o frutta.
               </td>
             </tr>
           ` : list.map(c => `
             <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
-              <td style="padding:13px 16px; font-size:15px; font-weight:850; color:#F8FAFC;">
-                ${_escSped(c.name)}
+              <td style="padding:13px 16px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:34px; height:34px; flex-shrink:0; border-radius:10px; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.4); display:flex; align-items:center; justify-content:center; font-size:18px;">
+                    ${_escSped(c.icon || '🌱')}
+                  </div>
+                  <span style="font-size:15px; font-weight:850; color:#F8FAFC;">${_escSped(c.name)}</span>
+                </div>
               </td>
               <td style="padding:13px 16px; text-align:right;">
                 <button type="button" onclick="deleteProdottoRaccoltoSetup('${_escSped(c.id)}')" title="Elimina prodotto"
