@@ -611,13 +611,8 @@ function renderTreCardReparti(container, list) {
               </div>
             </div>
 
-            <!-- Footer Card: Canale Telegram e Pulsante Apri Dettaglio -->
-            <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-              <div style="display:flex; align-items:center; gap:6px;">
-                <span style="font-size:13px;">🤖</span>
-                <span style="font-size:11.5px; color:#38BDF8; font-weight:700;">${cfg.botHandle}</span>
-              </div>
-
+            <!-- Footer Card: Pulsante Apri Dettaglio -->
+            <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px;">
               <div style="font-size:12px; font-weight:800; color:${cfg.color}; display:flex; align-items:center; gap:4px;">
                 <span>Apri Scheda Reparto</span>
                 <span>➔</span>
