@@ -1,6 +1,6 @@
 /**
  * AiGrario — Dashboard Titolare
- * Modulo: 08_azienda_fatturazione.js
+ * Modulo: 06_setup_ragione_sociale.js
  * Settore: 🏢 Ragione Sociale & Parametri di Fatturazione (Setup Azienda)
  * Descrizione: Gestione dell'anagrafica societaria, dati fiscali SDI/PEC,
  *              parametri di fatturazione in ingresso (ciclo passivo/acquisti fornitori)

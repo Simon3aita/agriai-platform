@@ -123,7 +123,8 @@ def main():
         print(f"  Chunk {idx}/{len(chunks)} caricato")
 
     extract_cmd = (
-        f"base64 -d /tmp/aigrario_deploy.b64 | tar -xzf - -C {REMOTE_DIR} "
+        f"rm -f {REMOTE_DIR}/settori_dashboard/*.js "
+        f"&& base64 -d /tmp/aigrario_deploy.b64 | tar -xzf - -C {REMOTE_DIR} "
         f"&& rm -f /tmp/aigrario_deploy.b64 "
         f"&& ls -la {REMOTE_DIR}"
     )

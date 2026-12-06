@@ -1,6 +1,6 @@
 /**
  * AiGrario — Dashboard Titolare
- * Modulo: 07_simulatore_campo_telegram.js
+ * Modulo: 01_raccolta_nei_campi.js
  * Settore: 🌾 Raccolta nei Campi Aziendali (sector-simulatore-campo)
  * Descrizione: Monitoraggio in tempo reale dei carichi raccolti nei campi tramite Telegram Bot:
  *              - Ricezione reale dei messaggi e note vocali (Gemini AI multilingua)

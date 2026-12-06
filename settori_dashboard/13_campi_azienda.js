@@ -1,6 +1,6 @@
 /**
  * AiGrario — Dashboard Titolare
- * Modulo: 01_campi_azienda.js
+ * Modulo: 13_campi_azienda.js
  * Settore: 🗺️ Campi Azienda (sector-campi)
  * Descrizione: Gestione dell'anagrafica campi aziendali, superfici in m² ed ettari,
  *              modale di censimento nuovo campo, modale di modifica parametri e render tabella.

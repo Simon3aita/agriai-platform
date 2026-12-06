@@ -1,6 +1,6 @@
 /**
  * AiGrario — Dashboard Titolare
- * Modulo: 10_personale_setup.js
+ * Modulo: 11_setup_personale_ruoli.js
  * Settore: 👥 Personale & Ruoli Operativi (Setup Azienda)
  * Descrizione: Gestione essenziale dei 3 Reparti Operativi dell'Azienda:
  *              1. 🌾 Campo (Caposquadra per campo)

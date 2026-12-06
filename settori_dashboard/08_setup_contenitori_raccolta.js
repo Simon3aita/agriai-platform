@@ -1,6 +1,6 @@
 /**
  * AiGrario — Dashboard Titolare
- * Modulo: 02_schede_parametri_raccolta.js
+ * Modulo: 08_setup_contenitori_raccolta.js
  * Settore: 🌾 Schede Parametri Raccolta (sector-piantumazione)
  * Descrizione: Gestione dettagliata delle schede per ciascun prodotto agricolo:
  *              - Calcolo periodo di raccolta (data inizio + settimane -> data fine calcolata)

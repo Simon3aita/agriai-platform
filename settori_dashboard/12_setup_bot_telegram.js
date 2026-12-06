@@ -1,6 +1,6 @@
 /**
  * AiGrario — Dashboard Titolare
- * Modulo: 09_telegram_setup.js
+ * Modulo: 12_setup_bot_telegram.js
  * Descrizione: Gestione e configurazione dell'unico Bot Telegram Centrale dell'Azienda
  *              con identificazione automatica del mittente, ruoli autorizzati e inviti WhatsApp:
  *              1. 🌾 Ruolo Campo & Raccolta (Capisquadra / Operai)

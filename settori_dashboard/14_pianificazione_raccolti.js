@@ -1,6 +1,6 @@
 /**
  * AiGrario — Dashboard Titolare
- * Modulo: 03_per_prodotto.js
+ * Modulo: 14_pianificazione_raccolti.js
  * Settore: 🗺️ Pianificazione Raccolti per Campo (sector-raccolti)
  * Descrizione: Pianificazione operativa incentrata sui campi aziendali con rotazione colturale:
  *              - Gestione di molteplici raccolti / cicli nel corso dell'anno per singolo campo
