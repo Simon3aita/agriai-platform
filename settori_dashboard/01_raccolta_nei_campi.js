@@ -637,7 +637,7 @@ function renderHarvestFieldDetail() {
                     <div style="font-size:11.5px; margin-top:3px; color:#94A3B8;">Quando il caposquadra invia un messaggio o nota vocale a Telegram, il carico apparirà qui.</div>
                   </td>
                 </tr>
-              ` : fieldLots.map(renderHarvestLotRow).join('')}
+              ` : fieldLots.map((lot, idx) => renderHarvestLotRow(lot, idx, currCrop)).join('')}
             </tbody>
           </table>
         </div>
@@ -813,19 +813,20 @@ function _computeLotNetEstimatedKg(lot, fallbackCrop) {
 
   // 1) Peso lordo unitario dal setup Contenitori per la raccolta nei campi (harvests)
   let lordoUnitKg = 0;
-  const allCrops = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? [...harvests].reverse() : [];
+  const allCrops = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
   if (prodName) {
-    const exactCrop = allCrops.find(h =>
+    // Preferisci la scheda con harvestContainerWeight > 0 e stesso contenitore (esattamente come in Contenitori per la raccolta nei campi)
+    const matchingCrops = allCrops.filter(h =>
       String((h && h.name) || '').trim().toLowerCase() === prodName &&
-      Number(h.harvestContainerWeight || h.unitWeight) > 0 &&
-      (!contNorm || normCont(h.harvestContainer || h.container) === contNorm)
+      Number(h.harvestContainerWeight) > 0
     );
-    const anyCrop = exactCrop || allCrops.find(h =>
+    const exactCrop = matchingCrops.find(h => !contNorm || normCont(h.harvestContainer || h.container) === contNorm);
+    const chosenCrop = exactCrop || matchingCrops[0] || allCrops.find(h =>
       String((h && h.name) || '').trim().toLowerCase() === prodName &&
       Number(h.harvestContainerWeight || h.unitWeight) > 0
     );
-    if (anyCrop) {
-      lordoUnitKg = Number(anyCrop.harvestContainerWeight || anyCrop.unitWeight) || 0;
+    if (chosenCrop) {
+      lordoUnitKg = Number(chosenCrop.harvestContainerWeight || chosenCrop.unitWeight) || 0;
     }
   }
   if (!lordoUnitKg && fallbackCrop) {
@@ -854,13 +855,13 @@ function _computeLotNetEstimatedKg(lot, fallbackCrop) {
   return Number((unita * netUnitKg).toFixed(2));
 }
 
-function renderHarvestLotRow(lot, idx) {
+function renderHarvestLotRow(lot, idx, fallbackCrop) {
   const d = lot.timestamp ? new Date(lot.timestamp) : new Date();
   const dateStr = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
   const timeStr = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   const rawOperaio = String(lot.operaio || 'Operaio').trim();
   const cleanCapoName = rawOperaio.replace(/\s*\(.*?\)\s*/g, ' ').trim() || rawOperaio;
-  const kgVal = _computeLotNetEstimatedKg(lot, null);
+  const kgVal = _computeLotNetEstimatedKg(lot, fallbackCrop || null);
   const qliStr = kgVal === 0
     ? '0 Q.li'
     : (kgVal / 100).toLocaleString('it-IT', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' Q.li';
