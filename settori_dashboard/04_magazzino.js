@@ -368,12 +368,29 @@ function _renderMagPesateProductsHub() {
   const hubCont = document.getElementById('magPesateProductsHubView');
   if (!hubCont) return;
 
-  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const activeFieldCropNames = new Set(
+    (typeof farmFields !== 'undefined' && Array.isArray(farmFields) ? farmFields : [])
+      .map(ff => String((ff && ff.raccoltoDestinato) || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const allHarvests = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  const matchedHarvests = allHarvests.filter(c => activeFieldCropNames.has(String((c && c.name) || '').trim().toLowerCase()));
+  const matchedNames = new Set(matchedHarvests.map(c => String((c && c.name) || '').trim().toLowerCase()));
+  const prodList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
+  const extraFromFields = Array.from(activeFieldCropNames)
+    .filter(n => !matchedNames.has(n))
+    .map(n => {
+      const p = prodList.find(x => String((x && x.name) || '').trim().toLowerCase() === n);
+      return p ? { id: p.id, name: p.name, icon: p.icon || '🌱' } : { id: 'fld_' + n, name: n.charAt(0).toUpperCase() + n.slice(1), icon: '🌱' };
+    });
+  const cropList = [...matchedHarvests, ...extraFromFields].sort((a, b) =>
+    String((a && a.name) || '').localeCompare(String((b && b.name) || ''), 'it', { sensitivity: 'base' })
+  );
 
   hubCont.innerHTML = `
     ${cropList.length === 0 ? `
       <div class="card" style="text-align:center; padding:28px; color:#94A3B8;">
-        Nessun prodotto configurato in azienda. Aggiungi i prodotti in <strong>Setup Azienda → Schede Parametri Raccolta</strong>.
+        Nessun prodotto attualmente in coltivazione nei campi. Assegna i raccolti ai campi in <strong>Raccolta nei Campi Aziendali → Campi in Coltivazione</strong>.
       </div>
     ` : `
       <!-- Tabella Prodotti Magazzino -->
