@@ -1729,8 +1729,9 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
       <input type="hidden" id="pModalChatId" value="${isEdit ? (p.telegramChatId || '') : ''}">
       <input type="hidden" id="pModalTelefono" value="${isEdit ? (p.telefono || '') : ''}">
       <input type="hidden" id="pModalNote" value="${isEdit ? (p.note || '') : ''}">
+      <input type="hidden" id="pModalInvitoInviato" value="${isEdit && p.invitoInviato ? '1' : ''}">
 
-      <div style="display:flex; flex-direction:column; gap:12px;">
+      <div style="display:flex; flex-direction:column; gap:14px;">
         <div style="position:relative;">
           <label style="display:block; font-size:11.5px; font-weight:700; color:#34D399; margin-bottom:6px;">
             📇 ${importedContacts.length > 0 ? `Cerca Contatto (${importedContacts.length} in rubrica)` : 'Nome Contatto'} *
@@ -1741,6 +1742,20 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
                  onfocus="onFilterPersonaleContactSearch(this.value)"
                  style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.55); border-radius:8px; padding:10px 12px; color:white; font-size:13.5px; font-weight:600; outline:none; box-sizing:border-box;">
           <div id="pModalContactSuggestions" style="display:none; margin-top:6px; max-height:240px; overflow-y:auto; background:#06160E; border:1px solid rgba(52,211,153,0.35); border-radius:8px; box-shadow:0 10px 25px rgba(0,0,0,0.5);"></div>
+        </div>
+
+        <!-- Invito & Stato Accettazione -->
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:rgba(13,42,28,0.65); border:1px solid rgba(52,211,153,0.22); border-radius:10px; padding:10px 12px;">
+          <div style="display:flex; flex-direction:column; gap:3px;">
+            <span style="font-size:10.5px; font-weight:700; color:#94A3B8; text-transform:uppercase; letter-spacing:0.4px;">Stato Accettazione Invito</span>
+            <span id="pModalInviteStatusBadge" style="font-size:12px; font-weight:700; color:${isEdit && p.telegramChatId ? '#34D399' : (isEdit && p.invitoInviato ? '#FBBF24' : '#94A3B8')};">
+              ${isEdit && p.telegramChatId ? '🟢 Invito accettato (Attivo)' : (isEdit && p.invitoInviato ? '🟡 Invito inviato — In attesa di accettazione' : '⚪ Invito non ancora inviato')}
+            </span>
+          </div>
+          <button type="button" id="pModalSendInviteBtn" onclick="inviaInvitoDaPersonaleModal()" style="background:rgba(16,185,129,0.18); border:1px solid rgba(52,211,153,0.55); color:#34D399; font-weight:800; font-size:12px; padding:7px 13px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+            <span>📲</span>
+            <span>Invia Invito</span>
+          </button>
         </div>
       </div>
 
@@ -1824,6 +1839,44 @@ function onSelectPersonaleContactSuggestion(idx) {
   if (telEl) telEl.value = c.telefono || '';
   if (box) box.style.display = 'none';
 }
+
+async function inviaInvitoDaPersonaleModal() {
+  const nome = (document.getElementById('pModalNome')?.value || '').trim();
+  const reparto = document.getElementById('pModalReparto')?.value || 'campo';
+  const assegnazione = (document.getElementById('pModalAssegnazione')?.value || '').trim();
+  const telefono = (document.getElementById('pModalTelefono')?.value || '').trim();
+  const telegramUsername = (document.getElementById('pModalTelegram')?.value || '').trim().replace('@', '');
+
+  if (!nome) {
+    alert('Seleziona o scrivi prima il nome del contatto.');
+    return;
+  }
+
+  const ruolo = reparto === 'campo' ? `Caposquadra ${assegnazione}` : assegnazione;
+  const pObj = {
+    id: document.getElementById('pModalId')?.value || `pers_${Date.now()}`,
+    nome,
+    reparto,
+    ruolo,
+    assegnazione,
+    telefono,
+    telegramUsername
+  };
+
+  if (typeof window.invitaOperatoreWhatsApp === 'function') {
+    await window.invitaOperatoreWhatsApp(pObj);
+    const invEl = document.getElementById('pModalInvitoInviato');
+    const badge = document.getElementById('pModalInviteStatusBadge');
+    if (invEl) invEl.value = '1';
+    if (badge) {
+      badge.style.color = '#FBBF24';
+      badge.textContent = '🟡 Invito inviato — In attesa di accettazione';
+    }
+  } else {
+    alert('Apri Configurazione Canali Telegram per inviare l\'invito WhatsApp.');
+  }
+}
+window.inviaInvitoDaPersonaleModal = inviaInvitoDaPersonaleModal;
 
 function onPersonaleRepartoChange(newReparto) {
   const hint = document.getElementById('pModalBotHint');
