@@ -333,16 +333,31 @@ function _getMagazzinoLiveStats(cropObj = null) {
       String(m.channel || '').toLowerCase().includes('magazzino');
   });
 
+  const _resolveRecCropText = (rec) => {
+    if (!rec) return '';
+    const campoStr = String(rec.campo || '').trim().toLowerCase();
+    if (campoStr && typeof farmFields !== 'undefined' && Array.isArray(farmFields)) {
+      const fMatch = farmFields.find(f =>
+        String(f.name || '').trim().toLowerCase() === campoStr ||
+        String(f.id || '').trim().toLowerCase() === campoStr
+      );
+      if (fMatch && String(fMatch.raccoltoDestinato || '').trim()) {
+        return String(fMatch.raccoltoDestinato).trim();
+      }
+    }
+    return String(rec.prodotto || rec.coltura || '').trim();
+  };
+
   const lots = cropObj
-    ? allLots.filter(l => l && _matchesMagCrop(`${l.coltura || ''} ${l.colturaId || ''}`, cropObj))
+    ? allLots.filter(l => l && _matchesMagCrop(_resolveRecCropText(l), cropObj))
     : allLots;
 
   const pesate = cropObj
-    ? allPesate.filter(p => p && _matchesMagCrop(`${p.prodotto || ''} ${p.prodottoId || ''} ${p.note || ''}`, cropObj))
+    ? allPesate.filter(p => p && _matchesMagCrop(_resolveRecCropText(p), cropObj))
     : allPesate;
 
   const allMagMsgs = cropObj
-    ? allMagMsgsRaw.filter(m => _matchesMagCrop(`${m.prodotto || ''} ${m.text || ''} ${m.aiSummary || ''}`, cropObj))
+    ? allMagMsgsRaw.filter(m => _matchesMagCrop(_resolveRecCropText(m) || m.text || m.aiSummary || '', cropObj))
     : allMagMsgsRaw;
 
   const todayLoads = lots.filter(l => l && _isSameDayLocalMag(l.timestamp, todayStr));
