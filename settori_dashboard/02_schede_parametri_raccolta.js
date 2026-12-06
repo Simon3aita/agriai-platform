@@ -261,43 +261,25 @@ function _renderProductModalForm({ isNew, cropId, name, icon, weeks, container, 
     .join('');
 
   bodyEl.innerHTML = `
+    <input type="hidden" id="modalCropIcon" value="${_escProdHtml(currentIcon)}">
+    <input type="hidden" id="modalHarvestWeeks" value="${weeks}">
+
     <!-- SEZIONE 1: IDENTITA PRODOTTO -->
     <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px;">
       <div style="font-size:11.5px; font-weight:800; text-transform:uppercase; color:#34D399; letter-spacing:0.5px; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
         <span>🌿</span>
         <span>Identità Prodotto</span>
       </div>
-      <div style="display:grid; grid-template-columns: 96px 1fr; gap:12px;">
-        <div class="modal-field" style="margin-bottom:0;">
-          <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Icona</label>
-          <select id="modalCropIcon" style="width:100%; font-size:20px; text-align:center; padding:5px 6px; color:#FFFFFF;">
-            ${iconOptionsHtml}
-          </select>
-        </div>
-        <div class="modal-field" style="margin-bottom:0;">
-          <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Nome Prodotto *</label>
-          ${isNew
-            ? `<select id="modalCropName" onchange="const opt=this.options[this.selectedIndex]; const ic=opt&&opt.getAttribute('data-icon'); const icEl=document.getElementById('modalCropIcon'); if(ic&&icEl){icEl.value=ic;}" style="width:100%; font-weight:700; font-size:14px; color:#FFFFFF; padding:7px 10px;">${allowedOptionsHtml}</select>`
-            : `<input type="text" id="modalCropName" value="${_escProdHtml(name)}" readonly style="width:100%; font-weight:700; font-size:14px; color:#FFFFFF; padding:7px 10px; opacity:0.85;">`
-          }
-        </div>
+      <div class="modal-field" style="margin-bottom:0;">
+        <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Nome Prodotto *</label>
+        ${isNew
+          ? `<select id="modalCropName" onchange="const opt=this.options[this.selectedIndex]; const ic=opt&&opt.getAttribute('data-icon'); const icEl=document.getElementById('modalCropIcon'); if(ic&&icEl){icEl.value=ic;}" style="width:100%; font-weight:700; font-size:14px; color:#FFFFFF; padding:7px 10px;">${allowedOptionsHtml}</select>`
+          : `<input type="text" id="modalCropName" value="${_escProdHtml(name)}" readonly style="width:100%; font-weight:700; font-size:14px; color:#FFFFFF; padding:7px 10px; opacity:0.85;">`
+        }
       </div>
     </div>
 
-    <!-- SEZIONE 2: DURATA PERIODO DI RACCOLTA -->
-    <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px;">
-      <div style="font-size:11.5px; font-weight:800; text-transform:uppercase; color:#34D399; letter-spacing:0.5px; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
-        <span>⏱️</span>
-        <span>Durata Periodo di Raccolta</span>
-      </div>
-      <div style="display:flex; align-items:center; gap:10px;">
-        <input type="number" id="modalHarvestWeeks" value="${weeks}" min="1" max="52" step="1" oninput="onModalHarvestWeeksChange(this.value)" style="width:85px; font-size:15px; font-weight:900; color:#FFFFFF; text-align:center; padding:6px 10px;">
-        <span style="font-size:13px; font-weight:800; color:#FFFFFF;">settimane</span>
-        <span id="modalHarvestDaysTip" style="font-size:11.5px; color:#94A3B8; font-weight:600;">(~${weeks * 7} giorni di raccolta continua)</span>
-      </div>
-    </div>
-
-    <!-- SEZIONE 3: CONTENITORE PER LA RACCOLTA NEI CAMPI -->
+    <!-- SEZIONE 2: CONTENITORE PER LA RACCOLTA NEI CAMPI -->
     <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px;">
       <div style="font-size:11.5px; font-weight:800; text-transform:uppercase; color:#34D399; letter-spacing:0.5px; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
         <span>🌾</span>
@@ -712,14 +694,13 @@ function renderPlantingSection() {
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Prodotto</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Contenitore</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Peso lordo</th>
-            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Durata Raccolta</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Azioni</th>
           </tr>
         </thead>
         <tbody>
           ${visibleHarvests.length === 0 ? `
             <tr>
-              <td colspan="5" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato. Inserisci prima i prodotti in <strong>Prodotti Destinati al Raccolto</strong> e poi clicca <strong>➕ Nuovo Prodotto</strong>.</td>
+              <td colspan="4" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto configurato. Inserisci prima i prodotti in <strong>Prodotti Destinati al Raccolto</strong> e poi clicca <strong>➕ Nuovo Prodotto</strong>.</td>
             </tr>
           ` : visibleHarvests.map(c => {
             ensureCropPackagingParams(c);
@@ -746,10 +727,6 @@ function renderPlantingSection() {
                 <td style="padding: 13px 16px; white-space: nowrap;">
                   <span style="font-size: 14.5px; font-weight: 850; color: #34D399;">${c.harvestContainerWeight} kg</span>
                   <span style="font-size: 12px; color: #94A3B8;"> / collo</span>
-                </td>
-                <td style="padding: 13px 16px; white-space: nowrap;">
-                  <span style="font-size: 14px; font-weight: 800; color: #F8FAFC;">${weeks} settimane</span>
-                  <span style="font-size: 12px; color: #94A3B8;"> (~${weeks * 7} gg)</span>
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
                   <button type="button" onclick="event.stopPropagation(); openPlantingModal('${safeId}')" style="padding: 6px 12px; font-size: 12px; font-weight: 750; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #F8FAFC; border-radius: 8px; cursor: pointer;" title="Modifica parametri di ${_escProdHtml(c.name)}">⚙️ Imposta Parametri</button>
