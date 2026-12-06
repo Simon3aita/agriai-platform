@@ -792,95 +792,55 @@ window.renderConfezionamentoSetupSection = renderConfezionamentoSetupSection;
 // SETUP AZIENDA: PRODOTTI DESTINATI AL RACCOLTO
 // =========================================================================
 
+function _getProdottiRaccoltoList() {
+  if (!Array.isArray(window.prodottiRaccoltoConfig)) {
+    window.prodottiRaccoltoConfig = [];
+  }
+  return window.prodottiRaccoltoConfig;
+}
+
 function updateProdottiRaccoltoSetupBadge() {
   const badge = document.getElementById('setupBadge_prodotti_raccolto');
   if (!badge) return;
-  const n = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests.length : 0;
+  const n = _getProdottiRaccoltoList().length;
   badge.textContent = `${n} ${n === 1 ? 'prodotto' : 'prodotti'}`;
 }
 window.updateProdottiRaccoltoSetupBadge = updateProdottiRaccoltoSetupBadge;
 
 function addProdottoRaccoltoSetup() {
-  const g = (id) => {
-    const el = document.getElementById(id);
-    return el ? String(el.value || '').trim() : '';
-  };
-  const name = g('prodRaccNewName');
-  const icon = g('prodRaccNewIcon') || '🌱';
-  const container = g('prodRaccNewContainer') || 'Cassa';
-  const weight = Math.max(0.5, parseFloat(g('prodRaccNewWeight').replace(',', '.')) || 15);
+  const el = document.getElementById('prodRaccNewName');
+  const name = el ? String(el.value || '').trim() : '';
 
   if (!name) {
     if (typeof showToast === 'function') showToast('Inserisci il nome del prodotto.');
     return;
   }
-  if (typeof harvests === 'undefined' || !Array.isArray(harvests)) return;
 
-  const exists = harvests.some(c => String(c.name || '').toLowerCase().trim() === name.toLowerCase());
+  const list = _getProdottiRaccoltoList();
+  const exists = list.some(c => String(c.name || '').toLowerCase().trim() === name.toLowerCase());
   if (exists) {
     if (typeof showToast === 'function') showToast(`Il prodotto "${name}" è già presente.`);
     return;
   }
 
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || ('prod_' + Date.now());
-  const startDate = new Date().toISOString().slice(0, 10);
-  const weeks = 8;
-  const newCrop = {
-    id: slug + '_' + Math.floor(Math.random() * 1000),
-    name,
-    icon,
-    color: '#10B981',
-    planting: {
-      method: 'piantina',
-      bedType: 'baule',
-      rowCm: 120,
-      plantCm: 30,
-      rowsPerBed: 1,
-      seedKg1000: 1.5,
-      yieldVal: 2.0,
-      plantDate: startDate,
-      harvestWeeks: weeks
-    },
-    harvestWeeks: weeks,
-    harvestContainer: container,
-    harvestContainerWeight: weight,
-    saleContainer: container,
-    saleContainerWeight: weight,
-    salePackage: 'Sfuso',
-    salePackageWeight: 1.0,
-    container,
-    unitWeight: weight,
-    salePack: 'Sfuso',
-    priceKg: 1.50,
-    startDate,
-    endDate: typeof addWeeksToDate === 'function' ? addWeeksToDate(startDate, weeks) : startDate,
-    fields: []
-  };
+  list.push({
+    id: 'pr_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+    name
+  });
 
-  if (typeof ensureCropPackagingParams === 'function') ensureCropPackagingParams(newCrop);
-  harvests.push(newCrop);
-  if (typeof sortHarvestsAlphabetically === 'function') sortHarvestsAlphabetically();
-  if (typeof markUnsavedChanges === 'function') markUnsavedChanges();
   if (typeof saveHarvests === 'function') saveHarvests();
-  if (typeof renderAll === 'function') renderAll();
   renderProdottiRaccoltoSetupSection();
   updateProdottiRaccoltoSetupBadge();
-  if (typeof showToast === 'function') showToast(`Prodotto "${name}" aggiunto ai prodotti destinati al raccolto!`);
+  if (typeof showToast === 'function') showToast(`Prodotto "${name}" aggiunto!`);
 }
 window.addProdottoRaccoltoSetup = addProdottoRaccoltoSetup;
 
-function deleteProdottoRaccoltoSetup(cropId) {
-  if (typeof harvests === 'undefined' || !Array.isArray(harvests)) return;
-  const idx = harvests.findIndex(c => c && c.id === cropId);
-  if (idx === -1) return;
-  const removedName = harvests[idx].name || cropId;
-  harvests.splice(idx, 1);
-  if (typeof markUnsavedChanges === 'function') markUnsavedChanges();
+function deleteProdottoRaccoltoSetup(prodId) {
+  window.prodottiRaccoltoConfig = _getProdottiRaccoltoList().filter(c => c && c.id !== prodId);
   if (typeof saveHarvests === 'function') saveHarvests();
-  if (typeof renderAll === 'function') renderAll();
   renderProdottiRaccoltoSetupSection();
   updateProdottiRaccoltoSetupBadge();
-  if (typeof showToast === 'function') showToast(`Prodotto "${removedName}" rimosso.`);
+  if (typeof showToast === 'function') showToast('Prodotto rimosso.');
 }
 window.deleteProdottoRaccoltoSetup = deleteProdottoRaccoltoSetup;
 
@@ -889,44 +849,25 @@ function renderProdottiRaccoltoSetupSection() {
   if (!cont) return;
   updateProdottiRaccoltoSetupBadge();
 
-  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
-  const sortedCrops = [...cropList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
+  const list = [..._getProdottiRaccoltoList()].sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' })
+  );
 
   const fLbl = 'display:block; font-size:11px; font-weight:800; color:#94A3B8; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.4px;';
   const fIn = 'width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.35); color:#F8FAFC; border-radius:8px; padding:8px 10px; font-size:12.5px; font-weight:600; box-sizing:border-box;';
   const thStyle = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:13px 16px; white-space:nowrap;';
 
-  const icons = ['🌱', '🍅', '🍓', '🥬', '🍆', '🫑', '🥒', '🥕', '🧅', '🥦', '🍈', '🍉', '🥔', '🌶️', '🫛', '🌽'];
-
   cont.innerHTML = `
     <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.35); border-radius:14px; padding:16px 18px; margin-bottom:16px; box-shadow:0 6px 20px rgba(0,0,0,0.3);">
       <div style="font-size:14px; font-weight:850; color:#F8FAFC; margin-bottom:12px;">➕ Aggiungi Prodotto Destinato al Raccolto</div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end;">
-        <div>
-          <label style="${fLbl}">Icona</label>
-          <select id="prodRaccNewIcon" style="${fIn}">
-            ${icons.map(ic => `<option value="${ic}">${ic}</option>`).join('')}
-          </select>
-        </div>
+      <div style="display:grid; grid-template-columns:1fr auto; gap:10px; align-items:end;">
         <div>
           <label style="${fLbl}">Nome Prodotto *</label>
-          <input id="prodRaccNewName" type="text" placeholder="Es. Pomodoro Datterino, Finocchi" style="${fIn}" />
-        </div>
-        <div>
-          <label style="${fLbl}">Contenitore di Raccolta</label>
-          <select id="prodRaccNewContainer" style="${fIn}">
-            <option value="Cassa">Cassa</option>
-            <option value="Bins/Cassone">Bins/Cassone</option>
-            <option value="Cartone">Cartone</option>
-          </select>
-        </div>
-        <div>
-          <label style="${fLbl}">Peso Contenitore (kg)</label>
-          <input id="prodRaccNewWeight" type="number" min="0.5" step="0.5" value="15" style="${fIn}" />
+          <input id="prodRaccNewName" type="text" placeholder="Es. Pomodoro Datterino, Finocchi" onkeydown="if(event.key==='Enter') addProdottoRaccoltoSetup()" style="${fIn}" />
         </div>
         <div>
           <button type="button" onclick="addProdottoRaccoltoSetup()"
-            style="width:100%; background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:9px 14px; border-radius:8px; font-size:12.5px; font-weight:900; cursor:pointer;">
+            style="background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:9px 18px; border-radius:8px; font-size:12.5px; font-weight:900; cursor:pointer; white-space:nowrap;">
             ✓ Aggiungi Prodotto
           </button>
         </div>
@@ -934,37 +875,24 @@ function renderProdottiRaccoltoSetupSection() {
     </div>
 
     <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.25); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
-      <table style="width:100%; border-collapse:collapse; min-width:640px; text-align:left; font-variant-numeric:tabular-nums;">
+      <table style="width:100%; border-collapse:collapse; text-align:left;">
         <thead>
           <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
-            <th style="${thStyle}">Prodotto</th>
-            <th style="${thStyle} text-align:center;">Contenitore di Raccolta</th>
-            <th style="${thStyle} text-align:center;">Peso Contenitore</th>
+            <th style="${thStyle}">Nome del Prodotto</th>
             <th style="${thStyle} text-align:right;">Azioni</th>
           </tr>
         </thead>
         <tbody>
-          ${sortedCrops.length === 0 ? `
+          ${list.length === 0 ? `
             <tr>
-              <td colspan="4" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
-                Nessun prodotto configurato. Aggiungi il primo prodotto destinato al raccolto qui sopra.
+              <td colspan="2" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
+                Nessun prodotto inserito. Aggiungi il primo prodotto qui sopra.
               </td>
             </tr>
-          ` : sortedCrops.map(c => `
+          ` : list.map(c => `
             <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
-              <td style="padding:13px 16px;">
-                <div style="display:flex; align-items:center; gap:10px;">
-                  <div style="width:34px; height:34px; flex-shrink:0; border-radius:10px; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.4); display:flex; align-items:center; justify-content:center; font-size:18px;">
-                    ${_escSped(c.icon || '🌱')}
-                  </div>
-                  <span style="font-size:15px; font-weight:850; color:#F8FAFC;">${_escSped(c.name || c.id)}</span>
-                </div>
-              </td>
-              <td style="padding:13px 16px; text-align:center; font-weight:750; color:#CBD5E1;">
-                ${_escSped(c.harvestContainer || c.container || 'Cassa')}
-              </td>
-              <td style="padding:13px 16px; text-align:center; font-weight:850; color:#34D399;">
-                ${Number(c.harvestContainerWeight || c.unitWeight || 0).toLocaleString('it-IT', { maximumFractionDigits: 2 })} kg
+              <td style="padding:13px 16px; font-size:15px; font-weight:850; color:#F8FAFC;">
+                ${_escSped(c.name)}
               </td>
               <td style="padding:13px 16px; text-align:right;">
                 <button type="button" onclick="deleteProdottoRaccoltoSetup('${_escSped(c.id)}')" title="Elimina prodotto"
