@@ -1734,7 +1734,7 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
       <div style="display:flex; flex-direction:column; gap:14px;">
         <div style="position:relative;">
           <label style="display:block; font-size:11.5px; font-weight:700; color:#34D399; margin-bottom:6px;">
-            📇 ${importedContacts.length > 0 ? `Cerca Contatto (${importedContacts.length} in rubrica)` : 'Nome Contatto'} *
+            📇 ${importedContacts.length > 0 ? 'Cerca Contatto' : 'Nome Contatto'} *
           </label>
           <input type="text" id="pModalNome" value="${isEdit ? _escPersHtml(p.nome || '') : ''}" autocomplete="off"
                  placeholder="Scrivi il nome del contatto..."
