@@ -753,6 +753,8 @@ async function cancellaRegistroPesateMagazzino() {
     if (typeof showToast === 'function') showToast('Il registro è già vuoto.');
     return;
   }
+  const label = selectedCrop ? ` di ${selectedCrop.name || selectedCrop.id}` : '';
+  if (!window.confirm(`Sei sicuro di voler cancellare tutte le ${pesateList.length} pesate${label} dal registro?`)) return;
   const ids = pesateList.map(p => p && p.id).filter(Boolean);
   try {
     const resp = await fetch('/api/magazzino/pesate/elimina', {
