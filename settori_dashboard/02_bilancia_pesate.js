@@ -654,13 +654,15 @@ function _renderMagPesateLivePanel() {
               : '';
             const lordoTxt = p.pesoLordo != null ? _formatMagQli(p.pesoLordo) : '—';
 
-            // Calcolo dettaglio tara: priorità a Setup Pesi & Tare Magazzino (_getMagTareRows)
+            // Snapshot storico congelato: se la pesata ha i valori salvati (snapshotLocked o taraMezzo/taraImballi),
+            // mostra sempre i dati memorizzati al momento della pesata senza ricalcolarli con eventuali modifiche successive
             const numMezzi = Number(p.numeroMezzi) || (p.mezzoTrasporto ? 1 : 0);
             const numColli = Number(p.unita) || 0;
-            let pesoPedaneKg = null;
-            let pesoCassetteKg = null;
+            const hasFrozenSnapshot = !!(p.snapshotLocked || (p.taraMezzo != null && p.taraImballi != null));
+            let pesoPedaneKg = p.taraMezzo != null ? Number(p.taraMezzo) : (p.tara_mezzo_kg != null ? Number(p.tara_mezzo_kg) : null);
+            let pesoCassetteKg = p.taraImballi != null ? Number(p.taraImballi) : (p.tara_imballi_kg != null ? Number(p.tara_imballi_kg) : null);
             let usedLiveTareConfig = false;
-            if (typeof _getMagTareRows === 'function') {
+            if (!hasFrozenSnapshot && typeof _getMagTareRows === 'function') {
               const tareRows = _getMagTareRows() || [];
               const prodLow = String(p.prodotto || (selectedCrop && selectedCrop.name) || '').trim().toLowerCase();
               const tr = tareRows.find(r => String((r && r.prodotto) || '').trim().toLowerCase() === prodLow);
@@ -670,12 +672,8 @@ function _renderMagPesateLivePanel() {
                 usedLiveTareConfig = true;
               }
             }
-            if (pesoCassetteKg === null) {
-              pesoCassetteKg = p.taraImballi != null ? Number(p.taraImballi) : (p.tara_imballi_kg != null ? Number(p.tara_imballi_kg) : 0);
-            }
-            if (pesoPedaneKg === null) {
-              pesoPedaneKg = p.taraMezzo != null ? Number(p.taraMezzo) : (p.tara_mezzo_kg != null ? Number(p.tara_mezzo_kg) : 0);
-            }
+            if (pesoCassetteKg === null) pesoCassetteKg = 0;
+            if (pesoPedaneKg === null) pesoPedaneKg = 0;
             const taraTotKg = usedLiveTareConfig
               ? Number((pesoPedaneKg + pesoCassetteKg).toFixed(2))
               : (p.tara != null ? Number(p.tara) : Number((pesoPedaneKg + pesoCassetteKg).toFixed(2)));

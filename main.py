@@ -4185,8 +4185,22 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             unita_val = int(r_info.get("unita_raccolte") or 0)
             cont_val = r_info.get("tipo_contenitore") or "casse"
             unit_w = get_container_weight_for_crop(colt_nome, company_state)
+            # Tara contenitore raccolta da magazzinoSetup.tareRighe (snapshot al momento della registrazione)
+            tara_cont_unit_kg = 0.0
+            mag_setup_r = company_state.get("magazzinoSetup") if isinstance(company_state.get("magazzinoSetup"), dict) else {}
+            tare_righe_r = mag_setup_r.get("tareRighe") or []
+            colt_low_r = str(colt_nome or "").strip().lower()
+            if tare_righe_r and colt_low_r:
+                tr_match = next(
+                    (r for r in tare_righe_r if isinstance(r, dict) and str(r.get("prodotto") or "").strip().lower() == colt_low_r),
+                    None
+                )
+                if tr_match and tr_match.get("taraContenitoreKg") is not None:
+                    tara_cont_unit_kg = float(tr_match.get("taraContenitoreKg") or 0.0)
+
             if unit_w and float(unit_w) > 0:
-                kg_val = round(unita_val * float(unit_w), 1)
+                net_unit_w = max(0.0, float(unit_w) - tara_cont_unit_kg)
+                kg_val = round(unita_val * net_unit_w, 1)
             else:
                 kg_val = float(r_info.get("kg_stimati") or 0)
 
@@ -4197,7 +4211,10 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 "coltura": colt_nome,
                 "unita": unita_val,
                 "contenitore": cont_val,
+                "pesoLordoUnitKg": float(unit_w) if unit_w else 0.0,
+                "taraContenitoreUnitKg": tara_cont_unit_kg,
                 "kgStimati": kg_val,
+                "snapshotLocked": True,
                 "stato": "In Viaggio Verso Magazzino",
                 "linguaRilevata": ai_result.get("detected_language", "Italiano"),
                 "operaio": sender_name,
@@ -4349,6 +4366,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 "taraImballi": p_tara_imballi,
                 "tara": p_tara,
                 "pesoNetto": p_netto,
+                "snapshotLocked": True,
                 "cellaStoccaggio": dest_stocc,
                 "tipoCanale": "voice" if voice_obj else "text",
                 "testoTrascritto": text_content if not voice_obj else (ai_result.get("transcription") or ai_result.get("italian_summary") or "Nota vocale Telegram"),

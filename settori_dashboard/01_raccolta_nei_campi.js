@@ -807,6 +807,10 @@ function renderTelegramFeedBubble(m) {
 // Rendering singola riga carico
 function _computeLotNetEstimatedKg(lot, fallbackCrop) {
   if (!lot) return 0;
+  // Snapshot storico congelato al momento della registrazione: non ricalcolare mai se bloccato
+  if (lot.snapshotLocked && lot.kgStimati != null) {
+    return Number(lot.kgStimati) || 0;
+  }
   const unita = Number(lot.unita || lot.count) || 0;
   const rawKg = Number(lot.kgStimati || lot.totalKg) || 0;
   if (unita <= 0) return rawKg;
