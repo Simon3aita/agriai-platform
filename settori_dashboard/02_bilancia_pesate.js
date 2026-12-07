@@ -695,12 +695,10 @@ function _renderMagPesateLivePanel() {
                   ${colliStr ? `<div style="margin-top:2px; color:#CBD5E1; font-weight:700;">${colliStr}</div>` : ''}
                   ${(!mezzoStr && !colliStr) ? `<div>${_escapeMagHtml(p.prodotto || 'Merce')}</div>` : ''}
                 </td>
-                <td style="padding:10px 10px; color:#CBD5E1; white-space:nowrap;">
-                  <div style="font-size:11px; color:#94A3B8; line-height:1.5;">
-                    <div>Peso pedane: ${_formatMagQli(pesoPedaneKg)}</div>
-                    <div>Peso cassette: ${_formatMagQli(pesoCassetteKg)}</div>
-                    <div style="font-weight:700; color:#F8FAFC;">Totale: ${_formatMagQli(taraTotKg)}</div>
-                  </div>
+                <td style="padding:10px 10px; color:white; white-space:nowrap;">
+                  <div style="font-size:12px; font-weight:800; color:white;">Peso pedane: ${_formatMagQli(pesoPedaneKg)}</div>
+                  <div style="font-size:12px; font-weight:700; color:#CBD5E1; margin-top:2px;">Peso cassette: ${_formatMagQli(pesoCassetteKg)}</div>
+                  <div style="font-size:10.5px; font-weight:600; color:#94A3B8; margin-top:3px;">Totale: ${_formatMagQli(taraTotKg)}</div>
                 </td>
                 <td style="padding:10px 10px; font-weight:800; color:#FCD34D; white-space:nowrap; text-align:right;">
                   ${netto}
