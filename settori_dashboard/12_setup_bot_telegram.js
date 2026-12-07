@@ -45,8 +45,8 @@ function _getCentralBotHandle() {
 
 const BOT_ROLE_META = {
   botCentrale: {
-    label: 'Bot Telegram Centrale Aziendale',
-    shortLabel: 'Bot Centrale Aziendale',
+    label: 'Telegram Centrale Aziendale',
+    shortLabel: 'Telegram Centrale Aziendale',
     icon: '🤖',
     reparto: 'all',
     defaultInvite: (azienda, botHandle) =>
@@ -156,11 +156,11 @@ function updateTelegramBadge() {
   const centralCfg = _getCentralBotConfig();
   const hasToken = (centralCfg?.token || '').trim().length > 10;
   if (hasToken && centralCfg?.webhookActive) {
-    badge.textContent = 'Bot Centrale Attivo';
+    badge.textContent = 'Telegram Centrale Attivo';
     badge.style.background = 'rgba(16, 185, 129, 0.2)';
     badge.style.color = '#34D399';
   } else if (hasToken) {
-    badge.textContent = 'Bot Centrale Configurato';
+    badge.textContent = 'Telegram Centrale Configurato';
     badge.style.background = 'rgba(245, 158, 11, 0.2)';
     badge.style.color = '#FBBF24';
   } else {
@@ -231,7 +231,7 @@ const BOT_CARD_CONFIG = {
     icon: '🤖',
     avatarUrl: '/bot_avatars/bot_centrale.jpg?v=2',
     brandSuffix: 'AiGrario',
-    title: 'Bot Telegram Centrale Aziendale',
+    title: 'Telegram Centrale Aziendale',
     subtitle: 'Unico bot per tutti i reparti con riconoscimento automatico mittente e filtro per ruolo',
     placeholder: '@NomeAzienda_AiGrario_bot',
     webhookLabel: 'Ascolto Centrale',
@@ -577,12 +577,12 @@ function renderTelegramSetupSection() {
           <div style="min-width:0;">
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:6px;">
               <h3 style="color:#38BDF8; margin:0; font-size:18px;">
-                Bot Telegram Centrale &amp; Controllo Ruoli Autorizzati
+                Telegram Centrale &amp; Controllo Ruoli Autorizzati
               </h3>
               <div id="status_botCentrale">${_getBotStatusBadgeHtml(centralCfg)}</div>
             </div>
             <p style="font-size:13px; color:#94A3B8; line-height:1.5; max-width:660px; margin:0 0 6px 0;">
-              L'azienda utilizza <strong>un unico Bot Telegram centrale</strong>: identifica automaticamente il mittente, verifica il suo ruolo autorizzato e filtra i messaggi non pertinenti. Il <strong>Titolare</strong> ha accesso completo su tutti i reparti.
+              L'azienda utilizza <strong>un unico canale Telegram centrale</strong>: identifica automaticamente il mittente, verifica il suo ruolo autorizzato e filtra i messaggi non pertinenti. Il <strong>Titolare</strong> ha accesso completo su tutti i reparti.
             </p>
             <div style="font-size:12.5px; font-weight:800; color:${centralHandle ? '#38BDF8' : '#64748B'}; font-family:monospace;">
               ${centralHandle ? '🤖 @' + _escapeAttrTg(centralHandle) : 'Nessun bot configurato — clicca su Configura Telegram'}
@@ -4504,7 +4504,7 @@ function saveTelegramBotsConfig() {
   updateTelegramBadge();
   aggiornaAnteprimaInvitoTelegram();
   if (typeof showToast === 'function') {
-    showToast('Configurazione Bot Centrale Telegram salvata con successo!');
+    showToast('Configurazione Telegram Centrale salvata con successo!');
   }
 }
 

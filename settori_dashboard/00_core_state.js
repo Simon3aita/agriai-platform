@@ -996,7 +996,7 @@ function openSetupDedicated(tabId) {
     if (sub) sub.textContent = 'Gestisci il personale suddiviso in Campo (Capisquadra), Magazzino (Mulettista e Resp. Linea Trasformazione) e Direzione (Titolare e Ragioniere).';
   } else if (tabId === 'telegram') {
     if (title) title.textContent = '📡 Configurazione Canali di Comunicazione';
-    if (sub) sub.textContent = 'Collega il Bot Telegram Centrale aziendale e i permessi operativi dei collaboratori.';
+    if (sub) sub.textContent = 'Collega il canale Telegram Centrale aziendale e i permessi operativi dei collaboratori.';
   } else if (tabId === 'confezionamento') {
     if (title) title.textContent = '🧺 Tipologie di Confezionamento';
     if (sub) sub.textContent = 'Stabilisci per ogni prodotto le tipologie di confezione e il peso netto per calcolare in automatico il raccolto necessario.';

@@ -323,13 +323,13 @@ function getRepartoConfig(rep) {
         icon: '🌾',
         title: 'Campo',
         subTitle: 'Caposquadra per campo',
-        desc: 'Gestione dei capisquadra assegnati ai singoli campi aziendali e invio report carichi al Bot Centrale.',
+        desc: 'Gestione dei capisquadra assegnati ai singoli campi aziendali e invio report carichi su Telegram.',
         ruoli: ['Caposquadra per campo'],
         color: '#34D399',
         bg: 'rgba(52,211,153,0.12)',
         border: 'rgba(52,211,153,0.35)',
         badgeBg: 'rgba(52,211,153,0.18)',
-        botName: 'Bot Centrale (Ruolo Campo)',
+        botName: 'Telegram Centrale (Ruolo Campo)',
         botHandle: centralHandle,
         botLink: centralLink
       };
@@ -345,7 +345,7 @@ function getRepartoConfig(rep) {
         bg: 'rgba(52,211,153,0.12)',
         border: 'rgba(52,211,153,0.35)',
         badgeBg: 'rgba(52,211,153,0.18)',
-        botName: 'Bot Centrale (Ruolo Magazzino)',
+        botName: 'Telegram Centrale (Ruolo Magazzino)',
         botHandle: centralHandle,
         botLink: centralLink
       };
@@ -362,7 +362,7 @@ function getRepartoConfig(rep) {
         bg: 'rgba(52,211,153,0.12)',
         border: 'rgba(52,211,153,0.35)',
         badgeBg: 'rgba(52,211,153,0.18)',
-        botName: 'Bot Centrale (Ruolo Direzione)',
+        botName: 'Telegram Centrale (Ruolo Direzione)',
         botHandle: centralHandle,
         botLink: centralLink
       };
