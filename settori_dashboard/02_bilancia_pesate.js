@@ -563,7 +563,11 @@ function _renderMagPesateLivePanel() {
         const usernameStr = m.username ? `@${_escapeMagHtml(String(m.username).replace('@', ''))}` : '';
         const msgText = _escapeMagHtml(m.text || m.rawText || m.aiSummary || 'Messaggio magazzino');
         const botReplyRaw = m.reply || (m.aiSummary && m.aiSummary !== m.text ? m.aiSummary : '');
-        const botReply = botReplyRaw ? _escapeMagHtml(botReplyRaw) : '';
+        const botReply = botReplyRaw
+          ? _escapeMagHtml(botReplyRaw)
+              .replace(/&lt;(\/?)(b|i|strong|em)&gt;/gi, '<$1$2>')
+              .replace(/\n/g, '<br>')
+          : '';
         return `
           <div style="display:flex; flex-direction:column; gap:6px;">
             <div style="align-self:flex-end; max-width:90%; background:#2B5278; color:white; border-radius:12px 12px 2px 12px; padding:10px 14px; box-shadow:0 2px 6px rgba(0,0,0,0.25);">

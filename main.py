@@ -2912,8 +2912,8 @@ def resolve_authorized_sender(company_state: dict, user_id_str: str, username: s
     extra_all = tb.get("extraContacts", []) if isinstance(tb.get("extraContacts"), list) else []
 
     ordered_sources = [
-        ("supervisori", sups_all),
         ("personale", pers_all),
+        ("supervisori", sups_all),
         ("capisquadra", caps_all),
         ("extra", extra_all),
     ]
