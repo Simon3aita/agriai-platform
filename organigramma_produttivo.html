@@ -24,17 +24,21 @@
     .wrap { max-width: 1240px; margin: 0 auto; }
 
     .header {
-      background: linear-gradient(135deg, #0A2016 0%, #102B1E 100%);
+      position: sticky;
+      top: 10px;
+      z-index: 50;
+      background: linear-gradient(135deg, rgba(10,32,22,0.96) 0%, rgba(16,43,30,0.96) 100%);
+      backdrop-filter: blur(12px);
       border: 1.5px solid var(--border);
       border-radius: 18px;
-      padding: 20px 24px;
+      padding: 16px 22px;
       margin-bottom: 20px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 14px;
-      box-shadow: 0 12px 32px rgba(0,0,0,0.38);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
     }
     .header-left { display: flex; flex-direction: column; gap: 5px; }
     .top-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -104,7 +108,7 @@
 
     /* Inspector Panel */
     .inspector {
-      position: sticky; top: 18px;
+      position: sticky; top: 175px;
       background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%);
       border: 1.5px solid rgba(52,211,153,0.35);
       border-radius: 18px;
