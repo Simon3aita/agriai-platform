@@ -1405,19 +1405,18 @@ def _format_order_card_text(ordine: Dict[str, Any], header_prefix: str = "📦 <
         "BLOCCATO": "🔴 <b>BLOCCATO</b>",
     }
     stato_lbl = stato_map.get(stato, f"<b>{stato}</b>")
-    resp_line = f"\n👷 <b>Magazziniere:</b> {ordine.get('responsabile_nome')}" if ordine.get("responsabile_nome") else ""
-    rag_line = f"\n🧾 <b>Creato da:</b> {ordine.get('ragioniere_nome')}" if ordine.get("ragioniere_nome") else ""
+    resp_short = _format_short_person_name(ordine.get("responsabile_nome") or "")
+    rag_short = _format_short_person_name(ordine.get("ragioniere_nome") or "")
+    resp_line = f"\n👷 <b>Magazziniere:</b> {resp_short}" if resp_short else ""
+    rag_line = f"\n🧾 <b>Inviato da:</b> {rag_short}" if rag_short else ""
     lotto_line = f"\n🪵 <b>Pedane / Lotto:</b> {ordine.get('pedane_o_lotto')}" if ordine.get("pedane_o_lotto") else ""
     prob_line = f"\n⚠️ <b>Problema segnalato:</b> {ordine.get('note_problema')}" if ordine.get("note_problema") else ""
     return (
         f"{header_prefix}\n"
-        f"🆔 <b>ID Ordine:</b> <code>{ordine.get('id_ordine')}</code>\n"
         f"📌 <b>Stato:</b> {stato_lbl}\n"
-        f"🏪 <b>Cliente / Canale:</b> {ordine.get('cliente_canale')}\n"
         f"🥬 <b>Prodotto:</b> {ordine.get('prodotto')}\n"
-        f"📦 <b>Formato Confezione:</b> {ordine.get('formato_confezione')}\n"
-        f"🔢 <b>Quantità:</b> {ordine.get('quantita')}\n"
-        f"⏰ <b>Scadenza Consegna:</b> {ordine.get('scadenza_consegna')}"
+        f"📦 <b>Tipo di Confezione:</b> {ordine.get('formato_confezione')}\n"
+        f"🔢 <b>Quantità:</b> {ordine.get('quantita')}"
         f"{rag_line}{resp_line}{lotto_line}{prob_line}"
     )
 
