@@ -281,12 +281,10 @@ if (!window._ordiniLavLivePollStarted) {
   window._ordiniLavLivePollStarted = true;
   setInterval(async () => {
     try {
+      if (document.hidden) return;
       const modal = document.getElementById('nuovoOrdineLavModal');
       if (modal && modal.style.display === 'flex') return;
-      const activeSec = document.querySelector('.sector-view.active');
-      const secId = activeSec ? activeSec.id : '';
-      if (secId !== 'sector-spedizioni' && secId !== 'sector-magazzino-lavorazioni') return;
-      const resp = await fetch('/api/ordini-lavorazione');
+      const resp = await fetch('/api/ordini-lavorazione?t=' + Date.now(), { cache: 'no-store' });
       const data = await resp.json();
       if (data && data.ok && Array.isArray(data.ordini)) {
         const prevSig = JSON.stringify(window._ordiniLavorazioneDB || []);
