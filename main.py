@@ -3281,6 +3281,22 @@ def resolve_authorized_sender(company_state: dict, user_id_str: str, username: s
         return "authorized", owner_person, ROLE_TITOLARE, [ROLE_TITOLARE, ROLE_CAMPO, ROLE_MAGAZZINO, ROLE_COMMERCIALE], "Titolare"
 
     if active_entries:
+        # Se l'utente ha ruoli espliciti in personale/capisquadra (es. Caposquadra) senza un ruolo Titolare esplicito,
+        # ignora eventuali voci auto-generate da WhatsApp QR in supervisori
+        has_explicit_non_titolare = any(
+            src in ("personale", "capisquadra") and infer_role_from_person(cs) != ROLE_TITOLARE
+            for src, cs in active_entries
+        )
+        has_explicit_titolare = any(
+            infer_role_from_person(cs) == ROLE_TITOLARE and not cs.get("fromWhatsAppQR")
+            for _, cs in active_entries
+        )
+        if has_explicit_non_titolare and not has_explicit_titolare:
+            active_entries = [
+                (src, cs) for src, cs in active_entries
+                if not (src == "supervisori" and cs.get("fromWhatsAppQR"))
+            ]
+
         sup_entry = next((cs for _, cs in active_entries if infer_role_from_person(cs) == ROLE_TITOLARE), None)
         if sup_entry:
             merged_sup = dict(sup_entry)
@@ -6827,6 +6843,15 @@ def _ensure_whatsapp_owner_supervisor(azienda_id: str, phone_raw: str, push_name
                 for r in revoked_list
             )
             if already_revoked:
+                return sups
+            # Se il numero è già presente in personale con un ruolo non-Titolare, non auto-promuoverlo a Titolare
+            pers_list = state.get("personale") if isinstance(state.get("personale"), list) else []
+            if any(
+                isinstance(p, dict)
+                and phones_match(p.get("telefono"), phone_digits)
+                and infer_role_from_person(p) != ROLE_TITOLARE
+                for p in pers_list
+            ):
                 return sups
             owner_handle = str(tb.get("ownerTelegram") or "").strip().lstrip("@")
             sups.insert(0, {
