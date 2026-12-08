@@ -4014,7 +4014,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     # ========================================================================
     # GESTIONE CONVERSAZIONALE ORDINI DI LAVORAZIONE (RBAC + ForceReply resiliente)
     # ========================================================================
-    if text_content and not voice_obj:
+    if text_content and not (message.get("voice") or message.get("audio")):
         txt_clean = text_content.strip()
         txt_low_cmd = txt_clean.lower()
         user_order_roles = _classify_person_order_roles(matched_cs, mansione_label)
