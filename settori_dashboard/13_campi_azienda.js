@@ -730,7 +730,7 @@ function _renderFieldCapoPickerOptions() {
                 👤 ${esc(pShort)} ${pConnected ? '<span style="font-size:11px; color:#7DD3FC; font-weight:700;">• TG attivo</span>' : ''}
               </div>
               <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
-                ${assignedList.length > 0 ? `Campi: ${esc(assignedList.join(', '))}` : 'Nessun campo assegnato'}
+                ${(() => { const cleanAssigned = assignedList.filter(f => f.toLowerCase() !== 'caposquadra'); return cleanAssigned.length > 0 ? `Campi: ${esc(cleanAssigned.join(', '))}` : 'Nessun campo assegnato'; })()}
               </div>
             </div>
             ${isSelected ? `<span style="font-size:12px; font-weight:800; color:#34D399; flex-shrink:0;">✓ Selezionato</span>` : ''}
@@ -741,13 +741,13 @@ function _renderFieldCapoPickerOptions() {
   const isNoneSelected = !selectedPid;
   const noneBtnHtml = capisSetup.length > 0 ? `
     <button type="button"
-      onclick="_selectFieldCapoPickerOption('')"
-      style="margin-top:6px; width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 14px; border-radius:10px; cursor:pointer; text-align:left; transition:background 0.15s ease;
-        background:${isNoneSelected ? 'rgba(239,68,68,0.18)' : 'rgba(239,68,68,0.08)'};
-        border:1.5px solid ${isNoneSelected ? 'rgba(248,113,113,0.75)' : 'rgba(239,68,68,0.28)'};
-        color:#FCA5A5; font-size:13px; font-weight:800;">
-      <span>Nessun caposquadra (Da assegnare)</span>
-      ${isNoneSelected ? `<span style="font-size:12px; font-weight:800; color:#FCA5A5;">✓ Selezionato</span>` : ''}
+      onclick="const _fid = window._fieldCapoPickerState && window._fieldCapoPickerState.fieldId; closeFieldCaposquadraModal(); if(_fid) setFieldCaposquadraQuick(_fid, '');"
+      style="margin-top:6px; width:100%; display:flex; align-items:center; justify-content:center; gap:8px; padding:11px 14px; border-radius:10px; cursor:pointer; text-align:center; transition:background 0.15s ease;
+        background:rgba(239,68,68,0.14);
+        border:1.5px solid rgba(248,113,113,0.48);
+        color:#FCA5A5; font-size:13px; font-weight:850;">
+      <span>🗑️</span>
+      <span>Elimina caposquadra</span>
     </button>
   ` : '';
 
