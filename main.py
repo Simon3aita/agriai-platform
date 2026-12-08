@@ -3313,20 +3313,20 @@ def resolve_authorized_sender(company_state: dict, user_id_str: str, username: s
         return "authorized", owner_person, ROLE_TITOLARE, [ROLE_TITOLARE, ROLE_CAMPO, ROLE_MAGAZZINO, ROLE_COMMERCIALE], "Titolare"
 
     if active_entries:
-        # Se l'utente ha ruoli espliciti in personale/capisquadra (es. Caposquadra) senza un ruolo Titolare esplicito,
-        # ignora eventuali voci auto-generate da WhatsApp QR in supervisori
+        # Se l'utente ha ruoli espliciti in personale/capisquadra (es. Caposquadra) senza un ruolo Titolare in personale,
+        # ignora eventuali voci legacy in telegramBots.supervisori
         has_explicit_non_titolare = any(
             src in ("personale", "capisquadra") and infer_role_from_person(cs) != ROLE_TITOLARE
             for src, cs in active_entries
         )
-        has_explicit_titolare = any(
-            infer_role_from_person(cs) == ROLE_TITOLARE and not cs.get("fromWhatsAppQR")
-            for _, cs in active_entries
+        has_explicit_titolare_in_personale = any(
+            src == "personale" and infer_role_from_person(cs) == ROLE_TITOLARE
+            for src, cs in active_entries
         )
-        if has_explicit_non_titolare and not has_explicit_titolare:
+        if has_explicit_non_titolare and not has_explicit_titolare_in_personale:
             active_entries = [
                 (src, cs) for src, cs in active_entries
-                if not (src == "supervisori" and cs.get("fromWhatsAppQR"))
+                if src != "supervisori"
             ]
 
         sup_entry = next((cs for _, cs in active_entries if infer_role_from_person(cs) == ROLE_TITOLARE), None)
@@ -4811,7 +4811,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     _pending_hf = PENDING_HARVEST_FIELD.get(user_id_str)
     if _pending_hf and (datetime.now().timestamp() - float(_pending_hf.get("ts") or 0)) < 300:
         PENDING_HARVEST_FIELD.pop(user_id_str, None)
-        _spoken_hf = " ".join([str(text_content or ""), str(ai_result.get("transcription") or "")]).strip()
+        _spoken_hf = str(text_content or ai_result.get("transcription") or "").strip()
         _m_num_only = re.match(r"^\s*(\d+)\s*$", _spoken_hf)
         _m_campo_num = re.search(r"\bcampo\s*(\d+)\b", _spoken_hf, re.IGNORECASE)
         if _m_num_only:
