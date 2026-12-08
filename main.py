@@ -5885,8 +5885,8 @@ async def assegna_personale(request: Request):
         chat_id = str(updated.get("telegramChatId") or updated.get("chatId") or "").strip()
         token = get_central_bot_token(state)
         if chat_id and token:
-            old_fields = [f.strip() for f in vecchia_assegnazione.split(",") if f.strip()]
-            new_fields = [f.strip() for f in nuova_assegnazione.split(",") if f.strip()]
+            old_fields = [f.strip() for f in vecchia_assegnazione.split(",") if f.strip() and f.strip().lower() != "caposquadra"]
+            new_fields = [f.strip() for f in nuova_assegnazione.split(",") if f.strip() and f.strip().lower() != "caposquadra"]
             old_low = {f.lower() for f in old_fields}
             new_low = {f.lower() for f in new_fields}
             added = [f for f in new_fields if f.lower() not in old_low]
@@ -5895,33 +5895,41 @@ async def assegna_personale(request: Request):
             if added or removed:
                 import html as _html
                 short_name = _format_short_person_name(updated.get("nome") or "Caposquadra")
+                def _build_crops_lines(fields_arr):
+                    lines = []
+                    for cf in fields_arr:
+                        c_name, c_icon = resolve_field_crop_info(cf, state)
+                        if c_name:
+                            lines.append(f"{c_icon} <b>Raccolta {_html.escape(cf)}:</b> <b>{_html.escape(c_name)}</b>")
+                    return ("\n" + "\n".join(lines)) if lines else ""
+
                 if added and not removed:
                     msg = (
-                        f"🌾 <b>Aggiornamento Campo Assegnato</b>\n\n"
-                        f"Ciao <b>{_html.escape(short_name)}</b>, sei stato assegnato come <b>Caposquadra</b> su: "
-                        f"<b>{_html.escape(', '.join(added))}</b>."
+                        f"🗺️ <b>Aggiornamento Campo Assegnato</b>\n\n"
+                        f"👋 Ciao <b>{_html.escape(short_name)}</b>, sei stato assegnato come <b>Caposquadra</b> su: "
+                        f"<b>{_html.escape(', '.join(added))}</b>.\n"
+                        f"📋 <b>Campi attivi:</b> <b>{_html.escape(', '.join(new_fields))}</b>"
+                        f"{_build_crops_lines(new_fields)}"
                     )
-                    if len(new_fields) > len(added):
-                        msg += f"\n📋 Campi attivi: <b>{_html.escape(', '.join(new_fields))}</b>"
                 elif removed and not added:
                     msg = (
-                        f"🌾 <b>Aggiornamento Campo Assegnato</b>\n\n"
-                        f"Ciao <b>{_html.escape(short_name)}</b>, non sei più assegnato come <b>Caposquadra</b> su: "
+                        f"🗺️ <b>Aggiornamento Campo Assegnato</b>\n\n"
+                        f"👋 Ciao <b>{_html.escape(short_name)}</b>, non sei più assegnato come <b>Caposquadra</b> su: "
                         f"<b>{_html.escape(', '.join(removed))}</b>."
                     )
                     if new_fields:
-                        msg += f"\n📋 Rimani assegnato su: <b>{_html.escape(', '.join(new_fields))}</b>"
+                        msg += f"\n📋 <b>Campi attivi:</b> <b>{_html.escape(', '.join(new_fields))}</b>{_build_crops_lines(new_fields)}"
                     else:
                         msg += "\nℹ️ Al momento non hai campi assegnati. Resti comunque attivo sul bot per future assegnazioni."
                 else:
                     msg = (
-                        f"🌾 <b>Cambio Campo Assegnato</b>\n\n"
-                        f"Ciao <b>{_html.escape(short_name)}</b>, non sei più Caposquadra su "
+                        f"🗺️ <b>Cambio Campo Assegnato</b>\n\n"
+                        f"👋 Ciao <b>{_html.escape(short_name)}</b>, non sei più Caposquadra su "
                         f"<b>{_html.escape(', '.join(removed))}</b> e sei stato assegnato su: "
                         f"<b>{_html.escape(', '.join(added))}</b>."
                     )
                     if new_fields:
-                        msg += f"\n📋 Campi attivi: <b>{_html.escape(', '.join(new_fields))}</b>"
+                        msg += f"\n📋 <b>Campi attivi:</b> <b>{_html.escape(', '.join(new_fields))}</b>{_build_crops_lines(new_fields)}"
                 try:
                     async with httpx.AsyncClient(timeout=8.0) as client:
                         resp = await client.post(
