@@ -1765,7 +1765,9 @@ def build_campo_container_keyboard(company_state: dict, campo_name: str) -> dict
     return {
         "keyboard": [[{"text": f"{icon} Carica {cont_name}"}]],
         "resize_keyboard": True,
+        "one_time_keyboard": False,
         "is_persistent": True,
+        "input_field_placeholder": f"Scrivi il numero di {cont_name} (es. 120)",
     }
 
 async def setup_telegram_bot_commands(token: str):
@@ -4502,7 +4504,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     ai_result = None
     if role == ROLE_CAMPO and text_content and not audio_bytes:
         _txt_stripped = text_content.strip()
-        _m_btn = re.match(r"^(?:[🗃️📦📥🧺]\s*)?carica\s+(.+)$", _txt_stripped, re.IGNORECASE)
+        _m_btn = re.match(r"^(?:(?:🗃️|🗃|📦|📥|🧺)\s*)?carica\s+(.+)$", _txt_stripped, re.IGNORECASE)
         if _m_btn:
             _c_icon, _c_name = _get_caposquadra_field_container(company_state, op_campo_for_ctx)
             CAMPO_QTY_SESSIONS[user_id_str] = {
