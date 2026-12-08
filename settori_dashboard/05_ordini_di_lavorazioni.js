@@ -702,12 +702,18 @@ function renderSpedizioniPanel() {
                     ${o.pedane_o_lotto ? `<div style="font-size:11px; color:#6EE7B7; margin-top:3px;">🪵 ${_escapeMagHtml(o.pedane_o_lotto)}</div>` : ''}
                   </td>
                   <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
-                    <div style="display:inline-flex; align-items:center; gap:6px;">
-                      <button type="button" onclick="openNuovoOrdineLavModal('${_escapeMagHtml(o.id_ordine)}')" title="Modifica ordine"
-                        style="background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.4); color:#34D399; border-radius:7px; padding:5px 9px; font-size:11.5px; font-weight:800; cursor:pointer;">✏️ Modifica</button>
-                      <button type="button" onclick="deleteOrdineLavDB('${_escapeMagHtml(o.id_ordine)}')" title="Annulla ordine"
-                        style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#F87171; border-radius:7px; padding:5px 9px; font-size:11.5px; font-weight:800; cursor:pointer;">🗑️ Annulla</button>
-                    </div>
+                    ${(() => {
+                      const stUp = String(o.stato || '').toUpperCase();
+                      const isLocked = stUp === 'PRONTO_PER_SPEDIZIONE' || stUp === 'COMPLETATO' || stUp === 'SPEDITO';
+                      return `
+                        <div style="display:inline-flex; align-items:center; gap:6px;">
+                          <button type="button" ${isLocked ? 'disabled title="Ordine già pronto: non modificabile"' : `onclick="openNuovoOrdineLavModal('${_escapeMagHtml(o.id_ordine)}')" title="Modifica ordine"`}
+                            style="background:${isLocked ? 'rgba(255,255,255,0.05)' : 'rgba(52,211,153,0.14)'}; border:1px solid ${isLocked ? 'rgba(255,255,255,0.12)' : 'rgba(52,211,153,0.4)'}; color:${isLocked ? '#64748B' : '#34D399'}; border-radius:7px; padding:5px 9px; font-size:11.5px; font-weight:800; ${isLocked ? 'opacity:0.55; cursor:not-allowed;' : 'cursor:pointer;'}">✏️ Modifica</button>
+                          <button type="button" onclick="deleteOrdineLavDB('${_escapeMagHtml(o.id_ordine)}')" title="Annulla ordine"
+                            style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#F87171; border-radius:7px; padding:5px 9px; font-size:11.5px; font-weight:800; cursor:pointer;">🗑️ Annulla</button>
+                        </div>
+                      `;
+                    })()}
                   </td>
                 </tr>
               `;

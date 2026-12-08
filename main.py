@@ -5522,11 +5522,17 @@ async def api_create_ordine_lavorazione(request: Request):
 
 @app.put("/api/ordini-lavorazione/{id_ordine}")
 async def api_update_ordine_lavorazione(id_ordine: str, request: Request):
-    azienda_id, _ = _load_company_state_for_api(request)
+    azienda_id, state = _load_company_state_for_api(request)
     try:
         body = await request.json()
     except Exception:
         return JSONResponse(status_code=400, content={"ok": False, "error": "JSON non valido"})
+    existing = database.get_ordine_lavorazione(azienda_id, id_ordine)
+    if not existing:
+        return JSONResponse(status_code=404, content={"ok": False, "error": "Ordine non trovato"})
+    stato_cur = str(existing.get("stato") or "").upper()
+    if stato_cur in ("PRONTO_PER_SPEDIZIONE", "COMPLETATO", "SPEDITO"):
+        return JSONResponse(status_code=400, content={"ok": False, "error": "Ordine già pronto o spedito: non è più modificabile."})
     prodotto = str(body.get("prodotto") or "").strip()
     formato = str(body.get("formato_confezione") or "").strip()
     quantita = str(body.get("quantita") or "").strip()
@@ -5535,7 +5541,19 @@ async def api_update_ordine_lavorazione(id_ordine: str, request: Request):
     updated = database.update_ordine_lavorazione_fields(azienda_id, id_ordine, prodotto, formato, quantita)
     if not updated:
         return JSONResponse(status_code=404, content={"ok": False, "error": "Ordine non trovato"})
-    return JSONResponse(content={"ok": True, "ordine": updated})
+
+    # Notifica Telegram ai Magazzinieri della modifica dell'ordine
+    tb = state.get("telegramBots", {}) if isinstance(state.get("telegramBots"), dict) else {}
+    bot_token = str((tb.get("botCampo") or {}).get("token") or "").strip()
+    notified = 0
+    if bot_token:
+        recipients = _get_order_role_recipients(state, "RESPONSABILE_LINEA")
+        if recipients:
+            msg_mod = _format_order_card_text(updated, header_prefix="✏️ <b>ORDINE DI LAVORAZIONE MODIFICATO</b>")
+            for rec in recipients:
+                await send_telegram_message(bot_token, rec["chat_id"], msg_mod)
+                notified += 1
+    return JSONResponse(content={"ok": True, "ordine": updated, "notified_responsabili": notified})
 
 
 @app.delete("/api/ordini-lavorazione/{id_ordine}")
