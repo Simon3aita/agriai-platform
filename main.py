@@ -1984,6 +1984,37 @@ PENDING_PHONE_INVITES: Dict[str, str] = {}
 USER_LAST_LANG: Dict[str, str] = {}
 PENDING_LOT_EDIT: Dict[str, str] = {}
 PENDING_HARVEST_FIELD: Dict[str, dict] = {}
+LOT_EDIT_WINDOW_MINUTES = 5
+
+
+def _is_lot_within_edit_window(lot_obj: Optional[dict], max_minutes: int = LOT_EDIT_WINDOW_MINUTES) -> bool:
+    """Consente modifica/annullamento di un carico solo entro max_minutes (default 5) dall'invio."""
+    if not isinstance(lot_obj, dict):
+        return False
+    ts_raw = str(lot_obj.get("timestamp") or lot_obj.get("created_at") or "").strip()
+    if not ts_raw:
+        return True
+    try:
+        dt = datetime.fromisoformat(ts_raw.replace("Z", "+00:00"))
+        if dt.tzinfo is not None:
+            dt = dt.replace(tzinfo=None)
+        return (datetime.now() - dt).total_seconds() <= max_minutes * 60
+    except Exception:
+        return True
+
+
+def _lot_edit_expired_msg(lang_code: str = "it") -> str:
+    m = {
+        "en": f"⏱️ Time expired: a load can only be edited or cancelled within <b>{LOT_EDIT_WINDOW_MINUTES} minutes</b> of submission.",
+        "ro": f"⏱️ Timp expirat: o încărcătură poate fi modificată sau anulată doar în termen de <b>{LOT_EDIT_WINDOW_MINUTES} minute</b> de la trimitere.",
+        "es": f"⏱️ Tiempo agotado: una carga solo puede modificarse o anularse dentro de los <b>{LOT_EDIT_WINDOW_MINUTES} minutos</b> posteriores al envío.",
+        "fr": f"⏱️ Délai expiré : un chargement ne peut être modifié ou annulé que dans les <b>{LOT_EDIT_WINDOW_MINUTES} minutes</b> suivant l'envoi.",
+        "ar": f"⏱️ انتهى الوقت: يمكن تعديل أو إلغاء الحمولة خلال <b>{LOT_EDIT_WINDOW_MINUTES} دقائق</b> فقط من الإرسال.",
+    }
+    return m.get(
+        (lang_code or "it").lower(),
+        f"⏱️ Tempo scaduto: un carico può essere modificato o annullato solo entro <b>{LOT_EDIT_WINDOW_MINUTES} minuti</b> dall'invio.",
+    )
 
 BOT_I18N: Dict[str, Dict[str, str]] = {
     "it": {
@@ -3674,6 +3705,11 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 await answer_telegram_callback_query(bot_token, cq_id, tr["no_last_lot"])
                 await send_telegram_message(bot_token, cq_chat_id, tr["no_last_lot"])
                 return {"ok": True}
+            if not _is_lot_within_edit_window(lot_obj):
+                exp_msg = _lot_edit_expired_msg(lang_c)
+                await answer_telegram_callback_query(bot_token, cq_id, "⏱️ Tempo scaduto (5 min)")
+                await send_telegram_message(bot_token, cq_chat_id, exp_msg)
+                return {"ok": True}
             PENDING_LOT_EDIT[str(cq_chat_id)] = str(lot_obj.get("id"))
             await answer_telegram_callback_query(bot_token, cq_id, "✏️ OK")
             cont_lbl = translate_container_label(lot_obj.get("contenitore") or "casse", lang_c)
@@ -3694,6 +3730,11 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             if not lot_obj:
                 await answer_telegram_callback_query(bot_token, cq_id, tr["no_last_lot"])
                 await send_telegram_message(bot_token, cq_chat_id, tr["no_last_lot"])
+                return {"ok": True}
+            if not _is_lot_within_edit_window(lot_obj):
+                exp_msg = _lot_edit_expired_msg(lang_c)
+                await answer_telegram_callback_query(bot_token, cq_id, "⏱️ Tempo scaduto (5 min)")
+                await send_telegram_message(bot_token, cq_chat_id, exp_msg)
                 return {"ok": True}
             res_mod = apply_harvest_lot_modification(azienda_id, company_state, lot_obj, "cancel")
             PENDING_LOT_EDIT.pop(str(cq_chat_id), None)
@@ -4846,6 +4887,8 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 }
             elif not target_lot:
                 reply_text = ai_reply_raw if (is_non_italian and ai_reply_raw) else tr["no_last_lot"]
+            elif not _is_lot_within_edit_window(target_lot):
+                reply_text = _lot_edit_expired_msg(lang_code)
             else:
                 res_mod = apply_harvest_lot_modification(
                     azienda_id,
