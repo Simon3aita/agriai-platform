@@ -4806,6 +4806,34 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     "kg_stimati": 0,
                 }
 
+    # Se avevamo chiesto "A quale campo appartengono queste X casse/bins?",
+    # la risposta (es. "1", "2", "Campo 2") completa subito il carico come Caposquadra (anche per Titolare in test!)
+    _pending_hf = PENDING_HARVEST_FIELD.get(user_id_str)
+    if _pending_hf and (datetime.now().timestamp() - float(_pending_hf.get("ts") or 0)) < 300:
+        PENDING_HARVEST_FIELD.pop(user_id_str, None)
+        _spoken_hf = " ".join([str(text_content or ""), str(ai_result.get("transcription") or "")]).strip()
+        _m_num_only = re.match(r"^\s*(\d+)\s*$", _spoken_hf)
+        _m_campo_num = re.search(r"\bcampo\s*(\d+)\b", _spoken_hf, re.IGNORECASE)
+        if _m_num_only:
+            _chosen_field = f"Campo {_m_num_only.group(1)}"
+        elif _m_campo_num:
+            _chosen_field = f"Campo {_m_campo_num.group(1)}"
+        else:
+            _chosen_field = _spoken_hf
+        if _chosen_field:
+            intent_ai = "raccolto"
+            ai_result["intent"] = "raccolto"
+            ai_result["target_role"] = ROLE_CAMPO
+            lang_code = _pending_hf.get("lang_code") or lang_code
+            ai_result["raccolto"] = {
+                "campo_nome": _chosen_field,
+                "coltura_nome": _pending_hf.get("coltura_nome") or "",
+                "unita_raccolte": int(_pending_hf.get("unita") or 0),
+                "tipo_contenitore": _pending_hf.get("tipo_contenitore") or "casse",
+                "kg_stimati": 0,
+            }
+            text_content = f"{_chosen_field} {_pending_hf.get('unita')} {_pending_hf.get('tipo_contenitore')}"
+
     # Determina il reparto esecutivo (per il Titolare viene dedotto automaticamente dal messaggio!)
     if role == ROLE_TITOLARE:
         target_role_ai = str(ai_result.get("target_role") or "").strip().lower()
@@ -4827,33 +4855,6 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     feed_lav_override = None
 
     if execution_role == ROLE_CAMPO:
-        # Se avevamo chiesto al Caposquadra "A quale campo appartengono queste X casse/bins?",
-        # la sua risposta (es. "2", "5", "Campo 2") completa il carico in sospeso invece di modificare un carico precedente!
-        _pending_hf = PENDING_HARVEST_FIELD.get(user_id_str)
-        if _pending_hf and (datetime.now().timestamp() - float(_pending_hf.get("ts") or 0)) < 300:
-            PENDING_HARVEST_FIELD.pop(user_id_str, None)
-            _spoken_hf = " ".join([str(text_content or ""), str(ai_result.get("transcription") or "")]).strip()
-            _m_num_only = re.match(r"^\s*(\d+)\s*$", _spoken_hf)
-            _m_campo_num = re.search(r"\bcampo\s*(\d+)\b", _spoken_hf, re.IGNORECASE)
-            if _m_num_only:
-                _chosen_field = f"Campo {_m_num_only.group(1)}"
-            elif _m_campo_num:
-                _chosen_field = f"Campo {_m_campo_num.group(1)}"
-            else:
-                _chosen_field = _spoken_hf
-            if _chosen_field:
-                intent_ai = "raccolto"
-                ai_result["intent"] = "raccolto"
-                lang_code = _pending_hf.get("lang_code") or lang_code
-                ai_result["raccolto"] = {
-                    "campo_nome": _chosen_field,
-                    "coltura_nome": _pending_hf.get("coltura_nome") or "",
-                    "unita_raccolte": int(_pending_hf.get("unita") or 0),
-                    "tipo_contenitore": _pending_hf.get("tipo_contenitore") or "casse",
-                    "kg_stimati": 0,
-                }
-                text_content = f"{_chosen_field} {_pending_hf.get('unita')} {_pending_hf.get('tipo_contenitore')}"
-
         # Se l'operatore aveva cliccato "Modifica ultimo carico" e manda un vocale con il nuovo numero, trattalo come modifica!
         if pending_edit_lot_id and intent_ai == "raccolto" and ai_result.get("raccolto"):
             intent_ai = "modifica_ultimo_carico"
