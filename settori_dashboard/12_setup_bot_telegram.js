@@ -192,30 +192,6 @@ function _getRoleKeyByReparto(reparto) {
   return 'botCampo';
 }
 
-function _renderBotInviteBar(roleKey) {
-  return `
-    <div style="display:grid; grid-template-columns: 1fr auto; gap:8px; margin-top:8px;">
-      <button type="button" onclick="inviaInvitoTelegramBot('${roleKey}')"
-        title="Apre il tuo Telegram con la lista dei tuoi contatti per inviare l'invito di attivazione"
-        style="background:linear-gradient(135deg, rgba(14,165,233,0.22) 0%, rgba(2,132,199,0.34) 100%); border:1px solid rgba(56,189,248,0.5); color:#E0F2FE; font-weight:800; font-size:12px; padding:8px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; transition:all 0.2s ease;"
-        onmouseenter="this.style.background='rgba(14,165,233,0.4)'; this.style.borderColor='#38BDF8';"
-        onmouseleave="this.style.background='linear-gradient(135deg, rgba(14,165,233,0.22) 0%, rgba(2,132,199,0.34) 100%)'; this.style.borderColor='rgba(56,189,248,0.5)';"
-      >
-        <span>✈️</span>
-        <span>Invita Contatti Telegram</span>
-      </button>
-      <button type="button" onclick="copiaLinkInvitoBot('${roleKey}')"
-        title="Copia il link diretto di attivazione del Bot"
-        style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.16); color:#CBD5E1; font-weight:700; font-size:12px; padding:8px 11px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.2s ease;"
-        onmouseenter="this.style.background='rgba(255,255,255,0.14)'; this.style.color='white';"
-        onmouseleave="this.style.background='rgba(255,255,255,0.06)'; this.style.color='#CBD5E1';"
-      >
-        <span>📋</span>
-        <span>Copia Link</span>
-      </button>
-    </div>
-  `;
-}
 
 const UNIFIED_BOT_STYLE = {
   border: 'rgba(16,185,129,0.38)',
@@ -4243,69 +4219,6 @@ function chiudiPopupInvitiTelegram() {
   }
 }
 
-function salvaAccountTelegramTitolare() {
-  const input = document.getElementById('tg_owner_username');
-  const cleanHandle = _cleanTgHandle(input ? input.value : '');
-  if (input) input.value = cleanHandle;
-
-  if (!window.telegramBots) window.telegramBots = {};
-  window.telegramBots.ownerTelegram = cleanHandle;
-
-  if (typeof saveHarvests === 'function') {
-    saveHarvests();
-  }
-
-  const badge = document.getElementById('ownerTelegramStatusBadge');
-  if (badge) {
-    if (cleanHandle) {
-      badge.textContent = `🟢 Collegato: @${cleanHandle}`;
-      badge.style.background = 'rgba(52,211,153,0.18)';
-      badge.style.color = '#34D399';
-      badge.style.border = '1px solid rgba(52,211,153,0.4)';
-    } else {
-      badge.textContent = '✈️ Pronto per inviare inviti';
-      badge.style.background = 'rgba(56,189,248,0.16)';
-      badge.style.color = '#38BDF8';
-      badge.style.border = '1px solid rgba(56,189,248,0.35)';
-    }
-  }
-
-  const headerPill = document.getElementById('headerOwnerTgPill');
-  if (headerPill) {
-    if (cleanHandle) {
-      headerPill.textContent = `@${cleanHandle}`;
-      headerPill.style.display = 'inline-block';
-      headerPill.style.cssText = 'font-size:10.5px; background:rgba(6,20,13,0.45); color:#A7F3D0; border:1px solid rgba(52,211,153,0.45); padding:2px 7px; border-radius:6px; font-weight:800;';
-    } else {
-      headerPill.style.display = 'none';
-      headerPill.textContent = '';
-    }
-  }
-
-  if (typeof showToast === 'function') {
-    showToast(cleanHandle ? `Account Telegram @${cleanHandle} collegato!` : 'Account Telegram aggiornato.');
-  }
-}
-
-function apriMioTelegram() {
-  const input = document.getElementById('tg_owner_username');
-  const handle = _cleanTgHandle(input ? input.value : (window.telegramBots?.ownerTelegram || ''));
-  const url = handle ? `https://t.me/${handle}` : 'https://web.telegram.org/';
-  window.open(url, '_blank', 'noopener,noreferrer');
-}
-
-function apriBotSuTelegramSelezionato() {
-  const sel = document.getElementById('tg_invite_role_select');
-  const roleKey = sel ? sel.value : 'botCampo';
-  const url = _getBotInviteUrl(roleKey, 'attiva');
-  if (!url) {
-    alert(`Inserisci prima lo username del bot (${BOT_ROLE_META[roleKey]?.label || roleKey}) per aprirlo su Telegram.`);
-    const nameInput = document.getElementById('tg_name_' + roleKey);
-    if (nameInput) nameInput.focus();
-    return;
-  }
-  window.open(url, '_blank', 'noopener,noreferrer');
-}
 
 function _getInviteTextForRole(roleKey) {
   const tb = _ensureTelegramContactsStore();
@@ -4370,13 +4283,6 @@ function aggiornaAnteprimaInvitoTelegram() {
   }
 }
 
-function apriSelettoreContattiTelegram() {
-  const sel = document.getElementById('tg_invite_role_select');
-  const roleKey = sel ? sel.value : 'botCampo';
-  const msgArea = document.getElementById('tg_invite_message_text');
-  const customMsg = msgArea ? msgArea.value.trim() : '';
-  inviaInvitoTelegramBot(roleKey, customMsg);
-}
 
 function inviaInvitoTelegramBot(roleKey, customText) {
   const url = _getBotInviteUrl(roleKey, 'attiva');
@@ -4400,35 +4306,6 @@ function inviaInvitoTelegramBot(roleKey, customText) {
   }
 }
 
-function invitaCollaboratoreTelegram(nome, username, roleKey) {
-  let targetRole = roleKey;
-  let url = _getBotInviteUrl(targetRole, 'attiva');
-  if (!url) {
-    // Fallback al primo bot configurato (es. botCampo)
-    const fallbackKey = ['botCampo', 'botMagazzino', 'botCommerciale', 'botTitolare'].find(k => _getBotHandleForRole(k));
-    if (!fallbackKey) {
-      alert('Inserisci prima almeno uno Username Bot (es. @RossiCampo_bot) per inviare l\'invito.');
-      return;
-    }
-    targetRole = fallbackKey;
-    url = _getBotInviteUrl(targetRole, 'attiva');
-  }
-
-  const handle = _getBotHandleForRole(targetRole);
-  const companyName = _getCompanyDisplayName();
-  const inviteMsg = `Ciao ${nome}! Ti invito ad attivare il canale Bot Telegram @${handle} di ${companyName}. Clicca qui e premi AVVIA:\n${url}`;
-
-  if (username) {
-    // Copia il messaggio personalizzato e apre subito la chat Telegram diretta con il collaboratore
-    _copyTextToClipboard(inviteMsg, `Invito copiato! Incolla nella chat Telegram di @${username}`);
-    window.open(`https://t.me/${_cleanTgHandle(username)}`, '_blank', 'noopener,noreferrer');
-  } else {
-    // Apre il selettore contatti di Telegram
-    const textOnly = `Ciao ${nome}! Ti invito ad attivare il canale Bot Telegram @${handle} di ${companyName}. Clicca sul link qui sotto e premi AVVIA:`;
-    const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(textOnly)}`;
-    window.open(shareUrl, '_blank', 'noopener,noreferrer');
-  }
-}
 
 function copiaLinkInvitoBot(roleKey) {
   const url = _getBotInviteUrl(roleKey, 'attiva');
@@ -4441,23 +4318,6 @@ function copiaLinkInvitoBot(roleKey) {
   _copyTextToClipboard(url, `Link invito copiato: ${url}`);
 }
 
-function copiaLinkInvitoSelezionato() {
-  const sel = document.getElementById('tg_invite_role_select');
-  copiaLinkInvitoBot(sel ? sel.value : 'botCampo');
-}
-
-function copiaMessaggioCompletoInvito() {
-  const sel = document.getElementById('tg_invite_role_select');
-  const roleKey = sel ? sel.value : 'botCampo';
-  const url = _getBotInviteUrl(roleKey, 'attiva');
-  if (!url) {
-    alert('Inserisci prima il Nome o Username del Bot per generare il messaggio di invito.');
-    return;
-  }
-  const msgArea = document.getElementById('tg_invite_message_text');
-  const text = (msgArea ? msgArea.value.trim() : '') + '\n' + url;
-  _copyTextToClipboard(text, 'Messaggio di invito e link copiati negli appunti!');
-}
 
 function saveTelegramBotsConfig() {
   const existingStore = _ensureTelegramContactsStore();
@@ -4522,17 +4382,9 @@ window.importaContattiDaFileTelegram = importaContattiDaFileTelegram;
 window.rimuoviContattoDalCanale = rimuoviContattoDalCanale;
 window.riabilitaContattoNelCanale = riabilitaContattoNelCanale;
 window.eliminaContattoExtraRubrica = eliminaContattoExtraRubrica;
-window.salvaAccountTelegramTitolare = salvaAccountTelegramTitolare;
-window.apriMioTelegram = apriMioTelegram;
-window.apriBotSuTelegramSelezionato = apriBotSuTelegramSelezionato;
 window.aggiornaAnteprimaInvitoTelegram = aggiornaAnteprimaInvitoTelegram;
-window.apriSelettoreContattiTelegram = apriSelettoreContattiTelegram;
 window.inviaInvitoTelegramBot = inviaInvitoTelegramBot;
-window.invitaCollaboratoreTelegram = invitaCollaboratoreTelegram;
 window.copiaLinkInvitoBot = copiaLinkInvitoBot;
-window.copiaLinkInvitoSelezionato = copiaLinkInvitoSelezionato;
-window.copiaMessaggioCompletoInvito = copiaMessaggioCompletoInvito;
-
 function _formatBrandingSummaryMsg(branding) {
   if (!branding || !branding.applied) return '';
   const parts = [];
@@ -4606,55 +4458,5 @@ async function attivaWebhookBot(roleKey = 'botCentrale', btnEl) {
   }
 }
 
-async function applicaIdentitaBot(roleKey = 'botCentrale', btnEl) {
-  const targetKey = roleKey || 'botCentrale';
-  const modalTokenInput = document.getElementById('tg_modal_token');
-  const token = (
-    (modalTokenInput ? modalTokenInput.value : '') ||
-    (window.telegramBots?.[targetKey]?.token || '') ||
-    (_getCentralBotConfig().token || '')
-  ).trim();
-  if (!token || token.length < 10) {
-    alert("Inserisci prima un Token valido generato da @BotFather su Telegram!");
-    return;
-  }
-
-  if (modalTokenInput) {
-    salvaSingoloBotDaPopup(targetKey, true);
-  }
-
-  if (btnEl) {
-    btnEl.disabled = true;
-    btnEl.dataset.prevHtml = btnEl.innerHTML;
-    btnEl.textContent = '⏳ Aggiornamento su Telegram...';
-  }
-
-  try {
-    const res = await fetch('/api/telegram/applica-identita', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ roleKey: targetKey, token: token })
-    });
-    const data = await res.json();
-    if (res.ok && data.success) {
-      const brandLine = _formatBrandingSummaryMsg(data.branding);
-      if (typeof showToast === 'function') {
-        showToast(`✨ Identità bot aggiornata su Telegram! (${data.branding?.displayName || ''})`);
-      }
-      alert(`✅ Profilo bot aggiornato su Telegram!${brandLine || ''}`);
-    } else {
-      const errs = (data.branding?.errors || []).join('\n');
-      alert("❌ Impossibile aggiornare l'identità del bot: " + (data.detail || errs || 'Verifica il token.'));
-    }
-  } catch (err) {
-    alert("❌ Errore di connessione: " + err.message);
-  } finally {
-    if (btnEl) {
-      btnEl.disabled = false;
-      btnEl.innerHTML = btnEl.dataset.prevHtml || '✨ Aggiorna Solo Icona, Nome e Descrizione su Telegram';
-    }
-  }
-}
 
 window.attivaWebhookBot = attivaWebhookBot;
-window.applicaIdentitaBot = applicaIdentitaBot;

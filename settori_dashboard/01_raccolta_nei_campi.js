@@ -31,17 +31,6 @@ function getRealTodayStr() {
   return `${y}-${m}-${day}`;
 }
 
-function formatItalianLongDate(dateStr) {
-  if (!dateStr) return '';
-  try {
-    const parts = dateStr.split('-');
-    if (parts.length === 3) {
-      const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-      return d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    }
-  } catch (e) {}
-  return dateStr;
-}
 
 // Inizializza o recupera i lotti reali memorizzati
 function getRealHarvestLots() {
@@ -972,34 +961,9 @@ function renderHarvestLotRow(lot, idx, fallbackCrop) {
 // ========================================================
 // AZIONI UTENTE & GESTIONE SELEZIONI
 // ========================================================
-function onHarvestFieldTabClick(fieldId) {
-  harvestMonitorState.selectedFieldId = fieldId;
-  const f = farmFields.find(x => x.id === fieldId);
-  if (f && Array.isArray(f.harvestCycles) && f.harvestCycles.length > 0) {
-    harvestMonitorState.selectedCropId = f.harvestCycles[0].cropId;
-  }
-  renderFieldSimulatorSection();
-}
 
-function setHarvestLogFilter(filterType) {
-  harvestMonitorState.logFilter = filterType;
-  renderFieldSimulatorSection();
-}
 
 // Sincronizzazione manuale con il server
-async function manualSyncRealtimeTelegram() {
-  const lbl = document.getElementById('syncBtnLabel');
-  if (lbl) lbl.textContent = 'Aggiornamento...';
-  
-  await fetchLiveTelegramUpdates();
-  
-  if (lbl) lbl.textContent = 'Aggiornato!';
-  setTimeout(() => {
-    if (lbl) lbl.textContent = 'Sincronizza Ora';
-  }, 1500);
-  
-  renderFieldSimulatorSection();
-}
 
 // Polling in tempo reale (ogni 3 secondi)
 async function fetchLiveTelegramUpdates() {
@@ -1183,89 +1147,6 @@ function ensureRealtimeTelegramPolling() {
 }
 
 // Modal per registrare manualmente un carico o fare test
-function openQuickManualHarvestModal() {
-  const currField = farmFields.find(f => f.id === harvestMonitorState.selectedFieldId) || farmFields[0];
-  const destFieldName = String(currField.raccoltoDestinato || '').trim().toLowerCase();
-  const currCrop = (destFieldName
-    ? (harvests.find(c => String(c.name || '').trim().toLowerCase() === destFieldName && Number(c.harvestContainerWeight) > 0)
-       || harvests.find(c => String(c.name || '').trim().toLowerCase() === destFieldName))
-    : null) || harvests.find(c => c.id === harvestMonitorState.selectedCropId) || harvests[0];
-  const containerName = currCrop ? (currCrop.harvestContainer || 'Cassa') : 'Cassa';
-  const containerKg = currCrop ? (currCrop.harvestContainerWeight || 5) : 5;
-
-  let modal = document.getElementById('quickHarvestModal');
-  if (!modal) {
-    modal = document.createElement('div');
-    modal.id = 'quickHarvestModal';
-    modal.style.position = 'fixed';
-    modal.style.top = '0';
-    modal.style.left = '0';
-    modal.style.width = '100vw';
-    modal.style.height = '100vh';
-    modal.style.background = 'rgba(0,0,0,0.75)';
-    modal.style.display = 'flex';
-    modal.style.alignItems = 'center';
-    modal.style.justifyContent = 'center';
-    modal.style.zIndex = '99999';
-    modal.style.backdropFilter = 'blur(4px)';
-    document.body.appendChild(modal);
-  }
-
-  modal.innerHTML = `
-    <div style="background:#0F172A; border:1.5px solid rgba(56,189,248,0.4); border-radius:16px; width:90%; max-width:500px; padding:24px; box-shadow:0 20px 40px rgba(0,0,0,0.6); color:white;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
-        <h3 style="margin:0; font-size:17px; font-weight:800; color:#38BDF8; display:flex; align-items:center; gap:8px;">
-          <span>📦</span>
-          <span>Registra Carico Raccolta</span>
-        </h3>
-        <button type="button" onclick="closeQuickManualHarvestModal()" style="background:none; border:none; color:#94A3B8; font-size:20px; cursor:pointer; font-weight:bold;">&times;</button>
-      </div>
-
-      <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:18px;">
-        <div>
-          <label style="display:block; font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">Campo:</label>
-          <select id="modalFieldSelect" style="width:100%; padding:8px 10px; border-radius:8px; background:#1E293B; color:white; border:1px solid rgba(255,255,255,0.15); font-weight:700;">
-            ${farmFields.map(f => `<option value="${f.name}" ${f.id === currField.id ? 'selected' : ''}>${f.name} (${f.type || 'Serra'})</option>`).join('')}
-          </select>
-        </div>
-
-        <div>
-          <label style="display:block; font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">Coltura:</label>
-          <select id="modalCropSelect" style="width:100%; padding:8px 10px; border-radius:8px; background:#1E293B; color:white; border:1px solid rgba(255,255,255,0.15); font-weight:700;">
-            ${harvests.map(h => `<option value="${h.name}" ${h.id === currCrop.id ? 'selected' : ''}>${h.icon} ${h.name}</option>`).join('')}
-          </select>
-        </div>
-
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-          <div>
-            <label style="display:block; font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">Numero Colli:</label>
-            <input type="number" id="modalUnitsInput" value="30" min="1" max="10000" style="width:100%; padding:8px 10px; border-radius:8px; background:#1E293B; color:#38BDF8; font-size:18px; font-weight:900; border:1px solid rgba(56,189,248,0.4); text-align:center;">
-          </div>
-          <div>
-            <label style="display:block; font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">Contenitore:</label>
-            <input type="text" id="modalContainerInput" value="${containerName} (${containerKg} kg)" style="width:100%; padding:8px 10px; border-radius:8px; background:#1E293B; color:white; font-weight:700; border:1px solid rgba(255,255,255,0.15);">
-          </div>
-        </div>
-
-        <div>
-          <label style="display:block; font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">Operaio / Caposquadra:</label>
-          <input type="text" id="modalWorkerInput" value="Mario Rossi (Caposquadra)" style="width:100%; padding:8px 10px; border-radius:8px; background:#1E293B; color:white; font-weight:700; border:1px solid rgba(255,255,255,0.15);">
-        </div>
-
-        <div>
-          <label style="display:block; font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">Messaggio / Nota:</label>
-          <input type="text" id="modalMsgInput" value="Raccolta filari completata e caricata su pallet" style="width:100%; padding:8px 10px; border-radius:8px; background:#1E293B; color:#CBD5E1; font-size:12px; border:1px solid rgba(255,255,255,0.15);">
-        </div>
-      </div>
-
-      <div style="display:flex; justify-content:flex-end; gap:10px;">
-        <button type="button" onclick="closeQuickManualHarvestModal()" class="action-btn" style="padding:8px 14px; font-weight:700;">Annulla</button>
-        <button type="button" onclick="submitQuickManualHarvest()" class="action-btn teal" style="padding:8px 18px; font-weight:800; background:#0284C7; color:white;">💾 Salva Carico Reale</button>
-      </div>
-    </div>
-  `;
-  modal.style.display = 'flex';
-}
 
 function closeQuickManualHarvestModal() {
   const modal = document.getElementById('quickHarvestModal');
@@ -1353,88 +1234,8 @@ async function submitQuickManualHarvest() {
 }
 
 // Esportazione CSV carichi reali (per il campo selezionato)
-function exportHarvestLotsCsv() {
-  const currField = farmFields.find(f => f.id === harvestMonitorState.selectedFieldId) || farmFields[0];
-  const allLots = getRealHarvestLots() || [];
-  
-  const fieldMatches = (lCampo, f) => {
-    if (!lCampo || !f) return false;
-    const c1 = String(lCampo).toLowerCase().replace(/\s+/g, '').replace('@', '');
-    const c2 = String(f.name || '').toLowerCase().replace(/\s+/g, '');
-    const c3 = String(f.id || '').toLowerCase().replace(/\s+/g, '');
-    return c1 === c2 || c1 === c3;
-  };
-
-  const lots = currField ? allLots.filter(l => (fieldMatches(l.campo, currField) || l.fieldId === currField.id)) : allLots;
-
-  if (!lots || lots.length === 0) {
-    if (typeof showToast === 'function') {
-      showToast(`ℹ️ Nessun carico registrato da esportare per ${currField ? currField.name : 'questo campo'}.`);
-    } else {
-      alert(`Nessun carico registrato da esportare per ${currField ? currField.name : 'questo campo'}.`);
-    }
-    return;
-  }
-
-  let csv = "Data_Ora;Campo;Caposquadra;Account_Telegram;Coltura;Contenitore;Colli;Kg_Stimati;Canale;Stato_Magazzino\n";
-  lots.forEach(l => {
-    const dt = l.timestamp || '';
-    csv += `"${dt}";"${l.campo}";"${l.operaio || ''}";"${l.username || ''}";"${l.coltura}";"${l.contenitore}";${l.unita};${l.kgStimati};"${l.tipoCanale || ''}";"${l.stato || ''}"\n`;
-  });
-
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  const fileName = currField ? `Carichi_${currField.name.replace(/\s+/g, '_')}_${getRealTodayStr()}.csv` : `Carichi_Raccolta_${getRealTodayStr()}.csv`;
-  a.download = fileName;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 // Cancellazione di tutti i carichi registrati
-async function svuotaTuttiCarichi() {
-  const lots = getRealHarvestLots() || [];
-  if (lots.length === 0) {
-    if (typeof showToast === 'function') {
-      showToast('ℹ️ Nessun carico registrato da cancellare.');
-    } else {
-      alert('Nessun carico registrato da cancellare.');
-    }
-    return;
-  }
-
-  const ok = confirm(`Confermi di voler cancellare tutti i ${lots.length} carichi registrati? L'operazione azzererà il registro ufficiale e i totali raccolti.`);
-  if (!ok) return;
-
-  try {
-    // Svuota array in memoria e localStorage
-    window.lottiRaccolto = [];
-    window.telegramFeed = [];
-    localStorage.setItem('agri_lotti_raccolto', JSON.stringify([]));
-    localStorage.setItem('agri_telegram_feed', JSON.stringify([]));
-
-    // Notifica backend per svuotare lo stato salvato su disco
-    try {
-      await fetch('/api/raccolte/svuota', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ azione: 'svuota' })
-      });
-    } catch (e) {
-      console.warn('Avviso sincronizzazione server:', e);
-    }
-
-    renderFieldSimulatorSection();
-
-    if (typeof showToast === 'function') {
-      showToast('🗑️ Tutti i carichi registrati sono stati cancellati.');
-    }
-  } catch (err) {
-    console.error('Errore durante la cancellazione carichi:', err);
-    alert('Errore durante la cancellazione: ' + err.message);
-  }
-}
 
 async function svuotaCarichiCampoCorrente(fieldName, fieldId = '') {
   const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, '').replace('@', '');
@@ -1543,14 +1344,8 @@ async function svuotaChatCampoCorrente() {
 
 // Inizializza al caricamento
 window.renderFieldSimulatorSection = renderFieldSimulatorSection;
-window.onHarvestFieldTabClick = onHarvestFieldTabClick;
-window.setHarvestLogFilter = setHarvestLogFilter;
-window.manualSyncRealtimeTelegram = manualSyncRealtimeTelegram;
-window.openQuickManualHarvestModal = openQuickManualHarvestModal;
 window.closeQuickManualHarvestModal = closeQuickManualHarvestModal;
 window.submitQuickManualHarvest = submitQuickManualHarvest;
-window.exportHarvestLotsCsv = exportHarvestLotsCsv;
-window.svuotaTuttiCarichi = svuotaTuttiCarichi;
 window.svuotaCarichiCampoCorrente = svuotaCarichiCampoCorrente;
 window.svuotaChatCampoCorrente = svuotaChatCampoCorrente;
 window.apriModaleModificaCarico = apriModaleModificaCarico;
@@ -1672,14 +1467,8 @@ window.renderHarvestFieldDetail = renderHarvestFieldDetail;
 window.apriDettaglioCampo = apriDettaglioCampo;
 window.tornaAPanoramicaCampi = tornaAPanoramicaCampi;
 window.resetHarvestFieldsOverview = resetHarvestFieldsOverview;
-window.onHarvestFieldTabClick = onHarvestFieldTabClick;
-window.setHarvestLogFilter = setHarvestLogFilter;
-window.manualSyncRealtimeTelegram = manualSyncRealtimeTelegram;
-window.openQuickManualHarvestModal = openQuickManualHarvestModal;
 window.closeQuickManualHarvestModal = closeQuickManualHarvestModal;
 window.submitQuickManualHarvest = submitQuickManualHarvest;
-window.exportHarvestLotsCsv = exportHarvestLotsCsv;
-window.svuotaTuttiCarichi = svuotaTuttiCarichi;
 window.svuotaCarichiCampoCorrente = svuotaCarichiCampoCorrente;
 window.svuotaChatCampoCorrente = svuotaChatCampoCorrente;
 window.eliminaSingoloCarico = eliminaSingoloCarico;

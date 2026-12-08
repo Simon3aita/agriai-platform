@@ -5663,7 +5663,6 @@ async def aggiorna_frigo_magazzino(request: Request):
 # --- ENDPOINT GESTIONE PERSONALE OPERATIVO & CAPISQUADRA TELEGRAM ---
 
 @app.get("/api/personale")
-@app.get("/api/capisquadra")
 async def get_personale(request: Request):
     user = get_current_company(request)
     azienda_id = user["id"] if user else "rossi"
@@ -5688,7 +5687,6 @@ async def get_personale(request: Request):
     })
 
 @app.post("/api/personale")
-@app.post("/api/capisquadra")
 async def save_personale(request: Request):
     user = get_current_company(request)
     azienda_id = user["id"] if user else "rossi"
@@ -5773,7 +5771,6 @@ async def save_personale(request: Request):
     return JSONResponse(content={"ok": True, "personale": state["personale"], "capisquadra": state.get("capisquadra", []), "saved": body})
 
 @app.post("/api/personale/assegna")
-@app.post("/api/capisquadra/assegna")
 async def assegna_personale(request: Request):
     user = get_current_company(request)
     azienda_id = user["id"] if user else "rossi"
@@ -5880,7 +5877,6 @@ async def assegna_personale(request: Request):
     })
 
 @app.post("/api/personale/elimina")
-@app.post("/api/capisquadra/elimina")
 async def elimina_personale(request: Request):
     user = get_current_company(request)
     azienda_id = user["id"] if user else "rossi"

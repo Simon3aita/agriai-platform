@@ -90,21 +90,6 @@ function onModalFieldTypeChange() {
   updateModalDimensionsCalc();
 }
 
-function onModalDimensionInput(which) {
-  const widthEl = document.getElementById('newFieldWidth');
-  const lengthEl = document.getElementById('newFieldLength');
-  if (!widthEl || !lengthEl) {
-    updateModalHaPreview();
-    return;
-  }
-  const w = Math.max(1, parseFloat(widthEl.value) || 1);
-  const l = Math.max(1, parseFloat(lengthEl.value) || 1);
-  const sqm = Math.round(w * l);
-  const sqmEl = document.getElementById('newFieldSqm');
-  if (sqmEl) sqmEl.value = sqm;
-  updateModalHaPreview();
-  updateModalDimensionsCalc();
-}
 
 function onModalSqmInput() {
   const sqmEl = document.getElementById('newFieldSqm');
@@ -274,21 +259,6 @@ function onEditModalFieldTypeChange() {
   updateEditModalHaPreview();
 }
 
-function onEditModalDimensionInput(which) {
-  const widthEl = document.getElementById('editFieldWidth');
-  const lengthEl = document.getElementById('editFieldLength');
-  if (!widthEl || !lengthEl) {
-    updateEditModalHaPreview();
-    return;
-  }
-  const w = Math.max(1, parseFloat(widthEl.value) || 1);
-  const l = Math.max(1, parseFloat(lengthEl.value) || 1);
-  const sqm = Math.round(w * l);
-  const sqmEl = document.getElementById('editFieldSqm');
-  if (sqmEl) sqmEl.value = sqm;
-  updateEditModalHaPreview();
-  updateEditModalDimensionsCalc();
-}
 
 function onEditModalSqmInput() {
   const sqmEl = document.getElementById('editFieldSqm');
@@ -385,48 +355,6 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-function updateFarmField(fieldId, prop, val) {
-  const ff = farmFields.find(x => x.id === fieldId);
-  if (!ff) return;
-  ensureFieldDimensions(ff);
-
-  if (prop === 'sqm') {
-    ff.sqm = Math.max(50, parseInt(val) || 500);
-    ff.lengthM = Math.max(1, Math.round(ff.sqm / (ff.widthM || 50)));
-  } else if (prop === 'widthM') {
-    ff.widthM = Math.max(1, parseFloat(val) || 10);
-    ff.sqm = Math.round(ff.widthM * (ff.lengthM || 50));
-  } else if (prop === 'lengthM') {
-    ff.lengthM = Math.max(1, parseFloat(val) || 10);
-    ff.sqm = Math.round((ff.widthM || 50) * ff.lengthM);
-  } else if (prop === 'type') {
-    ff.type = val;
-    const s = ff.sqm;
-    if (val === 'Serra / Tunnel') {
-      ff.widthM = (s >= 10000) ? 80 : (s >= 4000 ? 40 : 24);
-      ff.lengthM = Math.max(1, Math.round(s / ff.widthM));
-    } else if (val === 'Irriguo') {
-      ff.widthM = (s >= 10000) ? 80 : (s >= 4000 ? 50 : 40);
-      ff.lengthM = Math.max(1, Math.round(s / ff.widthM));
-    } else if (val === 'Rete / Ombraio') {
-      ff.widthM = (s >= 6000) ? 60 : 30;
-      ff.lengthM = Math.max(1, Math.round(s / ff.widthM));
-    } else {
-      ff.widthM = (s >= 15000) ? 100 : (s >= 5000 ? 50 : 40);
-      ff.lengthM = Math.max(1, Math.round(s / ff.widthM));
-    }
-  } else if (prop === 'name') {
-    if (!val.trim()) return;
-    ff.name = val.trim();
-  } else {
-    ff[prop] = val;
-  }
-  syncAssignedFieldsWithRegistry();
-  saveHarvests();
-  markUnsavedChanges();
-  renderAll();
-  showToast(`Campo "${ff.name}" aggiornato. Clicca "Salva Modifiche" per memorizzare.`);
-}
 
 function deleteFarmField(fieldId) {
   const idx = farmFields.findIndex(x => x.id === fieldId);

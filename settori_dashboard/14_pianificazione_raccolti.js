@@ -298,23 +298,12 @@ function removeFieldCycle(fieldId, cycleId) {
   showToast(`Raccolto rimosso da ${ff.name}.`);
 }
 
-function freeField(fieldId) {
-  const ff = farmFields.find(f => f.id === fieldId);
-  if (!ff) return;
-  ff.harvestCycles = [];
-  syncAssignedFieldsWithRegistry();
-  markUnsavedChanges();
-  saveHarvests();
-  renderAll();
-  showToast(`Tutti i raccolti rimossi da ${ff.name} (campo a riposo).`);
-}
 
 // Bind funzioni globali su window
 window.addFieldCycle = addFieldCycle;
 window.updateFieldCycleCrop = updateFieldCycleCrop;
 window.updateFieldCycleDate = updateFieldCycleDate;
 window.removeFieldCycle = removeFieldCycle;
-window.freeField = freeField;
 window.setActiveFieldTab = setActiveFieldTab;
 window.renderFieldTabs = renderFieldTabs;
 window.renderFilterPills = renderFilterPills;

@@ -51,34 +51,6 @@ function updateCropHarvestWeeks(cropId, val) {
   updatePlantingCardStats(cropId);
 }
 
-function updateCropHarvestPeriod(cropId, field, val) {
-  if (field === 'weeks') {
-    updateCropHarvestWeeks(cropId, val);
-    return;
-  }
-  const crop = harvests.find(c => c.id === cropId);
-  if (!crop) return;
-  const p = getPlantingObj(crop);
-
-  let start = crop.startDate || (p && p.plantDate) || '2026-09-15';
-  let weeks = Number(crop.harvestWeeks || (p && p.harvestWeeks) || 8);
-
-  if (field === 'startDate') {
-    start = val;
-  }
-
-  const end = addWeeksToDate(start, weeks);
-  crop.startDate = start;
-  crop.endDate = end;
-  crop.harvestWeeks = weeks;
-  if (p) {
-    p.plantDate = start;
-    p.harvestWeeks = weeks;
-  }
-
-  markUnsavedChanges();
-  updatePlantingCardStats(cropId);
-}
 
 // ========================================================
 // REGOLE AGRONOMICHE, FABBISOGNO E DENSITÀ
@@ -192,16 +164,6 @@ function computePlantingStats(c, sqm) {
   }
 }
 
-function setPlantingFilter(filter) {
-  activePlantingFilter = filter;
-  renderPlantingSection();
-}
-
-function jumpToPlantingCard(cropId) {
-  activePlantingFilter = 'prod:' + cropId;
-  openSectorById('piantumazione');
-  renderPlantingSection();
-}
 
 // ========================================================
 // ORDINAMENTO ALFABETICO & HELPER UI PRODOTTI
@@ -346,18 +308,6 @@ function openPlantingModal(cropId) {
     weight: crop.harvestContainerWeight || 2
   });
 }
-
-function onModalHarvestWeeksChange(val) {
-  const w = Math.max(1, parseInt(val, 10) || 1);
-  const tip = document.getElementById('modalHarvestDaysTip');
-  if (tip) tip.textContent = `(~${w * 7} giorni di raccolta continua)`;
-}
-window.onModalHarvestWeeksChange = onModalHarvestWeeksChange;
-
-function onModalPlantingInput() {
-  // Mantenuta per compatibilità
-}
-
 function closeCropPlantingModal() {
   const overlay = document.getElementById('cropPlantingModalOverlay');
   if (overlay) overlay.classList.remove('open');
@@ -503,58 +453,6 @@ window.openPlantingModal = openPlantingModal;
 window.closeCropPlantingModal = closeCropPlantingModal;
 window.saveCropPlantingModal = saveCropPlantingModal;
 window.deleteCropProduct = deleteCropProduct;
-window.onModalPlantingInput = onModalPlantingInput;
-
-function updatePlantingParam(cropId, prop, val) {
-  const crop = harvests.find(c => c.id === cropId);
-  if (!crop) return;
-  const p = getPlantingObj(crop);
-
-  if (['rowCm', 'plantCm', 'rowsPerBed'].includes(prop)) {
-    p[prop] = Math.max(1, parseInt(val) || 1);
-  } else if (['seedKg1000', 'yieldVal'].includes(prop)) {
-    p[prop] = Math.max(0.05, parseFloat(String(val).replace(',', '.')) || 0.5);
-  } else {
-    p[prop] = val;
-    if (prop === 'method') {
-      p.yieldVal = (val === 'seme') ? 1.4 : 2.5;
-    }
-  }
-  markUnsavedChanges();
-  updatePlantingCardStats(cropId);
-}
-
-function updateProductMeta(cropId, prop, val, isLiveInput = false) {
-  const crop = harvests.find(c => c.id === cropId);
-  if (!crop) return;
-  ensureCropPackagingParams(crop);
-
-  if (prop === 'harvestContainerWeight' || prop === 'unitWeight') {
-    const num = Math.max(0.1, parseFloat(String(val).replace(',', '.')) || 1);
-    crop.harvestContainerWeight = num;
-    crop.unitWeight = num;
-  } else if (prop === 'harvestContainer' || prop === 'container') {
-    crop.harvestContainer = val;
-    crop.container = val;
-  } else if (prop === 'saleContainerWeight') {
-    crop.saleContainerWeight = Math.max(0.1, parseFloat(String(val).replace(',', '.')) || 1);
-  } else if (prop === 'saleContainer') {
-    crop.saleContainer = val;
-  } else if (prop === 'salePackageWeight') {
-    crop.salePackageWeight = Math.max(0.01, parseFloat(String(val).replace(',', '.')) || 0.5);
-  } else if (prop === 'salePackage' || prop === 'salePack') {
-    crop.salePackage = val;
-    crop.salePack = val;
-  } else if (prop === 'priceKg') {
-    crop.priceKg = Math.max(0.05, parseFloat(String(val).replace(',', '.')) || 1);
-  } else {
-    crop[prop] = val;
-  }
-
-  markUnsavedChanges();
-  updatePlantingCardStats(cropId);
-}
-
 // ========================================================
 // AGGIORNAMENTO CHIRURGICO DEL DOM (SENZA PERDITA FOCUS / INPUT)
 // ========================================================

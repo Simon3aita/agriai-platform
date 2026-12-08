@@ -497,57 +497,6 @@ function buildPlantingParamsPayload() {
   };
 }
 
-function downloadPlantingParamsJson() {
-  const payload = buildPlantingParamsPayload();
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'parametri_piantumazione.json';
-  a.click();
-  URL.revokeObjectURL(a.href);
-  showToast('Scaricato parametri_piantumazione.json aggiornato.');
-}
-
-function importPlantingParamsFromFile(inputEl) {
-  const file = inputEl.files && inputEl.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const parsed = JSON.parse(reader.result);
-      if (parsed && parsed.prodotti && typeof parsed.prodotti === 'object') {
-        harvests.forEach(c => {
-          const entry = parsed.prodotti[c.id];
-          if (entry) {
-            if (entry.piantumazione) c.planting = entry.piantumazione;
-            if (entry.raccoltaEVendita) {
-              const rev = entry.raccoltaEVendita;
-              c.harvestContainer = rev.harvestContainer || rev.container || c.harvestContainer;
-              c.harvestContainerWeight = rev.harvestContainerWeight || rev.unitWeight || c.harvestContainerWeight;
-              c.saleContainer = rev.saleContainer || c.saleContainer;
-              c.saleContainerWeight = rev.saleContainerWeight || c.saleContainerWeight;
-              c.salePackage = rev.salePackage || rev.salePack || c.salePackage;
-              c.salePackageWeight = rev.salePackageWeight || c.salePackageWeight;
-              c.container = c.harvestContainer;
-              c.unitWeight = c.harvestContainerWeight;
-              c.salePack = c.salePackage;
-              if (rev.priceKg) c.priceKg = rev.priceKg;
-            }
-            ensureCropPackagingParams(c);
-            getPlantingObj(c);
-          }
-        });
-        saveHarvests();
-        renderAll();
-        showToast(`Parametri di raccolta & piantumazione importati da "${file.name}"!`);
-      }
-    } catch (e) {
-      showToast('Errore nel caricamento di parametri_piantumazione.json.');
-    }
-  };
-  reader.readAsText(file, 'utf-8');
-  inputEl.value = '';
-}
 
 async function persistToJsonTargets() {
   const payload = buildFullJsonPayload();
@@ -589,20 +538,6 @@ async function persistToJsonTargets() {
   updateJsonStatusUI('local', nowTime);
 }
 
-async function connectLocalJsonFile() {
-  if (!window.showSaveFilePicker) {
-    downloadJsonSnapshot();
-    return;
-  }
-  try {
-    jsonFileHandle = await window.showSaveFilePicker({
-      suggestedName: 'dati_azienda_agriagent.json',
-      types: [{ description: 'File JSON AiGrario', accept: { 'application/json': ['.json'] } }]
-    });
-    await persistToJsonTargets();
-    showToast('File JSON collegato! Tutte le modifiche verranno scritte automaticamente nel file.');
-  } catch (e) {}
-}
 
 function downloadJsonSnapshot() {
   const payload = buildFullJsonPayload();
@@ -748,24 +683,6 @@ function applyLoadedState(data) {
   return true;
 }
 
-function importJsonFromFile(inputEl) {
-  const file = inputEl.files && inputEl.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const parsed = JSON.parse(reader.result);
-      if (applyLoadedState(parsed)) {
-        saveHarvests();
-        showToast(`Caricato stato da "${file.name}" e sincronizzato!`);
-      }
-    } catch (err) {
-      showToast('Errore: file JSON non valido.');
-    }
-  };
-  reader.readAsText(file, 'utf-8');
-  inputEl.value = '';
-}
 
 async function initFromJsonServer() {
   try {
@@ -852,27 +769,6 @@ function syncAssignedFieldsWithRegistry() {
   });
 }
 
-function resetCropsData() {
-  farmFields = JSON.parse(JSON.stringify(DEFAULT_FARM_FIELDS));
-  harvests = JSON.parse(JSON.stringify(DEFAULT_HARVESTS));
-  window.farmFields = farmFields;
-  window.harvests = harvests;
-  dismissedAlerts = [];
-  trucksState = { t1: 'done', t2: 'transit', t3: 'prep' };
-  ['mag-alert-1', 'comm-alert-1'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.style.display = 'flex';
-  });
-  const rIn = document.getElementById('refDateInput');
-  if (rIn) rIn.value = '2026-11-25';
-  selectedCalDate = '2026-11-25';
-  calYear = 2026;
-  calMonth = 10;
-  applyTrucksUI();
-  saveHarvests();
-  renderAll();
-  showToast('Dati ripristinati ai valori iniziali e salvati nel file JSON.');
-}
 
 // Rendering KPI Generali Superiori
 function renderTopKpis() {
@@ -1077,16 +973,6 @@ function handleSetupHeaderBack() {
   openSetupHub();
 }
 window.handleSetupHeaderBack = handleSetupHeaderBack;
-
-function switchSetupTab(subTabId) {
-  if (subTabId === 'hub') {
-    openSetupHub();
-  } else {
-    openSetupDedicated(subTabId);
-  }
-}
-window.switchSetupTab = switchSetupTab;
-
 // Navigazione Settori & Azioni Generali Dashboard
 function openSector(sectorId, btn) {
   let subTabToActivate = '';
@@ -1182,13 +1068,6 @@ function showToast(msg) {
   window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3200);
 }
 
-function dismissEl(id, msg) {
-  const el = document.getElementById(id);
-  if (el) el.style.display = 'none';
-  if (!dismissedAlerts.includes(id)) dismissedAlerts.push(id);
-  saveHarvests();
-  showToast(msg);
-}
 
 // Master Render Orchestrator
 function renderAll() {

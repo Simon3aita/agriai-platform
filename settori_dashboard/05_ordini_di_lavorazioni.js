@@ -234,16 +234,6 @@ function deleteSpedizioneItem(spId) {
 window.deleteSpedizioneItem = deleteSpedizioneItem;
 
 // Retrocompatibilità con chiamate esistenti
-function startLiveShipment(spId) {
-  updateSpedizioneStatus(spId, 'pronto');
-}
-window.startLiveShipment = startLiveShipment;
-
-function completeLiveShipment(spId) {
-  updateSpedizioneStatus(spId, 'evaso');
-}
-window.completeLiveShipment = completeLiveShipment;
-
 function _renderOrdiniLavStatoBadge(stato) {
   const s = String(stato || 'DA_LAVORARE').toUpperCase();
   if (s === 'PRONTO_PER_SPEDIZIONE') {

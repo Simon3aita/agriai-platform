@@ -385,14 +385,6 @@ function _escPersJs(val) {
     .replace(/'/g, "\\'");
 }
 
-function _fieldMatchesPers(assignedVal, ff) {
-  if (!assignedVal || !ff) return false;
-  const c1 = String(assignedVal).toLowerCase().replace(/\s+/g, '').replace('@', '');
-  const c2 = String(ff.name || '').toLowerCase().replace(/\s+/g, '');
-  const c3 = String(ff.id || '').toLowerCase().replace(/\s+/g, '');
-  if (!c1) return false;
-  return c1 === c2 || (c3 && c1 === c3) || (c2 && (c1.includes(c2) || c2.includes(c1)));
-}
 
 function _getFarmFieldsListPers() {
   if (typeof farmFields !== 'undefined' && Array.isArray(farmFields)) return farmFields;
@@ -1037,41 +1029,6 @@ function generaTestoInizioTurno(repartoTarget = null) {
   return msg;
 }
 
-function openInizioTurnoModal(repartoPredefinito = null) {
-  let modal = document.getElementById('inizioTurnoModal');
-  if (!modal) {
-    modal = document.createElement('div');
-    modal.id = 'inizioTurnoModal';
-    modal.style.position = 'fixed';
-    modal.style.top = '0';
-    modal.style.left = '0';
-    modal.style.width = '100vw';
-    modal.style.height = '100vh';
-    modal.style.background = 'rgba(0,0,0,0.8)';
-    modal.style.display = 'flex';
-    modal.style.alignItems = 'center';
-    modal.style.justifyContent = 'center';
-    modal.style.zIndex = '99999';
-    modal.style.backdropFilter = 'blur(4px)';
-    document.body.appendChild(modal);
-  }
-
-  turnoModalActiveReparto = repartoPredefinito || activeRepartoView || 'campo';
-  if (turnoModalActiveReparto === 'ordini' || turnoModalActiveReparto === 'commerciale' || turnoModalActiveReparto === 'spedizioni') {
-    turnoModalActiveReparto = 'magazzino';
-  } else if (turnoModalActiveReparto === 'titolare' || turnoModalActiveReparto === 'supervisore') {
-    turnoModalActiveReparto = 'direzione';
-  }
-  const list = getPersonaleList();
-  const targetAddetti = (turnoModalActiveReparto === 'all') 
-    ? list 
-    : list.filter(p => _resolvePersonaleReparto(p) === turnoModalActiveReparto);
-
-  turnoModalSelectedPersonId = (targetAddetti.length > 0) ? targetAddetti[0].id : null;
-
-  renderInizioTurnoModalContent(modal);
-  modal.style.display = 'flex';
-}
 
 function renderInizioTurnoModalContent(modalEl = null) {
   const modal = modalEl || document.getElementById('inizioTurnoModal');
@@ -1381,29 +1338,12 @@ async function onCambiaRuoloRapido(pId, nuovoRuolo) {
 // 5. MODALE AGGIUNGI / MODIFICA ADDETTO & ASSEGNA CAPOSQUADRA
 // ========================================================
 
-function openAssegnaCaposquadraModal(fieldName) {
-  const fields = _getFarmFieldsListPers();
-  const ff = fields.find(x => String(x?.name || '').trim().toLowerCase() === String(fieldName || '').trim().toLowerCase()) || { name: fieldName };
-  const racInfo = _getCampoRaccoltoDisplay(ff);
-  if (!racInfo.assigned) {
-    if (typeof showToast === 'function') {
-      showToast('⚠️ Assegna prima un prodotto in raccolta a questo campo.');
-    }
-    return;
-  }
-
-  openPersonaleModal(null, 'campo', ff.name || fieldName);
-}
 
 function closeAssegnaCaposquadraModal() {
   const modal = document.getElementById('assegnaCaposquadraModal');
   if (modal) modal.style.display = 'none';
 }
 
-async function assegnaCaposquadraAlCampo(pId, fieldName) {
-  await onCambiaAssegnazioneRapida(pId, fieldName);
-  closeAssegnaCaposquadraModal();
-}
 
 function openAssegnaRuoloRepartoModal(repartoKey, roleName) {
   const repNorm = (repartoKey === 'campo') ? 'campo' : ((repartoKey === 'direzione') ? 'direzione' : 'magazzino');
@@ -1509,17 +1449,6 @@ async function assegnaAddettoRuoloReparto(pId, roleName) {
   closeAssegnaRuoloRepartoModal();
 }
 
-function openAssegnaRuoloMagazzinoModal(roleName) {
-  openAssegnaRuoloRepartoModal('magazzino', roleName);
-}
-
-function closeAssegnaRuoloMagazzinoModal() {
-  closeAssegnaRuoloRepartoModal();
-}
-
-async function assegnaAddettoRuoloMagazzino(pId, roleName) {
-  await assegnaAddettoRuoloReparto(pId, roleName);
-}
 
 function _getImportedContactsForPersonale() {
   let rawList = [];
@@ -1553,18 +1482,6 @@ function _getImportedContactsForPersonale() {
   return out;
 }
 
-function onSelectImportedContactForPersonaleModal(idxStr) {
-  const idx = parseInt(idxStr, 10);
-  const contacts = window._persModalImportedContacts || [];
-  if (isNaN(idx) || idx < 0 || idx >= contacts.length) return;
-  const c = contacts[idx];
-  const nomeEl = document.getElementById('pModalNome');
-  const tgEl = document.getElementById('pModalTelegram');
-  const telEl = document.getElementById('pModalTelefono');
-  if (nomeEl) nomeEl.value = c.nome || '';
-  if (tgEl) tgEl.value = c.username || '';
-  if (telEl && c.telefono) telEl.value = c.telefono;
-}
 
 function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazionePreimpostata = null) {
   let modal = document.getElementById('personaleModal');
@@ -1836,46 +1753,6 @@ async function inviaInvitoDaPersonaleModal() {
 }
 window.inviaInvitoDaPersonaleModal = inviaInvitoDaPersonaleModal;
 
-function onPersonaleRepartoChange(newReparto) {
-  const hint = document.getElementById('pModalBotHint');
-  const wrap = document.getElementById('pModalAssegnazioneWrap');
-  if (hint) {
-    const ch = _getCentralBotHandleForStaff();
-    if (newReparto === 'campo') {
-      hint.textContent = `🌾 Sul Bot Centrale (${ch}) sarà autorizzato come Caposquadra per il campo assegnato.`;
-    } else if (newReparto === 'magazzino') {
-      hint.textContent = `📦 Sul Bot Centrale (${ch}) sarà autorizzato per le attività Magazzino (Mulettista / Magazziniere).`;
-    } else {
-      hint.textContent = `💼 Sul Bot Centrale (${ch}) avrà accesso Direzione (Titolare / Ragioniere).`;
-    }
-  }
-
-  if (wrap) {
-    if (newReparto === 'campo') {
-      wrap.innerHTML = `
-        <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Campo Assegnato (Caposquadra) *</label>
-        <select id="pModalAssegnazione" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
-          ${_getFarmFieldsListPers().map(ff => `<option value="${ff.name}">${ff.name} (${ff.type || 'Campo'})</option>`).join('') || `
-            <option value="Campo 1">Campo 1 (Fragole)</option>
-            <option value="Campo 2">Campo 2 (Pomodoro)</option>
-            <option value="Campo 3">Campo 3</option>
-            <option value="Campo 4">Campo 4</option>
-            <option value="Campo 5">Campo 5</option>
-          `}
-        </select>
-      `;
-    } else {
-      const labelTxt = newReparto === 'magazzino' ? 'Ruolo in Magazzino *' : 'Ruolo in Direzione *';
-      const opts = REPARTO_RUOLI_OPTIONS[newReparto] || [];
-      wrap.innerHTML = `
-        <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">${labelTxt}</label>
-        <select id="pModalAssegnazione" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(52,211,153,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
-          ${opts.map(opt => `<option value="${opt}">${opt}</option>`).join('')}
-        </select>
-      `;
-    }
-  }
-}
 
 function closePersonaleModal() {
   const modal = document.getElementById('personaleModal');
@@ -2101,23 +1978,15 @@ window.onCambiaRuoloRapido = onCambiaRuoloRapido;
 window._resolvePersonaleReparto = _resolvePersonaleReparto;
 window._resolvePersonaleRuolo = _resolvePersonaleRuolo;
 window.openPersonaleModal = openPersonaleModal;
-window.onSelectImportedContactForPersonaleModal = onSelectImportedContactForPersonaleModal;
-window.openAssegnaCaposquadraModal = openAssegnaCaposquadraModal;
 window.closeAssegnaCaposquadraModal = closeAssegnaCaposquadraModal;
-window.assegnaCaposquadraAlCampo = assegnaCaposquadraAlCampo;
 window.openAssegnaRuoloRepartoModal = openAssegnaRuoloRepartoModal;
 window.closeAssegnaRuoloRepartoModal = closeAssegnaRuoloRepartoModal;
 window.assegnaAddettoRuoloReparto = assegnaAddettoRuoloReparto;
-window.openAssegnaRuoloMagazzinoModal = openAssegnaRuoloMagazzinoModal;
-window.closeAssegnaRuoloMagazzinoModal = closeAssegnaRuoloMagazzinoModal;
-window.assegnaAddettoRuoloMagazzino = assegnaAddettoRuoloMagazzino;
 window.closePersonaleModal = closePersonaleModal;
-window.onPersonaleRepartoChange = onPersonaleRepartoChange;
 window.salvaPersonaleModal = salvaPersonaleModal;
 window.eliminaPersonaleConfirm = eliminaPersonaleConfirm;
 window.eseguiEliminaPersonale = eseguiEliminaPersonale;
 window.closeConfermaEliminaPersonaleModal = closeConfermaEliminaPersonaleModal;
-window.openInizioTurnoModal = openInizioTurnoModal;
 window.closeInizioTurnoModal = closeInizioTurnoModal;
 window.onCambiaDestinatariTurno = onCambiaDestinatariTurno;
 window.copiaMessaggioTurno = copiaMessaggioTurno;

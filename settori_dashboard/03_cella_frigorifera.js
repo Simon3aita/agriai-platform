@@ -537,35 +537,3 @@ function openMagFrigoHub() {
   renderMagFrigoPanel();
 }
 window.openMagFrigoHub = openMagFrigoHub;
-
-function openMagFrigoSub(subKey) {
-  window._selectedMagFrigoSub = (subKey === 'lavorato') ? 'lavorato' : 'campo';
-  const backBtn = document.getElementById('magazzinoHeaderBackBtn');
-  const title = document.getElementById('magazzinoHeaderTitle');
-  const sub = document.getElementById('magazzinoHeaderSubtitle');
-  if (backBtn) {
-    backBtn.style.display = 'inline-flex';
-    backBtn.title = 'Torna a Stoccaggio in Frigorifero';
-  }
-  if (window._selectedMagFrigoSub === 'lavorato') {
-    if (title) title.textContent = '🏷️ Frigorifero — Prodotto Lavorato Pronto per la Vendita';
-    if (sub) sub.textContent = 'Giacenze in cella frigorifera del prodotto confezionato pronto per la vendita.';
-  } else {
-    if (title) title.textContent = '🌾 Frigorifero — Prodotto Pesato Direttamente dal Campo';
-    if (sub) sub.textContent = 'Giacenze in cella frigorifera del prodotto grezzo pesato direttamente all\'arrivo dai campi.';
-  }
-  renderMagFrigoPanel();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-window.openMagFrigoSub = openMagFrigoSub;
-
-function _renderMagFrigoFilters() {
-  _updateMagFrigoBadge();
-}
-
-function filtraCellaFrigoMagazzino(cella) {
-  window._selectedMagFrigoCell = cella || 'ALL';
-  renderMagFrigoPanel();
-}
-window.filtraCellaFrigoMagazzino = filtraCellaFrigoMagazzino;
-

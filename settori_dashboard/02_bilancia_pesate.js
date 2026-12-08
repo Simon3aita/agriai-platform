@@ -283,11 +283,6 @@ function _formatMagTaraKg(kg) {
   return `${n.toLocaleString('it-IT', { minimumFractionDigits: isInt ? 0 : 1, maximumFractionDigits: 2 })} kg`;
 }
 
-function _formatMagKg(kg) {
-  const n = Number(kg) || 0;
-  if (n <= 0) return '0,00 Q.li';
-  return _formatMagQli(n);
-}
 
 function _matchesMagCrop(rawText, crop) {
   if (!crop) return true;

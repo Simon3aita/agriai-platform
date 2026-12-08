@@ -234,15 +234,6 @@ async function deleteMagLavOrder(orderId) {
 }
 window.deleteMagLavOrder = deleteMagLavOrder;
 
-function _renderMagLavEmptyBox(icon, title, subtitle) {
-  return `
-    <div style="text-align:center; padding:42px 20px; background:rgba(9,30,21,0.75); border:1.5px dashed rgba(52,211,153,0.32); border-radius:16px; color:#94A3B8;">
-      <div style="font-size:32px; margin-bottom:8px;">${icon}</div>
-      <div style="font-size:15px; font-weight:800; color:#F8FAFC;">${title}</div>
-      <div style="font-size:12.5px; margin-top:6px; max-width:560px; margin-inline:auto; line-height:1.5;">${subtitle}</div>
-    </div>
-  `;
-}
 
 function renderMagLavorazioniPanel() {
   const frigoHdrBtn = document.getElementById('magFrigoHeaderEditBtn');
@@ -782,49 +773,3 @@ function openMagLavorazioniHub() {
   renderMagLavorazioniPanel();
 }
 window.openMagLavorazioniHub = openMagLavorazioniHub;
-
-function openMagLavorazioniProductDetail(cropId) {
-  window._selectedMagLavCropId = cropId || 'ALL';
-  window._magShowNewOrdineForm = false;
-  const backBtn = document.getElementById('magazzinoHeaderBackBtn');
-  const title = document.getElementById('magazzinoHeaderTitle');
-  const sub = document.getElementById('magazzinoHeaderSubtitle');
-  const cropList = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
-  const crop = cropList.find(c => c.id === window._selectedMagLavCropId) || null;
-  if (backBtn) {
-    backBtn.style.display = 'inline-flex';
-    backBtn.title = 'Torna a Linea di Lavorazione';
-  }
-  if (crop) {
-    if (title) title.textContent = `⚙️ Linea di Lavorazione — ${crop.icon || '🌱'} ${crop.name}`;
-    if (sub) sub.textContent = `Richieste inviate e registro ordini da preparare per ${crop.name}.`;
-  } else {
-    if (title) title.textContent = '⚙️ Linea di Lavorazione — Tutti i Prodotti';
-    if (sub) sub.textContent = 'Richieste inviate e registro ordini da preparare.';
-  }
-  renderMagLavorazioniPanel();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-window.openMagLavorazioniProductDetail = openMagLavorazioniProductDetail;
-
-function openMagLavorazioniSub(subKey) {
-  window._selectedMagLavSub = (subKey === 'pronte') ? 'pronte' : 'preparazione';
-  const backBtn = document.getElementById('magazzinoHeaderBackBtn');
-  const title = document.getElementById('magazzinoHeaderTitle');
-  const sub = document.getElementById('magazzinoHeaderSubtitle');
-  if (backBtn) {
-    backBtn.style.display = 'inline-flex';
-    backBtn.title = 'Torna a Lavorazioni';
-  }
-  if (window._selectedMagLavSub === 'pronte') {
-    if (title) title.textContent = '✅ Lavorazioni — Pronte per la Spedizione';
-    if (sub) sub.textContent = 'Ordini completati in banchina, pronti per il carico mezzi e collegati al Settore Spedizioni.';
-  } else {
-    if (title) title.textContent = '⚙️ Lavorazioni — In Preparazione';
-    if (sub) sub.textContent = 'Richieste dal Ragioniere o Titolare, tabella ordini da preparare e notifica Telegram alla Linea Produttiva.';
-  }
-  renderMagLavorazioniPanel();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-window.openMagLavorazioniSub = openMagLavorazioniSub;
-
