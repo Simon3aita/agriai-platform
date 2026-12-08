@@ -100,6 +100,27 @@ def init_db():
                 expires_at VARCHAR(64) NOT NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
+            CREATE TABLE IF NOT EXISTS ordini_lavorazione (
+                id_ordine VARCHAR(64) PRIMARY KEY,
+                azienda_id VARCHAR(64) NOT NULL DEFAULT 'rossi',
+                stato VARCHAR(32) NOT NULL DEFAULT 'DA_LAVORARE',
+                cliente_canale VARCHAR(255) NOT NULL,
+                prodotto VARCHAR(128) NOT NULL,
+                formato_confezione VARCHAR(128) NOT NULL,
+                quantita VARCHAR(128) NOT NULL,
+                scadenza_consegna VARCHAR(128) NOT NULL,
+                id_ragioniere VARCHAR(128) NOT NULL,
+                ragioniere_chat_id VARCHAR(64) DEFAULT '',
+                ragioniere_nome VARCHAR(128) DEFAULT '',
+                id_responsabile VARCHAR(128) DEFAULT NULL,
+                responsabile_chat_id VARCHAR(64) DEFAULT '',
+                responsabile_nome VARCHAR(128) DEFAULT '',
+                note_problema TEXT DEFAULT NULL,
+                pedane_o_lotto VARCHAR(255) DEFAULT NULL,
+                timestamp_creazione VARCHAR(64) NOT NULL,
+                timestamp_aggiornamento VARCHAR(64) NOT NULL,
+                timestamp_completamento VARCHAR(64) DEFAULT NULL
+            );
         """)
     else:
         cursor.execute("""
@@ -174,6 +195,29 @@ def init_db():
                 used_by_chat_id TEXT DEFAULT '',
                 expires_at TEXT NOT NULL,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS ordini_lavorazione (
+                id_ordine TEXT PRIMARY KEY,
+                azienda_id TEXT NOT NULL DEFAULT 'rossi',
+                stato TEXT NOT NULL DEFAULT 'DA_LAVORARE',
+                cliente_canale TEXT NOT NULL,
+                prodotto TEXT NOT NULL,
+                formato_confezione TEXT NOT NULL,
+                quantita TEXT NOT NULL,
+                scadenza_consegna TEXT NOT NULL,
+                id_ragioniere TEXT NOT NULL,
+                ragioniere_chat_id TEXT DEFAULT '',
+                ragioniere_nome TEXT DEFAULT '',
+                id_responsabile TEXT DEFAULT NULL,
+                responsabile_chat_id TEXT DEFAULT '',
+                responsabile_nome TEXT DEFAULT '',
+                note_problema TEXT DEFAULT NULL,
+                pedane_o_lotto TEXT DEFAULT NULL,
+                timestamp_creazione TEXT NOT NULL,
+                timestamp_aggiornamento TEXT NOT NULL,
+                timestamp_completamento TEXT DEFAULT NULL
             );
         """)
     
@@ -635,3 +679,219 @@ def get_daily_harvest_summary(azienda_id: str, date_prefix: str, campo: Optional
         "field_loads": field_loads,
         "field_by_container": field_by_container,
     }
+
+
+# ============================================================================
+# ORDINI DI LAVORAZIONE (Ragioniere -> Responsabile Linea Trasformazione -> Logistica)
+# ============================================================================
+
+def create_ordine_lavorazione(azienda_id: str, ordine: Dict[str, Any]) -> Dict[str, Any]:
+    """Crea un nuovo ordine di lavorazione con stato iniziale DA_LAVORARE."""
+    import secrets
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+
+    now_iso = datetime.now().isoformat()
+    id_ordine = str(ordine.get("id_ordine") or "").strip() or f"ORD-{datetime.now().strftime('%Y%m%d')}-{secrets.token_hex(2).upper()}"
+    rec = {
+        "id_ordine": id_ordine,
+        "azienda_id": str(azienda_id or "rossi"),
+        "stato": "DA_LAVORARE",
+        "cliente_canale": str(ordine.get("cliente_canale") or "").strip(),
+        "prodotto": str(ordine.get("prodotto") or "").strip(),
+        "formato_confezione": str(ordine.get("formato_confezione") or "").strip(),
+        "quantita": str(ordine.get("quantita") or "").strip(),
+        "scadenza_consegna": str(ordine.get("scadenza_consegna") or "").strip(),
+        "id_ragioniere": str(ordine.get("id_ragioniere") or "").strip(),
+        "ragioniere_chat_id": str(ordine.get("ragioniere_chat_id") or "").strip(),
+        "ragioniere_nome": str(ordine.get("ragioniere_nome") or "").strip(),
+        "id_responsabile": None,
+        "responsabile_chat_id": "",
+        "responsabile_nome": "",
+        "note_problema": None,
+        "pedane_o_lotto": None,
+        "timestamp_creazione": now_iso,
+        "timestamp_aggiornamento": now_iso,
+        "timestamp_completamento": None,
+    }
+
+    cursor.execute(
+        f"""
+        INSERT INTO ordini_lavorazione (
+            id_ordine, azienda_id, stato, cliente_canale, prodotto, formato_confezione,
+            quantita, scadenza_consegna, id_ragioniere, ragioniere_chat_id, ragioniere_nome,
+            id_responsabile, responsabile_chat_id, responsabile_nome, note_problema,
+            pedane_o_lotto, timestamp_creazione, timestamp_aggiornamento, timestamp_completamento
+        ) VALUES ({', '.join([ph] * 19)})
+        """,
+        (
+            rec["id_ordine"], rec["azienda_id"], rec["stato"], rec["cliente_canale"],
+            rec["prodotto"], rec["formato_confezione"], rec["quantita"], rec["scadenza_consegna"],
+            rec["id_ragioniere"], rec["ragioniere_chat_id"], rec["ragioniere_nome"],
+            rec["id_responsabile"], rec["responsabile_chat_id"], rec["responsabile_nome"],
+            rec["note_problema"], rec["pedane_o_lotto"], rec["timestamp_creazione"],
+            rec["timestamp_aggiornamento"], rec["timestamp_completamento"],
+        ),
+    )
+    conn.commit()
+    conn.close()
+    return rec
+
+
+def get_ordine_lavorazione(azienda_id: str, id_ordine: str) -> Optional[Dict[str, Any]]:
+    """Recupera un singolo ordine di lavorazione per id_ordine e azienda_id."""
+    conn, db_type = get_db_connection()
+    ph = "%s" if db_type == "postgres" else "?"
+    if db_type == "postgres":
+        from psycopg2.extras import RealDictCursor
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+    else:
+        cursor = conn.cursor()
+    cursor.execute(
+        f"SELECT * FROM ordini_lavorazione WHERE id_ordine = {ph} AND azienda_id = {ph}",
+        (str(id_ordine).strip(), str(azienda_id or "rossi")),
+    )
+    row = cursor.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def list_ordini_lavorazione(azienda_id: str, stato: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
+    """Restituisce gli ordini di lavorazione ordinati dal più recente."""
+    conn, db_type = get_db_connection()
+    ph = "%s" if db_type == "postgres" else "?"
+    if db_type == "postgres":
+        from psycopg2.extras import RealDictCursor
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+    else:
+        cursor = conn.cursor()
+    if stato:
+        cursor.execute(
+            f"SELECT * FROM ordini_lavorazione WHERE azienda_id = {ph} AND stato = {ph} ORDER BY timestamp_creazione DESC LIMIT {int(limit)}",
+            (str(azienda_id or "rossi"), str(stato).strip().upper()),
+        )
+    else:
+        cursor.execute(
+            f"SELECT * FROM ordini_lavorazione WHERE azienda_id = {ph} ORDER BY timestamp_creazione DESC LIMIT {int(limit)}",
+            (str(azienda_id or "rossi"),),
+        )
+    rows = cursor.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def take_ordine_lavorazione_atomic(
+    azienda_id: str,
+    id_ordine: str,
+    id_responsabile: str,
+    responsabile_chat_id: str = "",
+    responsabile_nome: str = "",
+) -> tuple:
+    """
+    Presa in carico atomica con gestione concorrenza:
+    aggiorna lo stato a IN_LAVORAZIONE solo se attualmente è DA_LAVORARE.
+    Ritorna (acquired: bool, ordine_attuale: Optional[dict]).
+    """
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    now_iso = datetime.now().isoformat()
+
+    cursor.execute(
+        f"""
+        UPDATE ordini_lavorazione
+        SET stato = 'IN_LAVORAZIONE',
+            id_responsabile = {ph},
+            responsabile_chat_id = {ph},
+            responsabile_nome = {ph},
+            timestamp_aggiornamento = {ph}
+        WHERE id_ordine = {ph} AND azienda_id = {ph} AND stato = 'DA_LAVORARE'
+        """,
+        (
+            str(id_responsabile),
+            str(responsabile_chat_id or ""),
+            str(responsabile_nome or ""),
+            now_iso,
+            str(id_ordine).strip(),
+            str(azienda_id or "rossi"),
+        ),
+    )
+    acquired = (cursor.rowcount == 1)
+    conn.commit()
+    conn.close()
+    current = get_ordine_lavorazione(azienda_id, id_ordine)
+    return acquired, current
+
+
+def report_issue_ordine_lavorazione(
+    azienda_id: str,
+    id_ordine: str,
+    note_problema: str,
+    id_responsabile: Optional[str] = None,
+    responsabile_chat_id: str = "",
+    responsabile_nome: str = "",
+) -> Optional[Dict[str, Any]]:
+    """Imposta lo stato dell'ordine a BLOCCATO salvando la motivazione in note_problema."""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    now_iso = datetime.now().isoformat()
+
+    cursor.execute(
+        f"""
+        UPDATE ordini_lavorazione
+        SET stato = 'BLOCCATO',
+            note_problema = {ph},
+            id_responsabile = COALESCE(id_responsabile, {ph}),
+            responsabile_chat_id = CASE WHEN responsabile_chat_id = '' THEN {ph} ELSE responsabile_chat_id END,
+            responsabile_nome = CASE WHEN responsabile_nome = '' THEN {ph} ELSE responsabile_nome END,
+            timestamp_aggiornamento = {ph}
+        WHERE id_ordine = {ph} AND azienda_id = {ph}
+        """,
+        (
+            str(note_problema or "").strip(),
+            str(id_responsabile) if id_responsabile else None,
+            str(responsabile_chat_id or ""),
+            str(responsabile_nome or ""),
+            now_iso,
+            str(id_ordine).strip(),
+            str(azienda_id or "rossi"),
+        ),
+    )
+    conn.commit()
+    conn.close()
+    return get_ordine_lavorazione(azienda_id, id_ordine)
+
+
+def complete_ordine_lavorazione(
+    azienda_id: str,
+    id_ordine: str,
+    pedane_o_lotto: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Chiude la lavorazione impostando lo stato a PRONTO_PER_SPEDIZIONE con timestamp di completamento."""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    now_iso = datetime.now().isoformat()
+
+    cursor.execute(
+        f"""
+        UPDATE ordini_lavorazione
+        SET stato = 'PRONTO_PER_SPEDIZIONE',
+            pedane_o_lotto = {ph},
+            timestamp_completamento = {ph},
+            timestamp_aggiornamento = {ph}
+        WHERE id_ordine = {ph} AND azienda_id = {ph} AND stato IN ('DA_LAVORARE', 'IN_LAVORAZIONE')
+        """,
+        (
+            str(pedane_o_lotto).strip() if pedane_o_lotto else None,
+            now_iso,
+            now_iso,
+            str(id_ordine).strip(),
+            str(azienda_id or "rossi"),
+        ),
+    )
+    conn.commit()
+    conn.close()
+    return get_ordine_lavorazione(azienda_id, id_ordine)

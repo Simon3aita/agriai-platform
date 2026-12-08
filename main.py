@@ -1265,16 +1265,210 @@ async def _notify_telegram_role_removed(state: dict, removed_records: list, forc
         notified.append({"nome": nome, "chatId": cid, "ruolo": role_desc})
     return notified
 
-async def answer_telegram_callback_query(token: str, callback_query_id: str, text: Optional[str] = None):
+async def answer_telegram_callback_query(token: str, callback_query_id: str, text: Optional[str] = None, show_alert: bool = False):
     url = f"https://api.telegram.org/bot{token}/answerCallbackQuery"
     body = {"callback_query_id": callback_query_id}
     if text:
         body["text"] = text
+    if show_alert:
+        body["show_alert"] = True
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             await client.post(url, json=body)
     except Exception as e:
         print(f"[TELEGRAM] Errore answerCallbackQuery: {e}")
+
+
+async def edit_telegram_message_text(
+    token: str,
+    chat_id: Any,
+    message_id: Any,
+    text: str,
+    reply_markup: Optional[dict] = None,
+):
+    if not token or not chat_id or not message_id:
+        return
+    url = f"https://api.telegram.org/bot{token}/editMessageText"
+    body = {
+        "chat_id": str(chat_id),
+        "message_id": int(message_id),
+        "text": text,
+        "parse_mode": "HTML",
+    }
+    if reply_markup is not None:
+        body["reply_markup"] = reply_markup
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            await client.post(url, json=body)
+    except Exception as e:
+        print(f"[TELEGRAM] Errore editMessageText: {e}")
+
+
+# ============================================================================
+# FLUSSO ORDINI DI LAVORAZIONE (Ragioniere -> Responsabile Linea Trasformazione -> Logistica)
+# ============================================================================
+
+TELEGRAM_ORDER_SESSIONS: Dict[tuple, Dict[str, Any]] = {}
+ORDER_SESSION_TTL_SECONDS = 900  # 15 minuti
+
+
+def _get_order_session(azienda_id: str, chat_id: str) -> Optional[Dict[str, Any]]:
+    key = (str(azienda_id), str(chat_id))
+    sess = TELEGRAM_ORDER_SESSIONS.get(key)
+    if not sess:
+        return None
+    if time.time() - float(sess.get("ts") or 0) > ORDER_SESSION_TTL_SECONDS:
+        TELEGRAM_ORDER_SESSIONS.pop(key, None)
+        return None
+    return sess
+
+
+def _set_order_session(azienda_id: str, chat_id: str, data: Dict[str, Any]):
+    data["ts"] = time.time()
+    TELEGRAM_ORDER_SESSIONS[(str(azienda_id), str(chat_id))] = data
+
+
+def _clear_order_session(azienda_id: str, chat_id: str):
+    TELEGRAM_ORDER_SESSIONS.pop((str(azienda_id), str(chat_id)), None)
+
+
+def _classify_person_order_roles(person: Optional[dict], mansione_label: str = "") -> set:
+    """Classifica i ruoli RBAC dell'utente sul flusso Ordini di Lavorazione."""
+    roles = set()
+    if not isinstance(person, dict):
+        return roles
+    raw = " ".join([
+        str(person.get("ruolo") or ""),
+        str(person.get("assegnazione") or ""),
+        str(person.get("reparto") or ""),
+        str(mansione_label or ""),
+    ]).lower()
+    if person.get("isOwner") or "titolare" in raw:
+        roles.update({"TITOLARE", "RAGIONIERE", "RESPONSABILE_LINEA", "LOGISTICA"})
+    if "ragionier" in raw or "amministr" in raw:
+        roles.add("RAGIONIERE")
+    if "linea" in raw or "trasformazion" in raw or "filiera" in raw or "confezion" in raw:
+        roles.add("RESPONSABILE_LINEA")
+    if "mulett" in raw or "magazzinier" in raw or "logistic" in raw:
+        roles.add("LOGISTICA")
+    return roles
+
+
+def _get_order_role_recipients(company_state: dict, target_role: str) -> List[Dict[str, str]]:
+    """
+    Interroga company_state['personale'] e restituisce SOLO i chat_id attivi
+    con il ruolo richiesto (RESPONSABILE_LINEA, LOGISTICA, RAGIONIERE).
+    Garantisce che nessun altro ruolo (es. Caposquadra) riceva la notifica.
+    """
+    personale = company_state.get("personale")
+    if not isinstance(personale, list):
+        return []
+    recipients = []
+    seen_chats = set()
+    for p in personale:
+        if not isinstance(p, dict):
+            continue
+        cid = str(p.get("telegramChatId") or p.get("chatId") or "").strip()
+        if not cid or cid in seen_chats:
+            continue
+        raw = " ".join([
+            str(p.get("ruolo") or ""),
+            str(p.get("assegnazione") or ""),
+            str(p.get("reparto") or ""),
+        ]).lower()
+        matched = False
+        if target_role == "RESPONSABILE_LINEA":
+            matched = ("linea" in raw or "trasformazion" in raw or "filiera" in raw)
+        elif target_role == "LOGISTICA":
+            matched = ("mulett" in raw or "magazzinier" in raw or "logistic" in raw)
+        elif target_role == "RAGIONIERE":
+            matched = ("ragionier" in raw or "amministr" in raw)
+        if matched:
+            seen_chats.add(cid)
+            recipients.append({
+                "chat_id": cid,
+                "nome": str(p.get("nome") or "Operatore").strip(),
+                "id": str(p.get("id") or cid),
+            })
+    return recipients
+
+
+def _format_order_card_text(ordine: Dict[str, Any], header_prefix: str = "📦 <b>ORDINE DI LAVORAZIONE</b>") -> str:
+    stato = str(ordine.get("stato") or "DA_LAVORARE")
+    stato_map = {
+        "DA_LAVORARE": "🟠 <b>DA LAVORARE</b>",
+        "IN_LAVORAZIONE": "🟡 <b>IN LAVORAZIONE</b>",
+        "PRONTO_PER_SPEDIZIONE": "🟢 <b>PRONTO PER SPEDIZIONE</b>",
+        "BLOCCATO": "🔴 <b>BLOCCATO</b>",
+    }
+    stato_lbl = stato_map.get(stato, f"<b>{stato}</b>")
+    resp_line = f"\n👷 <b>Responsabile Linea Trasformazione:</b> {ordine.get('responsabile_nome')}" if ordine.get("responsabile_nome") else ""
+    rag_line = f"\n🧾 <b>Creato da:</b> {ordine.get('ragioniere_nome')}" if ordine.get("ragioniere_nome") else ""
+    lotto_line = f"\n🪵 <b>Pedane / Lotto:</b> {ordine.get('pedane_o_lotto')}" if ordine.get("pedane_o_lotto") else ""
+    prob_line = f"\n⚠️ <b>Problema segnalato:</b> {ordine.get('note_problema')}" if ordine.get("note_problema") else ""
+    return (
+        f"{header_prefix}\n"
+        f"🆔 <b>ID Ordine:</b> <code>{ordine.get('id_ordine')}</code>\n"
+        f"📌 <b>Stato:</b> {stato_lbl}\n"
+        f"🏪 <b>Cliente / Canale:</b> {ordine.get('cliente_canale')}\n"
+        f"🥬 <b>Prodotto:</b> {ordine.get('prodotto')}\n"
+        f"📦 <b>Formato Confezione:</b> {ordine.get('formato_confezione')}\n"
+        f"🔢 <b>Quantità:</b> {ordine.get('quantita')}\n"
+        f"⏰ <b>Scadenza Consegna:</b> {ordine.get('scadenza_consegna')}"
+        f"{rag_line}{resp_line}{lotto_line}{prob_line}"
+    )
+
+
+async def _notify_responsabili_linea_nuovo_ordine(bot_token: str, company_state: dict, ordine: Dict[str, Any]) -> int:
+    """Invia notifica push con Inline Keyboard SOLO ai Responsabili Linea Trasformazione attivi."""
+    recipients = _get_order_role_recipients(company_state, "RESPONSABILE_LINEA")
+    if not recipients or not bot_token:
+        return 0
+    id_ord = ordine["id_ordine"]
+    text = _format_order_card_text(ordine, header_prefix="🔔 <b>NUOVO ORDINE DI LAVORAZIONE</b>")
+    markup = {
+        "inline_keyboard": [[
+            {"text": "✅ Prendi in carico", "callback_data": f"take_order:{id_ord}"},
+            {"text": "⚠️ Segnala Problema", "callback_data": f"report_issue:{id_ord}"},
+        ]]
+    }
+    sent = 0
+    for rec in recipients:
+        await send_telegram_message(bot_token, rec["chat_id"], text, reply_markup=markup)
+        sent += 1
+    return sent
+
+
+async def _finalize_order_completion_and_notify(
+    bot_token: str,
+    azienda_id: str,
+    company_state: dict,
+    ordine: Dict[str, Any],
+    resp_chat_id: Optional[str] = None,
+    resp_msg_id: Optional[int] = None,
+):
+    """Aggiorna il messaggio del Responsabile Linea Trasformazione e notifica Ragioniere + Logistica/Magazziniere."""
+    done_text = _format_order_card_text(ordine, header_prefix="✅ <b>LAVORAZIONE COMPLETATA</b>")
+    if resp_chat_id and resp_msg_id:
+        await edit_telegram_message_text(bot_token, resp_chat_id, resp_msg_id, done_text, reply_markup={"inline_keyboard": []})
+    elif resp_chat_id:
+        await send_telegram_message(bot_token, resp_chat_id, done_text)
+
+    push_text = _format_order_card_text(
+        ordine,
+        header_prefix="🚚 <b>ORDINE PRONTO IN CELLA FRIGORIFERA PER IL CARICO</b>",
+    )
+    notified_chats = set()
+    rag_cid = str(ordine.get("ragioniere_chat_id") or "").strip()
+    if rag_cid and rag_cid != str(resp_chat_id or ""):
+        await send_telegram_message(bot_token, rag_cid, push_text)
+        notified_chats.add(rag_cid)
+
+    for rec in _get_order_role_recipients(company_state, "LOGISTICA"):
+        cid = rec["chat_id"]
+        if cid not in notified_chats and cid != str(resp_chat_id or ""):
+            await send_telegram_message(bot_token, cid, push_text)
+            notified_chats.add(cid)
 
 async def edit_telegram_reply_markup(token: str, chat_id: Any, message_id: Any, reply_markup: Optional[dict] = None):
     if not token or not chat_id or not message_id:
@@ -3252,6 +3446,153 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             await send_telegram_message(bot_token, cq_chat_id, unauth_msg, reply_markup={"remove_keyboard": True})
             return {"ok": True}
 
+        if cq_data.startswith(("take_order:", "report_issue:", "complete_order:", "confirm_complete:")):
+            user_order_roles = _classify_person_order_roles(matched_cs, mansione_label)
+            if "RESPONSABILE_LINEA" not in user_order_roles:
+                await answer_telegram_callback_query(
+                    bot_token,
+                    cq_id,
+                    "⛔ Operazione riservata al Responsabile Linea Trasformazione",
+                    show_alert=True,
+                )
+                return {"ok": True}
+
+            cq_msg_id = (callback_query.get("message") or {}).get("message_id")
+            action_key, id_ordine = cq_data.split(":", 1)
+            id_ordine = id_ordine.strip()
+            resp_id = str(matched_cs.get("id") or cq_chat_id)
+            resp_nome = str(matched_cs.get("nome") or cq_sender).strip()
+
+            if action_key == "take_order":
+                acquired, ordine = database.take_ordine_lavorazione_atomic(
+                    azienda_id=azienda_id,
+                    id_ordine=id_ordine,
+                    id_responsabile=resp_id,
+                    responsabile_chat_id=str(cq_chat_id),
+                    responsabile_nome=resp_nome,
+                )
+                if not ordine:
+                    await answer_telegram_callback_query(bot_token, cq_id, "❌ Ordine non trovato", show_alert=True)
+                    return {"ok": True}
+                if not acquired:
+                    chi = ordine.get("responsabile_nome") or "un altro responsabile"
+                    st = ordine.get("stato") or ""
+                    await answer_telegram_callback_query(
+                        bot_token,
+                        cq_id,
+                        f"⚠️ Ordine già in stato {st} (preso in carico da {chi}).",
+                        show_alert=True,
+                    )
+                    if cq_msg_id:
+                        await edit_telegram_message_text(
+                            bot_token,
+                            cq_chat_id,
+                            cq_msg_id,
+                            _format_order_card_text(ordine),
+                            reply_markup={"inline_keyboard": []},
+                        )
+                    return {"ok": True}
+
+                await answer_telegram_callback_query(bot_token, cq_id, "✅ Ordine preso in carico!")
+                if cq_msg_id:
+                    in_prog_markup = {
+                        "inline_keyboard": [[
+                            {"text": "✅ Segna come Pronto", "callback_data": f"complete_order:{id_ordine}"},
+                            {"text": "⚠️ Segnala Problema", "callback_data": f"report_issue:{id_ordine}"},
+                        ]]
+                    }
+                    await edit_telegram_message_text(
+                        bot_token,
+                        cq_chat_id,
+                        cq_msg_id,
+                        _format_order_card_text(ordine, header_prefix="🟡 <b>ORDINE IN LAVORAZIONE</b>"),
+                        reply_markup=in_prog_markup,
+                    )
+                return {"ok": True}
+
+            if action_key == "report_issue":
+                ordine = database.get_ordine_lavorazione(azienda_id, id_ordine)
+                if not ordine:
+                    await answer_telegram_callback_query(bot_token, cq_id, "❌ Ordine non trovato", show_alert=True)
+                    return {"ok": True}
+                if ordine.get("stato") in ("PRONTO_PER_SPEDIZIONE", "BLOCCATO"):
+                    await answer_telegram_callback_query(
+                        bot_token,
+                        cq_id,
+                        f"⚠️ L'ordine è già in stato {ordine.get('stato')}.",
+                        show_alert=True,
+                    )
+                    if cq_msg_id:
+                        await edit_telegram_reply_markup(bot_token, cq_chat_id, cq_msg_id, reply_markup={"inline_keyboard": []})
+                    return {"ok": True}
+
+                await answer_telegram_callback_query(bot_token, cq_id, "⚠️ Scrivi il problema nella risposta")
+                if cq_msg_id:
+                    await edit_telegram_reply_markup(bot_token, cq_chat_id, cq_msg_id, reply_markup={"inline_keyboard": []})
+                _set_order_session(azienda_id, str(cq_chat_id), {
+                    "mode": "report_issue",
+                    "id_ordine": id_ordine,
+                    "orig_msg_id": cq_msg_id,
+                })
+                await send_telegram_message(
+                    bot_token,
+                    cq_chat_id,
+                    f"⚠️ <b>Segnalazione Problema [{id_ordine}]</b>\n"
+                    f"Scrivi qui sotto la motivazione del blocco (es. <i>Mancano 50 kg di pomodoro in cella</i>).\n"
+                    f"Invia /annulla per annullare.",
+                    reply_markup={"force_reply": True, "selective": True},
+                )
+                return {"ok": True}
+
+            if action_key == "complete_order":
+                ordine = database.get_ordine_lavorazione(azienda_id, id_ordine)
+                if not ordine:
+                    await answer_telegram_callback_query(bot_token, cq_id, "❌ Ordine non trovato", show_alert=True)
+                    return {"ok": True}
+                if ordine.get("stato") == "PRONTO_PER_SPEDIZIONE":
+                    await answer_telegram_callback_query(bot_token, cq_id, "✅ Ordine già completato.", show_alert=True)
+                    if cq_msg_id:
+                        await edit_telegram_reply_markup(bot_token, cq_chat_id, cq_msg_id, reply_markup={"inline_keyboard": []})
+                    return {"ok": True}
+
+                await answer_telegram_callback_query(bot_token, cq_id, "📦 Inserisci pedane/lotto o chiudi subito")
+                if cq_msg_id:
+                    await edit_telegram_reply_markup(bot_token, cq_chat_id, cq_msg_id, reply_markup={"inline_keyboard": []})
+                _set_order_session(azienda_id, str(cq_chat_id), {
+                    "mode": "complete_lotto",
+                    "id_ordine": id_ordine,
+                    "orig_msg_id": cq_msg_id,
+                })
+                await send_telegram_message(
+                    bot_token,
+                    cq_chat_id,
+                    f"📦 <b>Chiusura Ordine [{id_ordine}]</b>\n"
+                    f"Scrivi opzionalmente il <b>numero pedane o lotto utilizzato</b> (es. <i>3 pedane EPAL • Lotto L24</i>), oppure premi il pulsante qui sotto per chiudere subito:",
+                    reply_markup={
+                        "inline_keyboard": [[
+                            {"text": "✅ Salta e Chiudi Subito", "callback_data": f"confirm_complete:{id_ordine}"}
+                        ]]
+                    },
+                )
+                return {"ok": True}
+
+            if action_key == "confirm_complete":
+                _clear_order_session(azienda_id, str(cq_chat_id))
+                ordine = database.complete_ordine_lavorazione(azienda_id, id_ordine, pedane_o_lotto=None)
+                if not ordine:
+                    await answer_telegram_callback_query(bot_token, cq_id, "❌ Ordine non trovato", show_alert=True)
+                    return {"ok": True}
+                await answer_telegram_callback_query(bot_token, cq_id, "✅ Ordine segnato come PRONTO!")
+                await _finalize_order_completion_and_notify(
+                    bot_token,
+                    azienda_id,
+                    company_state,
+                    ordine,
+                    resp_chat_id=str(cq_chat_id),
+                    resp_msg_id=cq_msg_id,
+                )
+                return {"ok": True}
+
         if cq_data.startswith(("edit_lot:", "cancel_lot:", "sel_field:")) and ROLE_CAMPO not in allowed_roles:
             await answer_telegram_callback_query(bot_token, cq_id, "⛔ Operazione non pertinente al tuo ruolo")
             out_msg = build_out_of_scope_message(
@@ -3667,6 +4008,169 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         f"👋 <b>Ciao {mansione_label} {nome_ufficiale}!</b>\n"
         f"✅ <i>Utente riconosciuto e abilitato all'invio.</i>"
     )
+
+    # ========================================================================
+    # GESTIONE CONVERSAZIONALE ORDINI DI LAVORAZIONE (RBAC + ForceReply resiliente)
+    # ========================================================================
+    if text_content and not voice_obj:
+        txt_clean = text_content.strip()
+        txt_low_cmd = txt_clean.lower()
+        user_order_roles = _classify_person_order_roles(matched_cs, mansione_label)
+
+        if txt_low_cmd in ("/annulla", "annulla"):
+            if _get_order_session(azienda_id, user_id_str):
+                _clear_order_session(azienda_id, user_id_str)
+                await send_telegram_message(bot_token, chat_id, "❌ Operazione ordine annullata.")
+                return {"ok": True}
+
+        # 1) Controlla sessione attiva oppure fallback ForceReply da reply_to_message (resiliente a riavvii)
+        active_order_sess = _get_order_session(azienda_id, user_id_str)
+        reply_to_txt = str((message.get("reply_to_message") or {}).get("text") or "")
+        if not active_order_sess and reply_to_txt:
+            m_ord_id = re.search(r"\[(ORD-[A-Z0-9-]+)\]", reply_to_txt)
+            if m_ord_id:
+                extracted_id = m_ord_id.group(1)
+                if "Segnalazione Problema" in reply_to_txt:
+                    active_order_sess = {"mode": "report_issue", "id_ordine": extracted_id, "orig_msg_id": None}
+                elif "Chiusura Ordine" in reply_to_txt:
+                    active_order_sess = {"mode": "complete_lotto", "id_ordine": extracted_id, "orig_msg_id": None}
+
+        if active_order_sess and not txt_clean.startswith("/"):
+            sess_mode = active_order_sess.get("mode")
+
+            if sess_mode == "report_issue":
+                if "RESPONSABILE_LINEA" not in user_order_roles:
+                    _clear_order_session(azienda_id, user_id_str)
+                    await send_telegram_message(bot_token, chat_id, "⛔ Operazione riservata al Responsabile Linea Trasformazione.")
+                    return {"ok": True}
+                id_ord = active_order_sess["id_ordine"]
+                _clear_order_session(azienda_id, user_id_str)
+                ordine_upd = database.report_issue_ordine_lavorazione(
+                    azienda_id=azienda_id,
+                    id_ordine=id_ord,
+                    note_problema=txt_clean,
+                    id_responsabile=str(matched_cs.get("id") or user_id_str),
+                    responsabile_chat_id=user_id_str,
+                    responsabile_nome=nome_ufficiale,
+                )
+                if not ordine_upd:
+                    await send_telegram_message(bot_token, chat_id, f"❌ Ordine <code>{id_ord}</code> non trovato.")
+                    return {"ok": True}
+
+                await send_telegram_message(
+                    bot_token,
+                    chat_id,
+                    _format_order_card_text(ordine_upd, header_prefix="🔴 <b>PROBLEMA SEGNALATO — ORDINE BLOCCATO</b>"),
+                )
+                # Notifica push immediata al Ragioniere creatore
+                rag_cid = str(ordine_upd.get("ragioniere_chat_id") or "").strip()
+                if rag_cid and rag_cid != user_id_str:
+                    await send_telegram_message(
+                        bot_token,
+                        rag_cid,
+                        _format_order_card_text(ordine_upd, header_prefix="🚨 <b>ATTENZIONE: ORDINE BLOCCATO IN LINEA</b>"),
+                    )
+                return {"ok": True}
+
+            if sess_mode == "complete_lotto":
+                if "RESPONSABILE_LINEA" not in user_order_roles:
+                    _clear_order_session(azienda_id, user_id_str)
+                    await send_telegram_message(bot_token, chat_id, "⛔ Operazione riservata al Responsabile Linea Trasformazione.")
+                    return {"ok": True}
+                id_ord = active_order_sess["id_ordine"]
+                _clear_order_session(azienda_id, user_id_str)
+                ordine_done = database.complete_ordine_lavorazione(azienda_id, id_ord, pedane_o_lotto=txt_clean)
+                if not ordine_done:
+                    await send_telegram_message(bot_token, chat_id, f"❌ Ordine <code>{id_ord}</code> non trovato.")
+                    return {"ok": True}
+                await _finalize_order_completion_and_notify(
+                    bot_token,
+                    azienda_id,
+                    company_state,
+                    ordine_done,
+                    resp_chat_id=user_id_str,
+                    resp_msg_id=None,
+                )
+                return {"ok": True}
+
+            if sess_mode == "create_order":
+                step = active_order_sess.get("step")
+                draft = active_order_sess.setdefault("draft", {})
+                steps_order = [
+                    ("cliente_canale", "🥬 <b>Step 2/5 — Prodotto:</b>\nInserisci il prodotto (es. <i>Pomodoro</i>, <i>Fragole</i>):"),
+                    ("prodotto", "📦 <b>Step 3/5 — Formato Confezione:</b>\nInserisci il formato (es. <i>vaschette 500g</i>, <i>cassette 5kg</i>):"),
+                    ("formato_confezione", "🔢 <b>Step 4/5 — Quantità:</b>\nInserisci numero colli o peso richiesto (es. <i>120 colli</i> o <i>6 Q.li</i>):"),
+                    ("quantita", "⏰ <b>Step 5/5 — Scadenza Consegna:</b>\nInserisci data/ora prevista (es. <i>Oggi 17:00</i> o <i>09/12 08:00</i>):"),
+                    ("scadenza_consegna", None),
+                ]
+                draft[step] = txt_clean
+                curr_idx = next((i for i, (k, _) in enumerate(steps_order) if k == step), -1)
+                if curr_idx >= 0 and curr_idx < len(steps_order) - 1:
+                    next_step, prompt_msg = steps_order[curr_idx + 1][0], steps_order[curr_idx][1]
+                    active_order_sess["step"] = next_step
+                    _set_order_session(azienda_id, user_id_str, active_order_sess)
+                    await send_telegram_message(bot_token, chat_id, prompt_msg)
+                    return {"ok": True}
+                else:
+                    _clear_order_session(azienda_id, user_id_str)
+                    ordine_new = database.create_ordine_lavorazione(azienda_id, {
+                        **draft,
+                        "id_ragioniere": str(matched_cs.get("id") or user_id_str),
+                        "ragioniere_chat_id": user_id_str,
+                        "ragioniere_nome": nome_ufficiale,
+                    })
+                    n_notified = await _notify_responsabili_linea_nuovo_ordine(bot_token, company_state, ordine_new)
+                    await send_telegram_message(
+                        bot_token,
+                        chat_id,
+                        _format_order_card_text(ordine_new, header_prefix="✅ <b>ORDINE CREATO E INVIATO IN LINEA</b>")
+                        + f"\n\n📣 Notificati <b>{n_notified}</b> Responsabili Linea Trasformazione.",
+                    )
+                    return {"ok": True}
+
+        # 2) Comando /nuovo_ordine (solo RAGIONIERE o TITOLARE)
+        if txt_low_cmd.startswith("/nuovo_ordine"):
+            if "RAGIONIERE" not in user_order_roles:
+                await send_telegram_message(
+                    bot_token,
+                    chat_id,
+                    "⛔ Il comando <code>/nuovo_ordine</code> è riservato al ruolo <b>Ragioniere</b> (o Direzione).",
+                )
+                return {"ok": True}
+            rest = txt_clean[len("/nuovo_ordine"):].strip()
+            parts = [p.strip() for p in rest.split("|")] if rest else []
+            if len(parts) >= 5 and all(parts[:5]):
+                ordine_new = database.create_ordine_lavorazione(azienda_id, {
+                    "cliente_canale": parts[0],
+                    "prodotto": parts[1],
+                    "formato_confezione": parts[2],
+                    "quantita": parts[3],
+                    "scadenza_consegna": parts[4],
+                    "id_ragioniere": str(matched_cs.get("id") or user_id_str),
+                    "ragioniere_chat_id": user_id_str,
+                    "ragioniere_nome": nome_ufficiale,
+                })
+                n_notified = await _notify_responsabili_linea_nuovo_ordine(bot_token, company_state, ordine_new)
+                await send_telegram_message(
+                    bot_token,
+                    chat_id,
+                    _format_order_card_text(ordine_new, header_prefix="✅ <b>ORDINE CREATO E INVIATO IN LINEA</b>")
+                    + f"\n\n📣 Notificati <b>{n_notified}</b> Responsabili Linea Trasformazione.",
+                )
+                return {"ok": True}
+
+            _set_order_session(azienda_id, user_id_str, {"mode": "create_order", "step": "cliente_canale", "draft": {}})
+            await send_telegram_message(
+                bot_token,
+                chat_id,
+                "📝 <b>Nuovo Ordine di Lavorazione</b>\n"
+                "🏪 <b>Step 1/5 — Cliente / Canale:</b>\n"
+                "Inserisci il cliente o canale (es. <i>Supermercato Conad</i>, <i>Fruttivendolo</i>, <i>Ristorante</i>).\n"
+                "<i>Suggerimento: puoi anche scrivere tutto in un messaggio con</i>\n"
+                "<code>/nuovo_ordine Cliente | Prodotto | Formato | Quantità | Scadenza</code>\n"
+                "Invia /annulla per annullare.",
+            )
+            return {"ok": True}
 
     # Gestione Saluti & Avvio Bot multilingua (solo se è /start o saluto breve senza numeri/carichi)
     saluti_it = ["/start", "start", "ciao", "salve", "buongiorno", "buonasera", "buondi", "buondì", "eccomi", "inizio", "help", "/campi", "campi", "campo"]
@@ -4873,6 +5377,44 @@ async def aggiorna_lavorazione_magazzino(request: Request):
         "lavorazioniMagazzino": state["lavorazioniMagazzino"],
         "spedizioniLive": state.get("spedizioniLive", []),
     })
+
+
+@app.get("/api/ordini-lavorazione")
+async def api_list_ordini_lavorazione(request: Request, stato: Optional[str] = None):
+    azienda_id, _ = _load_company_state_for_api(request)
+    items = database.list_ordini_lavorazione(azienda_id=azienda_id, stato=stato)
+    return JSONResponse(content={"ok": True, "ordini": items})
+
+
+@app.post("/api/ordini-lavorazione")
+async def api_create_ordine_lavorazione(request: Request):
+    azienda_id, state = _load_company_state_for_api(request)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    required = ["cliente_canale", "prodotto", "formato_confezione", "quantita", "scadenza_consegna"]
+    missing = [k for k in required if not str(body.get(k) or "").strip()]
+    if missing:
+        return JSONResponse(status_code=400, content={"ok": False, "error": f"Campi obbligatori mancanti: {', '.join(missing)}"})
+
+    ordine = database.create_ordine_lavorazione(azienda_id, {
+        "cliente_canale": body.get("cliente_canale"),
+        "prodotto": body.get("prodotto"),
+        "formato_confezione": body.get("formato_confezione"),
+        "quantita": body.get("quantita"),
+        "scadenza_consegna": body.get("scadenza_consegna"),
+        "id_ragioniere": body.get("id_ragioniere") or "dashboard",
+        "ragioniere_chat_id": body.get("ragioniere_chat_id") or "",
+        "ragioniere_nome": body.get("ragioniere_nome") or "Ragioniere",
+    })
+
+    tb = state.get("telegramBots", {}) if isinstance(state.get("telegramBots"), dict) else {}
+    bot_token = str((tb.get("botCampo") or {}).get("token") or "").strip()
+    notified = 0
+    if bot_token:
+        notified = await _notify_responsabili_linea_nuovo_ordine(bot_token, state, ordine)
+    return JSONResponse(content={"ok": True, "ordine": ordine, "notified_responsabili": notified})
 
 
 @app.post("/api/magazzino/chat/svuota")
