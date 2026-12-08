@@ -458,7 +458,7 @@ Ciao Antonio R., sei stato assegnato come Caposquadra su: Campo 2.
             Nessun hardware obbligatorio: bastano gli smartphone che il tuo team ha già.
           </p>
           <div class="cta-actions">
-            <a href="mailto:info@aigrario.it?subject=Richiesta%20Demo%20AiGrario&body=Buongiorno%2C%20vorrei%20richiedere%20una%20demo%20di%20AiGrario%20presso%20la%20mia%20azienda%20agricola." class="btn btn-primary btn-lg">✉️ Scrivici a info@aigrario.it</a>
+            <button type="button" onclick="openDemoModal()" class="btn btn-primary btn-lg" style="border:none;">✉️ Richiedi Demo in Azienda</button>
             <a href="https://app.aigrario.it/login" class="btn btn-outline btn-lg">🔐 Accedi al Gestionale</a>
             <a href="https://app.aigrario.it/organigramma_produttivo.html" class="btn btn-outline btn-lg">🔀 Vedi Organigramma Live</a>
           </div>
@@ -473,9 +473,113 @@ Ciao Antonio R., sei stato assegnato come Caposquadra su: Campo 2.
       <div class="footer-links">
         <a href="https://app.aigrario.it/login">Accesso Aziende</a>
         <a href="https://app.aigrario.it/organigramma_produttivo.html">Organigramma Produttivo</a>
-        <a href="mailto:info@aigrario.it">info@aigrario.it</a>
+        <a href="#" onclick="event.preventDefault(); openDemoModal();">Richiedi Demo</a>
       </div>
     </div>
   </footer>
+
+  <!-- MODALE CONTATTO DEMO -->
+  <div id="demoModalOverlay" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(2,10,6,0.78); backdrop-filter:blur(5px); align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this) closeDemoModal()">
+    <div style="width:100%; max-width:480px; background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.42); border-radius:18px; box-shadow:0 24px 60px rgba(0,0,0,0.65); overflow:hidden;">
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid rgba(52,211,153,0.18);">
+        <div>
+          <div style="font-size:16.5px; font-weight:900; color:#F8FAFC;">✉️ Richiedi una Demo in Azienda</div>
+          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Compila il modulo: ti ricontatteremo al più presto.</div>
+        </div>
+        <button type="button" onclick="closeDemoModal()" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#CBD5E1; width:32px; height:32px; border-radius:8px; cursor:pointer; font-size:16px; font-weight:800;">✕</button>
+      </div>
+      <form id="demoContactForm" onsubmit="submitDemoForm(event)" style="padding:18px 20px; display:flex; flex-direction:column; gap:11px;">
+        <input type="text" name="website" tabindex="-1" autocomplete="off" style="display:none;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div>
+            <label style="display:block; font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">Nome e Cognome *</label>
+            <input type="text" id="demoNome" required placeholder="Es. Antonio Rossi" style="width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.35); border-radius:9px; padding:9px 11px; color:#F8FAFC; font-size:13px; font-weight:700; outline:none;">
+          </div>
+          <div>
+            <label style="display:block; font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">Azienda Agricola *</label>
+            <input type="text" id="demoAzienda" required placeholder="Es. Az. Agr. Rossi" style="width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.35); border-radius:9px; padding:9px 11px; color:#F8FAFC; font-size:13px; font-weight:700; outline:none;">
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div>
+            <label style="display:block; font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">Telefono *</label>
+            <input type="tel" id="demoTelefono" required placeholder="Es. 333 1234567" style="width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.35); border-radius:9px; padding:9px 11px; color:#F8FAFC; font-size:13px; font-weight:700; outline:none;">
+          </div>
+          <div>
+            <label style="display:block; font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">Email *</label>
+            <input type="email" id="demoEmail" required placeholder="Es. info@azienda.it" style="width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.35); border-radius:9px; padding:9px 11px; color:#F8FAFC; font-size:13px; font-weight:700; outline:none;">
+          </div>
+        </div>
+        <div>
+          <label style="display:block; font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">Città / Provincia</label>
+          <input type="text" id="demoCitta" placeholder="Es. Battipaglia (SA)" style="width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.35); border-radius:9px; padding:9px 11px; color:#F8FAFC; font-size:13px; font-weight:700; outline:none;">
+        </div>
+        <div>
+          <label style="display:block; font-size:11px; font-weight:800; color:#94A3B8; text-transform:uppercase; margin-bottom:4px;">Note / Prodotti coltivati</label>
+          <textarea id="demoNote" rows="3" placeholder="Es. Pomodoro, fragole, 5 campi, 2 linee di confezionamento..." style="width:100%; background:#07130D; border:1px solid rgba(52,211,153,0.35); border-radius:9px; padding:9px 11px; color:#F8FAFC; font-size:13px; font-weight:600; outline:none; resize:vertical;"></textarea>
+        </div>
+        <div id="demoFormStatus" style="display:none; font-size:12.5px; font-weight:800; padding:9px 12px; border-radius:9px;"></div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:4px;">
+          <button type="button" onclick="closeDemoModal()" class="btn btn-outline" style="padding:9px 16px;">Annulla</button>
+          <button type="submit" id="demoSubmitBtn" class="btn btn-primary" style="border:none; padding:9px 20px;">📨 Invia Richiesta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function openDemoModal() {
+      const ov = document.getElementById('demoModalOverlay');
+      const st = document.getElementById('demoFormStatus');
+      if (st) { st.style.display = 'none'; st.textContent = ''; }
+      if (ov) ov.style.display = 'flex';
+    }
+    function closeDemoModal() {
+      const ov = document.getElementById('demoModalOverlay');
+      if (ov) ov.style.display = 'none';
+    }
+    async function submitDemoForm(e) {
+      e.preventDefault();
+      const btn = document.getElementById('demoSubmitBtn');
+      const st = document.getElementById('demoFormStatus');
+      const payload = {
+        nome: document.getElementById('demoNome').value.trim(),
+        azienda: document.getElementById('demoAzienda').value.trim(),
+        telefono: document.getElementById('demoTelefono').value.trim(),
+        email: document.getElementById('demoEmail').value.trim(),
+        citta: document.getElementById('demoCitta').value.trim(),
+        note: document.getElementById('demoNote').value.trim(),
+      };
+      btn.disabled = true;
+      btn.textContent = 'Invio in corso...';
+      try {
+        const res = await fetch('send_demo.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          st.style.display = 'block';
+          st.style.background = 'rgba(16,185,129,0.16)';
+          st.style.border = '1px solid rgba(52,211,153,0.45)';
+          st.style.color = '#34D399';
+          st.textContent = '✅ Richiesta inviata! Ti ricontatteremo al più presto per fissare la demo.';
+          document.getElementById('demoContactForm').reset();
+        } else {
+          throw new Error((data && data.error) || 'Errore durante l\'invio.');
+        }
+      } catch (err) {
+        st.style.display = 'block';
+        st.style.background = 'rgba(239,68,68,0.14)';
+        st.style.border = '1px solid rgba(248,113,113,0.45)';
+        st.style.color = '#FCA5A5';
+        st.textContent = '⚠️ ' + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📨 Invia Richiesta';
+      }
+    }
+  </script>
 </body>
 </html>
