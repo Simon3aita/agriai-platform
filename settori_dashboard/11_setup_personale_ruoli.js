@@ -774,20 +774,17 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
               ${assignedStaff.length > 0 ? `
                 <div style="display:flex; flex-direction:column; gap:6px;">
                   ${assignedStaff.map(p => `
-                      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:rgba(8,28,18,0.85); border:1px solid ${tblCfg.pillBorder}; border-radius:10px; padding:7px 10px;">
-                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;">
-                          <span style="font-size:13px;">👤</span>
-                          <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(_formatShortPersonName(p.nome))}</span>
-                          ${p.telegramChatId ? `
-                            <span style="font-size:10.5px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.32); padding:2px 7px; border-radius:6px;">🟢 Attivo</span>
-                          ` : `
-                            <span style="font-size:10.5px; font-weight:800; color:#F59E0B; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.3); padding:2px 7px; border-radius:6px;">🟡 In attesa</span>
-                          `}
-                        </div>
-                        <div style="display:flex; align-items:center; gap:5px;">
-                          <button type="button" onclick="invitaPersonaleSuWhatsApp('${_escPersJs(p.id)}')" style="background:rgba(37,211,102,0.18); border:1px solid rgba(37,211,102,0.5); color:#4ADE80; border-radius:6px; padding:3px 7px; font-size:10.5px; font-weight:800; cursor:pointer;" title="Invita via WhatsApp">📲 WA</button>
-                          <button type="button" onclick="eliminaPersonaleConfirm('${_escPersJs(p.id)}')" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); color:#FCA5A5; border-radius:6px; padding:3px 7px; font-size:11px; cursor:pointer;" title="Rimuovi Addetto">🗑️</button>
-                        </div>
+                      <div onclick="openPersonaleActionModal('${_escPersJs(p.id)}')" title="Clicca per rinnovare l'invito o eliminare"
+                        style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; background:rgba(8,28,18,0.85); border:1px solid ${tblCfg.pillBorder}; border-radius:10px; padding:7px 12px; cursor:pointer; transition:filter 0.15s ease, border-color 0.15s ease;"
+                        onmouseenter="this.style.filter='brightness(1.18)';"
+                        onmouseleave="this.style.filter='none';">
+                        <span style="font-size:13px;">👤</span>
+                        <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(_formatShortPersonName(p.nome))}</span>
+                        ${p.telegramChatId ? `
+                          <span style="font-size:10.5px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.32); padding:2px 7px; border-radius:6px;">🟢 Attivo</span>
+                        ` : `
+                          <span style="font-size:10.5px; font-weight:800; color:#F59E0B; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.3); padding:2px 7px; border-radius:6px;">🟡 In attesa</span>
+                        `}
                       </div>
                     `).join('')}
                 </div>
@@ -2142,6 +2139,60 @@ window.invitaPersonaleSuWhatsApp = async function(personId) {
     alert('Apri Configurazione Canali Telegram per inviare l\'invito WhatsApp.');
   }
 };
+
+function closePersonaleActionModal() {
+  const el = document.getElementById('personaleActionModalOverlay');
+  if (el) el.remove();
+}
+window.closePersonaleActionModal = closePersonaleActionModal;
+
+function openPersonaleActionModal(personId) {
+  const list = getPersonaleList();
+  const p = list.find(x => String(x?.id ?? '') === String(personId ?? ''));
+  if (!p) return;
+  closePersonaleActionModal();
+
+  const shortName = _formatShortPersonName(p.nome);
+  const roleLabel = _resolvePersonaleRuolo(p);
+  const isActive = !!(p.telegramChatId || p.chatId);
+
+  const overlay = document.createElement('div');
+  overlay.id = 'personaleActionModalOverlay';
+  overlay.style.cssText = 'position:fixed; inset:0; z-index:10000; background:rgba(2,10,6,0.72); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; padding:16px;';
+  overlay.onclick = (e) => { if (e.target === overlay) closePersonaleActionModal(); };
+
+  overlay.innerHTML = `
+    <div style="width:100%; max-width:380px; background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.35); border-radius:16px; box-shadow:0 20px 50px rgba(0,0,0,0.6); overflow:hidden;">
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 18px; border-bottom:1px solid rgba(52,211,153,0.18);">
+        <div>
+          <div style="font-size:15.5px; font-weight:900; color:#F8FAFC;">👤 ${_escPersHtml(shortName)}</div>
+          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">
+            ${_escPersHtml(roleLabel)} • ${isActive ? '<span style="color:#34D399; font-weight:800;">🟢 Attivo</span>' : '<span style="color:#F59E0B; font-weight:800;">🟡 In attesa</span>'}
+          </div>
+        </div>
+        <button type="button" onclick="closePersonaleActionModal()"
+          style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#CBD5E1; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:15px; font-weight:800; display:flex; align-items:center; justify-content:center;">✕</button>
+      </div>
+      <div style="padding:16px 18px; display:flex; flex-direction:column; gap:10px;">
+        <button type="button"
+          onclick="closePersonaleActionModal(); invitaPersonaleSuWhatsApp('${_escPersJs(p.id)}');"
+          style="width:100%; background:rgba(37,211,102,0.18); border:1.5px solid rgba(37,211,102,0.55); color:#4ADE80; border-radius:10px; padding:12px 14px; font-size:13.5px; font-weight:850; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;">
+          <span>📲</span>
+          <span>Rinnova Invito su WhatsApp</span>
+        </button>
+        <button type="button"
+          onclick="closePersonaleActionModal(); eliminaPersonaleConfirm('${_escPersJs(p.id)}');"
+          style="width:100%; background:rgba(239,68,68,0.14); border:1.5px solid rgba(239,68,68,0.42); color:#FCA5A5; border-radius:10px; padding:12px 14px; font-size:13.5px; font-weight:850; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;">
+          <span>🗑️</span>
+          <span>Elimina Collaboratore</span>
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+}
+window.openPersonaleActionModal = openPersonaleActionModal;
 
 // Sincronizzazione automatica iniziale
 syncPersonaleWithServer();
