@@ -4821,7 +4821,31 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         if intent_ai == "raccolto" and ai_result.get("raccolto"):
             r_info = ai_result["raccolto"]
             lot_code = f"car_{datetime.now().strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}"
-            
+
+            # Controlla se il caposquadra ha ESPLICITAMENTE nominato un campo nel testo/vocale
+            _raw_spoken = (text_content or ai_result.get("transcription") or ai_result.get("italian_summary") or "").lower()
+            _explicit_field_mentioned = bool(
+                re.search(r"\b(campo|campi|field|serra|tunnel|appezzamento|câmp|champ|حقل)\b", _raw_spoken)
+                or any(f.lower() in _raw_spoken for f in assigned_fields_list)
+            )
+            if role == ROLE_CAMPO and not _explicit_field_mentioned:
+                _u_tmp = int(r_info.get("unita_raccolte") or 0)
+                _c_tmp = translate_container_label(r_info.get("tipo_contenitore") or "casse", lang_code)
+                _fld_hint = ", ".join(assigned_fields_list) if assigned_fields_list else "—"
+                _ask_field_map = {
+                    "en": f"📍 Which field are these <b>{_u_tmp} {_c_tmp}</b> from?\nPlease reply with the field name (e.g. <b>{_fld_hint}</b>).",
+                    "ro": f"📍 Pentru ce câmp sunt aceste <b>{_u_tmp} {_c_tmp}</b>?\nTe rog indică câmpul (ex. <b>{_fld_hint}</b>).",
+                    "es": f"📍 ¿De qué campo son estas <b>{_u_tmp} {_c_tmp}</b>?\nIndica el campo (ej. <b>{_fld_hint}</b>).",
+                    "fr": f"📍 De quel champ proviennent ces <b>{_u_tmp} {_c_tmp}</b> ?\nMerci d'indiquer le champ (ex. <b>{_fld_hint}</b>).",
+                    "ar": f"📍 لأي حقل تتبع هذه <b>{_u_tmp} {_c_tmp}</b>؟\nيرجى ذكر اسم الحقل (مثال: <b>{_fld_hint}</b>).",
+                }
+                await send_telegram_message(
+                    bot_token,
+                    chat_id,
+                    _ask_field_map.get(lang_code, f"📍 A quale campo appartengono queste <b>{_u_tmp} {_c_tmp}</b>?\nSpecifica il campo (es. <b>{_fld_hint}</b>).")
+                )
+                return {"ok": True}
+
             c_nome = r_info.get("campo_nome")
             if len(assigned_fields_list) > 1:
                 # Verifica se il campo indicato dall'AI corrisponde a uno dei campi assegnati
