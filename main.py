@@ -4281,7 +4281,14 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 tb_tit["chatId"] = user_id_str
                 save_company_state_file(azienda_id, company_state)
             welcome_msg = build_supervisor_welcome_message(mansione_label, nome_ufficiale)
-        await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup={"remove_keyboard": True})
+        start_markup = {"remove_keyboard": True}
+        if role == ROLE_CAMPO:
+            _start_campo = (
+                (matched_cs.get("campoAssegnato") or matched_cs.get("assegnazione") or "")
+                if matched_cs else ""
+            )
+            start_markup = build_campo_container_keyboard(company_state, _start_campo)
+        await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup=start_markup)
         return {"ok": True}
 
     # --- RIEPILOGO SU RICHIESTA TESTUALE (SOLO TITOLARE / SUPERVISORE; BLOCCO PER ALTRI RUOLI) ---
