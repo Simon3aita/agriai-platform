@@ -330,7 +330,7 @@ function renderMagLavorazioniPanel() {
         <table style="width:100%; border-collapse:collapse; min-width:780px; text-align:left;">
           <thead>
             <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
-              <th style="${thReady}">Ordine &amp; Cliente</th>
+              <th style="${thReady}">Data / Ora Invio</th>
               <th style="${thReady}">Prodotto &amp; Formato</th>
               <th style="${thReady}">Quantità</th>
               <th style="${thReady}">Responsabile</th>
@@ -345,18 +345,26 @@ function renderMagLavorazioniPanel() {
                   Nessun ordine in coda. Gli ordini creati dal Ragioniere (da <strong>Ordini di Lavorazioni</strong> o via <code>/nuovo_ordine</code> su Telegram) appariranno qui in tempo reale.
                 </td>
               </tr>
-            ` : dbOrdiniLinea.map(o => `
+            ` : dbOrdiniLinea.map(o => {
+              const dtObj = o.timestamp_creazione ? new Date(o.timestamp_creazione) : null;
+              const isValidDt = dtObj && !isNaN(dtObj.getTime());
+              const oraInvio = isValidDt ? dtObj.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '—';
+              const dataInvio = isValidDt ? dtObj.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+              const respShort = o.responsabile_nome
+                ? (typeof _formatShortPersonName === 'function' ? _formatShortPersonName(o.responsabile_nome) : o.responsabile_nome)
+                : '';
+              return `
               <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
-                <td style="padding:11px 16px;">
-                  <div style="font-size:12.5px; font-weight:850; color:#34D399;">${_escapeMagHtml(o.id_ordine)}</div>
-                  <div style="font-size:12px; color:#F8FAFC; font-weight:700; margin-top:2px;">${_escapeMagHtml(o.cliente_canale || '—')}</div>
+                <td style="padding:11px 16px; white-space:nowrap;">
+                  <div style="font-size:13.5px; font-weight:850; color:#F8FAFC;">${_escapeMagHtml(oraInvio)}</div>
+                  ${dataInvio ? `<div style="font-size:11px; color:#94A3B8; margin-top:2px;">${_escapeMagHtml(dataInvio)}</div>` : ''}
                 </td>
                 <td style="padding:11px 16px;">
                   <div style="font-size:13px; font-weight:800; color:#F8FAFC;">${_escapeMagHtml(o.prodotto || '—')}</div>
                   <div style="font-size:11.5px; color:#94A3B8;">📦 ${_escapeMagHtml(o.formato_confezione || '—')}</div>
                 </td>
                 <td style="padding:11px 16px; font-size:13px; font-weight:850; color:#34D399; white-space:nowrap;">${_escapeMagHtml(o.quantita || '—')}</td>
-                <td style="padding:11px 16px; font-size:12.5px; font-weight:700; color:#CBD5E1;">${o.responsabile_nome ? `👷 ${_escapeMagHtml(o.responsabile_nome)}` : '<span style="color:#64748B;">In attesa</span>'}</td>
+                <td style="padding:11px 16px; font-size:12.5px; font-weight:700; color:#CBD5E1;">${respShort ? `👷 ${_escapeMagHtml(respShort)}` : '<span style="color:#64748B;">In attesa</span>'}</td>
                 <td style="padding:11px 16px;">
                   <div>${renderStatoBadge(o.stato)}</div>
                   ${o.note_problema ? `<div style="font-size:11px; color:#FCA5A5; margin-top:3px;">⚠️ ${_escapeMagHtml(o.note_problema)}</div>` : ''}
@@ -364,7 +372,8 @@ function renderMagLavorazioniPanel() {
                 </td>
                 <td style="padding:11px 16px; text-align:right; font-size:12px; color:#CBD5E1; white-space:nowrap;">⏰ ${_escapeMagHtml(o.scadenza_consegna || '—')}</td>
               </tr>
-            `).join('')}
+              `;
+            }).join('')}
           </tbody>
         </table>
       </div>
