@@ -168,31 +168,31 @@ function addNewSpedizionePreparation() {
     return el ? String(el.value || '').trim() : '';
   };
   const prodotto = g('spedNewProdotto');
-  const cliente = g('spedNewCliente');
-  const provenienza = g('spedNewProvenienza') || 'Titolare';
-  const dettaglioOrdine = g('spedNewDettaglio');
-  const numConfezioni = parseFloat(g('spedNewNumConf').replace(',', '.')) || 0;
-  const qliVal = parseFloat(g('spedNewQli').replace(',', '.')) || 0;
   const tipoConfezione = g('spedNewConfezione') || 'Cassette';
+  const pesoConfezioneKg = parseFloat(g('spedNewPesoConf').replace(',', '.')) || 0;
+  const numConfezioni = parseFloat(g('spedNewNumConf').replace(',', '.')) || 0;
   const tipoTrasporto = g('spedNewTrasporto') || 'Pedana in EPAL';
   const dataConsegna = g('spedNewData') || new Date().toISOString().slice(0, 10);
 
-  if (!prodotto || !cliente) {
-    if (typeof showToast === 'function') showToast('Inserisci almeno Prodotto e Cliente.');
+  if (!prodotto) {
+    if (typeof showToast === 'function') showToast('Seleziona almeno il Prodotto.');
     return;
   }
 
-  const pesoNettoKg = Math.round(qliVal * 100);
+  const pesoNettoKg = Number((pesoConfezioneKg * numConfezioni).toFixed(2));
   const raccoltoNecessarioKg = _calcRaccoltoNecessarioKg(prodotto, tipoConfezione, pesoNettoKg);
-  const dettaglioAuto = dettaglioOrdine || (numConfezioni > 0 ? `${numConfezioni} ${tipoConfezione} di ${prodotto}` : `${prodotto} — Ordine cliente`);
+  const dettaglioAuto = numConfezioni > 0
+    ? `${numConfezioni} ${tipoConfezione}${pesoConfezioneKg > 0 ? ` da ${pesoConfezioneKg} kg` : ''}`
+    : `${prodotto} — ${tipoConfezione}`;
 
   const list = _getAllShipmentsList();
   list.unshift({
     id: 'ord_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
     prodotto,
-    cliente,
-    provenienza,
+    cliente: '',
+    provenienza: 'Titolare',
     dettaglioOrdine: dettaglioAuto,
+    pesoConfezioneKg,
     numConfezioni: numConfezioni || 0,
     pesoNettoKg,
     raccoltoNecessarioKg,
@@ -620,17 +620,10 @@ function renderSpedizioniPanel() {
 
       ${window._spedShowNewForm ? `
         <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.45); border-radius:12px; padding:14px 16px; margin-bottom:14px;">
-          <div style="font-size:13.5px; font-weight:850; color:#F8FAFC; margin-bottom:10px;">➕ Registra nuovo ordine (da Ragioniere o Titolare)</div>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px;">
+          <div style="font-size:13.5px; font-weight:850; color:#F8FAFC; margin-bottom:10px;">➕ Registra nuovo ordine di lavorazione</div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">
             <div>
-              <label style="${fLbl}">Provenienza *</label>
-              <select id="spedNewProvenienza" style="${fIn}">
-                <option value="Titolare">👤 Titolare</option>
-                <option value="Ragioniere">🧾 Ragioniere</option>
-              </select>
-            </div>
-            <div>
-              <label style="${fLbl}">Prodotto *</label>
+              <label style="${fLbl}">1. Prodotto *</label>
               ${sortedCrops.length > 0 ? `
                 <select id="spedNewProdotto" style="${fIn}">
                   ${sortedCrops.map(c => `<option value="${_escSped(c.name || c.id)}" ${(prodFilter && String(c.name || '').toLowerCase() === String(prodFilter).toLowerCase()) ? 'selected' : ''}>${_escSped((c.icon || '') + ' ' + (c.name || c.id))}</option>`).join('')}
@@ -638,33 +631,25 @@ function renderSpedizioniPanel() {
               ` : `<input id="spedNewProdotto" type="text" value="${_escSped(prodFilter || '')}" placeholder="Es. Pomodorini" style="${fIn}" />`}
             </div>
             <div>
-              <label style="${fLbl}">Cliente *</label>
-              <input id="spedNewCliente" type="text" placeholder="Es. Ortofrutta Centrale Srl" style="${fIn}" />
-            </div>
-            <div>
-              <label style="${fLbl}">Dettaglio ordine</label>
-              <input id="spedNewDettaglio" type="text" placeholder="Es. 60 Cassette • DDT #145" style="${fIn}" />
-            </div>
-            <div>
-              <label style="${fLbl}">Tipo di confezione</label>
+              <label style="${fLbl}">2. Tipo di confezione</label>
               <select id="spedNewConfezione" onchange="onSpedNewOrderCalcChange()" style="${fIn}">
                 ${PACKAGING_PRESET_OPTIONS_HTML}
               </select>
             </div>
             <div>
-              <label style="${fLbl}">N° Confezioni</label>
+              <label style="${fLbl}">3. Peso della confezione (kg)</label>
+              <input id="spedNewPesoConf" type="number" min="0" step="0.1" placeholder="Es. 5" oninput="onSpedNewOrderCalcChange()" style="${fIn}" />
+            </div>
+            <div>
+              <label style="${fLbl}">4. Numero confezioni</label>
               <input id="spedNewNumConf" type="number" min="0" step="1" placeholder="Es. 60" oninput="onSpedNewOrderCalcChange()" style="${fIn}" />
             </div>
             <div>
-              <label style="${fLbl}">Confezionato (Quintali)</label>
-              <input id="spedNewQli" type="number" min="0" step="0.05" placeholder="Auto da confezioni" oninput="onSpedNewOrderQliManual()" style="${fIn}" />
-            </div>
-            <div>
-              <label style="${fLbl}">Tipo di trasporto</label>
+              <label style="${fLbl}">5. Tipo di trasporto</label>
               <input id="spedNewTrasporto" type="text" placeholder="Es. Pedana in EPAL, Furgone Frigo" style="${fIn}" />
             </div>
             <div>
-              <label style="${fLbl}">Data consegna</label>
+              <label style="${fLbl}">6. Data consegna</label>
               <input id="spedNewData" type="date" value="${new Date().toISOString().slice(0, 10)}" style="${fIn}" />
             </div>
           </div>
@@ -682,10 +667,12 @@ function renderSpedizioniPanel() {
         <table style="width:100%; border-collapse:collapse; min-width:940px; font-size:12.5px; text-align:left; font-variant-numeric:tabular-nums;">
           <thead>
             <tr style="background:#0F172A; color:#94A3B8; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); font-size:11px; text-transform:uppercase; letter-spacing:0.4px;">
-              <th style="${thStyle}">Prodotto &amp; Cliente</th>
-              <th style="${thStyle}">Dettaglio ordine</th>
-              <th style="${thStyle} text-align:center;">Confezionato &amp; Confezione</th>
-              <th style="${thStyle}">Tipo di trasporto</th>
+              <th style="${thStyle}">Prodotto</th>
+              <th style="${thStyle}">Tipo di Confezione</th>
+              <th style="${thStyle} text-align:right;">Peso Confezione</th>
+              <th style="${thStyle} text-align:right;">N° Confezioni</th>
+              <th style="${thStyle}">Tipo di Trasporto</th>
+              <th style="${thStyle}">Data Consegna</th>
               <th style="${thStyle}">Stato Avanzamento</th>
               <th style="${thStyle} text-align:right;">Azioni</th>
             </tr>
@@ -693,30 +680,40 @@ function renderSpedizioniPanel() {
           <tbody>
             ${filteredRows.length === 0 ? `
               <tr>
-                <td colspan="6" style="padding:30px 16px; text-align:center; color:#94A3B8;">
+                <td colspan="8" style="padding:30px 16px; text-align:center; color:#94A3B8;">
                   Nessun ordine trovato per questo filtro.
                 </td>
               </tr>
             ` : filteredRows.map(r => {
               const st = _getSpedStatusMeta(r.stato);
+              const pesoConfVal = Number(r.pesoConfezioneKg || (r.raw && r.raw.pesoConfezioneKg)) || 0;
+              const numConfVal = Number(r.numConfezioni || (r.raw && r.raw.numConfezioni)) || 0;
+              const dataConsRaw = String(r.dataConsegna || (r.raw && r.raw.dataConsegna) || '').trim();
+              const dataConsFmt = /^\d{4}-\d{2}-\d{2}$/.test(dataConsRaw)
+                ? dataConsRaw.split('-').reverse().join('/')
+                : (dataConsRaw || '—');
               return `
                 <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
-                  <td style="padding:12px 14px;">
+                  <td style="padding:12px 14px; white-space:nowrap;">
                     <div style="font-weight:850; color:#F8FAFC; font-size:13.5px;">${_escSped(r.icon)} ${_escSped(r.prodotto)}</div>
-                    <div style="font-size:12px; color:#94A3B8; margin-top:2px;">${_escSped(r.cliente)} • <strong style="color:#CBD5E1;">${_escSped(r.provenienza)}</strong></div>
                   </td>
-                  <td style="padding:12px 14px; color:#CBD5E1; max-width:240px;">
-                    ${_escSped(r.dettaglioOrdine)}
+                  <td style="padding:12px 14px; color:#CBD5E1; font-weight:700;">
+                    ${_escSped(r.tipoConfezione || '—')}
                   </td>
-                  <td style="padding:12px 14px; text-align:center;">
-                    <div style="font-weight:900; color:#34D399; font-size:13.5px;">${_fmtSpedQli(r.pesoKg)}</div>
-                    <div style="font-size:11.5px; color:#94A3B8;">${_escSped(r.tipoConfezione)}</div>
-                    ${r.raccoltoNecessarioKg > 0 ? `<div style="font-size:11px; color:#FBBF24; font-weight:750; margin-top:2px;">Raccolto nec.: ${_fmtSpedQli(r.raccoltoNecessarioKg)}</div>` : ''}
+                  <td style="padding:12px 14px; text-align:right; color:#E2E8F0; font-weight:750; white-space:nowrap;">
+                    ${pesoConfVal > 0 ? `${pesoConfVal.toLocaleString('it-IT', { maximumFractionDigits: 2 })} kg` : '—'}
+                  </td>
+                  <td style="padding:12px 14px; text-align:right; white-space:nowrap;">
+                    <div style="font-weight:900; color:#34D399; font-size:13.5px;">${numConfVal > 0 ? numConfVal.toLocaleString('it-IT') : '—'}</div>
+                    ${r.pesoKg > 0 ? `<div style="font-size:11px; color:#94A3B8;">${_fmtSpedQli(r.pesoKg)}</div>` : ''}
                   </td>
                   <td style="padding:12px 14px; color:#CBD5E1; font-weight:750;">
-                    ${_escSped(r.tipoTrasporto)}
+                    ${_escSped(r.tipoTrasporto || '—')}
                   </td>
-                  <td style="padding:12px 14px; min-width:190px;">
+                  <td style="padding:12px 14px; color:#E2E8F0; font-weight:750; white-space:nowrap;">
+                    ${_escSped(dataConsFmt)}
+                  </td>
+                  <td style="padding:12px 14px; min-width:175px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
                       <span style="font-size:11px; font-weight:800; color:${st.color};">${st.icon} ${st.label}</span>
                       <span style="font-size:11px; font-weight:800; color:#94A3B8;">${st.pct}%</span>
