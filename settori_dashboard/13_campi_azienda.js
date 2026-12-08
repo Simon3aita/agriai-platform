@@ -925,6 +925,10 @@ window._renderCaposquadraSearchResults = _renderCaposquadraSearchResults;
 function openFieldCaposquadraModal(fieldId) {
   const ff = farmFields.find(x => x.id === fieldId);
   if (!ff) return;
+  if (!String(ff.raccoltoDestinato || '').trim()) {
+    if (typeof showToast === 'function') showToast('Assegna prima un prodotto di raccolta a questo campo.');
+    return;
+  }
   closeFieldCaposquadraModal();
 
   const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

@@ -350,13 +350,21 @@ function renderHarvestFieldsOverview() {
                   </div>
                 </td>
                 <td style="padding: 13px 16px; white-space: nowrap;">
-                  <button type="button" onclick="if(typeof openFieldCaposquadraModal==='function') openFieldCaposquadraModal('${ff.id}')" title="${capoTooltip} — Clicca per gestire il caposquadra"
-                    style="display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 6px 11px; font-size: 12.5px; font-weight: 800; cursor: pointer; transition: filter 0.15s ease; ${capoBadgeStyle}"
-                    onmouseenter="this.style.filter='brightness(1.15)';"
-                    onmouseleave="this.style.filter='none';">
-                    <span>👤</span>
-                    <span>${capoDisplay}</span>
-                  </button>
+                  ${destName ? `
+                    <button type="button" onclick="if(typeof openFieldCaposquadraModal==='function') openFieldCaposquadraModal('${ff.id}')" title="${capoTooltip} — Clicca per gestire il caposquadra"
+                      style="display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 6px 11px; font-size: 12.5px; font-weight: 800; cursor: pointer; transition: filter 0.15s ease; ${capoBadgeStyle}"
+                      onmouseenter="this.style.filter='brightness(1.15)';"
+                      onmouseleave="this.style.filter='none';">
+                      <span>👤</span>
+                      <span>${capoDisplay}</span>
+                    </button>
+                  ` : `
+                    <button type="button" disabled title="Assegna prima un prodotto di raccolta a questo campo"
+                      style="display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 6px 11px; font-size: 12.5px; font-weight: 800; cursor: not-allowed; opacity: 0.45; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #64748B;">
+                      <span>👤</span>
+                      <span>Non in raccolta</span>
+                    </button>
+                  `}
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap; cursor: default;">
                   <span style="font-size: 18px; font-weight: 900; color: #F8FAFC;">${todayUnits.toLocaleString('it-IT')}</span>
