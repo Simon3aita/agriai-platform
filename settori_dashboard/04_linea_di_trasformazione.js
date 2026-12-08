@@ -310,8 +310,58 @@ function renderMagLavorazioniPanel() {
       };
     });
 
+    if (!window._ordiniLavorazioneLoaded && typeof fetchOrdiniLavorazioneDB === 'function') {
+      fetchOrdiniLavorazioneDB(true);
+    }
+    const dbOrdiniLinea = Array.isArray(window._ordiniLavorazioneDB) ? window._ordiniLavorazioneDB : [];
+    const renderStatoBadge = typeof window._renderOrdiniLavStatoBadge === 'function'
+      ? window._renderOrdiniLavStatoBadge
+      : (s) => `<span>${_escapeMagHtml(s)}</span>`;
+
     const thReady = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:13px 16px; white-space:nowrap;';
     cont.innerHTML = `
+      ${dbOrdiniLinea.length > 0 ? `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div style="font-size:13px; font-weight:800; color:#34D399;">⚙️ Coda Ordini in Linea Trasformazione (${dbOrdiniLinea.length})</div>
+          <button type="button" onclick="if(typeof fetchOrdiniLavorazioneDB==='function') fetchOrdiniLavorazioneDB(true);" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.16); color:#CBD5E1; font-weight:750; font-size:11.5px; padding:6px 11px; border-radius:8px; cursor:pointer;">🔄 Aggiorna Coda</button>
+        </div>
+        <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.32); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35); margin-bottom:18px;">
+          <table style="width:100%; border-collapse:collapse; min-width:780px; text-align:left;">
+            <thead>
+              <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
+                <th style="${thReady}">Ordine &amp; Cliente</th>
+                <th style="${thReady}">Prodotto &amp; Formato</th>
+                <th style="${thReady}">Quantità</th>
+                <th style="${thReady}">Responsabile</th>
+                <th style="${thReady}">Stato Lavorazione</th>
+                <th style="${thReady} text-align:right;">Scadenza</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${dbOrdiniLinea.map(o => `
+                <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+                  <td style="padding:11px 16px;">
+                    <div style="font-size:12.5px; font-weight:850; color:#34D399;">${_escapeMagHtml(o.id_ordine)}</div>
+                    <div style="font-size:12px; color:#F8FAFC; font-weight:700; margin-top:2px;">${_escapeMagHtml(o.cliente_canale || '—')}</div>
+                  </td>
+                  <td style="padding:11px 16px;">
+                    <div style="font-size:13px; font-weight:800; color:#F8FAFC;">${_escapeMagHtml(o.prodotto || '—')}</div>
+                    <div style="font-size:11.5px; color:#94A3B8;">📦 ${_escapeMagHtml(o.formato_confezione || '—')}</div>
+                  </td>
+                  <td style="padding:11px 16px; font-size:13px; font-weight:850; color:#34D399; white-space:nowrap;">${_escapeMagHtml(o.quantita || '—')}</td>
+                  <td style="padding:11px 16px; font-size:12.5px; font-weight:700; color:#CBD5E1;">${o.responsabile_nome ? `👷 ${_escapeMagHtml(o.responsabile_nome)}` : '<span style="color:#64748B;">In attesa</span>'}</td>
+                  <td style="padding:11px 16px;">
+                    <div>${renderStatoBadge(o.stato)}</div>
+                    ${o.note_problema ? `<div style="font-size:11px; color:#FCA5A5; margin-top:3px;">⚠️ ${_escapeMagHtml(o.note_problema)}</div>` : ''}
+                    ${o.pedane_o_lotto ? `<div style="font-size:11px; color:#6EE7B7; margin-top:3px;">🪵 ${_escapeMagHtml(o.pedane_o_lotto)}</div>` : ''}
+                  </td>
+                  <td style="padding:11px 16px; text-align:right; font-size:12px; color:#CBD5E1; white-space:nowrap;">⏰ ${_escapeMagHtml(o.scadenza_consegna || '—')}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : ''}
       <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.25); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
         <table style="width:100%; border-collapse:collapse; min-width:920px; table-layout:fixed; text-align:left; font-variant-numeric:tabular-nums;">
           <colgroup>
