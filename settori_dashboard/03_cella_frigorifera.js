@@ -172,7 +172,7 @@ function renderMagFrigoPanel() {
     if (isEd) {
       return `
         <div style="display:inline-flex; align-items:center; gap:5px; justify-content:flex-end;">
-          <input id="magFrigoQtyInput_${tipo}_${cid}" type="number" min="0" step="0.01" value="${(Number(qtyKg || 0) / 100).toFixed(2)}"
+          <input id="magFrigoQtyInput_${tipo}_${cid}" type="number" min="0" step="0.01" value="${(typeof _kgToQliRounded === 'function' ? _kgToQliRounded(qtyKg) : (Math.round((Number(qtyKg || 0)) + 1e-9) / 100)).toFixed(2)}"
             onkeydown="if(event.key==='Enter'){saveMagFrigoQty('${tipo}','${cid}',${rawKg});}else if(event.key==='Escape'){cancelEditMagFrigoQty();}"
             style="width:82px; background:#06140D; border:1.5px solid #34D399; color:#34D399; padding:5px 7px; border-radius:8px; font-size:13px; font-weight:900; text-align:right;">
           <span style="font-size:11px; color:#94A3B8; font-weight:700;">Q.li</span>
@@ -345,12 +345,12 @@ function openMagFrigoGiacenzeModal() {
                   <span style="font-size:13.5px; font-weight:800; color:#F8FAFC; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_escapeMagHtml(it.crop.name || it.crop.id)}</span>
                 </div>
                 <div style="display:flex; align-items:center; justify-content:center; gap:5px;">
-                  <input type="number" min="0" step="0.01" id="frigoModalCampo_${idx}" value="${(Number(it.campoKg || 0) / 100).toFixed(2)}"
+                  <input type="number" min="0" step="0.01" id="frigoModalCampo_${idx}" value="${(typeof _kgToQliRounded === 'function' ? _kgToQliRounded(it.campoKg) : (Math.round((Number(it.campoKg || 0)) + 1e-9) / 100)).toFixed(2)}"
                     style="width:92px; background:#06140D; border:1.5px solid rgba(52,211,153,0.45); border-radius:8px; padding:7px 9px; color:#34D399; font-size:13px; font-weight:800; text-align:right; outline:none; box-sizing:border-box;">
                   <span style="font-size:11px; color:#94A3B8; font-weight:700;">Q.li</span>
                 </div>
                 <div style="display:flex; align-items:center; justify-content:center; gap:5px;">
-                  <input type="number" min="0" step="0.01" id="frigoModalLavorato_${idx}" value="${(Number(it.lavoratoKg || 0) / 100).toFixed(2)}"
+                  <input type="number" min="0" step="0.01" id="frigoModalLavorato_${idx}" value="${(typeof _kgToQliRounded === 'function' ? _kgToQliRounded(it.lavoratoKg) : (Math.round((Number(it.lavoratoKg || 0)) + 1e-9) / 100)).toFixed(2)}"
                     style="width:92px; background:#06140D; border:1.5px solid rgba(52,211,153,0.45); border-radius:8px; padding:7px 9px; color:#34D399; font-size:13px; font-weight:800; text-align:right; outline:none; box-sizing:border-box;">
                   <span style="font-size:11px; color:#94A3B8; font-weight:700;">Q.li</span>
                 </div>

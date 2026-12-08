@@ -267,8 +267,13 @@ function _escapeMagHtml(val) {
     .replace(/"/g, '&quot;');
 }
 
+function _kgToQliRounded(kg) {
+  const n = Number(kg) || 0;
+  return Math.round(n + (n >= 0 ? 1e-9 : -1e-9)) / 100;
+}
+
 function _formatMagQli(kg) {
-  const qli = (Number(kg) || 0) / 100;
+  const qli = _kgToQliRounded(kg);
   return `${qli.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Q.li`;
 }
 
