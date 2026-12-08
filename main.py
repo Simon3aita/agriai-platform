@@ -1240,7 +1240,9 @@ async def _notify_telegram_role_removed(state: dict, removed_records: list, forc
         campo = (rec.get("campoAssegnato") or rec.get("assegnazione") or "").strip()
 
         if rep == "campo":
-            role_desc = f"🌾 Caposquadra — {campo}" if campo else "🌾 Campo & Raccolta"
+            clean_campi = [c.strip() for c in str(campo or "").split(",") if c.strip() and c.strip().lower() != "caposquadra"]
+            campo_clean = ", ".join(clean_campi)
+            role_desc = f"🌾 Caposquadra — {campo_clean}" if campo_clean else "🌾 Caposquadra"
         elif rep == "magazzino":
             role_desc = f"📦 Magazzino — {ruolo_raw or 'Addetto Magazzino'}"
         elif rep in ("ordini", "commerciale", "spedizioni"):
@@ -1250,18 +1252,12 @@ async def _notify_telegram_role_removed(state: dict, removed_records: list, forc
         else:
             role_desc = ruolo_raw or "Operatore"
 
-        has_other_roles = _chat_has_remaining_active_role(cid)
-        footer = (
-            "Restano comunque attivi gli altri ruoli che ti sono stati assegnati."
-            if has_other_roles
-            else "Il tuo accesso al bot è stato disattivato finché la direzione non ti assegnerà un nuovo ruolo."
-        )
+        nome_short = _format_short_person_name(nome)
         msg = (
             f"ℹ️ <b>Aggiornamento Ruolo — {_html.escape(company_name)}</b>\n\n"
-            f"Ciao <b>{_html.escape(nome)}</b>,\n"
-            f"sei stato rimosso dal ruolo:\n"
-            f"• <b>{_html.escape(role_desc)}</b>\n\n"
-            f"{footer}"
+            f"Ciao <b>{_html.escape(nome_short)}</b>,\n"
+            f"non sei più assegnato al ruolo:\n"
+            f"• <b>{_html.escape(role_desc)}</b>"
         )
         await send_telegram_message(token, cid, msg)
         print(f"[TELEGRAM] Notifica rimozione ruolo inviata a {nome} (chat_id={cid}, ruolo={role_desc})")
