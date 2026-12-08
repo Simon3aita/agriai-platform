@@ -380,6 +380,8 @@ function updateOrdLavFrigoPreview() {
   const numConf = parseInt(String(numEl?.value || ''), 10) || 0;
   const reqKg = pesoConf > 0 && numConf > 0 ? Number((numConf * pesoConf).toFixed(2)) : 0;
   const pedaneNec = cpp > 0 && numConf > 0 ? Math.ceil(numConf / cpp) : 0;
+  const restoPedana = cpp > 0 && numConf > 0 ? (numConf % cpp) : 0;
+  const mancantiPedana = restoPedana > 0 ? (cpp - restoPedana) : 0;
   const afterKg = Number((availKg - reqKg).toFixed(2));
   const afterQliTxt = typeof _formatMagQli === 'function'
     ? _formatMagQli(afterKg)
@@ -401,6 +403,12 @@ function updateOrdLavFrigoPreview() {
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:5px;">
         <span style="color:#94A3B8;">🪵 Pedane necessarie:</span>
         <strong style="color:#FBBF24;">${pedaneNec} ${pedaneNec === 1 ? 'pedana' : 'pedane'} <span style="font-weight:600; opacity:0.8;">(${cpp} conf./ped.)</span></strong>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
+        <span style="color:#94A3B8;">➕ Per completare la pedana:</span>
+        ${mancantiPedana > 0
+          ? `<strong style="color:#FBBF24;">+${mancantiPedana.toLocaleString('it-IT')} conf.</strong>`
+          : `<strong style="color:#34D399;">✅ Pedana completa</strong>`}
       </div>
     ` : ''}
     ${reqKg > 0 ? `
