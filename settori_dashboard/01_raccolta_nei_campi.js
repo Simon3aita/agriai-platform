@@ -143,10 +143,13 @@ function getCapisquadraForField(field) {
   
   const fieldMatchesLocal = (fVal, f) => {
     if (!fVal || !f) return false;
-    const c1 = String(fVal).toLowerCase().replace(/\s+/g, '').replace('@', '');
     const c2 = String(f.name || '').toLowerCase().replace(/\s+/g, '');
     const c3 = String(f.id || '').toLowerCase().replace(/\s+/g, '');
-    return c1 === c2 || c1 === c3 || c1.includes(c2) || c2.includes(c1);
+    const parts = String(fVal).split(',').map(s => s.trim()).filter(Boolean);
+    return parts.some(part => {
+      const c1 = part.toLowerCase().replace(/\s+/g, '').replace('@', '');
+      return c1 === c2 || c1 === c3;
+    });
   };
 
   return capisquadra.filter(cs => {

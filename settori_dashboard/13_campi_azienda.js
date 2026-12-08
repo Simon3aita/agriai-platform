@@ -969,6 +969,62 @@ function openFieldCaposquadraModal(fieldId) {
     </div>
   `;
 
+  const persAll = (typeof getPersonaleList === 'function')
+    ? getPersonaleList()
+    : (Array.isArray(window.personale) ? window.personale : []);
+  const capisSetup = persAll.filter(p => {
+    if (!p) return false;
+    const rep = (typeof _resolvePersonaleReparto === 'function')
+      ? _resolvePersonaleReparto(p)
+      : String(p.reparto || '').trim().toLowerCase();
+    return rep === 'campo';
+  }).sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'it', { sensitivity: 'base' }));
+
+  const capisSetupHtml = capisSetup.length > 0 ? `
+    <div>
+      <div style="font-size:11.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#94A3B8; margin-bottom:7px;">
+        🌾 Capisquadra (Personale di Campo)
+      </div>
+      <div style="display:flex; flex-direction:column; gap:7px; max-height:200px; overflow-y:auto;">
+        ${capisSetup.map(p => {
+          const pShort = (typeof _formatShortPersonName === 'function') ? _formatShortPersonName(p.nome) : (p.nome || '');
+          const assignedList = String(p.campoAssegnato || p.assegnazione || '').split(',').map(s => s.trim()).filter(Boolean);
+          const isHere = assignedList.some(f => f.toLowerCase() === String(ff.name || '').trim().toLowerCase());
+          const pConnected = !!(p.chatId || p.telegramChatId);
+          return `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:10px;
+              background:${isHere ? 'rgba(16,185,129,0.16)' : 'rgba(255,255,255,0.04)'};
+              border:1.5px solid ${isHere ? 'rgba(52,211,153,0.65)' : 'rgba(255,255,255,0.10)'};">
+              <div style="min-width:0;">
+                <div style="font-size:13.5px; font-weight:850; color:${isHere ? '#34D399' : '#F8FAFC'};">
+                  👤 ${esc(pShort)} ${pConnected ? '<span style="font-size:10.5px; color:#7DD3FC;">• TG attivo</span>' : ''}
+                </div>
+                <div style="font-size:11px; color:#94A3B8; margin-top:2px;">
+                  ${assignedList.length > 0 ? `Campi: ${esc(assignedList.join(', '))}` : 'Nessun campo assegnato'}
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                ${isHere ? `
+                  <span style="font-size:11.5px; font-weight:800; color:#34D399; padding:4px 8px;">✓ Assegnato</span>
+                ` : `
+                  <button type="button"
+                    onclick="setFieldCaposquadraQuick('${escJs(ff.id)}', '${escJs(p.id)}').then(() => closeFieldCaposquadraModal())"
+                    style="background:linear-gradient(135deg, #10B981 0%, #059669 100%); border:none; color:#042014; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:900; cursor:pointer;">
+                    Assegna
+                  </button>
+                `}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  ` : `
+    <div style="background:rgba(255,255,255,0.03); border:1px dashed rgba(255,255,255,0.14); border-radius:10px; padding:10px 12px; font-size:12px; color:#94A3B8;">
+      Nessun caposquadra ancora inserito in <strong>Setup Aziendale → Personale (Campo)</strong>. Puoi cercarlo nei contatti o aggiungerlo qui sotto.
+    </div>
+  `;
+
   const overlay = document.createElement('div');
   overlay.id = 'fieldCaposquadraOverlay';
   overlay.style.cssText = 'position:fixed; inset:0; z-index:10000; background:rgba(2,10,6,0.72); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; padding:16px;';
@@ -979,13 +1035,14 @@ function openFieldCaposquadraModal(fieldId) {
       <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 18px; border-bottom:1px solid rgba(52,211,153,0.18);">
         <div>
           <div style="font-size:15.5px; font-weight:900; color:#F8FAFC;">👤 Gestisci Caposquadra — ${esc(ff.name)}</div>
-          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Cerca nei contatti, assegna o rimuovi e invia l'invito su WhatsApp.</div>
+          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Scegli tra i capisquadra di campo (anche su più campi) o cerca nei contatti.</div>
         </div>
         <button type="button" onclick="closeFieldCaposquadraModal()"
           style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#CBD5E1; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:15px; font-weight:800; display:flex; align-items:center; justify-content:center;">✕</button>
       </div>
       <div style="padding:16px 18px; display:flex; flex-direction:column; gap:14px; max-height:76vh; overflow-y:auto;">
         ${currentSectionHtml}
+        ${capisSetupHtml}
 
         <div>
           <label style="display:block; font-size:11.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#94A3B8; margin-bottom:6px;">
@@ -1047,6 +1104,8 @@ async function setFieldCaposquadraQuick(fieldId, personId) {
   const fieldLow = fieldName.toLowerCase();
   const targetPid = String(personId || '').trim();
 
+  const _splitFields = (str) => String(str || '').split(',').map(s => s.trim()).filter(Boolean);
+
   const toSync = [];
   list.forEach(p => {
     if (!p) return;
@@ -1055,18 +1114,23 @@ async function setFieldCaposquadraQuick(fieldId, personId) {
       : String(p.reparto || '').trim().toLowerCase();
     if (rep !== 'campo') return;
     const pid = String(p.id || '').trim();
-    const curCampo = String(p.campoAssegnato || p.assegnazione || '').trim().toLowerCase();
+    const curFields = _splitFields(p.campoAssegnato || p.assegnazione || '');
+    const hasField = curFields.some(f => f.toLowerCase() === fieldLow);
 
     if (targetPid && pid === targetPid) {
-      p.campoAssegnato = fieldName;
-      p.assegnazione = fieldName;
+      const nextFields = hasField ? curFields : [...curFields, fieldName];
+      const nextStr = nextFields.join(', ');
+      p.campoAssegnato = nextStr;
+      p.assegnazione = nextStr;
       p.ruolo = 'Caposquadra';
-      toSync.push({ id: p.id, assegnazione: fieldName });
-    } else if (curCampo === fieldLow) {
-      p.campoAssegnato = '';
-      p.assegnazione = '';
+      toSync.push({ id: p.id, assegnazione: nextStr });
+    } else if (hasField) {
+      const nextFields = curFields.filter(f => f.toLowerCase() !== fieldLow);
+      const nextStr = nextFields.join(', ');
+      p.campoAssegnato = nextStr;
+      p.assegnazione = nextStr;
       p.ruolo = 'Caposquadra';
-      toSync.push({ id: p.id, assegnazione: '' });
+      toSync.push({ id: p.id, assegnazione: nextStr });
     }
   });
 
