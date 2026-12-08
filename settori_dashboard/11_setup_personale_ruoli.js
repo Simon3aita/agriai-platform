@@ -1419,7 +1419,7 @@ async function assegnaCaposquadraAlCampo(pId, fieldName) {
 }
 
 function openAssegnaRuoloRepartoModal(repartoKey, roleName) {
-  const repNorm = (repartoKey === 'direzione') ? 'direzione' : 'magazzino';
+  const repNorm = (repartoKey === 'campo') ? 'campo' : ((repartoKey === 'direzione') ? 'direzione' : 'magazzino');
   openPersonaleModal(null, repNorm, roleName);
   return;
   const cfg = getRepartoConfig(repNorm);
