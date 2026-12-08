@@ -217,8 +217,8 @@ function renderHarvestFieldsOverview() {
   const totalQliAll = (totalKgAll / 100).toFixed(2).replace('.', ',');
 
   let html = `
-    <!-- Tabella Campi Aziendali -->
-    <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
+    <!-- Tabella Campi Aziendali (Desktop) -->
+    <div class="campi-desktop-table" style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
       <table style="width: 100%; border-collapse: collapse; min-width: 720px; text-align: left;">
         <thead>
           <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
@@ -385,6 +385,99 @@ function renderHarvestFieldsOverview() {
           }).join('')}
         </tbody>
       </table>
+    </div>
+
+    <!-- Card Campi Aziendali (Mobile <= 768px) -->
+    <div class="campi-mobile-cards">
+      ${farmFields.length === 0 ? `
+        <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; padding: 24px; text-align: center; color: #94A3B8; font-size: 13px;">
+          Nessun campo configurato in Setup Azienda.
+        </div>
+      ` : farmFields.map(ff => {
+        const fieldLots = allLots.filter(l => (fieldMatches(l.campo, ff) || l.fieldId === ff.id));
+        const todayLots = fieldLots.filter(l => {
+          if (!l.timestamp) return false;
+          const d = new Date(l.timestamp);
+          if (isNaN(d.getTime())) return false;
+          const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+          return ds === todayStr;
+        });
+        const todayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
+        const rawDestName = String(ff.raccoltoDestinato || '').trim();
+        const prodList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
+        const prodMatch = rawDestName ? prodList.find(p => String(p.name || '').trim().toLowerCase() === rawDestName.toLowerCase()) : null;
+        const destName = (rawDestName && (prodList.length === 0 || prodMatch)) ? rawDestName : '';
+        const prefCont = String(ff.contenitoreRaccolta || '').trim().toLowerCase();
+        const crp = destName
+          ? ((prefCont && harvests.find(h => String(h.name || '').trim().toLowerCase() === destName.toLowerCase() && String(h.harvestContainer || '').trim().toLowerCase() === prefCont))
+             || [...harvests].reverse().find(h => String(h.name || '').trim().toLowerCase() === destName.toLowerCase()))
+          : null;
+        const todayKg = todayLots.reduce((sum, l) => sum + _computeLotNetEstimatedKg(l, crp), 0);
+        const todayQliStr = (todayKg / 100).toFixed(3).replace('.', ',') + ' Q.li';
+        const cropIcon = destName ? ((prodMatch && prodMatch.icon) || (crp && crp.icon) || '🌱') : '—';
+        const cropName = destName || 'Da assegnare';
+        const containerName = ff.contenitoreRaccolta || ((crp && crp.harvestContainer) ? crp.harvestContainer : 'Cassa');
+        const capis = getCapisquadraForField(ff);
+        const capoDisplay = capis.length > 0 ? capis.map(c => _formatShortPersonName(c.nome)).join(', ') : 'Da assegnare';
+        const isBotConnected = capis.some(c => !!(c.chatId || c.telegramChatId));
+        const capoBadgeStyle = capis.length > 0
+          ? (isBotConnected
+              ? 'background:rgba(56,189,248,0.16); color:#7DD3FC; border:1px solid rgba(56,189,248,0.38);'
+              : 'background:rgba(234,179,8,0.16); color:#FDE047; border:1px solid rgba(234,179,8,0.38);')
+          : 'background:rgba(255,255,255,0.06); color:#94A3B8; border:1px solid rgba(255,255,255,0.12);';
+
+        return `
+          <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid ${destName ? 'rgba(52, 211, 153, 0.35)' : 'rgba(255,255,255,0.10)'}; border-radius: 14px; padding: 14px; box-shadow: 0 6px 18px rgba(0,0,0,0.32);">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+              <div onclick="if(typeof openEditFieldModal==='function') openEditFieldModal('${ff.id}')" style="display:flex; align-items:center; gap:10px; cursor:pointer; min-width:0;">
+                <div style="width:34px; height:34px; flex-shrink:0; border-radius:10px; overflow:hidden; background:rgba(52,211,153,0.12); border:1.5px solid rgba(52,211,153,0.35); display:flex; align-items:center; justify-content:center;">
+                  <img src="/bot_avatars/icon_campo.jpg" alt="Campo" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.style.display='none'; this.parentElement.textContent='🌾';">
+                </div>
+                <span style="font-size:15.5px; font-weight:900; color:#FFFFFF;">${ff.name}</span>
+              </div>
+              <div onclick="if(typeof openFieldCropPickerModal==='function') openFieldCropPickerModal('${ff.id}')"
+                style="display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:800; color:${destName ? '#34D399' : '#94A3B8'}; background:${destName ? 'rgba(16,185,129,0.14)' : 'rgba(255,255,255,0.05)'}; border:1px solid ${destName ? 'rgba(52,211,153,0.38)' : 'rgba(255,255,255,0.12)'}; padding:5px 10px; border-radius:9px; cursor:pointer;">
+                <span>${cropIcon}</span>
+                <span>${cropName}</span>
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:10px 12px; margin-bottom:12px;">
+              <div>
+                <div style="font-size:10px; font-weight:800; text-transform:uppercase; color:#94A3B8;">Raccolto Oggi</div>
+                <div style="font-size:17px; font-weight:900; color:#F8FAFC; margin-top:2px;">${todayUnits.toLocaleString('it-IT')}</div>
+                <div style="font-size:10.5px; color:#94A3B8;">${containerName}</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:10px; font-weight:800; text-transform:uppercase; color:#94A3B8;">Peso Previsto</div>
+                <div style="font-size:16px; font-weight:900; color:${todayKg > 0 ? '#34D399' : '#64748B'}; margin-top:4px;">${todayQliStr}</div>
+              </div>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              ${destName ? `
+                <button type="button" onclick="if(typeof openFieldCaposquadraModal==='function') openFieldCaposquadraModal('${ff.id}')"
+                  style="flex:1; display:inline-flex; align-items:center; justify-content:center; gap:6px; border-radius:9px; padding:8px 10px; font-size:12.5px; font-weight:800; cursor:pointer; ${capoBadgeStyle}">
+                  <span>👤</span><span>${capoDisplay}</span>
+                </button>
+                <button type="button" onclick="event.stopPropagation(); apriDettaglioCampo('${ff.id}')"
+                  style="background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.45); color:#34D399; font-weight:800; font-size:12.5px; padding:8px 13px; border-radius:9px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                  <span>📋</span><span>Registro${fieldLots.length > 0 ? ` (${fieldLots.length})` : ''}</span>
+                </button>
+              ` : `
+                <button type="button" disabled
+                  style="flex:1; display:inline-flex; align-items:center; justify-content:center; gap:6px; border-radius:9px; padding:8px 10px; font-size:12.5px; font-weight:800; cursor:not-allowed; opacity:0.45; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); color:#64748B;">
+                  <span>👤</span><span>Non in raccolta</span>
+                </button>
+                <button type="button" disabled
+                  style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); color:#64748B; font-weight:800; font-size:12.5px; padding:8px 13px; border-radius:9px; cursor:not-allowed; opacity:0.5; display:inline-flex; align-items:center; gap:6px;">
+                  <span>📋</span><span>Registro</span>
+                </button>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('')}
     </div>
   `;
 

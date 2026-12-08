@@ -222,6 +222,12 @@
       #fieldTabsContainer { margin: -8px -14px 14px -14px; padding: 10px 14px; }
     }
 
+    .campi-mobile-cards { display: none; }
+    @media (max-width: 768px) {
+      .campi-desktop-table { display: none !important; }
+      .campi-mobile-cards { display: flex !important; flex-direction: column; gap: 12px; }
+    }
+
     /* Sector Pages */
     .sector-page { display: none; animation: fadeIn 0.22s ease; }
     .sector-page.active { display: block; }
