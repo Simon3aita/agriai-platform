@@ -299,6 +299,7 @@ function onOrdLavProdottoChange() {
     fmtEl.innerHTML = `<option value="">— Configura in Tipologie di Confezionamento —</option>`;
     fmtEl.disabled = true;
     if (pesoEl) pesoEl.value = '';
+    updateOrdLavFrigoPreview();
     return;
   }
   fmtEl.disabled = false;
@@ -311,13 +312,82 @@ function onOrdLavProdottoChange() {
 }
 window.onOrdLavProdottoChange = onOrdLavProdottoChange;
 
+function _getOrdLavAvailableFrigoKg(prodName) {
+  const pKey = String(prodName || '').trim().toLowerCase();
+  if (!pKey) return 0;
+  let frigoKg = 0;
+  if (typeof _getMagFrigoInventory === 'function') {
+    const inv = _getMagFrigoInventory();
+    const match = (inv && Array.isArray(inv.items) ? inv.items : []).find(
+      it => String(it.name || '').trim().toLowerCase() === pKey
+    );
+    if (match) frigoKg = Number(match.campoKg) || 0;
+  }
+  const dbOrdini = Array.isArray(window._ordiniLavorazioneDB) ? window._ordiniLavorazioneDB : [];
+  dbOrdini.forEach(o => {
+    if (!o || String(o.prodotto || '').trim().toLowerCase() !== pKey) return;
+    if (String(o.stato || '').toUpperCase() === 'COMPLETATO') return;
+    const mP = String(o.quantita || '').trim().match(/^(\d+)\s*conf\.?\s*[×x]\s*([\d.,]+)\s*kg/i);
+    if (mP) frigoKg -= Number(mP[1]) * (parseFloat(mP[2].replace(',', '.')) || 0);
+  });
+  return Number(frigoKg.toFixed(2));
+}
+
+function updateOrdLavFrigoPreview() {
+  const box = document.getElementById('ordLavFrigoPreviewBox');
+  const prodEl = document.getElementById('ordLavProdotto');
+  const fmtEl = document.getElementById('ordLavFormato');
+  const numEl = document.getElementById('ordLavNumConf');
+  if (!box || !prodEl) return;
+
+  const prodName = String(prodEl.value || '').trim();
+  const availKg = _getOrdLavAvailableFrigoKg(prodName);
+  const availQliTxt = typeof _formatMagQli === 'function'
+    ? _formatMagQli(availKg)
+    : `${(availKg / 100).toFixed(2).replace('.', ',')} Q.li`;
+
+  const fmtOpt = fmtEl && !fmtEl.disabled ? fmtEl.options[fmtEl.selectedIndex] : null;
+  const pesoConf = fmtOpt ? (parseFloat(fmtOpt.getAttribute('data-peso') || '') || 0) : 0;
+  const maxConf = pesoConf > 0 ? Math.floor(Math.max(0, availKg) / pesoConf) : null;
+
+  const numConf = parseInt(String(numEl?.value || ''), 10) || 0;
+  const reqKg = pesoConf > 0 && numConf > 0 ? Number((numConf * pesoConf).toFixed(2)) : 0;
+  const afterKg = Number((availKg - reqKg).toFixed(2));
+  const afterQliTxt = typeof _formatMagQli === 'function'
+    ? _formatMagQli(afterKg)
+    : `${(afterKg / 100).toFixed(2).replace('.', ',')} Q.li`;
+  const isNeg = afterKg < 0;
+
+  box.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <span style="color:#94A3B8;">❄️ Disponibile in Frigo:</span>
+      <strong style="color:${availKg <= 0 ? '#F87171' : '#38BDF8'};">${_escapeMagHtml(availQliTxt)} <span style="font-weight:600; opacity:0.8;">(${Math.round(availKg).toLocaleString('it-IT')} kg)</span></strong>
+    </div>
+    ${maxConf !== null ? `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:5px;">
+        <span style="color:#94A3B8;">📦 Confezioni realizzabili:</span>
+        <strong style="color:#34D399;">max ${maxConf.toLocaleString('it-IT')} conf.</strong>
+      </div>
+    ` : ''}
+    ${reqKg > 0 ? `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:5px; padding-top:5px; border-top:1px solid rgba(255,255,255,0.08);">
+        <span style="color:#94A3B8;">📊 Residuo dopo ordine:</span>
+        <strong style="color:${isNeg ? '#F87171' : '#34D399'};">${isNeg ? '⚠️ ' : ''}${_escapeMagHtml(afterQliTxt)}</strong>
+      </div>
+    ` : ''}
+  `;
+}
+window.updateOrdLavFrigoPreview = updateOrdLavFrigoPreview;
+
 function onOrdLavFormatoChange() {
   const fmtEl = document.getElementById('ordLavFormato');
   const pesoEl = document.getElementById('ordLavPesoConf');
-  if (!fmtEl || !pesoEl) return;
-  const opt = fmtEl.options[fmtEl.selectedIndex];
-  const w = opt ? parseFloat(opt.getAttribute('data-peso') || '') : NaN;
-  pesoEl.value = (!isNaN(w) && w > 0) ? String(w) : '';
+  if (fmtEl && pesoEl) {
+    const opt = fmtEl.options[fmtEl.selectedIndex];
+    const w = opt ? parseFloat(opt.getAttribute('data-peso') || '') : NaN;
+    pesoEl.value = (!isNaN(w) && w > 0) ? String(w) : '';
+  }
+  updateOrdLavFrigoPreview();
 }
 window.onOrdLavFormatoChange = onOrdLavFormatoChange;
 
@@ -354,8 +424,9 @@ function openNuovoOrdineLavModal() {
         </div>
         <div>
           <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">3. Numero confezioni *</label>
-          <input type="number" id="ordLavNumConf" min="1" step="1" placeholder="Es: 300" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
+          <input type="number" id="ordLavNumConf" min="1" step="1" placeholder="Es: 300" oninput="updateOrdLavFrigoPreview()" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
         </div>
+        <div id="ordLavFrigoPreviewBox" style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.28); border-radius:10px; padding:10px 12px; font-size:12px;"></div>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px; border-top:1px solid rgba(255,255,255,0.1); padding-top:12px;">
         <button type="button" onclick="document.getElementById('nuovoOrdineLavModal').style.display='none'" style="background:rgba(255,255,255,0.08); border:none; color:#CBD5E1; font-weight:700; font-size:12px; padding:8px 15px; border-radius:8px; cursor:pointer;">Annulla</button>
