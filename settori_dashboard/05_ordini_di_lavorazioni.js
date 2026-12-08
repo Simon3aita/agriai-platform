@@ -277,6 +277,50 @@ async function fetchOrdiniLavorazioneDB(forceRender) {
 }
 window.fetchOrdiniLavorazioneDB = fetchOrdiniLavorazioneDB;
 
+function _getOrdLavPackagingForProduct(prodName) {
+  const target = String(prodName || '').trim().toLowerCase();
+  const list = (typeof _getPackagingTypesList === 'function')
+    ? _getPackagingTypesList()
+    : (Array.isArray(window.packagingTypesConfig) ? window.packagingTypesConfig : []);
+  return list.filter(p => {
+    if (!p || !p.nome) return false;
+    const pp = String(p.prodotto || '').trim().toLowerCase();
+    return !pp || pp === 'tutti i prodotti' || (target && pp === target);
+  });
+}
+
+function onOrdLavProdottoChange() {
+  const prodEl = document.getElementById('ordLavProdotto');
+  const fmtEl = document.getElementById('ordLavFormato');
+  const pesoEl = document.getElementById('ordLavPesoConf');
+  if (!prodEl || !fmtEl) return;
+  const pkgs = _getOrdLavPackagingForProduct(prodEl.value);
+  if (pkgs.length === 0) {
+    fmtEl.innerHTML = `<option value="">— Configura in Tipologie di Confezionamento —</option>`;
+    fmtEl.disabled = true;
+    if (pesoEl) pesoEl.value = '';
+    return;
+  }
+  fmtEl.disabled = false;
+  fmtEl.innerHTML = pkgs.map((p, i) => {
+    const w = Number(p.pesoNettoKg) || 0;
+    const wFmt = w.toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+    return `<option value="${_escapeMagHtml(p.id || String(i))}" data-nome="${_escapeMagHtml(p.nome)}" data-peso="${w}">${_escapeMagHtml(p.nome)} (${wFmt} kg)</option>`;
+  }).join('');
+  onOrdLavFormatoChange();
+}
+window.onOrdLavProdottoChange = onOrdLavProdottoChange;
+
+function onOrdLavFormatoChange() {
+  const fmtEl = document.getElementById('ordLavFormato');
+  const pesoEl = document.getElementById('ordLavPesoConf');
+  if (!fmtEl || !pesoEl) return;
+  const opt = fmtEl.options[fmtEl.selectedIndex];
+  const w = opt ? parseFloat(opt.getAttribute('data-peso') || '') : NaN;
+  pesoEl.value = (!isNaN(w) && w > 0) ? String(w) : '';
+}
+window.onOrdLavFormatoChange = onOrdLavFormatoChange;
+
 function openNuovoOrdineLavModal() {
   let modal = document.getElementById('nuovoOrdineLavModal');
   if (!modal) {
@@ -299,21 +343,19 @@ function openNuovoOrdineLavModal() {
         <div>
           <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">1. Prodotto *</label>
           ${sortedProds.length > 0 ? `
-            <select id="ordLavProdotto" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
+            <select id="ordLavProdotto" onchange="onOrdLavProdottoChange()" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
               ${prodOptions}
             </select>
-          ` : `<input type="text" id="ordLavProdotto" placeholder="Es: Pomodoro" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">`}
+          ` : `<input type="text" id="ordLavProdotto" oninput="onOrdLavProdottoChange()" placeholder="Es: Pomodoro" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">`}
         </div>
         <div>
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">2. Tipo di confezione *</label>
-          <select id="ordLavFormato" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
-            ${PACKAGING_PRESET_OPTIONS_HTML}
-          </select>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">2. Tipo di confezione * <span style="font-weight:500; opacity:0.75;">(da Tipologie di Confezionamento)</span></label>
+          <select id="ordLavFormato" onchange="onOrdLavFormatoChange()" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;"></select>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
           <div>
             <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">3. Peso confezione (kg) *</label>
-            <input type="number" id="ordLavPesoConf" min="0.05" step="0.05" placeholder="Es: 1" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
+            <input type="number" id="ordLavPesoConf" readonly style="width:100%; background:#071710; border:1px solid rgba(52,211,153,0.3); border-radius:8px; padding:9px 11px; color:#34D399; font-weight:800; font-size:13px; box-sizing:border-box; cursor:not-allowed;">
           </div>
           <div>
             <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">4. Numero confezioni *</label>
@@ -328,16 +370,19 @@ function openNuovoOrdineLavModal() {
     </div>
   `;
   modal.style.display = 'flex';
+  onOrdLavProdottoChange();
 }
 window.openNuovoOrdineLavModal = openNuovoOrdineLavModal;
 
 async function submitNuovoOrdineLavModal() {
   const prodotto = (document.getElementById('ordLavProdotto')?.value || '').trim();
-  const formato = (document.getElementById('ordLavFormato')?.value || '').trim();
+  const fmtEl = document.getElementById('ordLavFormato');
+  const fmtOpt = fmtEl ? fmtEl.options[fmtEl.selectedIndex] : null;
+  const formato = (fmtOpt ? (fmtOpt.getAttribute('data-nome') || fmtOpt.value) : '').trim();
   const pesoConf = parseFloat(String(document.getElementById('ordLavPesoConf')?.value || '').replace(',', '.')) || 0;
   const numConf = parseInt(String(document.getElementById('ordLavNumConf')?.value || ''), 10) || 0;
   if (!prodotto || !formato || pesoConf <= 0 || numConf <= 0) {
-    alert('Compila tutti e 4 i campi: Prodotto, Tipo di confezione, Peso confezione (kg) e Numero confezioni.');
+    alert('Seleziona Prodotto, una Tipologia di Confezionamento configurata e inserisci il Numero confezioni.');
     return;
   }
   const totKg = Number((pesoConf * numConf).toFixed(2));
