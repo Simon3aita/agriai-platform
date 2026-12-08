@@ -96,6 +96,24 @@ function _computeMagFrigoInventory() {
     const cropNameLow = String(crop.name || crop.id || '').trim().toLowerCase();
     const confByType = {};
     let totConfezioni = 0;
+    let totPedane = 0;
+    const packCfgList = Array.isArray(window.packagingTypesConfig) ? window.packagingTypesConfig : [];
+    const _resolveConfPerPedana = (prodName, fmtName, pesoUnitKg) => {
+      const pLow = String(prodName || '').trim().toLowerCase();
+      const fLow = String(fmtName || '').trim().toLowerCase();
+      const match = packCfgList.find(pt => {
+        const ptProd = String(pt.prodotto || pt.product || '').trim().toLowerCase();
+        const ptNome = String(pt.nome || pt.tipo || '').trim().toLowerCase();
+        const prodOk = !ptProd || ptProd === 'tutti' || ptProd === pLow;
+        const nomeOk = ptNome && (ptNome === fLow || fLow.includes(ptNome) || ptNome.includes(fLow));
+        const pesoOk = !pesoUnitKg || !pt.pesoNettoKg || Math.abs(Number(pt.pesoNettoKg) - Number(pesoUnitKg)) < 0.05;
+        return prodOk && nomeOk && pesoOk;
+      }) || packCfgList.find(pt => {
+        const ptNome = String(pt.nome || pt.tipo || '').trim().toLowerCase();
+        return ptNome && (ptNome === fLow || fLow.includes(ptNome) || ptNome.includes(fLow));
+      });
+      return match ? (Number(match.confezioniPerPedana) || 0) : 0;
+    };
     dbOrdini.forEach(o => {
       if (!o || String(o.prodotto || '').trim().toLowerCase() !== cropNameLow) return;
       const stUp = String(o.stato || '').toUpperCase();
@@ -111,6 +129,13 @@ function _computeMagFrigoInventory() {
           totConfezioni += nConf;
           const tipo = String(o.formato_confezione || 'Confezione').trim();
           confByType[tipo] = (confByType[tipo] || 0) + nConf;
+          const explicitPed = Number(o.pedane || o.num_pedane || 0) || 0;
+          if (explicitPed > 0) {
+            totPedane += explicitPed;
+          } else if (nConf > 0) {
+            const cpp = _resolveConfPerPedana(o.prodotto || crop.name, tipo, wConf);
+            if (cpp > 0) totPedane += Math.ceil(nConf / cpp);
+          }
         }
       }
       const mSc = String(o.pedane_o_lotto || '').match(/scarto\s*:\s*(\d+(?:[.,]\d+)?)\s*kg/i);
@@ -171,6 +196,7 @@ function _computeMagFrigoInventory() {
       lavoratoBatches,
       scartoKg,
       totConfezioni,
+      totPedane,
       confezioniSummary
     };
   });
@@ -235,12 +261,13 @@ function renderMagFrigoPanel() {
 
   cont.innerHTML = `
     <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
-      <table style="width: 100%; border-collapse: collapse; min-width: 620px; table-layout: fixed; text-align: left; font-variant-numeric: tabular-nums;">
+      <table style="width: 100%; border-collapse: collapse; min-width: 720px; table-layout: fixed; text-align: left; font-variant-numeric: tabular-nums;">
         <colgroup>
-          <col style="width: 26%;">
-          <col style="width: 22%;">
-          <col style="width: 22%;">
-          <col style="width: 22%;">
+          <col style="width: 23%;">
+          <col style="width: 19%;">
+          <col style="width: 19%;">
+          <col style="width: 19%;">
+          <col style="width: 12%;">
           <col style="width: 8%;">
         </colgroup>
         <thead>
@@ -249,13 +276,14 @@ function renderMagFrigoPanel() {
             <th style="${thStyle} text-align: center;">Pesato Raccolto</th>
             <th style="${thStyle} text-align: center;">Confezionato</th>
             <th style="${thStyle} text-align: center;">Confezioni</th>
+            <th style="${thStyle} text-align: center;">Pedane</th>
             <th style="${thStyle} text-align: right;">Azioni</th>
           </tr>
         </thead>
         <tbody>
           ${inv.items.length === 0 ? `
             <tr>
-              <td colspan="5" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto in cella frigorifera.</td>
+              <td colspan="6" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto in cella frigorifera.</td>
             </tr>
           ` : inv.items.map(it => {
             const hasAny = it.campoKg > 0 || it.lavoratoKg > 0;
@@ -285,6 +313,13 @@ function renderMagFrigoPanel() {
                         </span>
                       `).join('')}
                     </div>
+                  ` : `<span style="font-size:13px; font-weight:700; color:#64748B;">—</span>`}
+                </td>
+                <td style="padding: 13px 12px; text-align: center; white-space: nowrap;">
+                  ${it.totPedane > 0 ? `
+                    <span style="font-size:12.5px; font-weight:850; color:#FBBF24; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.35); padding:3px 10px; border-radius:999px; white-space:nowrap;">
+                      🪵 ${it.totPedane.toLocaleString('it-IT')} ${it.totPedane === 1 ? 'pedana' : 'pedane'}
+                    </span>
                   ` : `<span style="font-size:13px; font-weight:700; color:#64748B;">—</span>`}
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
