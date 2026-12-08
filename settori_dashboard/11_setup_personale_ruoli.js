@@ -13,7 +13,7 @@
 
 const REPARTO_RUOLI_OPTIONS = {
   campo: ['Caposquadra'],
-  magazzino: ['Mulettista', 'Responsabile Linea Trasformazione'],
+  magazzino: ['Mulettista', 'Magazziniere'],
   direzione: ['Titolare', 'Ragioniere']
 };
 
@@ -60,10 +60,10 @@ const DEFAULT_PERSONALE = [
     id: "pers_4",
     reparto: "magazzino",
     nome: "Luca Bianchi",
-    ruolo: "Responsabile Linea Trasformazione",
+    ruolo: "Magazziniere",
     telegramUsername: "luca_trasformazione",
     telegramChatId: "",
-    assegnazione: "Responsabile Linea Trasformazione",
+    assegnazione: "Magazziniere",
     telefono: "+39 333 4455667",
     attivo: true,
     note: "Coordinamento linea di trasformazione e confezionamento"
@@ -269,7 +269,7 @@ function _resolvePersonaleRuolo(p) {
       txt.includes('confezion') ||
       txt.includes('spedizion')
     ) {
-      return 'Responsabile Linea Trasformazione';
+      return 'Magazziniere';
     }
     if (
       txt.includes('mulett') ||
@@ -338,9 +338,9 @@ function getRepartoConfig(rep) {
         id: 'magazzino',
         icon: '📦',
         title: 'Magazzino',
-        subTitle: 'Mulettista • Responsabile Linea Trasformazione',
-        desc: 'Pesatura colli alla bilancia e gestione celle (Mulettista) e coordinamento lavorazioni (Responsabile Linea Trasformazione).',
-        ruoli: ['Mulettista', 'Responsabile Linea Trasformazione'],
+        subTitle: 'Mulettista • Magazziniere',
+        desc: 'Pesatura colli alla bilancia e gestione celle (Mulettista) e coordinamento lavorazioni (Magazziniere).',
+        ruoli: ['Mulettista', 'Magazziniere'],
         color: '#34D399',
         bg: 'rgba(52,211,153,0.12)',
         border: 'rgba(52,211,153,0.35)',
@@ -705,10 +705,10 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
               btnLabel: 'Aggiungi Mulettista'
             },
             {
-              ruolo: 'Responsabile Linea Trasformazione',
+              ruolo: 'Magazziniere',
               icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><circle cx="9.2" cy="10.2" r="2.7" fill="#EF4444" stroke="#FCA5A5" stroke-width="1"/><circle cx="14.8" cy="10.2" r="2.7" fill="#EF4444" stroke="#FCA5A5" stroke-width="1"/><circle cx="12" cy="8.5" r="2.6" fill="#F87171" stroke="#FECACA" stroke-width="1"/><path d="M11.4 5.8c.4-.9 1.3-1.3 2-.9" stroke="#34D399" stroke-width="1.5"/><path d="M3.5 11.5h17l-1.6 7.2a1.8 1.8 0 0 1-1.76 1.3H6.86a1.8 1.8 0 0 1-1.76-1.3L3.5 11.5z" fill="rgba(16,185,129,0.22)" stroke="#34D399" stroke-width="1.8"/><rect x="8.5" y="14.2" width="7" height="3.2" rx="0.8" fill="#F8FAFC" opacity="0.9"/><line x1="10" y1="15.8" x2="14" y2="15.8" stroke="#065F46" stroke-width="1.2"/></svg>',
               desc: 'Coordinamento linea di trasformazione, lavorazioni ordini e confezionamento',
-              btnLabel: 'Aggiungi Resp. Linea'
+              btnLabel: 'Aggiungi Magazziniere'
             }
           ]
         },
@@ -985,7 +985,7 @@ function generaMessaggioPersonalizzatoSingolo(p, notaExtra = '') {
     msg += `🤖 <b>Canale Telegram per report & invio carichi:</b>\n${cfg.botHandle}\n`;
   } else if (rep === 'magazzino') {
     const ruoloMag = _resolvePersonaleRuolo(p);
-    const attivitaMag = ruoloMag === 'Responsabile Linea Trasformazione'
+    const attivitaMag = ruoloMag === 'Magazziniere'
       ? 'Coordinamento linea di trasformazione, lavorazioni ordini e confezionamento'
       : 'Pesatura colli alla bilancia, controllo tara e stoccaggio in cella frigorifera';
     msg += `📦 Ciao <b>${_formatShortPersonName(p.nome)}</b>!\n`;
@@ -1135,7 +1135,7 @@ function renderInizioTurnoModalContent(modalEl = null) {
         <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Destinatari del Messaggio:</label>
         <select id="turnoModalRepartoSelect" onchange="onCambiaDestinatariTurno(this.value)" style="width:100%; background:#0D2A1C; border:1.5px solid rgba(56,189,248,0.5); border-radius:8px; padding:8px 12px; color:white; font-size:13px; font-weight:700; outline:none; box-sizing:border-box; cursor:pointer;">
           <option value="campo" ${turnoModalActiveReparto === 'campo' ? 'selected' : ''}>🌾 Solo Campo (Capisquadra ➔ ${_getCentralBotHandleForStaff()})</option>
-          <option value="magazzino" ${turnoModalActiveReparto === 'magazzino' ? 'selected' : ''}>📦 Solo Magazzino (Mulettista &amp; Resp. Linea Trasformazione ➔ ${_getCentralBotHandleForStaff()})</option>
+          <option value="magazzino" ${turnoModalActiveReparto === 'magazzino' ? 'selected' : ''}>📦 Solo Magazzino (Mulettista &amp; Magazziniere ➔ ${_getCentralBotHandleForStaff()})</option>
           <option value="direzione" ${turnoModalActiveReparto === 'direzione' ? 'selected' : ''}>🏢 Solo Direzione (Titolare &amp; Ragioniere ➔ ${_getCentralBotHandleForStaff()})</option>
           <option value="all" ${turnoModalActiveReparto === 'all' ? 'selected' : ''}>🌐 Tutto il Personale (Campo, Magazzino, Direzione)</option>
         </select>
@@ -1618,8 +1618,8 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
       
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
         <h3 style="margin:0; font-size:16px; font-weight:800; color:#34D399; display:flex; align-items:center; gap:8px;">
-          <span>${isEdit ? '👥' : (currentRep === 'campo' && assegnazionePreimpostata) ? '🌾' : assegnazionePreimpostata === 'Mulettista' ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M5 17H3v-5l2-4h5v9"/><path d="M10 17h4v-7h-4"/><path d="M14 5v12"/><path d="M14 15h7"/><path d="M14 17h7"/><rect x="16" y="10" width="5" height="5" rx="0.6" fill="rgba(52,211,153,0.22)"/><circle cx="6.5" cy="17.5" r="2" fill="#081C12"/><circle cx="12.5" cy="17.5" r="1.7" fill="#081C12"/></svg>' : assegnazionePreimpostata === 'Responsabile Linea Trasformazione' ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><circle cx="9.2" cy="10.2" r="2.7" fill="#EF4444" stroke="#FCA5A5" stroke-width="1"/><circle cx="14.8" cy="10.2" r="2.7" fill="#EF4444" stroke="#FCA5A5" stroke-width="1"/><circle cx="12" cy="8.5" r="2.6" fill="#F87171" stroke="#FECACA" stroke-width="1"/><path d="M11.4 5.8c.4-.9 1.3-1.3 2-.9" stroke="#34D399" stroke-width="1.5"/><path d="M3.5 11.5h17l-1.6 7.2a1.8 1.8 0 0 1-1.76 1.3H6.86a1.8 1.8 0 0 1-1.76-1.3L3.5 11.5z" fill="rgba(16,185,129,0.22)" stroke="#34D399" stroke-width="1.8"/><rect x="8.5" y="14.2" width="7" height="3.2" rx="0.8" fill="#F8FAFC" opacity="0.9"/><line x1="10" y1="15.8" x2="14" y2="15.8" stroke="#065F46" stroke-width="1.2"/></svg>' : assegnazionePreimpostata === 'Titolare' ? '👔' : assegnazionePreimpostata === 'Ragioniere' ? '🧾' : '👥'}</span>
-          <span>${isEdit ? 'Modifica Scheda Collaboratore' : (currentRep === 'campo' && assegnazionePreimpostata) ? ('Aggiungi Caposquadra — ' + assegnazionePreimpostata) : assegnazionePreimpostata === 'Mulettista' ? 'Nuovo Mulettista' : assegnazionePreimpostata === 'Responsabile Linea Trasformazione' ? 'Nuovo Responsabile Linea Trasformazione' : assegnazionePreimpostata === 'Titolare' ? 'Nuovo Titolare' : assegnazionePreimpostata === 'Ragioniere' ? 'Nuovo Ragioniere' : 'Nuovo Collaboratore Operativo'}</span>
+          <span>${isEdit ? '👥' : (currentRep === 'campo' && assegnazionePreimpostata) ? '🌾' : assegnazionePreimpostata === 'Mulettista' ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M5 17H3v-5l2-4h5v9"/><path d="M10 17h4v-7h-4"/><path d="M14 5v12"/><path d="M14 15h7"/><path d="M14 17h7"/><rect x="16" y="10" width="5" height="5" rx="0.6" fill="rgba(52,211,153,0.22)"/><circle cx="6.5" cy="17.5" r="2" fill="#081C12"/><circle cx="12.5" cy="17.5" r="1.7" fill="#081C12"/></svg>' : assegnazionePreimpostata === 'Magazziniere' ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><circle cx="9.2" cy="10.2" r="2.7" fill="#EF4444" stroke="#FCA5A5" stroke-width="1"/><circle cx="14.8" cy="10.2" r="2.7" fill="#EF4444" stroke="#FCA5A5" stroke-width="1"/><circle cx="12" cy="8.5" r="2.6" fill="#F87171" stroke="#FECACA" stroke-width="1"/><path d="M11.4 5.8c.4-.9 1.3-1.3 2-.9" stroke="#34D399" stroke-width="1.5"/><path d="M3.5 11.5h17l-1.6 7.2a1.8 1.8 0 0 1-1.76 1.3H6.86a1.8 1.8 0 0 1-1.76-1.3L3.5 11.5z" fill="rgba(16,185,129,0.22)" stroke="#34D399" stroke-width="1.8"/><rect x="8.5" y="14.2" width="7" height="3.2" rx="0.8" fill="#F8FAFC" opacity="0.9"/><line x1="10" y1="15.8" x2="14" y2="15.8" stroke="#065F46" stroke-width="1.2"/></svg>' : assegnazionePreimpostata === 'Titolare' ? '👔' : assegnazionePreimpostata === 'Ragioniere' ? '🧾' : '👥'}</span>
+          <span>${isEdit ? 'Modifica Scheda Collaboratore' : (currentRep === 'campo' && assegnazionePreimpostata) ? ('Aggiungi Caposquadra — ' + assegnazionePreimpostata) : assegnazionePreimpostata === 'Mulettista' ? 'Nuovo Mulettista' : assegnazionePreimpostata === 'Magazziniere' ? 'Nuovo Magazziniere' : assegnazionePreimpostata === 'Titolare' ? 'Nuovo Titolare' : assegnazionePreimpostata === 'Ragioniere' ? 'Nuovo Ragioniere' : 'Nuovo Collaboratore Operativo'}</span>
         </h3>
         <button type="button" onclick="closePersonaleModal()" style="background:none; border:none; color:#94A3B8; font-size:22px; cursor:pointer; font-weight:bold;">&times;</button>
       </div>

@@ -1350,7 +1350,7 @@ def _classify_person_order_roles(person: Optional[dict], mansione_label: str = "
         roles.update({"TITOLARE", "RAGIONIERE", "RESPONSABILE_LINEA", "LOGISTICA"})
     if "ragionier" in raw or "amministr" in raw:
         roles.add("RAGIONIERE")
-    if "linea" in raw or "trasformazion" in raw or "filiera" in raw or "confezion" in raw:
+    if "linea" in raw or "trasformazion" in raw or "filiera" in raw or "confezion" in raw or "magazzinier" in raw:
         roles.add("RESPONSABILE_LINEA")
     if "mulett" in raw or "magazzinier" in raw or "logistic" in raw:
         roles.add("LOGISTICA")
@@ -1405,7 +1405,7 @@ def _format_order_card_text(ordine: Dict[str, Any], header_prefix: str = "📦 <
         "BLOCCATO": "🔴 <b>BLOCCATO</b>",
     }
     stato_lbl = stato_map.get(stato, f"<b>{stato}</b>")
-    resp_line = f"\n👷 <b>Responsabile Linea Trasformazione:</b> {ordine.get('responsabile_nome')}" if ordine.get("responsabile_nome") else ""
+    resp_line = f"\n👷 <b>Magazziniere:</b> {ordine.get('responsabile_nome')}" if ordine.get("responsabile_nome") else ""
     rag_line = f"\n🧾 <b>Creato da:</b> {ordine.get('ragioniere_nome')}" if ordine.get("ragioniere_nome") else ""
     lotto_line = f"\n🪵 <b>Pedane / Lotto:</b> {ordine.get('pedane_o_lotto')}" if ordine.get("pedane_o_lotto") else ""
     prob_line = f"\n⚠️ <b>Problema segnalato:</b> {ordine.get('note_problema')}" if ordine.get("note_problema") else ""
@@ -1949,7 +1949,7 @@ def get_mansione_label(person: Optional[dict], role: str) -> str:
             if "mulettist" in ruolo_low:
                 return "Mulettista"
             if "trasformaz" in ruolo_low or "linea" in ruolo_low:
-                return "Responsabile Linea Trasformazione"
+                return "Magazziniere"
             if "carrellista" in ruolo_low:
                 return "Carrellista"
             return "Magazziniere"
@@ -3513,7 +3513,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 await answer_telegram_callback_query(
                     bot_token,
                     cq_id,
-                    "⛔ Operazione riservata al Responsabile Linea Trasformazione",
+                    "⛔ Operazione riservata al Magazziniere",
                     show_alert=True,
                 )
                 return {"ok": True}
@@ -4103,7 +4103,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             if sess_mode == "report_issue":
                 if "RESPONSABILE_LINEA" not in user_order_roles:
                     _clear_order_session(azienda_id, user_id_str)
-                    await send_telegram_message(bot_token, chat_id, "⛔ Operazione riservata al Responsabile Linea Trasformazione.")
+                    await send_telegram_message(bot_token, chat_id, "⛔ Operazione riservata al Magazziniere.")
                     return {"ok": True}
                 id_ord = active_order_sess["id_ordine"]
                 _clear_order_session(azienda_id, user_id_str)
@@ -4137,7 +4137,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             if sess_mode == "complete_lotto":
                 if "RESPONSABILE_LINEA" not in user_order_roles:
                     _clear_order_session(azienda_id, user_id_str)
-                    await send_telegram_message(bot_token, chat_id, "⛔ Operazione riservata al Responsabile Linea Trasformazione.")
+                    await send_telegram_message(bot_token, chat_id, "⛔ Operazione riservata al Magazziniere.")
                     return {"ok": True}
                 id_ord = active_order_sess["id_ordine"]
                 _clear_order_session(azienda_id, user_id_str)
