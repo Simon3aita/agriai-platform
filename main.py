@@ -1381,7 +1381,7 @@ def _get_order_role_recipients(company_state: dict, target_role: str) -> List[Di
         ]).lower()
         matched = False
         if target_role == "RESPONSABILE_LINEA":
-            matched = ("linea" in raw or "trasformazion" in raw or "filiera" in raw)
+            matched = ("linea" in raw or "trasformazion" in raw or "filiera" in raw or "magazzinier" in raw)
         elif target_role == "LOGISTICA":
             matched = ("mulett" in raw or "magazzinier" in raw or "logistic" in raw)
         elif target_role == "RAGIONIERE":
