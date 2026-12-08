@@ -670,155 +670,25 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
   const addetti = list.filter(p => _resolvePersonaleReparto(p) === normKey);
 
   container.innerHTML = `
-    ${normKey === 'campo' ? (() => {
-      const fields = _getFarmFieldsListPers();
-      const assignedIds = new Set();
-      const rowsHtml = fields.map(ff => {
-        const racInfo = _getCampoRaccoltoDisplay(ff);
-        const capis = addetti.filter(p => _fieldMatchesPers(p.campoAssegnato || p.assegnazione, ff));
-        capis.forEach(c => assignedIds.add(String(c.id)));
-        const campoSafeHtml = _escPersHtml(ff.name);
-        const campoSafeJs = _escPersJs(ff.name);
-
-        return `
-          <tr style="border-bottom:1px solid rgba(255,255,255,0.06); transition:background 0.16s ease;"
-              onmouseenter="this.style.background='rgba(52,211,153,0.05)';"
-              onmouseleave="this.style.background='transparent';">
-            <td style="padding:14px 16px; white-space:nowrap;">
-              <div style="display:flex; align-items:center; gap:10px;">
-                <div style="width:36px; height:36px; flex-shrink:0; border-radius:10px; overflow:hidden; background:rgba(52,211,153,0.12); border:1.5px solid rgba(52,211,153,0.35); display:flex; align-items:center; justify-content:center;">
-                  <img src="/bot_avatars/icon_campo.jpg" alt="Campo" style="width:100%; height:100%; object-fit:cover; display:block;"
-                    onerror="this.style.display='none'; this.parentElement.textContent='🌾';">
-                </div>
-                <div>
-                  <div style="font-size:14.5px; font-weight:850; color:#FFFFFF;">${campoSafeHtml}</div>
-                  <div style="font-size:11.5px; color:#94A3B8; font-weight:600;">
-                    ${_escPersHtml(ff.type || 'Serra')} • ${ff.sqm ? ff.sqm.toLocaleString('it-IT') + ' mq' : 'Appezzamento'}
-                  </div>
-                </div>
-              </div>
-            </td>
-            <td style="padding:14px 16px; white-space:nowrap;">
-              ${racInfo.assigned ? `
-                <span style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.35); padding:5px 11px; border-radius:999px;">
-                  <span>${racInfo.icon}</span>
-                  <span>${_escPersHtml(racInfo.nome)}</span>
-                </span>
-              ` : `
-                <span style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:#94A3B8; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); padding:5px 11px; border-radius:999px;">
-                  Da assegnare
-                </span>
-              `}
-            </td>
-            <td style="padding:14px 16px;">
-              ${capis.length > 0 ? `
-                <div style="display:flex; flex-direction:column; gap:6px;">
-                  ${capis.map(p => `
-                      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:rgba(8,28,18,0.85); border:1px solid rgba(52,211,153,0.28); border-radius:10px; padding:7px 10px;">
-                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;">
-                          <span style="font-size:13px;">👤</span>
-                          <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(_formatShortPersonName(p.nome))}</span>
-                          ${p.telegramChatId ? `
-                            <span style="font-size:10.5px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.32); padding:2px 7px; border-radius:6px;">🟢 Attivo</span>
-                          ` : `
-                            <span style="font-size:10.5px; font-weight:800; color:#F59E0B; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.3); padding:2px 7px; border-radius:6px;">🟡 In attesa</span>
-                          `}
-                        </div>
-                        <div style="display:flex; align-items:center; gap:5px;">
-                          <button type="button" onclick="invitaPersonaleSuWhatsApp('${_escPersJs(p.id)}')" style="background:rgba(37,211,102,0.18); border:1px solid rgba(37,211,102,0.5); color:#4ADE80; border-radius:6px; padding:3px 7px; font-size:10.5px; font-weight:800; cursor:pointer;" title="Invita via WhatsApp">📲 WA</button>
-                          <button type="button" onclick="eliminaPersonaleConfirm('${_escPersJs(p.id)}')" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); color:#FCA5A5; border-radius:6px; padding:3px 7px; font-size:11px; cursor:pointer;" title="Rimuovi Addetto">🗑️</button>
-                        </div>
-                      </div>
-                    `).join('')}
-                </div>
-              ` : `
-                <span style="font-size:12px; font-weight:700; color:#94A3B8; background:rgba(255,255,255,0.05); border:1px dashed rgba(255,255,255,0.16); padding:5px 11px; border-radius:8px; display:inline-block;">
-                  Nessun caposquadra assegnato
-                </span>
-              `}
-            </td>
-            <td style="padding:14px 16px; text-align:right; white-space:nowrap;">
-              ${racInfo.assigned ? `
-                <button type="button" onclick="openAssegnaCaposquadraModal('${campoSafeJs}')"
-                  style="background:linear-gradient(135deg, #059669, #10B981); color:#FFFFFF; border:none; border-radius:8px; padding:8px 14px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.28);">
-                  <span>👤</span>
-                  <span>Aggiungi Caposquadra</span>
-                </button>
-              ` : `
-                <button type="button" disabled title="Assegna prima un prodotto in raccolta a questo campo"
-                  style="background:rgba(255,255,255,0.07); color:#64748B; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 14px; font-size:12px; font-weight:800; opacity:0.65; cursor:not-allowed; display:inline-flex; align-items:center; gap:6px; box-shadow:none;">
-                  <span>👤</span>
-                  <span>Aggiungi Caposquadra</span>
-                </button>
-              `}
-            </td>
-          </tr>
-        `;
-      }).join('');
-
-      const unmappedAddetti = addetti.filter(p => !assignedIds.has(String(p.id)));
-
-      return `
-        <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid ${cfg.border}; border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:14px 18px; border-bottom:1px solid rgba(52,211,153,0.2); background:rgba(0,0,0,0.22);">
-            <div style="font-size:14px; font-weight:850; color:#F8FAFC; display:flex; align-items:center; gap:8px;">
-              <span>🗺️</span>
-              <span>Campi in Raccolta &amp; Assegnazione Capisquadra</span>
-            </div>
-            <span style="font-size:11.5px; font-weight:750; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.3); padding:3px 10px; border-radius:999px;">
-              ${fields.length} ${fields.length === 1 ? 'Campo' : 'Campi'}
-            </span>
-          </div>
-          <table style="width:100%; border-collapse:collapse; min-width:760px; text-align:left;">
-            <thead>
-              <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
-                <th style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:12px 16px; white-space:nowrap;">Campo</th>
-                <th style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:12px 16px; white-space:nowrap;">Prodotto in Raccolta</th>
-                <th style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:12px 16px; white-space:nowrap;">Caposquadra Assegnato</th>
-                <th style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:12px 16px; white-space:nowrap; text-align:right;">Azione</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${fields.length > 0 ? rowsHtml : `
-                <tr>
-                  <td colspan="4" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
-                    <div>Nessun campo in raccolta configurato.</div>
-                    ${typeof openCampiColtivazioneModal === 'function' ? `
-                      <button type="button" onclick="openCampiColtivazioneModal()" style="margin-top:12px; background:linear-gradient(135deg, #10B981, #059669); color:#042F2E; border:none; border-radius:8px; padding:8px 16px; font-size:12.5px; font-weight:900; cursor:pointer;">
-                        🗺️ Configura Campi in Raccolta
-                      </button>
-                    ` : ''}
-                  </td>
-                </tr>
-              `}
-            </tbody>
-          </table>
-        </div>
-
-        ${unmappedAddetti.length > 0 ? `
-          <div style="margin-top:16px; background:rgba(8,28,18,0.85); border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:14px 16px;">
-            <div style="font-size:12px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">
-              Altri Capisquadra non associati a un campo attivo (${unmappedAddetti.length})
-            </div>
-            <div style="display:flex; flex-direction:column; gap:8px;">
-              ${unmappedAddetti.map(p => `
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 12px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:9px;">
-                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <span>👤</span>
-                    <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(_formatShortPersonName(p.nome))}</span>
-                    <span style="font-size:11px; color:#94A3B8;">(${_escPersHtml(p.campoAssegnato || p.assegnazione || 'Nessun campo')})</span>
-                  </div>
-                  <div style="display:flex; align-items:center; gap:6px;">
-                    <button type="button" onclick="eliminaPersonaleConfirm('${_escPersJs(p.id)}')" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25); color:#FCA5A5; border-radius:6px; padding:4px 8px; font-size:11.5px; cursor:pointer;" title="Rimuovi Addetto">🗑️</button>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
-      `;
-    })() : ((normKey === 'magazzino' || normKey === 'direzione') ? (() => {
+    ${(normKey === 'campo' || normKey === 'magazzino' || normKey === 'direzione') ? (() => {
       const roleTablesConfig = {
+        campo: {
+          headerIcon: '🌾',
+          headerTitle: 'Ruoli Campo &amp; Raccolta (assegna il campo dal popup Campi in Raccolta)',
+          hoverBg: 'rgba(52,211,153,0.05)',
+          headBorder: 'rgba(52,211,153,0.22)',
+          pillBorder: 'rgba(52,211,153,0.28)',
+          btnGradient: 'linear-gradient(135deg, #059669, #10B981)',
+          btnShadow: 'rgba(16,185,129,0.28)',
+          roles: [
+            {
+              ruolo: 'Caposquadra',
+              icon: '🌾',
+              desc: 'Coordinamento raccolta nei campi e invio carichi giornalieri (campo assegnato in Campi in Raccolta)',
+              btnLabel: 'Aggiungi Caposquadra'
+            }
+          ]
+        },
         magazzino: {
           headerIcon: '📦',
           headerTitle: 'Ruoli Magazzino &amp; Assegnazione Addetti',
@@ -1060,7 +930,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
           <div style="font-size:12px; margin-top:4px;">Clicca su "Aggiungi Addetto" per registrare il personale per questo reparto.</div>
         </div>
       ` : ''}
-    `)}
+    `}
   `;
 }
 

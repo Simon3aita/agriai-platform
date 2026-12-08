@@ -626,6 +626,72 @@ function setFieldContainerQuick(fieldId, containerName) {
 }
 window.setFieldContainerQuick = setFieldContainerQuick;
 
+async function setFieldCaposquadraQuick(fieldId, personId) {
+  const ff = farmFields.find(x => x.id === fieldId);
+  if (!ff) return;
+  const list = (typeof getPersonaleList === 'function')
+    ? getPersonaleList()
+    : (Array.isArray(window.personale) ? window.personale : []);
+  const fieldName = String(ff.name || '').trim();
+  const fieldLow = fieldName.toLowerCase();
+  const targetPid = String(personId || '').trim();
+
+  const toSync = [];
+  list.forEach(p => {
+    if (!p) return;
+    const rep = (typeof _resolvePersonaleReparto === 'function')
+      ? _resolvePersonaleReparto(p)
+      : String(p.reparto || '').trim().toLowerCase();
+    if (rep !== 'campo') return;
+    const pid = String(p.id || '').trim();
+    const curCampo = String(p.campoAssegnato || p.assegnazione || '').trim().toLowerCase();
+
+    if (targetPid && pid === targetPid) {
+      p.campoAssegnato = fieldName;
+      p.assegnazione = fieldName;
+      p.ruolo = 'Caposquadra';
+      toSync.push({ id: p.id, assegnazione: fieldName });
+    } else if (curCampo === fieldLow) {
+      p.campoAssegnato = '';
+      p.assegnazione = '';
+      p.ruolo = 'Caposquadra';
+      toSync.push({ id: p.id, assegnazione: '' });
+    }
+  });
+
+  window._tgLastLocalMutationAt = Date.now();
+  try { localStorage.setItem('agri_personale', JSON.stringify(list)); } catch (e) {}
+
+  if (typeof callPersonaleApi === 'function') {
+    for (const item of toSync) {
+      try {
+        await callPersonaleApi('/api/personale/assegna', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(item)
+        });
+      } catch (err) {
+        console.warn('[CAMPI] Errore sincronizzazione caposquadra:', err);
+      }
+    }
+  }
+
+  _renderCampiColtivazioneModalContent();
+  if (typeof renderFieldSimulatorSection === 'function') renderFieldSimulatorSection();
+  if (typeof renderPersonaleSetupSection === 'function') renderPersonaleSetupSection();
+
+  if (typeof showToast === 'function') {
+    const sel = targetPid ? list.find(p => String(p?.id || '') === targetPid) : null;
+    const shortName = sel
+      ? (typeof _formatShortPersonName === 'function' ? _formatShortPersonName(sel.nome) : sel.nome)
+      : '';
+    showToast(shortName
+      ? `👤 ${shortName} assegnato a ${fieldName}!`
+      : `Caposquadra rimosso da ${fieldName}.`);
+  }
+}
+window.setFieldCaposquadraQuick = setFieldCaposquadraQuick;
+
 function _renderCampiColtivazioneModalContent() {
   const overlay = document.getElementById('campiColtivazioneModalOverlay');
   if (!overlay) return;
@@ -639,11 +705,11 @@ function _renderCampiColtivazioneModalContent() {
   const thS = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:11px 14px; white-space:nowrap;';
 
   overlay.innerHTML = `
-    <div style="width:100%; max-width:980px; max-height:86vh; display:flex; flex-direction:column; background:linear-gradient(145deg, #091B12 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.45); border-radius:16px; box-shadow:0 20px 50px rgba(0,0,0,0.6); overflow:hidden;">
+    <div style="width:100%; max-width:1120px; max-height:86vh; display:flex; flex-direction:column; background:linear-gradient(145deg, #091B12 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.45); border-radius:16px; box-shadow:0 20px 50px rgba(0,0,0,0.6); overflow:hidden;">
       <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid rgba(52,211,153,0.22); gap:12px; flex-wrap:wrap;">
         <div>
           <div style="font-size:17px; font-weight:900; color:#F8FAFC;">🗺️ Campi in Raccolta</div>
-          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Assegna a ogni campo il prodotto destinato al raccolto e il contenitore di raccolta configurato.</div>
+          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Assegna a ogni campo il prodotto destinato, il contenitore di raccolta e il caposquadra.</div>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
           <button type="button" onclick="closeCampiColtivazioneModal(); openNewFieldModal();"
@@ -669,12 +735,13 @@ function _renderCampiColtivazioneModalContent() {
                 <th style="${thS}">Tipologia &amp; Metratura</th>
                 <th style="${thS}">Raccolto Destinato</th>
                 <th style="${thS}">Contenitore Raccolta</th>
+                <th style="${thS}">Caposquadra</th>
                 <th style="${thS} text-align:right;">Azioni</th>
               </tr>
             </thead>
             <tbody>
               ${farmFields.length === 0 ? `
-                <tr><td colspan="5" style="padding:28px 16px; text-align:center; color:#94A3B8; font-size:13px;">Nessun campo configurato.</td></tr>
+                <tr><td colspan="6" style="padding:28px 16px; text-align:center; color:#94A3B8; font-size:13px;">Nessun campo configurato.</td></tr>
               ` : farmFields.map(ff => {
                 ensureFieldDimensions(ff);
                 const cur = String(ff.raccoltoDestinato || '').trim();
@@ -695,6 +762,27 @@ function _renderCampiColtivazioneModalContent() {
                         return `<option value="${esc(cName)}" ${sel}>${contIcon(cName)} ${esc(cName + wLabel)}</option>`;
                       }).join('');
                 const contDisabled = !cur || contList.length === 0;
+                const allPers = (typeof getPersonaleList === 'function')
+                  ? getPersonaleList()
+                  : (Array.isArray(window.personale) ? window.personale : []);
+                const capisList = allPers.filter(p => {
+                  if (!p) return false;
+                  const rep = (typeof _resolvePersonaleReparto === 'function')
+                    ? _resolvePersonaleReparto(p)
+                    : String(p.reparto || '').trim().toLowerCase();
+                  return rep === 'campo';
+                });
+                const fieldLow = String(ff.name || '').trim().toLowerCase();
+                const assignedCapo = capisList.find(p => String(p.campoAssegnato || p.assegnazione || '').trim().toLowerCase() === fieldLow);
+                const assignedCapoId = assignedCapo ? String(assignedCapo.id || '') : '';
+                const capoOpts = capisList.length === 0
+                  ? `<option value="">— Nessun caposquadra —</option>`
+                  : `<option value="">— Da assegnare —</option>` + capisList.map(p => {
+                      const pShort = (typeof _formatShortPersonName === 'function') ? _formatShortPersonName(p.nome) : p.nome;
+                      const sel = String(p.id || '') === assignedCapoId ? 'selected' : '';
+                      return `<option value="${esc(p.id)}" ${sel}>👤 ${esc(pShort)}</option>`;
+                    }).join('');
+                const capoDisabled = capisList.length === 0;
                 return `
                   <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
                     <td style="padding:11px 14px; font-size:14.5px; font-weight:850; color:#F8FAFC; white-space:nowrap;">${esc(ff.name)}</td>
@@ -703,14 +791,20 @@ function _renderCampiColtivazioneModalContent() {
                     </td>
                     <td style="padding:11px 14px;">
                       <select onchange="setFieldCropQuick('${esc(ff.id)}', this.value)"
-                        style="width:100%; min-width:190px; background:#07130D; border:1px solid rgba(52,211,153,0.4); color:#F8FAFC; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:750;">
+                        style="width:100%; min-width:170px; background:#07130D; border:1px solid rgba(52,211,153,0.4); color:#F8FAFC; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:750;">
                         ${opts}
                       </select>
                     </td>
                     <td style="padding:11px 14px;">
                       <select onchange="setFieldContainerQuick('${esc(ff.id)}', this.value)" ${contDisabled ? 'disabled' : ''}
-                        style="width:100%; min-width:190px; background:#07130D; border:1px solid ${contDisabled ? 'rgba(255,255,255,0.12)' : 'rgba(52,211,153,0.4)'}; color:${contDisabled ? '#64748B' : '#F8FAFC'}; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:750; ${contDisabled ? 'opacity:0.7; cursor:not-allowed;' : ''}">
+                        style="width:100%; min-width:170px; background:#07130D; border:1px solid ${contDisabled ? 'rgba(255,255,255,0.12)' : 'rgba(52,211,153,0.4)'}; color:${contDisabled ? '#64748B' : '#F8FAFC'}; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:750; ${contDisabled ? 'opacity:0.7; cursor:not-allowed;' : ''}">
                         ${contOpts}
+                      </select>
+                    </td>
+                    <td style="padding:11px 14px;">
+                      <select onchange="setFieldCaposquadraQuick('${esc(ff.id)}', this.value)" ${capoDisabled ? 'disabled' : ''}
+                        style="width:100%; min-width:165px; background:#07130D; border:1px solid ${capoDisabled ? 'rgba(255,255,255,0.12)' : 'rgba(52,211,153,0.4)'}; color:${capoDisabled ? '#64748B' : '#F8FAFC'}; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:750; ${capoDisabled ? 'opacity:0.7; cursor:not-allowed;' : ''}">
+                        ${capoOpts}
                       </select>
                     </td>
                     <td style="padding:11px 14px; text-align:right; white-space:nowrap;">
