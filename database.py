@@ -905,7 +905,7 @@ def update_ordine_lavorazione_fields(
     quantita: str,
 ) -> Optional[Dict[str, Any]]:
     now_iso = datetime.now().isoformat()
-    conn = get_connection()
+    conn = get_db_connection()
     cur = conn.cursor()
     ph = _ph()
     cur.execute(
@@ -932,7 +932,7 @@ def update_ordine_lavorazione_fields(
 
 
 def delete_ordine_lavorazione(azienda_id: str, id_ordine: str) -> bool:
-    conn = get_connection()
+    conn = get_db_connection()
     cur = conn.cursor()
     ph = _ph()
     cur.execute(
