@@ -4711,6 +4711,43 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         print(f"[TELEGRAM] Messaggio filtrato (fuori_competenza) per {nome_ufficiale} (ruolo={role}, intent={intent_ai})")
         return {"ok": True}
 
+    # Fix lingua per messaggi brevi tipo "240 bins" (prestito linguistico inglese usato in italiano)
+    if not voice_obj and text_content and re.match(
+        r"^\s*\d+\s*(?:bins|bin|casse|cassette|cassa|cassetta|cassoni|cassone|platoncini|padelline|colli)\s*$",
+        text_content.strip(),
+        re.IGNORECASE,
+    ):
+        lang_code = "it"
+        is_non_italian = False
+
+    # Separazione netta Caposquadra (raccolto: SOLO contenitori, MAI peso) vs Mulettista (pesatura: SEMPRE peso)
+    if intent_ai == "pesatura_stoccaggio" and (role in (ROLE_CAMPO, ROLE_TITOLARE) or ROLE_CAMPO in allowed_roles):
+        p_chk = ai_result.get("pesatura") or {}
+        try:
+            peso_chk = float(p_chk.get("peso_lordo_kg") or 0)
+        except Exception:
+            peso_chk = 0.0
+        spoken_chk = " ".join([str(text_content or ""), str(ai_result.get("transcription") or "")]).strip()
+        if peso_chk <= 0 and not contains_weight_mention(spoken_chk):
+            intent_ai = "raccolto"
+            ai_result["intent"] = "raccolto"
+            ai_result["target_role"] = ROLE_CAMPO
+            if not ai_result.get("raccolto"):
+                qty_chk = int(p_chk.get("unita") or p_chk.get("numero_mezzi") or 0)
+                if qty_chk <= 0:
+                    m_qty = re.search(r"\b(\d+)\b", spoken_chk)
+                    qty_chk = int(m_qty.group(1)) if m_qty else 0
+                cont_val = str(p_chk.get("contenitore") or p_chk.get("tipo_contenitore") or "").strip()
+                if not cont_val and re.search(r"\bbins?\b", spoken_chk, re.IGNORECASE):
+                    cont_val = "bins"
+                ai_result["raccolto"] = {
+                    "campo_nome": str(p_chk.get("campo_provenienza") or "").strip(),
+                    "coltura_nome": str(p_chk.get("prodotto") or "").strip(),
+                    "unita_raccolte": qty_chk,
+                    "tipo_contenitore": cont_val or "casse",
+                    "kg_stimati": 0,
+                }
+
     # Determina il reparto esecutivo (per il Titolare viene dedotto automaticamente dal messaggio!)
     if role == ROLE_TITOLARE:
         target_role_ai = str(ai_result.get("target_role") or "").strip().lower()
