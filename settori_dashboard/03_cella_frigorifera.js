@@ -91,6 +91,29 @@ function _computeMagFrigoInventory() {
       scartoKg += (Number(o.pesoScartoKg) || 0);
     });
 
+    // Aggrega anche gli Ordini di Lavorazione completati (PRONTO_PER_SPEDIZIONE / COMPLETATO)
+    const dbOrdini = Array.isArray(window._ordiniLavorazioneDB) ? window._ordiniLavorazioneDB : [];
+    const cropNameLow = String(crop.name || crop.id || '').trim().toLowerCase();
+    const confByType = {};
+    let totConfezioni = 0;
+    dbOrdini.forEach(o => {
+      if (!o || String(o.prodotto || '').trim().toLowerCase() !== cropNameLow) return;
+      const stUp = String(o.stato || '').toUpperCase();
+      if (stUp !== 'PRONTO_PER_SPEDIZIONE' && stUp !== 'COMPLETATO') return;
+      const mP = String(o.quantita || '').trim().match(/^(\d+)\s*conf\.?\s*[×x]\s*([\d.,]+)\s*kg/i);
+      if (mP) {
+        const nConf = parseInt(mP[1], 10) || 0;
+        const wConf = parseFloat(mP[2].replace(',', '.')) || 0;
+        const oKg = Number((nConf * wConf).toFixed(2));
+        lavoratoKg += oKg;
+        prelevatoKg += oKg;
+        totConfezioni += nConf;
+        const tipo = String(o.formato_confezione || 'Confezione').trim();
+        confByType[tipo] = (confByType[tipo] || 0) + nConf;
+      }
+    });
+    const confezioniSummary = Object.entries(confByType).map(([tipo, count]) => ({ tipo, count }));
+
     prelevatoKg = Number(prelevatoKg.toFixed(2));
     inLavorazioneKg = Number(inLavorazioneKg.toFixed(2));
     lavoratoKg = Number(lavoratoKg.toFixed(2));
@@ -136,7 +159,9 @@ function _computeMagFrigoInventory() {
       lavoratoKgRaw,
       lavoratoKg,
       lavoratoBatches,
-      scartoKg
+      scartoKg,
+      totConfezioni,
+      confezioniSummary
     };
   });
 
@@ -202,23 +227,25 @@ function renderMagFrigoPanel() {
     <div style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
       <table style="width: 100%; border-collapse: collapse; min-width: 620px; table-layout: fixed; text-align: left; font-variant-numeric: tabular-nums;">
         <colgroup>
-          <col style="width: 36%;">
-          <col style="width: 27%;">
-          <col style="width: 27%;">
-          <col style="width: 10%;">
+          <col style="width: 26%;">
+          <col style="width: 22%;">
+          <col style="width: 22%;">
+          <col style="width: 22%;">
+          <col style="width: 8%;">
         </colgroup>
         <thead>
           <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
             <th style="${thStyle}">Prodotto</th>
             <th style="${thStyle} text-align: center;">Pesato Raccolto</th>
             <th style="${thStyle} text-align: center;">Confezionato</th>
+            <th style="${thStyle} text-align: center;">Confezioni</th>
             <th style="${thStyle} text-align: right;">Azioni</th>
           </tr>
         </thead>
         <tbody>
           ${inv.items.length === 0 ? `
             <tr>
-              <td colspan="4" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto in cella frigorifera.</td>
+              <td colspan="5" style="padding: 32px 16px; text-align: center; color: #94A3B8; font-size: 13px;">Nessun prodotto in cella frigorifera.</td>
             </tr>
           ` : inv.items.map(it => {
             const hasAny = it.campoKg > 0 || it.lavoratoKg > 0;
@@ -238,6 +265,17 @@ function renderMagFrigoPanel() {
                 </td>
                 <td style="padding: 13px 12px; text-align: center; white-space: nowrap;">
                   ${renderEditableCell('lavorato', it.crop.id, cname, it.lavoratoKg, it.lavoratoKgRaw, '#34D399')}
+                </td>
+                <td style="padding: 13px 12px; text-align: center;">
+                  ${it.confezioniSummary && it.confezioniSummary.length > 0 ? `
+                    <div style="display:flex; flex-direction:column; gap:3px; align-items:center;">
+                      ${it.confezioniSummary.map(cs => `
+                        <span style="font-size:12px; font-weight:800; color:#E2E8F0; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.3); padding:3px 9px; border-radius:999px; white-space:nowrap;">
+                          <strong style="color:#34D399;">${cs.count.toLocaleString('it-IT')}</strong> × ${_escapeMagHtml(cs.tipo)}
+                        </span>
+                      `).join('')}
+                    </div>
+                  ` : `<span style="font-size:13px; font-weight:700; color:#64748B;">—</span>`}
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
                   <button type="button" onclick="deleteMagFrigoProductRow('${_escapeMagHtml(cname)}')" title="Elimina riga dalla Cella Frigorifera"

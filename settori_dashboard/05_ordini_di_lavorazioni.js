@@ -294,6 +294,7 @@ if (!window._ordiniLavLivePollStarted) {
           window._ordiniLavorazioneLoaded = true;
           if (typeof renderSpedizioniPanel === 'function') renderSpedizioniPanel();
           if (typeof renderMagLavorazioniPanel === 'function') renderMagLavorazioniPanel();
+          if (typeof renderMagFrigoPanel === 'function') renderMagFrigoPanel();
         }
       }
     } catch (e) {}
