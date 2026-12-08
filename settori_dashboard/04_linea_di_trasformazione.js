@@ -354,6 +354,18 @@ function renderMagLavorazioniPanel() {
 
         const groups = [
           {
+            key: 'PRONTO_PER_SPEDIZIONE',
+            title: '🟢 Pronti / Completati',
+            border: 'rgba(52,211,153,0.38)',
+            color: '#34D399',
+            emptyMsg: 'Nessun ordine completato oggi.',
+            items: dbOrdiniLinea.filter(o => {
+              const s = String(o.stato || '').toUpperCase();
+              return s === 'PRONTO_PER_SPEDIZIONE' || s === 'COMPLETATO';
+            }),
+            alwaysShow: true
+          },
+          {
             key: 'IN_LAVORAZIONE',
             title: '🟡 In Lavorazione',
             border: 'rgba(251,191,36,0.38)',
@@ -382,18 +394,6 @@ function renderMagLavorazioniPanel() {
             emptyMsg: 'Nessun ordine bloccato.',
             items: dbOrdiniLinea.filter(o => String(o.stato || '').toUpperCase() === 'BLOCCATO'),
             alwaysShow: false
-          },
-          {
-            key: 'PRONTO_PER_SPEDIZIONE',
-            title: '🟢 Pronti / Completati',
-            border: 'rgba(52,211,153,0.38)',
-            color: '#34D399',
-            emptyMsg: 'Nessun ordine completato oggi.',
-            items: dbOrdiniLinea.filter(o => {
-              const s = String(o.stato || '').toUpperCase();
-              return s === 'PRONTO_PER_SPEDIZIONE' || s === 'COMPLETATO';
-            }),
-            alwaysShow: true
           }
         ];
 
