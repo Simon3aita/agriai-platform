@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AiGrario — Gestione Agricola AI dal Campo al Magazzino</title>
+  <title>AiGrario — La Dashboard AI dal Campo alla Spedizione</title>
   <link rel="icon" type="image/png" href="favicon_aigrario.png">
   <link rel="shortcut icon" href="favicon.ico">
   <link rel="apple-touch-icon" href="favicon_aigrario.png">
-  <meta name="description" content="AiGrario trasforma le note vocali degli operai nei campi in dati di raccolta, magazzino, pedane e vendite in tempo reale. Platoncini, Cassette e Cassoni Bins.">
+  <meta name="description" content="AiGrario collega Capisquadra, Bilancia, Cella Frigorifera, Linea di Lavorazione e Spedizioni in un'unica dashboard in tempo reale con Bot Telegram e inviti WhatsApp.">
   <style>
     :root {
       --bg: #05110B;
-      --bg-alt: #0A1E15;
-      --surface: #0E261B;
-      --surface-2: #143526;
-      --border: #1E4E38;
+      --bg-alt: #081A12;
+      --surface: #0D2419;
+      --surface-2: #123123;
+      --border: rgba(52, 211, 153, 0.24);
       --green: #10B981;
-      --green-bright: #34D399;
+      --emerald: #34D399;
       --green-dark: #059669;
       --amber: #F59E0B;
       --sky: #38BDF8;
@@ -33,458 +33,434 @@
       overflow-x: hidden;
     }
     a { color: inherit; text-decoration: none; }
-    .container { max-width: 1140px; margin: 0 auto; padding: 0 22px; }
+    .container { max-width: 1160px; margin: 0 auto; padding: 0 22px; }
 
     /* Header */
     header {
-      position: sticky;
-      top: 0;
-      z-index: 100;
+      position: sticky; top: 0; z-index: 100;
       background: rgba(5, 17, 11, 0.88);
       backdrop-filter: blur(12px);
-      border-bottom: 1px solid rgba(30, 78, 56, 0.65);
+      border-bottom: 1px solid rgba(52, 211, 153, 0.2);
     }
-    .nav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      height: 70px;
-      gap: 20px;
-    }
-    .logo {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 22px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-    }
-    .logo-badge {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: rgba(16, 185, 129, 0.14);
-      border: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 20px;
-    }
-    .logo span { color: var(--green); }
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 26px;
-      font-size: 14px;
-      font-weight: 500;
-      color: var(--muted);
-    }
-    .nav-links a:hover { color: var(--text); }
-    .nav-actions { display: flex; align-items: center; gap: 10px; }
+    .nav { display: flex; align-items: center; justify-content: space-between; height: 72px; gap: 18px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { height: 34px; width: auto; display: block; }
+    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 13.5px; font-weight: 700; color: #CBD5E1; }
+    .nav-links a:hover { color: var(--emerald); }
+    .nav-cta { display: flex; align-items: center; gap: 10px; }
+    @media (max-width: 860px) { .nav-links { display: none; } }
 
+    /* Buttons */
     .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 10px 18px;
-      border-radius: 10px;
-      font-weight: 700;
-      font-size: 14px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      border: 1px solid transparent;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 10px 18px; border-radius: 10px; font-size: 13.5px; font-weight: 800;
+      cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      white-space: nowrap;
     }
+    .btn:hover { transform: translateY(-1px); }
     .btn-primary {
-      background: var(--green);
-      color: #04120B;
-    }
-    .btn-primary:hover {
-      background: var(--green-bright);
-      transform: translateY(-1px);
-      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.28);
+      background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+      color: #042014;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.32);
     }
     .btn-outline {
-      background: rgba(16, 185, 129, 0.08);
-      border-color: var(--border);
-      color: var(--text);
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      color: #E2E8F0;
     }
-    .btn-outline:hover {
-      border-color: var(--green);
-      background: rgba(16, 185, 129, 0.16);
-    }
-    .btn-lg { padding: 14px 26px; font-size: 15.5px; border-radius: 12px; }
+    .btn-outline:hover { background: rgba(52, 211, 153, 0.12); color: #fff; }
+    .btn-lg { padding: 13px 24px; font-size: 15px; border-radius: 12px; }
 
     /* Hero */
     .hero {
-      padding: 76px 0 84px;
-      background: radial-gradient(ellipse 70% 55% at 50% -5%, rgba(16, 185, 129, 0.18), transparent 70%);
+      padding: 64px 0 56px;
+      background: radial-gradient(circle at 75% 20%, rgba(16, 185, 129, 0.14), transparent 52%),
+                  radial-gradient(circle at 15% 80%, rgba(56, 189, 248, 0.08), transparent 45%);
     }
-    .hero-grid {
-      display: grid;
-      grid-template-columns: 1.12fr 0.88fr;
-      gap: 44px;
-      align-items: center;
-    }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      color: var(--green-bright);
-      font-size: 12.5px;
-      font-weight: 700;
-      margin-bottom: 20px;
-    }
-    h1 {
-      font-size: clamp(34px, 4.8vw, 52px);
-      font-weight: 900;
-      line-height: 1.1;
-      letter-spacing: -0.03em;
-      margin-bottom: 20px;
-    }
-    h1 .accent { color: var(--green); }
-    .hero-sub {
-      font-size: 17px;
-      color: var(--muted);
-      margin-bottom: 30px;
-      max-width: 560px;
-    }
-    .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 26px; }
-    .hero-trust {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 18px;
-      font-size: 13px;
-      color: var(--muted);
-    }
-    .hero-trust span { display: inline-flex; align-items: center; gap: 6px; }
-
-    /* Hero Demo Card */
-    .demo-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 22px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-    }
-    .demo-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-bottom: 14px;
+    .hero-grid { display: grid; grid-template-columns: 1.08fr 1fr; gap: 36px; align-items: center; }
+    @media (max-width: 940px) { .hero-grid { grid-template-columns: 1fr; } }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 11.5px; font-weight: 850; text-transform: uppercase; letter-spacing: 0.7px;
+      padding: 5px 12px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14); color: var(--emerald);
+      border: 1px solid rgba(52, 211, 153, 0.35);
       margin-bottom: 16px;
-      border-bottom: 1px solid rgba(30, 78, 56, 0.7);
-      font-size: 13px;
-      font-weight: 700;
     }
-    .dot-live {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--green-bright);
-      font-size: 12px;
+    .hero h1 { font-size: clamp(32px, 4.4vw, 48px); font-weight: 900; line-height: 1.12; letter-spacing: -0.025em; margin-bottom: 16px; }
+    .hero h1 span { color: var(--emerald); }
+    .hero p.lead { font-size: 16px; color: #CBD5E1; margin-bottom: 24px; max-width: 560px; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+    .hero-metrics { display: flex; flex-wrap: wrap; gap: 22px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.08); }
+    .metric strong { display: block; font-size: 20px; font-weight: 900; color: var(--emerald); }
+    .metric span { font-size: 12px; color: var(--muted); }
+
+    /* Dashboard Mockup */
+    .mockup {
+      background: linear-gradient(145deg, #091B12 0%, #0E261B 100%);
+      border: 1.5px solid rgba(52, 211, 153, 0.38);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
     }
-    .dot-live::before {
-      content: "";
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--green);
-      box-shadow: 0 0 10px var(--green);
+    .mock-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .mock-dots { display: flex; gap: 6px; }
+    .mock-dots i { width: 10px; height: 10px; border-radius: 50%; display: block; background: rgba(255,255,255,0.2); }
+    .mock-dots i:first-child { background: #34D399; }
+    .mock-url { font-size: 11px; font-weight: 800; color: #94A3B8; background: rgba(0,0,0,0.35); padding: 3px 10px; border-radius: 999px; }
+    .mock-card {
+      background: rgba(5, 17, 11, 0.72);
+      border: 1px solid rgba(52, 211, 153, 0.22);
+      border-radius: 12px; padding: 12px 14px; margin-bottom: 10px;
     }
-    .chat-bubble {
-      background: #102F21;
-      border: 1px solid rgba(16, 185, 129, 0.28);
-      border-radius: 14px;
-      padding: 13px 15px;
-      margin-bottom: 12px;
-      font-size: 13.5px;
+    .mock-card-h { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 850; color: #94A3B8; text-transform: uppercase; margin-bottom: 8px; }
+    .mock-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,0.05); }
+    .mock-row:first-of-type { border-top: none; }
+    .badge-g { font-size: 11px; font-weight: 850; color: #34D399; background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.35); padding: 2px 8px; border-radius: 999px; }
+    .badge-a { font-size: 11px; font-weight: 850; color: #FBBF24; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.35); padding: 2px 8px; border-radius: 999px; }
+    .badge-b { font-size: 11px; font-weight: 850; color: #7DD3FC; background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.35); padding: 2px 8px; border-radius: 999px; }
+    .mock-tg {
+      background: #0D1F2F; border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 12px; padding: 11px 13px; font-size: 12px; color: #E2E8F0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-line;
     }
-    .chat-bubble.ai {
-      background: #0B1F2C;
-      border-color: rgba(56, 189, 248, 0.3);
-    }
-    .chat-meta {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--green-bright);
-      margin-bottom: 5px;
-      display: flex;
-      justify-content: space-between;
-    }
-    .chat-bubble.ai .chat-meta { color: var(--sky); }
-    .kpi-mini-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-top: 14px;
-    }
-    .kpi-mini {
-      background: var(--bg-alt);
-      border: 1px solid rgba(30, 78, 56, 0.8);
-      border-radius: 12px;
-      padding: 11px;
-      text-align: center;
-    }
-    .kpi-mini strong {
-      display: block;
-      font-size: 18px;
-      color: var(--text);
-      font-weight: 800;
-    }
-    .kpi-mini small { font-size: 11px; color: var(--muted); }
 
     /* Sections */
-    section { padding: 78px 0; }
-    .section-alt { background: var(--bg-alt); border-top: 1px solid rgba(30,78,56,0.45); border-bottom: 1px solid rgba(30,78,56,0.45); }
-    .section-head { text-align: center; max-width: 700px; margin: 0 auto 48px; }
+    section { padding: 68px 0; }
+    .section-alt { background: var(--bg-alt); border-top: 1px solid rgba(255,255,255,0.05); border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .section-head { text-align: center; max-width: 720px; margin: 0 auto 40px; }
     .section-tag {
-      color: var(--green-bright);
-      font-size: 12.5px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      margin-bottom: 10px;
+      display: inline-block; font-size: 11px; font-weight: 850; text-transform: uppercase; letter-spacing: 0.7px;
+      color: var(--emerald); background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(52, 211, 153, 0.3);
+      padding: 4px 11px; border-radius: 999px; margin-bottom: 12px;
     }
-    h2 {
-      font-size: clamp(26px, 3.6vw, 38px);
-      font-weight: 850;
-      letter-spacing: -0.02em;
-      margin-bottom: 12px;
-    }
-    .section-head p { color: var(--muted); font-size: 16px; }
+    .section-head h2 { font-size: clamp(25px, 3.3vw, 36px); font-weight: 900; letter-spacing: -0.02em; margin-bottom: 10px; }
+    .section-head p { font-size: 15px; color: var(--muted); }
 
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+    @media (max-width: 920px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
 
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
+      background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%);
+      border: 1.5px solid var(--border);
       border-radius: 16px;
-      padding: 24px;
-      transition: transform 0.2s ease, border-color 0.2s ease;
+      padding: 22px;
+      transition: transform 0.16s ease, border-color 0.16s ease;
     }
-    .card:hover { transform: translateY(-3px); border-color: var(--green); }
+    .card:hover { transform: translateY(-3px); border-color: rgba(52, 211, 153, 0.52); }
     .card-icon {
-      width: 46px;
-      height: 46px;
-      border-radius: 12px;
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 22px;
-      margin-bottom: 16px;
+      width: 44px; height: 44px; border-radius: 12px;
+      background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(52, 211, 153, 0.35);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; margin-bottom: 14px;
     }
-    .card h3 { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
-    .card p { font-size: 14px; color: var(--muted); }
-    .badge-spec {
-      display: inline-block;
-      margin-top: 12px;
-      padding: 4px 10px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 700;
-      background: rgba(16, 185, 129, 0.12);
-      color: var(--green-bright);
-    }
+    .card h3 { font-size: 16.5px; font-weight: 850; margin-bottom: 8px; }
+    .card p { font-size: 13.5px; color: #CBD5E1; }
+    .card ul { list-style: none; margin-top: 10px; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: #94A3B8; }
+    .card ul li::before { content: "✓ "; color: var(--emerald); font-weight: 900; }
 
-    /* CTA Banner */
-    .cta-box {
-      background: linear-gradient(135deg, #0E2F20 0%, #091B13 100%);
-      border: 1px solid var(--green-dark);
-      border-radius: 22px;
-      padding: 48px 34px;
-      text-align: center;
-      max-width: 880px;
-      margin: 0 auto;
+    /* Telegram Showcase */
+    .tg-showcase { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
+    @media (max-width: 880px) { .tg-showcase { grid-template-columns: 1fr; } }
+    .tg-steps { display: flex; flex-direction: column; gap: 14px; }
+    .tg-step {
+      display: flex; gap: 14px; align-items: flex-start;
+      background: rgba(13, 36, 25, 0.75); border: 1px solid var(--border);
+      border-radius: 14px; padding: 15px 16px;
     }
-    .cta-box h2 { margin-bottom: 14px; }
-    .cta-box p { color: var(--muted); max-width: 580px; margin: 0 auto 28px; font-size: 16px; }
-    .cta-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; }
+    .tg-num {
+      width: 32px; height: 32px; flex-shrink: 0; border-radius: 9px;
+      background: var(--green); color: #042014; font-weight: 900; font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .tg-step h4 { font-size: 14.5px; font-weight: 850; margin-bottom: 3px; }
+    .tg-step p { font-size: 13px; color: #CBD5E1; }
+
+    /* CTA */
+    .cta-box {
+      background: linear-gradient(135deg, #0C261A 0%, #123826 100%);
+      border: 1.5px solid rgba(52, 211, 153, 0.42);
+      border-radius: 22px;
+      padding: 44px 28px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    }
+    .cta-box h2 { font-size: clamp(24px, 3.2vw, 34px); font-weight: 900; margin-bottom: 12px; }
+    .cta-box p { font-size: 15px; color: #CBD5E1; max-width: 640px; margin: 0 auto 24px; }
+    .cta-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
 
     /* Footer */
-    footer {
-      border-top: 1px solid rgba(30, 78, 56, 0.55);
-      padding: 38px 0;
-      font-size: 13.5px;
-      color: var(--muted);
-    }
-    .footer-inner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-    .footer-links { display: flex; flex-wrap: wrap; gap: 20px; }
-    .footer-links a:hover { color: var(--green-bright); }
-
-    @media (max-width: 920px) {
-      .hero-grid, .grid-3, .grid-4 { grid-template-columns: 1fr; }
-      .nav-links { display: none; }
-      .hero { padding: 48px 0 56px; }
-    }
+    footer { padding: 28px 0; border-top: 1px solid rgba(255,255,255,0.07); font-size: 13px; color: var(--muted); }
+    .footer-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .footer-links { display: flex; gap: 18px; flex-wrap: wrap; }
+    .footer-links a:hover { color: var(--emerald); }
   </style>
 </head>
 <body>
-
   <header>
     <div class="container nav">
-      <a href="#" class="logo">
-        <div class="logo-badge" style="padding:0; overflow:hidden; background:transparent; border:none;"><img src="favicon_aigrario.png" alt="AiGrario" style="width:100%; height:100%; object-fit:contain; display:block;"></div>
-        <img src="wordmark_aigrario_dark.png" alt="AiGrario" style="height:26px; width:auto; display:block;">
+      <a href="#" class="brand">
+        <img src="wordmark_aigrario_dark.png" alt="AiGrario" onerror="this.style.display='none'">
       </a>
       <nav class="nav-links">
-        <a href="#come-funziona">Come funziona</a>
-        <a href="#contenitori">3 Contenitori</a>
-        <a href="#moduli">Moduli</a>
-        <a href="#pilota">Prova Gratuita</a>
+        <a href="#flusso">Il Flusso</a>
+        <a href="#telegram">Bot Telegram &amp; WA</a>
+        <a href="#punti-di-forza">Punti di Forza</a>
+        <a href="#pilota">Prova Gratis</a>
       </nav>
-      <div class="nav-actions">
-        <a href="https://app.aigrario.it/login" class="btn btn-outline">Accedi</a>
-        <a href="https://app.aigrario.it/registrazione" class="btn btn-primary">Registra Azienda</a>
+      <div class="nav-cta">
+        <a href="https://app.aigrario.it/login" class="btn btn-outline">🔐 Accedi</a>
+        <a href="#pilota" class="btn btn-primary">Prova 7 giorni</a>
       </div>
     </div>
   </header>
 
   <main>
+    <!-- HERO -->
     <section class="hero">
       <div class="container hero-grid">
         <div>
-          <div class="pill">🎙️ Intelligenza Artificiale Vocale per Imprese Agricole</div>
-          <h1>Dal campo al magazzino con un <span class="accent">vocale</span>.</h1>
-          <p class="hero-sub">
-            I tuoi operai comunicano su Telegram nella propria lingua madre il numero di platoncini, cassette o cassoni raccolti.
-            <strong>AiGrario</strong> traduce, calcola i chili netti e aggiorna in tempo reale campi, magazzino e vendite.
+          <span class="eyebrow">🌱 Piattaforma AI per Aziende Agricole</span>
+          <h1>Dal Campo alla Spedizione, <span>tutto in tempo reale.</span></h1>
+          <p class="lead">
+            AiGrario unisce <strong>Raccolta nei Campi</strong>, <strong>Bilancia</strong>, <strong>Cella Frigorifera</strong>,
+            <strong>Linea di Lavorazione</strong> e <strong>Spedizioni</strong> in un'unica dashboard live.
+            Gli operai usano solo Telegram e WhatsApp: zero app complicate, zero foglietti persi.
           </p>
-          <div class="hero-cta">
-            <a href="https://app.aigrario.it/registrazione" class="btn btn-primary btn-lg">🌱 Registra la tua Azienda Agricola</a>
-            <a href="https://app.aigrario.it/login" class="btn btn-outline btn-lg">🔐 Area Clienti</a>
+          <div class="hero-actions">
+            <a href="#pilota" class="btn btn-primary btn-lg">🚀 Richiedi Prova Gratuita</a>
+            <a href="https://app.aigrario.it/login" class="btn btn-outline btn-lg">🔐 Accedi alla Dashboard</a>
           </div>
-          <div class="hero-trust">
-            <span>✅ Multilingua nativo (IT, RO, AL, AR, PA, dialetti)</span>
-            <span>✅ Zero app complicate nei campi</span>
-            <span>✅ Multi-azienda & dati isolati</span>
+          <div class="hero-metrics">
+            <div class="metric"><strong>0,001 Q.li</strong><span>Precisione al 3° decimale</span></div>
+            <div class="metric"><strong>1-Click</strong><span>Attivazione bot con /start</span></div>
+            <div class="metric"><strong>100% Live</strong><span>Frigo, Pedane e Scarti</span></div>
           </div>
         </div>
 
-        <div class="demo-card">
-          <div class="demo-top">
-            <span>📡 Flusso Live — Campo → Dashboard</span>
-            <span class="dot-live">Attivo 24/7</span>
+        <!-- LIVE DASHBOARD PREVIEW -->
+        <div class="mockup" aria-label="Anteprima Dashboard AiGrario">
+          <div class="mock-top">
+            <div class="mock-dots"><i></i><i></i><i></i></div>
+            <span class="mock-url">app.aigrario.it • Dashboard Live</span>
           </div>
-          <div class="chat-bubble">
-            <div class="chat-meta">
-              <span>🎙️ Caposquadra Campo 5 (Vocale 0:04)</span>
-              <span>09:42</span>
+
+          <div class="mock-card">
+            <div class="mock-card-h">
+              <span>❄️ Cella Frigorifera</span>
+              <span class="badge-g">Aggiornamento automatico</span>
             </div>
-            <em>"Ho fatto 25 cassette di pomodoro datterino nel campo 5, spedite verso magazzino"</em>
-          </div>
-          <div class="chat-bubble ai">
-            <div class="chat-meta">
-              <span>🤖 AiGrario Bot</span>
-              <span>LOT-261201 • Registrato</span>
+            <div class="mock-row">
+              <strong>🍅 Pomodoro</strong>
+              <span style="color:#34D399; font-weight:900;">34,380 Q.li</span>
+              <span class="badge-a">🪵 3 pedane</span>
             </div>
-            ✅ Carico registrato: <strong>25 cassette</strong> Pomodoro Datterino (<strong>125 kg netti</strong> • tara 5 kg/cassetta) dal <strong>Campo 5</strong>. Magazzino avvisato.
-          </div>
-          <div class="kpi-mini-grid">
-            <div class="kpi-mini">
-              <strong>125 kg</strong>
-              <small>Netto Certificato</small>
-            </div>
-            <div class="kpi-mini">
-              <strong>25 pz</strong>
-              <small>Cassette CPR</small>
-            </div>
-            <div class="kpi-mini">
-              <strong>&lt; 3 sec</strong>
-              <small>Aggiornamento</small>
+            <div class="mock-row">
+              <span>📦 Confezioni pronte</span>
+              <span class="badge-g">600 × V/PE (0,5 kg)</span>
+              <span style="color:#94A3B8; font-size:11.5px;">Scarto: 24 kg</span>
             </div>
           </div>
+
+          <div class="mock-card">
+            <div class="mock-card-h">
+              <span>🧾 Nuovo Ordine — Cliente MD</span>
+              <span class="badge-b">Residuo: 31,380 Q.li</span>
+            </div>
+            <div class="mock-row">
+              <span>🪵 Pedane necessarie</span>
+              <strong style="color:#FBBF24;">3 pedane (200 conf./ped.)</strong>
+            </div>
+          </div>
+
+          <div class="mock-tg">🔔 NUOVO ORDINE DI LAVORAZIONE
+📌 Stato: 🟠 DA LAVORARE
+🥬 Prodotto: Pomodoro
+📦 Quantità: 600 conf. V/PE (Vaschetta)
+🔢 Stoccaggio: 3 pedane
+🧾 Inviato da: Ragioniere</div>
         </div>
       </div>
     </section>
 
-    <section id="contenitori" class="section-alt">
+    <!-- FLUSSO IN 6 FASI -->
+    <section id="flusso" class="section-alt">
       <div class="container">
         <div class="section-head">
-          <div class="section-tag">Supporto Multi-Contenitore</div>
-          <h2>Ogni coltura ha il suo imballaggio. AiGrario li conosce tutti.</h2>
-          <p>Il responsabile imposta le tarature nominali a inizio lotto; gli operai contano solo i pezzi riempiti.</p>
+          <div class="section-tag">Filiera Integrata</div>
+          <h2>6 moduli connessi dal raccolto al camion</h2>
+          <p>Ogni reparto lavora sul proprio schermo (o direttamente su Telegram) e i numeri si aggiornano da soli in tutta l'azienda.</p>
         </div>
+
         <div class="grid-3">
           <div class="card">
-            <div class="card-icon">🍓</div>
-            <h3>Platoncini</h3>
-            <p>Ideale per fragole, piccoli frutti, fichi e pomodorini di pregio. Calcolo automatico di platoncini, vaschette interne e chili netti.</p>
-            <span class="badge-spec">Es. 1,5 kg • 10 vaschette/platoncino</span>
+            <div class="card-icon">🌾</div>
+            <h3>1. Raccolta nei Campi</h3>
+            <p>Assegna prodotti e capisquadra (anche multi-campo) in un clic. I carichi arrivano via vocale Telegram in tempo reale.</p>
+            <ul>
+              <li>Pop-up rapido Prodotto &amp; Caposquadra</li>
+              <li>Notifica cambio campo via bot senza re-invito</li>
+              <li>Contenitori e peso previsto sempre live</li>
+            </ul>
           </div>
-          <div class="card">
-            <div class="card-icon">🍅</div>
-            <h3>Cassette Standard</h3>
-            <p>Perfetto per datterino, ciliegino, pomodoro da tavola/industria, zucchine, fagiolini, piselli e asparagi su pedane da trasporto.</p>
-            <span class="badge-spec">Es. 5 kg • 18 kg • 22 kg • 25 kg</span>
-          </div>
-          <div class="card">
-            <div class="card-icon">🥬</div>
-            <h3>Cassoni / Bins</h3>
-            <p>Progettato per finocchi, peperoni, melanzane, cavolfiori, patate e zucche movimentati direttamente con forche e muletto.</p>
-            <span class="badge-spec">Es. 60 kg • 80 kg/cassone</span>
-          </div>
-        </div>
-      </div>
-    </section>
 
-    <section id="come-funziona">
-      <div class="container">
-        <div class="section-head">
-          <div class="section-tag">Come Funziona</div>
-          <h2>Addio foglietti sporchi di terra ed errori a fine giornata</h2>
-          <p>Quattro moduli integrati che collegano in automatico chi raccoglie, chi pesa in magazzino e chi vende.</p>
-        </div>
-        <div id="moduli" class="grid-4">
           <div class="card">
-            <div class="card-icon">🎙️</div>
-            <h3>1. Campo Vocale</h3>
-            <p>Ogni caposquadra invia un vocale Telegram nella propria lingua. L'AI riconosce campo, coltura, contenitore e quantità.</p>
+            <div class="card-icon">⚖️</div>
+            <h3>2. Bilancia - Pesate</h3>
+            <p>Il Mulettista registra le pesate in ingresso; il sistema sottrae automaticamente le tare di pedane e casse.</p>
+            <ul>
+              <li>Peso Lordo, Tara e Netto a 3 decimali</li>
+              <li>Click sulla riga apre il Registro Pesate</li>
+              <li>Carico automatico in Cella Frigorifera</li>
+            </ul>
           </div>
+
           <div class="card">
-            <div class="card-icon">📦</div>
-            <h3>2. Magazzino</h3>
-            <p>Conteggio arrivo pedane/cassoni e verifica pesatura con controllo automatico di congruenza e alert su scostamenti.</p>
+            <div class="card-icon">❄️</div>
+            <h3>3. Cella Frigorifera</h3>
+            <p>Visione immediata di Pesato Raccolto, Confezionato, Confezioni per formato e numero di Pedane disponibili.</p>
+            <ul>
+              <li>Scarico automatico ordini + scarto kg</li>
+              <li>Rettifica manuale rapida (step 0,001 Q.li)</li>
+              <li>Conteggio pedane calcolato in automatico</li>
+            </ul>
           </div>
+
+          <div class="card">
+            <div class="card-icon">🧾</div>
+            <h3>4. Ordini di Lavorazioni</h3>
+            <p>Emetti ordini associati ai tuoi clienti con calcolo istantaneo di pedane necessarie, incomplete e residuo Frigo.</p>
+            <ul>
+              <li>Anagrafica Clienti (P.IVA, SDI, PEC, IBAN)</li>
+              <li>Calcolo pedane e conf. mancanti live</li>
+              <li>Archivio dedicato a pagina intera per gli spediti</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <div class="card-icon">🏭</div>
+            <h3>5. Linea di Trasformazione</h3>
+            <p>Il Magazziniere riceve l'ordine su Telegram, lo prende in carico e lo completa inserendo lo scarto obbligatorio.</p>
+            <ul>
+              <li>Pulsanti inline direttamente su Telegram</li>
+              <li>Peso scarto obbligatorio per bilancio reale</li>
+              <li>Passaggio istantaneo a Pronto per spedizione</li>
+            </ul>
+          </div>
+
           <div class="card">
             <div class="card-icon">🚚</div>
-            <h3>3. Commerciale & B2B</h3>
-            <p>Disponibilità reale per prodotto, preparazione spedizioni, pedane e tracciabilità completa dal lotto di campo al cliente.</p>
-          </div>
-          <div class="card">
-            <div class="card-icon">📊</div>
-            <h3>4. Dashboard Titolare</h3>
-            <p>Controllo in tempo reale di rese per ettaro, quintali raccolti, turni del personale e fabbisogno imballaggi.</p>
+            <h3>6. Spedizioni &amp; Archivio</h3>
+            <p>Controlla gli ordini pronti alla partenza, conferma la spedizione con un clic e archivia automaticamente lo storico.</p>
+            <ul>
+              <li>Scarico immediato dal Confezionato in Frigo</li>
+              <li>Spostamento automatico in Archivio Spediti</li>
+              <li>Tracciabilità completa cliente → lotto</li>
+            </ul>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="pilota" class="section-alt">
+    <!-- BOT TELEGRAM & WHATSAPP -->
+    <section id="telegram">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-tag">Zero Frizione per gli Operai</div>
+          <h2>Un solo Bot Telegram. Inviti diretti su WhatsApp.</h2>
+          <p>Nessuna password da ricordare e nessuna app aziendale da spiegare: il personale si attiva in 5 secondi dallo smartphone che usa già.</p>
+        </div>
+
+        <div class="tg-showcase">
+          <div class="tg-steps">
+            <div class="tg-step">
+              <div class="tg-num">1</div>
+              <div>
+                <h4>Invito diretto via WhatsApp</h4>
+                <p>Scegli il collaboratore dalla rubrica in Setup Azienda e invia l'invito su WhatsApp direttamente dalla dashboard.</p>
+              </div>
+            </div>
+            <div class="tg-step">
+              <div class="tg-num">2</div>
+              <div>
+                <h4>Attivazione 1-Click con /start</h4>
+                <p>L'operatore apre il link e preme <strong>Avvia (/start)</strong>: il bot riconosce subito ruolo e reparto senza altri passaggi.</p>
+              </div>
+            </div>
+            <div class="tg-step">
+              <div class="tg-num">3</div>
+              <div>
+                <h4>Operatività vocale e notifiche push</h4>
+                <p>Note vocali per raccolto e pesate, card ordine con pulsanti per la linea e avvisi automatici su cambi campo.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="mockup">
+            <div class="mock-top">
+              <div class="mock-dots"><i></i><i></i><i></i></div>
+              <span class="mock-url">Bot Centrale AiGrario • Telegram</span>
+            </div>
+            <div class="mock-tg" style="margin-bottom:10px;">✅ Attivazione completata!
+👤 Simone A.
+📍 Assegnazione: Caposquadra ai Campi</div>
+            <div class="mock-tg" style="margin-bottom:10px;">🌾 Aggiornamento Campo Assegnato
+Ciao Simone A., sei stato assegnato come Caposquadra su: Campo 2.
+📋 Campi attivi: Campo 1, Campo 2</div>
+            <div class="mock-tg">🔔 NUOVO ORDINE DI LAVORAZIONE
+📌 Stato: 🟠 DA LAVORARE
+🥬 Prodotto: Pomodoro
+📦 Quantità: 600 conf. V/PE (Vaschetta)
+🔢 Stoccaggio: 3 pedane</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PUNTI DI FORZA -->
+    <section id="punti-di-forza" class="section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-tag">Perché AiGrario</div>
+          <h2>Progettato sul campo, non in ufficio</h2>
+          <p>Ogni dettaglio nasce dalle esigenze reali di raccolta, pesatura, confezionamento e spedizione ortofrutticola.</p>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>⚖️ Bilancio reale tra raccolto, scarto e spedito</h3>
+            <p>L'obbligo di indicare lo scarto di lavorazione a chiusura ordine garantisce che la Cella Frigorifera rifletta sempre la giacenza reale fino alla terza cifra decimale (<code>Q.li</code>).</p>
+          </div>
+          <div class="card">
+            <h3>🪵 Calcolo automatico delle pedane</h3>
+            <p>Configurando una sola volta le confezioni per pedana, ogni ordine mostra subito pedane necessarie, confezioni su pedana incompleta e quante ne mancano per completarla.</p>
+          </div>
+          <div class="card">
+            <h3>🏢 Anagrafica Clienti e Fatturazione pronte</h3>
+            <p>Ragione sociale, P.IVA, SDI, PEC, IBAN, indirizzo, città e CAP sempre a portata di clic in fase di creazione ordine e nell'archivio spedizioni.</p>
+          </div>
+          <div class="card">
+            <h3>🔒 Ruoli separati e privacy operatori</h3>
+            <p>Ogni reparto accede solo alle proprie funzioni (Campo, Magazzino, Direzione) e i nomi compaiono ovunque in formato compatto <code>Nome I.</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA FINALE -->
+    <section id="pilota">
       <div class="container">
         <div class="cta-box">
           <div class="section-tag">Test sul Campo senza Impegno</div>
           <h2>Prova AiGrario gratis per 7 giorni nella tua azienda</h2>
           <p>
-            Configuriamo insieme i tuoi campi, i tuoi contenitori e il bot Telegram del tuo personale.
-            Nessun hardware obbligatorio: bastano gli smartphone che i tuoi operai hanno già in tasca.
+            Configuriamo insieme campi, contenitori, tipologie di confezionamento, clienti e il bot Telegram del tuo team.
+            Nessun hardware obbligatorio: inizi subito con gli smartphone che avete già.
           </p>
           <div class="cta-actions">
             <a href="mailto:info@aigrario.it?subject=Richiesta%20Pilota%20Gratuito%20AiGrario&body=Buongiorno%2C%20vorrei%20provare%20AiGrario%20per%20la%20mia%20azienda%20agricola." class="btn btn-primary btn-lg">✉️ Scrivici a info@aigrario.it</a>
             <a href="https://app.aigrario.it/login" class="btn btn-outline btn-lg">🔐 Accedi al Gestionale</a>
+            <a href="https://app.aigrario.it/organigramma_produttivo.html" class="btn btn-outline btn-lg">🔀 Vedi Organigramma Live</a>
           </div>
         </div>
       </div>
@@ -496,10 +472,10 @@
       <div><strong>AiGrario</strong> • aigrario.it — Piattaforma AI per l'Impresa Agricola</div>
       <div class="footer-links">
         <a href="https://app.aigrario.it/login">Accesso Aziende</a>
+        <a href="https://app.aigrario.it/organigramma_produttivo.html">Organigramma Produttivo</a>
         <a href="mailto:info@aigrario.it">info@aigrario.it</a>
       </div>
     </div>
   </footer>
-
 </body>
 </html>
