@@ -1186,6 +1186,7 @@ from ai_engine import (
 # --- UTILITY TELEGRAM & CROSS-BOT MESSAGING ---
 
 OPERATOR_FIELD_SELECTIONS: Dict[str, dict] = {}
+CAMPO_QTY_SESSIONS: Dict[str, dict] = {}
 
 async def send_telegram_message(token: str, chat_id: Any, text: str, reply_markup: Optional[dict] = None):
     if not token or not chat_id:
@@ -1711,6 +1712,50 @@ def resolve_magazzino_tare_breakdown(p_info: dict, company_state: dict, prodotto
 def build_fields_keyboard(company_state: dict) -> dict:
     """Rimuove qualsiasi tastiera predefinita per lasciare l'interfaccia pulita."""
     return {"remove_keyboard": True}
+
+
+def _get_caposquadra_field_container(company_state: dict, campo_name: str) -> tuple:
+    """Restituisce (icona, nome_contenitore) configurato per il campo del Caposquadra."""
+    target = str(campo_name or "").strip().lower()
+    cont_name = ""
+    dest_crop = ""
+    if isinstance(company_state, dict):
+        for ff in (company_state.get("farmFields") or []):
+            if not isinstance(ff, dict):
+                continue
+            if str(ff.get("name") or "").strip().lower() == target:
+                cont_name = str(ff.get("contenitoreRaccolta") or "").strip()
+                dest_crop = str(ff.get("raccoltoDestinato") or "").strip()
+                break
+        if not cont_name and dest_crop:
+            for h in reversed(company_state.get("harvests") or []):
+                if isinstance(h, dict) and str(h.get("name") or "").strip().lower() == dest_crop.lower():
+                    c = str(h.get("harvestContainer") or "").strip()
+                    if c:
+                        cont_name = c
+                        break
+    if not cont_name:
+        cont_name = "Cassa"
+    low = cont_name.lower()
+    if "platonc" in low:
+        icon = "🧺"
+    elif "bin" in low or "casson" in low:
+        icon = "📥"
+    elif "carton" in low:
+        icon = "📦"
+    else:
+        icon = "🗃️"
+    return icon, cont_name
+
+
+def build_campo_container_keyboard(company_state: dict, campo_name: str) -> dict:
+    """Tastiera Telegram con il solo bottone del contenitore configurato per il campo del Caposquadra."""
+    icon, cont_name = _get_caposquadra_field_container(company_state, campo_name)
+    return {
+        "keyboard": [[{"text": f"{icon} Carica {cont_name}"}]],
+        "resize_keyboard": True,
+        "is_persistent": True,
+    }
 
 async def setup_telegram_bot_commands(token: str):
     """Configura il menu di navigazione predefinito del bot su Telegram"""
@@ -4433,23 +4478,64 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         campo_assegnato=op_campo_for_ctx,
     ) if (ROLE_CAMPO in allowed_roles) else None
 
-    # Invia a Gemini Flash multilingua
-    ai_result = await process_user_input(
-        audio_bytes=audio_bytes,
-        audio_mime=audio_mime,
-        text_content=text_content if not audio_bytes else None,
-        role=role,
-        company_context=company_state,
-        active_field_context=active_field_ctx,
-        last_lot_context=last_lot_for_ctx,
-        allowed_roles=allowed_roles,
-    )
+    # Flusso rapido Caposquadra con bottone singolo del contenitore + inserimento numero
+    ai_result = None
+    if role == ROLE_CAMPO and text_content and not audio_bytes:
+        _txt_stripped = text_content.strip()
+        _m_btn = re.match(r"^(?:[🗃️📦📥🧺]\s*)?carica\s+(.+)$", _txt_stripped, re.IGNORECASE)
+        if _m_btn:
+            _c_icon, _c_name = _get_caposquadra_field_container(company_state, op_campo_for_ctx)
+            CAMPO_QTY_SESSIONS[user_id_str] = {
+                "campo": op_campo_for_ctx,
+                "contenitore": _c_name,
+                "ts": datetime.now().timestamp(),
+            }
+            _campo_lbl = op_campo_for_ctx or "Campo assegnato"
+            _prompt_qty = (
+                f"{_c_icon} <b>{_campo_lbl} — {_c_name}</b>\n\n"
+                f"🚚 Quanti <b>{_c_name}</b> hai caricato sul camion?\n"
+                f"<i>Scrivi solo il numero (es. 120):</i>"
+            )
+            await send_telegram_message(
+                bot_token,
+                chat_id,
+                _prompt_qty,
+                reply_markup=build_campo_container_keyboard(company_state, op_campo_for_ctx),
+            )
+            return {"ok": True}
+
+        if re.fullmatch(r"\d{1,5}", _txt_stripped):
+            _qty_int = int(_txt_stripped)
+            if _qty_int > 0:
+                _sess = CAMPO_QTY_SESSIONS.pop(user_id_str, None)
+                _c_name = (_sess or {}).get("contenitore") or _get_caposquadra_field_container(company_state, op_campo_for_ctx)[1]
+                _fb_num = extract_harvest_fallback(f"{_qty_int} {_c_name}", active_field_ctx, company_state)
+                if _fb_num and _fb_num.get("intent") == "raccolto":
+                    _fb_num["transcription"] = f"{_qty_int} {_c_name}"
+                    ai_result = _fb_num
+
+    # Invia a Gemini Flash multilingua (se non già risolto dal flusso rapido numerico)
+    if ai_result is None:
+        ai_result = await process_user_input(
+            audio_bytes=audio_bytes,
+            audio_mime=audio_mime,
+            text_content=text_content if not audio_bytes else None,
+            role=role,
+            company_context=company_state,
+            active_field_context=active_field_ctx,
+            last_lot_context=last_lot_for_ctx,
+            allowed_roles=allowed_roles,
+        )
 
     # 1. Esegui l'azione sul database dell'azienda e costruisci la risposta NELLA LINGUA RICONOSCIUTA
     tb_config = company_state.get("telegramBots", {})
     now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
     lot_code = None
-    reply_markup_to_send = {"remove_keyboard": True}
+    reply_markup_to_send = (
+        build_campo_container_keyboard(company_state, op_campo_for_ctx)
+        if role == ROLE_CAMPO
+        else {"remove_keyboard": True}
+    )
     ai_reply_raw = (ai_result.get("reply_to_user") or "").strip()
     lang_code = normalize_lang_code(
         ai_result.get("language_code"),
@@ -5815,7 +5901,13 @@ async def notifica_inizio_turno(request: Request):
 
         try:
             url = f"https://api.telegram.org/bot{tok}/sendMessage"
-            payload = {"chat_id": str(p_chat_id), "text": testo_personale, "parse_mode": "HTML", "reply_markup": {"remove_keyboard": True}}
+            p_campo_kb = p.get("campoAssegnato") or p.get("assegnazione") or ""
+            notif_markup = (
+                build_campo_container_keyboard(state, p_campo_kb)
+                if p_rep == "campo"
+                else {"remove_keyboard": True}
+            )
+            payload = {"chat_id": str(p_chat_id), "text": testo_personale, "parse_mode": "HTML", "reply_markup": notif_markup}
             async with httpx.AsyncClient(verify=False, timeout=8.0) as client:
                 res = await client.post(url, json=payload)
                 if res.status_code == 200 and res.json().get("ok"):
