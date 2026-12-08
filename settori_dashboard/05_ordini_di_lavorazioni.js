@@ -485,17 +485,18 @@ function renderSpedizioniPanel() {
                   Nessun ordine di lavorazione presente. Usa <strong>➕ Nuovo Ordine di Lavorazione</strong> per inviare un ordine al Responsabile Linea.
                 </td>
               </tr>
-            ` : dbOrdini.map(o => {
+            ` : dbOrdini.map((o, idx) => {
               const qStr = String(o.quantita || '').trim();
               const mParsed = qStr.match(/^(\d+)\s*conf\.?\s*[×x]\s*([\d.,]+)\s*kg(?:\s*\(([^)]+)\))?/i);
               const numConfDisp = mParsed ? Number(mParsed[1]).toLocaleString('it-IT') : (qStr || '—');
               const pesoConfDisp = mParsed ? `${mParsed[2]} kg` : '—';
               const qliSubDisp = mParsed && mParsed[3] ? mParsed[3] : '';
+              const progNum = dbOrdini.length - idx;
               return `
                 <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
                   <td style="padding:13px 16px; white-space:nowrap;">
                     <div style="font-size:14.5px; font-weight:850; color:#F8FAFC;">${_escapeMagHtml(o.prodotto || '—')}</div>
-                    <div style="font-size:11px; color:#94A3B8; margin-top:2px;">${_escapeMagHtml(o.id_ordine || '')}</div>
+                    <div style="font-size:11px; color:#94A3B8; margin-top:2px;">#${progNum}</div>
                   </td>
                   <td style="padding:13px 16px; font-size:13.5px; font-weight:750; color:#CBD5E1;">
                     ${_escapeMagHtml(o.formato_confezione || '—')}
