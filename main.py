@@ -4888,35 +4888,6 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             ai_result["raccolto"]["coltura_nome"] = colt_nome
             ai_result["raccolto"]["kg_stimati"] = kg_val
 
-            # Notifica automatica al Magazzino tramite il Bot Centrale (tutti gli operatori magazzino collegati)
-            mag_tok = get_central_bot_token(company_state) or bot_token
-            mag_recipients = set()
-            mag_chat_cfg = str((tb_config.get("botMagazzino") or {}).get("chatId") or "").strip()
-            if mag_chat_cfg and mag_chat_cfg.lstrip("-").isdigit():
-                mag_recipients.add(mag_chat_cfg)
-            for p_mag in (company_state.get("personale") or []):
-                if isinstance(p_mag, dict) and p_mag.get("attivo", True) is not False and p_mag.get("canaleRevocato") is not True:
-                    rep_txt = f"{p_mag.get('reparto') or ''} {p_mag.get('ruolo') or ''}".lower()
-                    if "magazzin" in rep_txt or "mulett" in rep_txt or "bilanc" in rep_txt or "cell" in rep_txt:
-                        cid_m = str(p_mag.get("telegramChatId") or p_mag.get("chatId") or "").strip()
-                        if cid_m and cid_m.lstrip("-").isdigit():
-                            mag_recipients.add(cid_m)
-            mag_recipients.discard(user_id_str)
-            if mag_tok and mag_recipients:
-                notif_magazzino = (
-                    f"📦 <b>NUOVO CARICO IN ARRIVO DAI CAMPI!</b>\n"
-                    f"• <b>Inviato da:</b> {mansione_label} {nome_display}\n"
-                    f"• <b>Campo:</b> {nuovo_lotto['campo']}\n"
-                    f"• <b>Prodotto:</b> {nuovo_lotto['coltura']}\n"
-                    f"• <b>Carico Stimato:</b> {nuovo_lotto['unita']} {nuovo_lotto['contenitore']} (~{nuovo_lotto['kgStimati']} kg)\n"
-                    f"<i>Pesare il carico all'arrivo alla bilancia per convalidare lo stoccaggio in cella frigo.</i>"
-                )
-                for m_cid in mag_recipients:
-                    try:
-                        await send_telegram_message(mag_tok, m_cid, notif_magazzino)
-                    except Exception as e:
-                        print(f"[CAMPO->MAGAZZINO TG] Errore invio a chat_id={m_cid}: {e}")
-
             # Notifica in tempo reale al Bot Titolare / Supervisori (formato pulito richiesto)
             now_dt = datetime.now()
             data_str = now_dt.strftime("%d/%m/%Y")
