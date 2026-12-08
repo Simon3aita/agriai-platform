@@ -277,6 +277,31 @@ async function fetchOrdiniLavorazioneDB(forceRender) {
 }
 window.fetchOrdiniLavorazioneDB = fetchOrdiniLavorazioneDB;
 
+if (!window._ordiniLavLivePollStarted) {
+  window._ordiniLavLivePollStarted = true;
+  setInterval(async () => {
+    try {
+      const modal = document.getElementById('nuovoOrdineLavModal');
+      if (modal && modal.style.display === 'flex') return;
+      const activeSec = document.querySelector('.sector-view.active');
+      const secId = activeSec ? activeSec.id : '';
+      if (secId !== 'sector-spedizioni' && secId !== 'sector-magazzino-lavorazioni') return;
+      const resp = await fetch('/api/ordini-lavorazione');
+      const data = await resp.json();
+      if (data && data.ok && Array.isArray(data.ordini)) {
+        const prevSig = JSON.stringify(window._ordiniLavorazioneDB || []);
+        const nextSig = JSON.stringify(data.ordini);
+        if (prevSig !== nextSig) {
+          window._ordiniLavorazioneDB = data.ordini;
+          window._ordiniLavorazioneLoaded = true;
+          if (typeof renderSpedizioniPanel === 'function') renderSpedizioniPanel();
+          if (typeof renderMagLavorazioniPanel === 'function') renderMagLavorazioniPanel();
+        }
+      }
+    } catch (e) {}
+  }, 3000);
+}
+
 function _getOrdLavPackagingForProduct(prodName) {
   const target = String(prodName || '').trim().toLowerCase();
   const list = (typeof _getPackagingTypesList === 'function')
