@@ -319,7 +319,7 @@ function _getOrdLavAvailableFrigoKg(prodName) {
   if (typeof _getMagFrigoInventory === 'function') {
     const inv = _getMagFrigoInventory();
     const match = (inv && Array.isArray(inv.items) ? inv.items : []).find(
-      it => String(it.name || '').trim().toLowerCase() === pKey
+      it => String((it.crop && it.crop.name) || it.name || '').trim().toLowerCase() === pKey
     );
     if (match) frigoKg = Number(match.campoKg) || 0;
   }
@@ -532,7 +532,7 @@ function renderSpedizioniPanel() {
     if (typeof _getMagFrigoInventory === 'function') {
       const inv = _getMagFrigoInventory();
       (inv && Array.isArray(inv.items) ? inv.items : []).forEach(it => {
-        const k = String(it.name || '').trim().toLowerCase();
+        const k = String((it.crop && it.crop.name) || it.name || '').trim().toLowerCase();
         if (k) frigoAvailByProd[k] = Number(it.campoKg) || 0;
       });
     }
