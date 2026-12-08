@@ -574,13 +574,35 @@ function closeCampiColtivazioneModal() {
 }
 window.closeCampiColtivazioneModal = closeCampiColtivazioneModal;
 
+function _getFieldContainersForProduct(productName) {
+  const target = String(productName || '').trim().toLowerCase();
+  if (!target || !Array.isArray(harvests)) return [];
+  const seen = new Set();
+  return harvests.filter(h => {
+    if (!h || String(h.name || '').trim().toLowerCase() !== target) return false;
+    const cont = String(h.harvestContainer || '').trim();
+    if (!cont) return false;
+    const key = cont.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function setFieldCropQuick(fieldId, cropName) {
   const ff = farmFields.find(x => x.id === fieldId);
   if (!ff) return;
   ff.raccoltoDestinato = String(cropName || '').trim();
+  const validConts = _getFieldContainersForProduct(ff.raccoltoDestinato);
+  const curCont = String(ff.contenitoreRaccolta || '').trim().toLowerCase();
+  const stillValid = curCont && validConts.some(c => String(c.harvestContainer || '').trim().toLowerCase() === curCont);
+  if (!stillValid) {
+    ff.contenitoreRaccolta = validConts.length === 1 ? String(validConts[0].harvestContainer || '').trim() : '';
+  }
   if (typeof saveHarvests === 'function') saveHarvests();
   if (typeof renderFarmFieldsSection === 'function') renderFarmFieldsSection();
   if (typeof renderFieldSimulatorSection === 'function') renderFieldSimulatorSection();
+  _renderCampiColtivazioneModalContent();
   if (typeof showToast === 'function') {
     showToast(ff.raccoltoDestinato
       ? `${ff.name} destinato a ${ff.raccoltoDestinato}!`
@@ -588,6 +610,21 @@ function setFieldCropQuick(fieldId, cropName) {
   }
 }
 window.setFieldCropQuick = setFieldCropQuick;
+
+function setFieldContainerQuick(fieldId, containerName) {
+  const ff = farmFields.find(x => x.id === fieldId);
+  if (!ff) return;
+  ff.contenitoreRaccolta = String(containerName || '').trim();
+  if (typeof saveHarvests === 'function') saveHarvests();
+  if (typeof renderFarmFieldsSection === 'function') renderFarmFieldsSection();
+  if (typeof renderFieldSimulatorSection === 'function') renderFieldSimulatorSection();
+  if (typeof showToast === 'function') {
+    showToast(ff.contenitoreRaccolta
+      ? `Contenitore di ${ff.name} impostato su ${ff.contenitoreRaccolta}!`
+      : `Contenitore rimosso da ${ff.name}.`);
+  }
+}
+window.setFieldContainerQuick = setFieldContainerQuick;
 
 function _renderCampiColtivazioneModalContent() {
   const overlay = document.getElementById('campiColtivazioneModalOverlay');
@@ -602,11 +639,11 @@ function _renderCampiColtivazioneModalContent() {
   const thS = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:11px 14px; white-space:nowrap;';
 
   overlay.innerHTML = `
-    <div style="width:100%; max-width:860px; max-height:86vh; display:flex; flex-direction:column; background:linear-gradient(145deg, #091B12 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.45); border-radius:16px; box-shadow:0 20px 50px rgba(0,0,0,0.6); overflow:hidden;">
+    <div style="width:100%; max-width:980px; max-height:86vh; display:flex; flex-direction:column; background:linear-gradient(145deg, #091B12 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.45); border-radius:16px; box-shadow:0 20px 50px rgba(0,0,0,0.6); overflow:hidden;">
       <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid rgba(52,211,153,0.22); gap:12px; flex-wrap:wrap;">
         <div>
           <div style="font-size:17px; font-weight:900; color:#F8FAFC;">🗺️ Campi in Raccolta</div>
-          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Assegna a ogni campo il prodotto destinato al raccolto (da Prodotti in Raccolta).</div>
+          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Assegna a ogni campo il prodotto destinato al raccolto e il contenitore di raccolta configurato.</div>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
           <button type="button" onclick="closeCampiColtivazioneModal(); openNewFieldModal();"
@@ -631,17 +668,33 @@ function _renderCampiColtivazioneModalContent() {
                 <th style="${thS}">Campo</th>
                 <th style="${thS}">Tipologia &amp; Metratura</th>
                 <th style="${thS}">Raccolto Destinato</th>
+                <th style="${thS}">Contenitore Raccolta</th>
                 <th style="${thS} text-align:right;">Azioni</th>
               </tr>
             </thead>
             <tbody>
               ${farmFields.length === 0 ? `
-                <tr><td colspan="4" style="padding:28px 16px; text-align:center; color:#94A3B8; font-size:13px;">Nessun campo configurato.</td></tr>
+                <tr><td colspan="5" style="padding:28px 16px; text-align:center; color:#94A3B8; font-size:13px;">Nessun campo configurato.</td></tr>
               ` : farmFields.map(ff => {
                 ensureFieldDimensions(ff);
                 const cur = String(ff.raccoltoDestinato || '').trim();
                 const opts = `<option value="">— Da assegnare —</option>` +
                   sortedProds.map(p => `<option value="${esc(p.name)}" ${String(p.name || '').toLowerCase() === cur.toLowerCase() ? 'selected' : ''}>${esc((p.icon || '🌱') + ' ' + p.name)}</option>`).join('');
+                const contList = _getFieldContainersForProduct(cur);
+                const curCont = String(ff.contenitoreRaccolta || '').trim();
+                const contIcon = (name) => name === 'Platoncino' ? '🧺' : (name === 'Cassa' || name === 'Cassetta') ? '🗃️' : (name === 'Bins/Cassone' || name === 'Cassone (Bins)') ? '📥' : '📦';
+                const contOpts = !cur
+                  ? `<option value="">— Seleziona prodotto —</option>`
+                  : contList.length === 0
+                    ? `<option value="">— Nessuno in setup —</option>`
+                    : `<option value="">— Da assegnare —</option>` + contList.map(c => {
+                        const cName = String(c.harvestContainer || '').trim();
+                        const w = Number(c.harvestContainerWeight || c.unitWeight) || 0;
+                        const wLabel = w > 0 ? ` (${w} kg)` : '';
+                        const sel = cName.toLowerCase() === curCont.toLowerCase() ? 'selected' : '';
+                        return `<option value="${esc(cName)}" ${sel}>${contIcon(cName)} ${esc(cName + wLabel)}</option>`;
+                      }).join('');
+                const contDisabled = !cur || contList.length === 0;
                 return `
                   <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
                     <td style="padding:11px 14px; font-size:14.5px; font-weight:850; color:#F8FAFC; white-space:nowrap;">${esc(ff.name)}</td>
@@ -650,8 +703,14 @@ function _renderCampiColtivazioneModalContent() {
                     </td>
                     <td style="padding:11px 14px;">
                       <select onchange="setFieldCropQuick('${esc(ff.id)}', this.value)"
-                        style="width:100%; min-width:210px; background:#07130D; border:1px solid rgba(52,211,153,0.4); color:#F8FAFC; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:750;">
+                        style="width:100%; min-width:190px; background:#07130D; border:1px solid rgba(52,211,153,0.4); color:#F8FAFC; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:750;">
                         ${opts}
+                      </select>
+                    </td>
+                    <td style="padding:11px 14px;">
+                      <select onchange="setFieldContainerQuick('${esc(ff.id)}', this.value)" ${contDisabled ? 'disabled' : ''}
+                        style="width:100%; min-width:190px; background:#07130D; border:1px solid ${contDisabled ? 'rgba(255,255,255,0.12)' : 'rgba(52,211,153,0.4)'}; color:${contDisabled ? '#64748B' : '#F8FAFC'}; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:750; ${contDisabled ? 'opacity:0.7; cursor:not-allowed;' : ''}">
+                        ${contOpts}
                       </select>
                     </td>
                     <td style="padding:11px 14px; text-align:right; white-space:nowrap;">

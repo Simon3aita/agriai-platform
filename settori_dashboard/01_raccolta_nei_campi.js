@@ -267,14 +267,18 @@ function renderHarvestFieldsOverview() {
             if (rawDestName && !destName) {
               ff.raccoltoDestinato = '';
             }
+            const prefCont = String(ff.contenitoreRaccolta || '').trim().toLowerCase();
             const crp = destName
-              ? ([...harvests].reverse().find(h => String(h.name || '').trim().toLowerCase() === destName.toLowerCase()))
+              ? (
+                  (prefCont && harvests.find(h => String(h.name || '').trim().toLowerCase() === destName.toLowerCase() && String(h.harvestContainer || '').trim().toLowerCase() === prefCont))
+                  || [...harvests].reverse().find(h => String(h.name || '').trim().toLowerCase() === destName.toLowerCase())
+                )
               : null;
             const todayKg = todayLots.reduce((sum, l) => sum + _computeLotNetEstimatedKg(l, crp), 0);
             const todayQliStr = (todayKg / 100).toFixed(2).replace('.', ',') + ' Q.li';
             const cropIcon = destName ? ((prodMatch && prodMatch.icon) || (crp && crp.icon) || '🌱') : '—';
             const cropName = destName || 'Da assegnare';
-            const containerName = (crp && crp.harvestContainer) ? crp.harvestContainer : 'Cassa';
+            const containerName = ff.contenitoreRaccolta || ((crp && crp.harvestContainer) ? crp.harvestContainer : 'Cassa');
 
             // Caposquadra assegnato
             const capis = getCapisquadraForField(ff);
