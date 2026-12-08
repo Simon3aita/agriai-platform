@@ -111,32 +111,55 @@ function renderClientiSetupSection() {
             <input type="email" id="cliInputEmail" value="${_escCliHtml(editObj ? editObj.email : '')}" placeholder="Es. ordini@cliente.it" style="${inputStyle}">
           </div>
           <div>
-            <label style="${labelStyle}">Indirizzo / Destinazione</label>
-            <input type="text" id="cliInputIndirizzo" value="${_escCliHtml(editObj ? editObj.indirizzo : '')}" placeholder="Es. Via Roma 10, Milano (MI)" style="${inputStyle}">
+            <label style="${labelStyle}">Indirizzo / Via</label>
+            <input type="text" id="cliInputIndirizzo" value="${_escCliHtml(editObj ? editObj.indirizzo : '')}" placeholder="Es. Via Roma 10" style="${inputStyle}">
+          </div>
+          <div>
+            <label style="${labelStyle}">Città</label>
+            <input type="text" id="cliInputCitta" value="${_escCliHtml(editObj ? editObj.citta : '')}" placeholder="Es. Battipaglia (SA)" style="${inputStyle}">
+          </div>
+          <div>
+            <label style="${labelStyle}">CAP</label>
+            <input type="text" id="cliInputCap" value="${_escCliHtml(editObj ? editObj.cap : '')}" placeholder="Es. 84091" maxlength="10" style="${inputStyle}">
           </div>
         </div>
 
-        <div style="margin-top:12px; display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap;">
-          <div style="flex:1; min-width:220px;">
-            <label style="${labelStyle}">Note</label>
-            <input type="text" id="cliInputNote" value="${_escCliHtml(editObj ? editObj.note : '')}" placeholder="Es. Consegna entro ore 10:00, pedane EPAL..." style="${inputStyle}">
+        <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(52,211,153,0.16);">
+          <div style="font-size:11.5px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:#34D399; margin-bottom:10px;">
+            🧾 Dati di Fatturazione
           </div>
-          <button type="button" onclick="saveClienteFromSetupForm()"
-            style="background:linear-gradient(135deg, #10B981 0%, #059669 100%); border:none; color:#042014; border-radius:10px; padding:10px 22px; font-size:13.5px; font-weight:900; cursor:pointer; white-space:nowrap; box-shadow:0 4px 14px rgba(16,185,129,0.32);">
-            ${editObj ? '💾 Salva Modifiche' : '✓ Aggiungi Cliente'}
-          </button>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; align-items:end;">
+            <div>
+              <label style="${labelStyle}">Codice Univoco (SDI)</label>
+              <input type="text" id="cliInputSdi" value="${_escCliHtml(editObj ? editObj.sdi : '')}" placeholder="Es. M5UXCR1" maxlength="10" style="${inputStyle} text-transform:uppercase;">
+            </div>
+            <div>
+              <label style="${labelStyle}">PEC Fatturazione</label>
+              <input type="email" id="cliInputPec" value="${_escCliHtml(editObj ? editObj.pec : '')}" placeholder="Es. amministrazione@pec.cliente.it" style="${inputStyle}">
+            </div>
+            <div>
+              <label style="${labelStyle}">IBAN / Banca</label>
+              <input type="text" id="cliInputIban" value="${_escCliHtml(editObj ? editObj.iban : '')}" placeholder="Es. IT60X0542811101000000123456" style="${inputStyle}">
+            </div>
+            <div style="display:flex; justify-content:flex-end;">
+              <button type="button" onclick="saveClienteFromSetupForm()"
+                style="width:100%; background:linear-gradient(135deg, #10B981 0%, #059669 100%); border:none; color:#042014; border-radius:10px; padding:10px 22px; font-size:13.5px; font-weight:900; cursor:pointer; white-space:nowrap; box-shadow:0 4px 14px rgba(16,185,129,0.32);">
+                ${editObj ? '💾 Salva Modifiche' : '✓ Aggiungi Cliente'}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- Tabella Elenco Clienti -->
       <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.25); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
-        <table style="width:100%; border-collapse:collapse; min-width:720px; text-align:left;">
+        <table style="width:100%; border-collapse:collapse; min-width:760px; text-align:left;">
           <thead>
             <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
               <th style="${thStyle}">Cliente</th>
-              <th style="${thStyle}">P.IVA / C.F.</th>
+              <th style="${thStyle}">Fatturazione (P.IVA / SDI / PEC)</th>
               <th style="${thStyle}">Referente &amp; Contatti</th>
-              <th style="${thStyle}">Indirizzo</th>
+              <th style="${thStyle}">Indirizzo &amp; Città</th>
               <th style="${thStyle} text-align:right;">Azioni</th>
             </tr>
           </thead>
@@ -147,14 +170,19 @@ function renderClientiSetupSection() {
                   Nessun cliente registrato. Aggiungi il primo cliente dal modulo qui sopra.
                 </td>
               </tr>
-            ` : sorted.map(c => `
+            ` : sorted.map(c => {
+              const addrParts = [c.indirizzo, [c.cap, c.citta].filter(Boolean).join(' ')].filter(Boolean);
+              return `
               <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
                 <td style="padding:13px 14px;">
                   <div style="font-size:14px; font-weight:850; color:#F8FAFC;">🏢 ${_escCliHtml(c.nome)}</div>
-                  ${c.note ? `<div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">📝 ${_escCliHtml(c.note)}</div>` : ''}
                 </td>
-                <td style="padding:13px 14px; font-size:12.5px; font-weight:700; color:#CBD5E1; white-space:nowrap;">
-                  ${c.piva ? _escCliHtml(c.piva) : '<span style="color:#64748B;">—</span>'}
+                <td style="padding:13px 14px; font-size:12px; color:#CBD5E1;">
+                  ${c.piva ? `<div style="font-weight:800; color:#E2E8F0;">P.IVA: ${_escCliHtml(c.piva)}</div>` : ''}
+                  ${c.sdi ? `<div style="color:#34D399; font-weight:750;">SDI: ${_escCliHtml(c.sdi)}</div>` : ''}
+                  ${c.pec ? `<div style="font-size:11.5px; color:#94A3B8;">PEC: ${_escCliHtml(c.pec)}</div>` : ''}
+                  ${c.iban ? `<div style="font-size:11px; color:#94A3B8;">IBAN: ${_escCliHtml(c.iban)}</div>` : ''}
+                  ${!c.piva && !c.sdi && !c.pec && !c.iban ? '<span style="color:#64748B;">—</span>' : ''}
                 </td>
                 <td style="padding:13px 14px; font-size:12.5px; color:#CBD5E1;">
                   ${c.referente ? `<div style="font-weight:800; color:#E2E8F0;">👤 ${_escCliHtml(c.referente)}</div>` : ''}
@@ -163,7 +191,7 @@ function renderClientiSetupSection() {
                   </div>
                 </td>
                 <td style="padding:13px 14px; font-size:12.5px; color:#CBD5E1;">
-                  ${c.indirizzo ? `📍 ${_escCliHtml(c.indirizzo)}` : '<span style="color:#64748B;">—</span>'}
+                  ${addrParts.length > 0 ? `📍 ${_escCliHtml(addrParts.join(' — '))}` : '<span style="color:#64748B;">—</span>'}
                 </td>
                 <td style="padding:13px 14px; text-align:right; white-space:nowrap;">
                   <button type="button" onclick="editClienteFromSetup('${_escCliJs(c.id)}')" title="Modifica cliente"
@@ -172,7 +200,8 @@ function renderClientiSetupSection() {
                     style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.32); color:#F87171; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:800; cursor:pointer;">🗑️</button>
                 </td>
               </tr>
-            `).join('')}
+            `;
+            }).join('')}
           </tbody>
         </table>
       </div>
@@ -188,7 +217,11 @@ function saveClienteFromSetupForm() {
   const telefono = (document.getElementById('cliInputTelefono')?.value || '').trim();
   const email = (document.getElementById('cliInputEmail')?.value || '').trim();
   const indirizzo = (document.getElementById('cliInputIndirizzo')?.value || '').trim();
-  const note = (document.getElementById('cliInputNote')?.value || '').trim();
+  const citta = (document.getElementById('cliInputCitta')?.value || '').trim();
+  const cap = (document.getElementById('cliInputCap')?.value || '').trim();
+  const sdi = (document.getElementById('cliInputSdi')?.value || '').trim().toUpperCase();
+  const pec = (document.getElementById('cliInputPec')?.value || '').trim();
+  const iban = (document.getElementById('cliInputIban')?.value || '').trim().toUpperCase();
 
   if (!nome) {
     alert('Inserisci la Ragione Sociale o il Nome del cliente.');
@@ -201,7 +234,7 @@ function saveClienteFromSetupForm() {
   if (editId) {
     const idx = list.findIndex(c => String(c.id) === editId);
     if (idx !== -1) {
-      list[idx] = { ...list[idx], nome, piva, referente, telefono, email, indirizzo, note };
+      list[idx] = { ...list[idx], nome, piva, referente, telefono, email, indirizzo, citta, cap, sdi, pec, iban };
     }
     window._editingClienteId = '';
   } else {
@@ -213,7 +246,11 @@ function saveClienteFromSetupForm() {
       telefono,
       email,
       indirizzo,
-      note
+      citta,
+      cap,
+      sdi,
+      pec,
+      iban
     });
   }
 
