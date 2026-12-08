@@ -330,8 +330,9 @@ function onOrdLavProdottoChange() {
   fmtEl.disabled = false;
   fmtEl.innerHTML = pkgs.map((p, i) => {
     const w = Number(p.pesoNettoKg) || 0;
+    const cpp = Number(p.confezioniPerPedana) || 0;
     const wFmt = w.toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
-    return `<option value="${_escapeMagHtml(p.id || String(i))}" data-nome="${_escapeMagHtml(p.nome)}" data-peso="${w}">${_escapeMagHtml(p.nome)} (${wFmt} kg)</option>`;
+    return `<option value="${_escapeMagHtml(p.id || String(i))}" data-nome="${_escapeMagHtml(p.nome)}" data-peso="${w}" data-cpp="${cpp}">${_escapeMagHtml(p.nome)} (${wFmt} kg)</option>`;
   }).join('');
   onOrdLavFormatoChange();
 }
@@ -373,10 +374,12 @@ function updateOrdLavFrigoPreview() {
 
   const fmtOpt = fmtEl && !fmtEl.disabled ? fmtEl.options[fmtEl.selectedIndex] : null;
   const pesoConf = fmtOpt ? (parseFloat(fmtOpt.getAttribute('data-peso') || '') || 0) : 0;
+  const cpp = fmtOpt ? (parseInt(fmtOpt.getAttribute('data-cpp') || '', 10) || 0) : 0;
   const maxConf = pesoConf > 0 ? Math.floor(Math.max(0, availKg) / pesoConf) : null;
 
   const numConf = parseInt(String(numEl?.value || ''), 10) || 0;
   const reqKg = pesoConf > 0 && numConf > 0 ? Number((numConf * pesoConf).toFixed(2)) : 0;
+  const pedaneNec = cpp > 0 && numConf > 0 ? Math.ceil(numConf / cpp) : 0;
   const afterKg = Number((availKg - reqKg).toFixed(2));
   const afterQliTxt = typeof _formatMagQli === 'function'
     ? _formatMagQli(afterKg)
@@ -392,6 +395,12 @@ function updateOrdLavFrigoPreview() {
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:5px;">
         <span style="color:#94A3B8;">📦 Confezioni realizzabili:</span>
         <strong style="color:#34D399;">max ${maxConf.toLocaleString('it-IT')} conf.</strong>
+      </div>
+    ` : ''}
+    ${pedaneNec > 0 ? `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:5px;">
+        <span style="color:#94A3B8;">🪵 Pedane necessarie:</span>
+        <strong style="color:#FBBF24;">${pedaneNec} ${pedaneNec === 1 ? 'pedana' : 'pedane'} <span style="font-weight:600; opacity:0.8;">(${cpp} conf./ped.)</span></strong>
       </div>
     ` : ''}
     ${reqKg > 0 ? `
@@ -525,11 +534,14 @@ async function submitNuovoOrdineLavModal() {
   const totKg = Number((pesoConf * numConf).toFixed(2));
   const totQli = (totKg / 100).toFixed(2).replace('.', ',');
   const pesoStr = pesoConf.toLocaleString('it-IT', { maximumFractionDigits: 2 });
+  const cpp = fmtOpt ? (parseInt(fmtOpt.getAttribute('data-cpp') || '', 10) || 0) : 0;
+  const pedaneNec = cpp > 0 ? Math.ceil(numConf / cpp) : 0;
+  const pedaneStr = pedaneNec > 0 ? ` • ${pedaneNec} ${pedaneNec === 1 ? 'pedana' : 'pedane'}` : '';
   const payload = {
     cliente_canale: 'Linea di Lavorazione',
     prodotto,
     formato_confezione: formato,
-    quantita: `${numConf} conf. × ${pesoStr} kg (${totQli} Q.li)`,
+    quantita: `${numConf} conf. × ${pesoStr} kg (${totQli} Q.li${pedaneStr})`,
     scadenza_consegna: 'Oggi',
   };
   const editId = String(window._editingOrdineLavId || '').trim();
