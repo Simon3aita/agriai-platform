@@ -895,3 +895,51 @@ def complete_ordine_lavorazione(
     conn.commit()
     conn.close()
     return get_ordine_lavorazione(azienda_id, id_ordine)
+
+
+def update_ordine_lavorazione_fields(
+    azienda_id: str,
+    id_ordine: str,
+    prodotto: str,
+    formato_confezione: str,
+    quantita: str,
+) -> Optional[Dict[str, Any]]:
+    now_iso = datetime.now().isoformat()
+    conn = get_connection()
+    cur = conn.cursor()
+    ph = _ph()
+    cur.execute(
+        f"""
+        UPDATE ordini_lavorazione
+        SET prodotto = {ph},
+            formato_confezione = {ph},
+            quantita = {ph},
+            timestamp_aggiornamento = {ph}
+        WHERE id_ordine = {ph} AND azienda_id = {ph}
+        """,
+        (
+            str(prodotto).strip(),
+            str(formato_confezione).strip(),
+            str(quantita).strip(),
+            now_iso,
+            str(id_ordine).strip(),
+            str(azienda_id or "rossi"),
+        ),
+    )
+    conn.commit()
+    conn.close()
+    return get_ordine_lavorazione(azienda_id, id_ordine)
+
+
+def delete_ordine_lavorazione(azienda_id: str, id_ordine: str) -> bool:
+    conn = get_connection()
+    cur = conn.cursor()
+    ph = _ph()
+    cur.execute(
+        f"DELETE FROM ordini_lavorazione WHERE id_ordine = {ph} AND azienda_id = {ph}",
+        (str(id_ordine).strip(), str(azienda_id or "rossi")),
+    )
+    deleted = cur.rowcount > 0
+    conn.commit()
+    conn.close()
+    return deleted

@@ -391,7 +391,7 @@ function onOrdLavFormatoChange() {
 }
 window.onOrdLavFormatoChange = onOrdLavFormatoChange;
 
-function openNuovoOrdineLavModal() {
+function openNuovoOrdineLavModal(editOrderId) {
   let modal = document.getElementById('nuovoOrdineLavModal');
   if (!modal) {
     modal = document.createElement('div');
@@ -400,13 +400,25 @@ function openNuovoOrdineLavModal() {
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
     document.body.appendChild(modal);
   }
+  const dbOrdini = Array.isArray(window._ordiniLavorazioneDB) ? window._ordiniLavorazioneDB : [];
+  const editOrd = editOrderId ? dbOrdini.find(x => String(x.id_ordine || '') === String(editOrderId)) : null;
+  window._editingOrdineLavId = editOrd ? String(editOrd.id_ordine) : '';
   const prodList = _getProdottiRaccoltoList();
   const sortedProds = [...prodList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
-  const prodOptions = sortedProds.map(p => `<option value="${_escapeMagHtml(p.name || p.id)}">${_escapeMagHtml((p.icon || '🌱') + ' ' + (p.name || p.id))}</option>`).join('');
+  const editProdLow = editOrd ? String(editOrd.prodotto || '').trim().toLowerCase() : '';
+  const prodOptions = sortedProds.map(p => {
+    const sel = editProdLow && String(p.name || p.id || '').trim().toLowerCase() === editProdLow ? 'selected' : '';
+    return `<option value="${_escapeMagHtml(p.name || p.id)}" ${sel}>${_escapeMagHtml((p.icon || '🌱') + ' ' + (p.name || p.id))}</option>`;
+  }).join('');
+  let initNumConf = '';
+  if (editOrd) {
+    const mE = String(editOrd.quantita || '').trim().match(/^(\d+)\s*conf\.?/i);
+    if (mE) initNumConf = mE[1];
+  }
   modal.innerHTML = `
     <div style="background:#081C12; border:1.5px solid #34D399; border-radius:16px; width:94%; max-width:480px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.75); color:white; font-family:inherit;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:10px;">
-        <h3 style="margin:0; font-size:16px; font-weight:850; color:#34D399;">🧾 Nuovo Ordine di Lavorazione</h3>
+        <h3 style="margin:0; font-size:16px; font-weight:850; color:#34D399;">${editOrd ? '✏️ Modifica Ordine di Lavorazione' : '🧾 Nuovo Ordine di Lavorazione'}</h3>
         <button type="button" onclick="document.getElementById('nuovoOrdineLavModal').style.display='none'" style="background:none; border:none; color:#94A3B8; font-size:22px; cursor:pointer; font-weight:bold;">&times;</button>
       </div>
       <div style="display:flex; flex-direction:column; gap:12px;">
@@ -416,7 +428,7 @@ function openNuovoOrdineLavModal() {
             <select id="ordLavProdotto" onchange="onOrdLavProdottoChange()" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
               ${prodOptions}
             </select>
-          ` : `<input type="text" id="ordLavProdotto" oninput="onOrdLavProdottoChange()" placeholder="Es: Pomodoro" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">`}
+          ` : `<input type="text" id="ordLavProdotto" value="${_escapeMagHtml(editOrd ? editOrd.prodotto : '')}" oninput="onOrdLavProdottoChange()" placeholder="Es: Pomodoro" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">`}
         </div>
         <div>
           <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">2. Tipo di confezione * <span style="font-weight:500; opacity:0.75;">(da Tipologie di Confezionamento)</span></label>
@@ -424,20 +436,55 @@ function openNuovoOrdineLavModal() {
         </div>
         <div>
           <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">3. Numero confezioni *</label>
-          <input type="number" id="ordLavNumConf" min="1" step="1" placeholder="Es: 300" oninput="updateOrdLavFrigoPreview()" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
+          <input type="number" id="ordLavNumConf" min="1" step="1" value="${_escapeMagHtml(initNumConf)}" placeholder="Es: 300" oninput="updateOrdLavFrigoPreview()" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
         </div>
         <div id="ordLavFrigoPreviewBox" style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.28); border-radius:10px; padding:10px 12px; font-size:12px;"></div>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px; border-top:1px solid rgba(255,255,255,0.1); padding-top:12px;">
         <button type="button" onclick="document.getElementById('nuovoOrdineLavModal').style.display='none'" style="background:rgba(255,255,255,0.08); border:none; color:#CBD5E1; font-weight:700; font-size:12px; padding:8px 15px; border-radius:8px; cursor:pointer;">Annulla</button>
-        <button type="button" id="ordLavSubmitBtn" onclick="submitNuovoOrdineLavModal()" style="background:linear-gradient(135deg,#059669,#10B981); border:none; color:white; font-weight:800; font-size:12.5px; padding:8px 18px; border-radius:8px; cursor:pointer;">📨 Invia a Linea di Lavorazione</button>
+        <button type="button" id="ordLavSubmitBtn" onclick="submitNuovoOrdineLavModal()" style="background:linear-gradient(135deg,#059669,#10B981); border:none; color:white; font-weight:800; font-size:12.5px; padding:8px 18px; border-radius:8px; cursor:pointer;">${editOrd ? '💾 Salva Modifiche' : '📨 Invia a Linea di Lavorazione'}</button>
       </div>
     </div>
   `;
   modal.style.display = 'flex';
   onOrdLavProdottoChange();
+  if (editOrd) {
+    const fmtEl = document.getElementById('ordLavFormato');
+    const mW = String(editOrd.quantita || '').match(/[×x]\s*([\d.,]+)\s*kg/i);
+    const targetW = mW ? parseFloat(mW[1].replace(',', '.')) : null;
+    const targetNome = String(editOrd.formato_confezione || '').trim().toLowerCase();
+    if (fmtEl && fmtEl.options.length > 0) {
+      for (let i = 0; i < fmtEl.options.length; i++) {
+        const oNome = String(fmtEl.options[i].getAttribute('data-nome') || '').trim().toLowerCase();
+        const oPeso = parseFloat(fmtEl.options[i].getAttribute('data-peso') || '');
+        if (oNome === targetNome && (targetW === null || Math.abs(oPeso - targetW) < 0.001)) {
+          fmtEl.selectedIndex = i;
+          break;
+        }
+      }
+      onOrdLavFormatoChange();
+    }
+  }
 }
 window.openNuovoOrdineLavModal = openNuovoOrdineLavModal;
+
+async function deleteOrdineLavDB(idOrdine) {
+  if (!idOrdine) return;
+  if (!confirm('Vuoi annullare ed eliminare questo ordine di lavorazione?')) return;
+  try {
+    const resp = await fetch(`/api/ordini-lavorazione/${encodeURIComponent(idOrdine)}`, { method: 'DELETE' });
+    const data = await resp.json();
+    if (data && data.ok) {
+      if (typeof showToast === 'function') showToast('🗑️ Ordine annullato.');
+      await fetchOrdiniLavorazioneDB(true);
+    } else {
+      alert((data && data.error) || 'Errore annullamento ordine.');
+    }
+  } catch (e) {
+    console.error('Errore annullamento ordine:', e);
+  }
+}
+window.deleteOrdineLavDB = deleteOrdineLavDB;
 
 async function submitNuovoOrdineLavModal() {
   const prodotto = (document.getElementById('ordLavProdotto')?.value || '').trim();
@@ -460,28 +507,34 @@ async function submitNuovoOrdineLavModal() {
     quantita: `${numConf} conf. × ${pesoStr} kg (${totQli} Q.li)`,
     scadenza_consegna: 'Oggi',
   };
+  const editId = String(window._editingOrdineLavId || '').trim();
   const btn = document.getElementById('ordLavSubmitBtn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Invio...'; }
+  if (btn) { btn.disabled = true; btn.textContent = editId ? 'Salvataggio...' : 'Invio...'; }
   try {
-    const resp = await fetch('/api/ordini-lavorazione', {
-      method: 'POST',
+    const url = editId ? `/api/ordini-lavorazione/${encodeURIComponent(editId)}` : '/api/ordini-lavorazione';
+    const method = editId ? 'PUT' : 'POST';
+    const resp = await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const data = await resp.json();
     if (data && data.ok) {
+      window._editingOrdineLavId = '';
       document.getElementById('nuovoOrdineLavModal').style.display = 'none';
       if (typeof showToast === 'function') {
-        showToast(`✅ Ordine ${data.ordine.id_ordine} inviato! Notificati ${data.notified_responsabili || 0} Responsabili Linea.`);
+        showToast(editId
+          ? '✅ Ordine modificato!'
+          : `✅ Ordine inviato! Notificati ${data.notified_responsabili || 0} Magazzinieri.`);
       }
       await fetchOrdiniLavorazioneDB(true);
     } else {
-      alert((data && data.error) || 'Errore creazione ordine.');
+      alert((data && data.error) || 'Errore salvataggio ordine.');
     }
   } catch (e) {
-    console.error('Errore creazione ordine lavorazione:', e);
+    console.error('Errore salvataggio ordine lavorazione:', e);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '📨 Invia a Linea di Lavorazione'; }
+    if (btn) { btn.disabled = false; btn.textContent = editId ? '💾 Salva Modifiche' : '📨 Invia a Linea di Lavorazione'; }
   }
 }
 window.submitNuovoOrdineLavModal = submitNuovoOrdineLavModal;
@@ -572,12 +625,13 @@ function renderSpedizioniPanel() {
               <th style="${thStyle} text-align:right;">N° Confezioni</th>
               <th style="${thStyle} text-align:right;">Residuo Frigo</th>
               <th style="${thStyle} text-align:right;">Stato</th>
+              <th style="${thStyle} text-align:right;">Azioni</th>
             </tr>
           </thead>
           <tbody>
             ${dbOrdini.length === 0 ? `
               <tr>
-                <td colspan="6" style="padding:28px 16px; text-align:center; color:#94A3B8; font-size:13px;">
+                <td colspan="7" style="padding:28px 16px; text-align:center; color:#94A3B8; font-size:13px;">
                   Nessun ordine di lavorazione presente. Usa <strong>➕ Nuovo Ordine di Lavorazione</strong> per inviare un ordine al Responsabile Linea.
                 </td>
               </tr>
@@ -621,6 +675,14 @@ function renderSpedizioniPanel() {
                     ${o.responsabile_nome ? `<div style="font-size:11px; color:#CBD5E1; margin-top:4px;">👷 ${_escapeMagHtml(typeof _formatShortPersonName === 'function' ? _formatShortPersonName(o.responsabile_nome) : o.responsabile_nome)}</div>` : ''}
                     ${o.note_problema ? `<div style="font-size:11px; color:#FCA5A5; margin-top:3px;">⚠️ ${_escapeMagHtml(o.note_problema)}</div>` : ''}
                     ${o.pedane_o_lotto ? `<div style="font-size:11px; color:#6EE7B7; margin-top:3px;">🪵 ${_escapeMagHtml(o.pedane_o_lotto)}</div>` : ''}
+                  </td>
+                  <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
+                    <div style="display:inline-flex; align-items:center; gap:6px;">
+                      <button type="button" onclick="openNuovoOrdineLavModal('${_escapeMagHtml(o.id_ordine)}')" title="Modifica ordine"
+                        style="background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.4); color:#34D399; border-radius:7px; padding:5px 9px; font-size:11.5px; font-weight:800; cursor:pointer;">✏️ Modifica</button>
+                      <button type="button" onclick="deleteOrdineLavDB('${_escapeMagHtml(o.id_ordine)}')" title="Annulla ordine"
+                        style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#F87171; border-radius:7px; padding:5px 9px; font-size:11.5px; font-weight:800; cursor:pointer;">🗑️ Annulla</button>
+                    </div>
                   </td>
                 </tr>
               `;

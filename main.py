@@ -5521,6 +5521,33 @@ async def api_create_ordine_lavorazione(request: Request):
     return JSONResponse(content={"ok": True, "ordine": ordine, "notified_responsabili": notified})
 
 
+@app.put("/api/ordini-lavorazione/{id_ordine}")
+async def api_update_ordine_lavorazione(id_ordine: str, request: Request):
+    azienda_id, _ = _load_company_state_for_api(request)
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse(status_code=400, content={"ok": False, "error": "JSON non valido"})
+    prodotto = str(body.get("prodotto") or "").strip()
+    formato = str(body.get("formato_confezione") or "").strip()
+    quantita = str(body.get("quantita") or "").strip()
+    if not (prodotto and formato and quantita):
+        return JSONResponse(status_code=400, content={"ok": False, "error": "Campi obbligatori mancanti"})
+    updated = database.update_ordine_lavorazione_fields(azienda_id, id_ordine, prodotto, formato, quantita)
+    if not updated:
+        return JSONResponse(status_code=404, content={"ok": False, "error": "Ordine non trovato"})
+    return JSONResponse(content={"ok": True, "ordine": updated})
+
+
+@app.delete("/api/ordini-lavorazione/{id_ordine}")
+async def api_delete_ordine_lavorazione(id_ordine: str, request: Request):
+    azienda_id, _ = _load_company_state_for_api(request)
+    ok = database.delete_ordine_lavorazione(azienda_id, id_ordine)
+    if not ok:
+        return JSONResponse(status_code=404, content={"ok": False, "error": "Ordine non trovato"})
+    return JSONResponse(content={"ok": True, "deleted": id_ordine})
+
+
 @app.post("/api/magazzino/chat/svuota")
 async def svuota_chat_magazzino(request: Request):
     azienda_id, state = _load_company_state_for_api(request)
