@@ -3696,6 +3696,20 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             await send_telegram_message(bot_token, cq_chat_id, out_msg, reply_markup={"remove_keyboard": True})
             return {"ok": True}
 
+        if cq_data == "cancel_pending_harvest":
+            lang_c = USER_LAST_LANG.get(str(cq_chat_id), "it")
+            PENDING_HARVEST_FIELD.pop(str(cq_chat_id), None)
+            _canc_p_map = {
+                "en": "🗑️ Pending load cancelled.",
+                "ro": "🗑️ Încărcătura în așteptare a fost anulată.",
+                "es": "🗑️ Carga pendiente anulada.",
+                "fr": "🗑️ Chargement en attente annulé.",
+                "ar": "🗑️ تم إلغاء الحمولة المعلقة.",
+            }
+            await answer_telegram_callback_query(bot_token, cq_id, "🗑️ OK")
+            await send_telegram_message(bot_token, cq_chat_id, _canc_p_map.get(lang_c, "🗑️ Carico annullato."))
+            return {"ok": True}
+
         if cq_data.startswith("edit_lot:"):
             target_lot_id = cq_data.split(":", 1)[1].strip()
             lang_c = USER_LAST_LANG.get(str(cq_chat_id), "it")
@@ -4971,10 +4985,12 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     "lang_code": lang_code,
                     "ts": datetime.now().timestamp(),
                 }
+                _cancel_btn_lbl = {"en": "🗑️ Cancel load", "ro": "🗑️ Anulează", "es": "🗑️ Anular carga", "fr": "🗑️ Annuler", "ar": "🗑️ إلغاء الحمولة"}.get(lang_code, "🗑️ Annulla carico")
                 await send_telegram_message(
                     bot_token,
                     chat_id,
-                    _ask_field_map.get(lang_code, f"📍 A quale campo appartengono queste <b>{_u_tmp} {_c_tmp}</b>?\nSpecifica il campo (es. <b>{_fld_hint}</b>).")
+                    _ask_field_map.get(lang_code, f"📍 A quale campo appartengono queste <b>{_u_tmp} {_c_tmp}</b>?\nSpecifica il campo (es. <b>{_fld_hint}</b>)."),
+                    reply_markup={"inline_keyboard": [[{"text": _cancel_btn_lbl, "callback_data": "cancel_pending_harvest"}]]},
                 )
                 return {"ok": True}
 
@@ -5020,17 +5036,29 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     return {"ok": True}
                 _allowed_low = {f.lower() for f in assigned_fields_list}
                 if str(c_nome or "").strip().lower() not in _allowed_low:
-                    _wrong_fld_map = {
-                        "en": f"⛔ You are not assigned to <b>{c_nome}</b>. You can only record loads for: <b>{', '.join(assigned_fields_list)}</b>.",
-                        "ro": f"⛔ Nu ești alocat pe <b>{c_nome}</b>. Poți înregistra încărcări doar pentru: <b>{', '.join(assigned_fields_list)}</b>.",
-                        "es": f"⛔ No estás asignado a <b>{c_nome}</b>. Solo puedes registrar cargas en: <b>{', '.join(assigned_fields_list)}</b>.",
-                        "fr": f"⛔ Vous n'êtes pas assigné à <b>{c_nome}</b>. Vous pouvez enregistrer uniquement pour : <b>{', '.join(assigned_fields_list)}</b>.",
-                        "ar": f"⛔ أنت غير مخصص لـ <b>{c_nome}</b>. يمكنك التسجيل فقط في: <b>{', '.join(assigned_fields_list)}</b>.",
+                    _u_tmp2 = int(r_info.get("unita_raccolte") or 0)
+                    _c_tmp2 = translate_container_label(r_info.get("tipo_contenitore") or "casse", lang_code)
+                    _fld_hint2 = ", ".join(assigned_fields_list)
+                    PENDING_HARVEST_FIELD[user_id_str] = {
+                        "unita": _u_tmp2,
+                        "tipo_contenitore": r_info.get("tipo_contenitore") or "casse",
+                        "coltura_nome": r_info.get("coltura_nome") or "",
+                        "lang_code": lang_code,
+                        "ts": datetime.now().timestamp(),
                     }
+                    _wrong_fld_map = {
+                        "en": f"⛔ You are not assigned to <b>{c_nome}</b>.\n📍 Which field do you want to assign these <b>{_u_tmp2} {_c_tmp2}</b> to? (e.g. <b>{_fld_hint2}</b>)",
+                        "ro": f"⛔ Nu ești alocat pe <b>{c_nome}</b>.\n📍 Cărui câmp vrei să atribui aceste <b>{_u_tmp2} {_c_tmp2}</b>? (ex. <b>{_fld_hint2}</b>)",
+                        "es": f"⛔ No estás asignado a <b>{c_nome}</b>.\n📍 ¿A qué campo quieres asignar estas <b>{_u_tmp2} {_c_tmp2}</b>? (ej. <b>{_fld_hint2}</b>)",
+                        "fr": f"⛔ Vous n'êtes pas assigné à <b>{c_nome}</b>.\n📍 À quel champ voulez-vous attribuer ces <b>{_u_tmp2} {_c_tmp2}</b> ? (ex. <b>{_fld_hint2}</b>)",
+                        "ar": f"⛔ أنت غير مخصص لـ <b>{c_nome}</b>.\n📍 لأي حقل تريد تخصيص هذه <b>{_u_tmp2} {_c_tmp2}</b>؟ (مثال: <b>{_fld_hint2}</b>)",
+                    }
+                    _cancel_btn_lbl2 = {"en": "🗑️ Cancel load", "ro": "🗑️ Anulează", "es": "🗑️ Anular carga", "fr": "🗑️ Annuler", "ar": "🗑️ إلغاء الحمولة"}.get(lang_code, "🗑️ Annulla carico")
                     await send_telegram_message(
                         bot_token,
                         chat_id,
-                        _wrong_fld_map.get(lang_code, f"⛔ Non sei assegnato a <b>{c_nome}</b>. Puoi registrare carichi solo su: <b>{', '.join(assigned_fields_list)}</b>.")
+                        _wrong_fld_map.get(lang_code, f"⛔ Non sei assegnato a <b>{c_nome}</b>.\n📍 A quale campo vuoi assegnare queste <b>{_u_tmp2} {_c_tmp2}</b>? (es. <b>{_fld_hint2}</b>)"),
+                        reply_markup={"inline_keyboard": [[{"text": _cancel_btn_lbl2, "callback_data": "cancel_pending_harvest"}]]},
                     )
                     return {"ok": True}
 
@@ -5041,17 +5069,29 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 None
             )
             if _ff_match is not None and not str(_ff_match.get("raccoltoDestinato") or "").strip():
-                _not_harv_map = {
-                    "en": f"⛔ <b>{c_nome}</b> is not currently in harvest (no product assigned).",
-                    "ro": f"⛔ <b>{c_nome}</b> nu este în recoltare momentan (niciun produs alocat).",
-                    "es": f"⛔ <b>{c_nome}</b> no está actualmente en cosecha (sin producto asignado).",
-                    "fr": f"⛔ <b>{c_nome}</b> n'est pas en récolte actuellement (aucun produit assigné).",
-                    "ar": f"⛔ <b>{c_nome}</b> ليس في موسم الحصاد حالياً (لا يوجد منتج مخصص).",
+                _u_tmp3 = int(r_info.get("unita_raccolte") or 0)
+                _c_tmp3 = translate_container_label(r_info.get("tipo_contenitore") or "casse", lang_code)
+                _fld_hint3 = ", ".join(assigned_fields_list) if assigned_fields_list else "Campo 2"
+                PENDING_HARVEST_FIELD[user_id_str] = {
+                    "unita": _u_tmp3,
+                    "tipo_contenitore": r_info.get("tipo_contenitore") or "casse",
+                    "coltura_nome": r_info.get("coltura_nome") or "",
+                    "lang_code": lang_code,
+                    "ts": datetime.now().timestamp(),
                 }
+                _not_harv_map = {
+                    "en": f"⛔ <b>{c_nome}</b> is not currently in harvest (no product assigned).\n📍 Which field do you want to assign these <b>{_u_tmp3} {_c_tmp3}</b> to? (e.g. <b>{_fld_hint3}</b>)",
+                    "ro": f"⛔ <b>{c_nome}</b> nu este în recoltare momentan (niciun produs alocat).\n📍 Cărui câmp vrei să atribui aceste <b>{_u_tmp3} {_c_tmp3}</b>? (ex. <b>{_fld_hint3}</b>)",
+                    "es": f"⛔ <b>{c_nome}</b> no está actualmente en cosecha (sin producto asignado).\n📍 ¿A qué campo quieres asignar estas <b>{_u_tmp3} {_c_tmp3}</b>? (ej. <b>{_fld_hint3}</b>)",
+                    "fr": f"⛔ <b>{c_nome}</b> n'est pas en récolte actuellement (aucun produit assigné).\n📍 À quel champ voulez-vous attribuer ces <b>{_u_tmp3} {_c_tmp3}</b> ? (ex. <b>{_fld_hint3}</b>)",
+                    "ar": f"⛔ <b>{c_nome}</b> ليس في موسم الحصاد حالياً (لا يوجد منتج مخصص).\n📍 لأي حقل تريد تخصيص هذه <b>{_u_tmp3} {_c_tmp3}</b>؟ (مثال: <b>{_fld_hint3}</b>)",
+                }
+                _cancel_btn_lbl3 = {"en": "🗑️ Cancel load", "ro": "🗑️ Anulează", "es": "🗑️ Anular carga", "fr": "🗑️ Annuler", "ar": "🗑️ إلغاء الحمولة"}.get(lang_code, "🗑️ Annulla carico")
                 await send_telegram_message(
                     bot_token,
                     chat_id,
-                    _not_harv_map.get(lang_code, f"⛔ <b>{c_nome}</b> non è attualmente in raccolta (nessun prodotto assegnato).")
+                    _not_harv_map.get(lang_code, f"⛔ <b>{c_nome}</b> non è attualmente in raccolta (nessun prodotto assegnato).\n📍 A quale campo vuoi assegnare queste <b>{_u_tmp3} {_c_tmp3}</b>? (es. <b>{_fld_hint3}</b>)"),
+                    reply_markup={"inline_keyboard": [[{"text": _cancel_btn_lbl3, "callback_data": "cancel_pending_harvest"}]]},
                 )
                 return {"ok": True}
             
