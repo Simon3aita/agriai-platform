@@ -3,276 +3,459 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AiGrario — Flowchart Organigramma Produttivo (Campo ➔ Ordini)</title>
+  <title>AiGrario — Organigramma Produttivo & Flussi Telegram</title>
   <style>
     :root {
       --bg: #06140D;
-      --card: #0E261B;
-      --surface: #133223;
-      --border: #1E4E38;
+      --card: #0C2117;
+      --surface: #122E20;
+      --border: rgba(52, 211, 153, 0.24);
       --text: #F8FAFC;
       --muted: #94A3B8;
       --green: #10B981;
+      --emerald: #34D399;
       --amber: #F59E0B;
       --blue: #38BDF8;
       --purple: #A78BFA;
       --red: #FB7185;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 24px 18px 48px; }
-    .wrap { max-width: 1180px; margin: 0 auto; }
+    body { background: var(--bg); color: var(--text); padding: 22px 18px 56px; line-height: 1.45; }
+    .wrap { max-width: 1240px; margin: 0 auto; }
+
     .header {
       background: linear-gradient(135deg, #0A2016 0%, #102B1E 100%);
-      border: 1px solid var(--border);
+      border: 1.5px solid var(--border);
       border-radius: 18px;
       padding: 20px 24px;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 14px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.38);
     }
-    .header h1 { font-size: 22px; font-weight: 850; margin-top: 6px; }
-    .header p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .header-left { display: flex; flex-direction: column; gap: 5px; }
+    .top-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .back-link {
+      display: inline-flex; align-items: center; gap: 6px;
+      text-decoration: none; font-size: 12px; font-weight: 800;
+      color: #CBD5E1; background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14); padding: 5px 11px; border-radius: 8px;
+    }
+    .back-link:hover { background: rgba(52,211,153,0.16); color: #34D399; border-color: rgba(52,211,153,0.4); }
     .pill {
-      display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase;
+      display: inline-block; font-size: 10.5px; font-weight: 800; text-transform: uppercase;
       letter-spacing: 0.6px; padding: 4px 10px; border-radius: 999px;
       background: rgba(16,185,129,0.16); color: #34D399; border: 1px solid rgba(52,211,153,0.35);
     }
-    .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+    .header h1 { font-size: 22px; font-weight: 900; }
+    .header p { font-size: 13px; color: var(--muted); }
+
+    .filters { display: flex; flex-wrap: wrap; gap: 7px; }
     .fbtn {
-      background: var(--bg); color: var(--text); border: 1px solid var(--border);
-      padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer;
+      background: var(--bg); color: #CBD5E1; border: 1px solid var(--border);
+      padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 800; cursor: pointer;
+      transition: all 0.15s ease;
     }
-    .fbtn.active { background: var(--green); color: #052E16; border-color: var(--green); }
-    .grid { display: grid; grid-template-columns: 1.75fr 1fr; gap: 22px; align-items: start; }
-    @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
-    .node {
-      background: var(--card); border: 1.5px solid var(--border); border-radius: 16px;
-      padding: 16px 18px; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s, opacity 0.18s;
-    }
-    .node:hover { transform: translateY(-2px); }
-    .node.selected { box-shadow: 0 0 0 2px #34D399; }
-    .node.dimmed { opacity: 0.28; }
-    .node-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
-    .tag { font-size: 11px; font-weight: 850; text-transform: uppercase; letter-spacing: 0.5px; padding: 3px 9px; border-radius: 6px; }
-    .role-sub { font-size: 12px; color: var(--muted); font-weight: 600; }
-    .cols-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .cols-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-    @media (max-width: 640px) { .cols-3, .cols-2 { grid-template-columns: 1fr; } }
-    .subcard {
-      background: rgba(6,20,13,0.75); border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 11px; padding: 10px 12px; font-size: 12px; line-height: 1.45;
-    }
-    .subcard strong { display: block; color: var(--text); margin-bottom: 3px; }
-    .subcard span { color: var(--muted); }
+    .fbtn:hover { border-color: var(--emerald); color: #fff; }
+    .fbtn.active { background: var(--green); color: #042014; border-color: var(--green); }
+
+    .grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 22px; align-items: start; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+
+    .flow { display: flex; flex-direction: column; gap: 10px; }
     .arrow {
-      width: 2px; height: 24px; background: var(--border); margin: 0 auto; position: relative;
+      text-align: center; font-size: 12px; font-weight: 800; color: var(--emerald);
+      opacity: 0.85; padding: 2px 0; user-select: none;
     }
-    .arrow::after {
-      content: ""; position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%);
-      border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 7px solid #34D399;
+    .node {
+      background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.18s ease;
     }
-    .sidebar-box {
-      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
-      padding: 18px; position: sticky; top: 18px;
+    .node:hover { transform: translateY(-2px); border-color: rgba(52,211,153,0.55); }
+    .node.selected {
+      border-color: var(--emerald);
+      box-shadow: 0 0 0 2px rgba(52,211,153,0.22), 0 12px 28px rgba(0,0,0,0.45);
     }
-    .detail-h { font-size: 17px; font-weight: 850; margin: 8px 0 6px; }
-    .detail-p { font-size: 12.5px; color: var(--muted); line-height: 1.55; margin-bottom: 14px; }
-    .meta-lbl { font-size: 10.5px; font-weight: 800; text-transform: uppercase; color: var(--muted); letter-spacing: 0.5px; margin: 10px 0 5px; }
-    .chip { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); margin: 0 5px 5px 0; }
-    .back-link {
-      display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
-      color: #34D399; font-size: 12.5px; font-weight: 700; margin-bottom: 12px;
+    .node.dimmed { opacity: 0.28; }
+
+    .node-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+    .node-title { font-size: 16px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+    .step-badge {
+      font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.6px;
+      padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+      background: rgba(56,189,248,0.14); color: #7DD3FC; border: 1px solid rgba(56,189,248,0.32);
     }
+    .node-desc { font-size: 12.5px; color: #CBD5E1; margin-bottom: 10px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag {
+      font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 7px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.11); color: #E2E8F0;
+    }
+    .tag.tg { background: rgba(56,189,248,0.13); border-color: rgba(56,189,248,0.35); color: #7DD3FC; }
+    .tag.wa { background: rgba(37,211,102,0.14); border-color: rgba(37,211,102,0.38); color: #4ADE80; }
+    .tag.warn { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.38); color: #FBBF24; }
+
+    /* Inspector Panel */
+    .inspector {
+      position: sticky; top: 18px;
+      background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%);
+      border: 1.5px solid rgba(52,211,153,0.35);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.45);
+    }
+    .insp-kicker { font-size: 10.5px; font-weight: 850; text-transform: uppercase; letter-spacing: 0.7px; color: var(--emerald); }
+    .insp-title { font-size: 18px; font-weight: 900; margin-top: 4px; margin-bottom: 10px; }
+    .insp-sec { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); }
+    .insp-sec h4 { font-size: 11.5px; font-weight: 850; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin-bottom: 8px; }
+    .insp-list { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #E2E8F0; }
+    .insp-list li { padding-left: 16px; position: relative; }
+    .insp-list li::before { content: "•"; position: absolute; left: 4px; color: var(--emerald); font-weight: 900; }
+
+    .tg-bubble {
+      background: #0E1F2F;
+      border: 1px solid rgba(56,189,248,0.32);
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 12px;
+      color: #E2E8F0;
+      white-space: pre-line;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      margin-top: 6px;
+    }
+    .tg-bubble + .tg-bubble { margin-top: 8px; }
+    .tg-bubble-lbl {
+      font-size: 10.5px; font-weight: 800; color: #7DD3FC; margin-top: 8px; display: block;
+    }
+    .rules-box {
+      margin-top: 22px;
+      background: rgba(16,185,129,0.08);
+      border: 1px solid rgba(52,211,153,0.28);
+      border-radius: 14px;
+      padding: 16px 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+    }
+    .rule-item strong { display: block; font-size: 12.5px; color: #34D399; margin-bottom: 3px; }
+    .rule-item span { font-size: 12px; color: #CBD5E1; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <a class="back-link" href="dashboard_titolare.html" onclick="if(window.location.protocol.startsWith('http')){this.href='/';}">◀ Torna alla Dashboard AiGrario</a>
-
     <div class="header">
-      <div>
-        <span class="pill">🌾 AiGrario • Organigramma Produttivo</span>
-        <h1>Flowchart Operativa: dal Campo alla Gestione degli Ordini</h1>
-        <p>Clicca su qualsiasi reparto o blocco per ispezionare ruoli, Bot Telegram, input/output e il Setup Tare Magazzino a 3 livelli.</p>
+      <div class="header-left">
+        <div class="top-bar">
+          <a href="/" class="back-link">← Torna alla Dashboard</a>
+          <span class="pill">Architettura Live • app.aigrario.it</span>
+        </div>
+        <h1>🔀 Organigramma Produttivo &amp; Flussi Telegram</h1>
+        <p>Mappa completa dei settori, dei ruoli aziendali e della messaggistica automatica WhatsApp / Telegram. Clicca su una fase per i dettagli.</p>
       </div>
-      <div class="filters">
-        <button class="fbtn active" data-f="all">Tutti</button>
-        <button class="fbtn" data-f="direzione">👑 Direzione</button>
-        <button class="fbtn" data-f="campo">🌾 Campo</button>
-        <button class="fbtn" data-f="magazzino">📦 Magazzino</button>
-        <button class="fbtn" data-f="ordini">🧾 Ordini &amp; Spedizioni</button>
+      <div class="filters" id="filterBar">
+        <button class="fbtn active" data-filter="all">Tutti</button>
+        <button class="fbtn" data-filter="setup">⚙️ Setup</button>
+        <button class="fbtn" data-filter="campo">🌾 Campo</button>
+        <button class="fbtn" data-filter="bilancia">⚖️ Bilancia</button>
+        <button class="fbtn" data-filter="frigo">❄️ Frigo</button>
+        <button class="fbtn" data-filter="ordini">🧾 Ordini</button>
+        <button class="fbtn" data-filter="linea">🏭 Linea</button>
+        <button class="fbtn" data-filter="spedizioni">🚚 Spedizioni</button>
       </div>
     </div>
 
     <div class="grid">
-      <div>
-        <!-- 0. Direzione -->
-        <div class="node" data-dept="direzione" data-k="direzione" style="border-color: rgba(167,139,250,0.55);">
-          <div class="node-head">
-            <span class="tag" style="background:rgba(167,139,250,0.16); color:#C4B5FD;">0 • Direzione &amp; Setup Azienda</span>
-            <span class="role-sub">👑 Titolare / Supervisori • Dashboard + Bot Centrale (Accesso Completo)</span>
-          </div>
-          <div class="cols-3">
-            <div class="subcard"><strong>🗺️ Campi &amp; Rotazioni</strong><span>Anagrafica campi, colture e assegnazione squadre</span></div>
-            <div class="subcard"><strong>⚖️ Setup Tare 3 Livelli</strong><span>1) EPAL/Leggera/Bin • 2) Cassetta/Cartone • 3) Prodotto</span></div>
-            <div class="subcard"><strong>👥 Personale &amp; Bot Centrale</strong><span>Abilitazione ruoli sull'unico Bot Centrale &amp; filtro automatico</span></div>
-          </div>
-        </div>
-        <div class="arrow"></div>
+      <div class="flow" id="flowList"></div>
+      <aside class="inspector" id="inspectorPanel"></aside>
+    </div>
 
-        <!-- 1. Campo -->
-        <div class="node" data-dept="campo" data-k="campo" style="border-color: rgba(16,185,129,0.55);">
-          <div class="node-head">
-            <span class="tag" style="background:rgba(16,185,129,0.16); color:#34D399;">1 • Reparto Campo &amp; Raccolta</span>
-            <span class="role-sub">👨‍🌾 Caposquadra + Operai • 🤖 Bot Centrale (Ruolo Campo)</span>
-          </div>
-          <div class="cols-3">
-            <div class="subcard"><strong>🌱 Raccolta Filari</strong><span>Raccolta nei campi/serre nei contenitori assegnati</span></div>
-            <div class="subcard"><strong>🎙️ Vocale / Testo</strong><span>Invio conteggio colli multilingua sul Bot Centrale</span></div>
-            <div class="subcard"><strong>🧠 Stima &amp; Alert</strong><span>Calcolo stima kg + notifica automatica a Magazzino e Titolare</span></div>
-          </div>
-        </div>
-        <div class="arrow"></div>
-
-        <!-- 2. Trasporto -->
-        <div class="node" data-dept="magazzino" data-k="trasporto" style="border-color: rgba(245,158,11,0.55);">
-          <div class="node-head">
-            <span class="tag" style="background:rgba(245,158,11,0.16); color:#FBBF24;">2 • Trasporto &amp; Unità di Carico (3 Livelli)</span>
-            <span class="role-sub">🚜 Trattorista / Mulettista</span>
-          </div>
-          <div class="cols-2">
-            <div class="subcard">
-              <strong>🪵 Ramo A — Su Pedana (EPAL / Leggera)</strong>
-              <span>1) Pedana EPAL (25 kg) o Pedana Leggera (12 kg)<br/>2) Cassetta o Cartone caricati sulla pedana<br/>3) Prodotto dentro i colli</span>
-            </div>
-            <div class="subcard">
-              <strong>🧺 Ramo B — In Bin (Cassone)</strong>
-              <span>1) Bin / Cassone (35 kg)<br/>2) Nessuna cassetta/cartone (0 kg imballi)<br/>3) Prodotto conferito direttamente nel Bin</span>
-            </div>
-          </div>
-        </div>
-        <div class="arrow"></div>
-
-        <!-- 3. Bilancia -->
-        <div class="node selected" data-dept="magazzino" data-k="pesatura" style="border-color: rgba(245,158,11,0.65);">
-          <div class="node-head">
-            <span class="tag" style="background:rgba(245,158,11,0.16); color:#FBBF24;">3 • Bilancia, Scomputo Tare &amp; Congruenza</span>
-            <span class="role-sub">⚖️ Addetto Pesa / Magazziniere • 🤖 Bot Centrale (Ruolo Magazzino)</span>
-          </div>
-          <div class="cols-3">
-            <div class="subcard"><strong>⚖️ Pesata Manuale</strong><span>Invio via Telegram di peso lordo, mezzo e colli</span></div>
-            <div class="subcard"><strong>🧮 Calcolo Netto</strong><span>Netto = Lordo − (Tara Liv. 1 + Tara Liv. 2)</span></div>
-            <div class="subcard"><strong>✅ Congruenza</strong><span>Verifica peso netto reale vs stima dal Campo</span></div>
-          </div>
-        </div>
-        <div class="arrow"></div>
-
-        <!-- 4 & 5 Frigo + Confezionamento -->
-        <div class="cols-2">
-          <div class="node" data-dept="magazzino" data-k="frigo" style="border-color: rgba(245,158,11,0.5);">
-            <div class="node-head">
-              <span class="tag" style="background:rgba(245,158,11,0.16); color:#FBBF24;">4 • Celle Frigorifere</span>
-            </div>
-            <div class="subcard">
-              <strong>❄️ Stoccaggio &amp; Giacenze Live</strong>
-              <span>Smistamento per cella/area bins e priorità freschezza FEFO (&gt;48h).</span>
-            </div>
-          </div>
-          <div class="node" data-dept="magazzino" data-k="confezionamento" style="border-color: rgba(245,158,11,0.5);">
-            <div class="node-head">
-              <span class="tag" style="background:rgba(245,158,11,0.16); color:#FBBF24;">5 • Confezionamento</span>
-            </div>
-            <div class="subcard">
-              <strong>📦 Lavorazione &amp; Pack Vendita</strong>
-              <span>Prelievo FEFO, cernita, vaschette/cestini/alveoli e pallettizzazione.</span>
-            </div>
-          </div>
-        </div>
-        <div class="arrow"></div>
-
-        <!-- 6. Commerciale & Ordini -->
-        <div class="node" data-dept="ordini" data-k="commerciale" style="border-color: rgba(56,189,248,0.55);">
-          <div class="node-head">
-            <span class="tag" style="background:rgba(56,189,248,0.16); color:#38BDF8;">6 • Commerciale &amp; Gestione Ordini</span>
-            <span class="role-sub">🧾 Ufficio Vendite • 🤖 Bot Centrale (Ruolo Commerciale) + Portale B2B</span>
-          </div>
-          <div class="cols-2">
-            <div class="subcard" style="border-color: rgba(16,185,129,0.4);">
-              <strong style="color:#34D399;">✅ Stock Disponibile</strong>
-              <span>Conferma ordine cliente (GDO/Grossisti/Industria) ➔ Prenotazione stock ➔ Picking List a Spedizioni.</span>
-            </div>
-            <div class="subcard" style="border-color: rgba(251,113,133,0.4);">
-              <strong style="color:#FB7185;">⚠️ Stock Parziale / Esaurito</strong>
-              <span>Controproposta al cliente (parziale / domani / sostituto) + Priorità raccolta al Campo ↺</span>
-            </div>
-          </div>
-        </div>
-        <div class="arrow"></div>
-
-        <!-- 7. Spedizioni & SDI -->
-        <div class="node" data-dept="ordini" data-k="spedizioni" style="border-color: rgba(56,189,248,0.55);">
-          <div class="node-head">
-            <span class="tag" style="background:rgba(56,189,248,0.16); color:#38BDF8;">7 • Spedizioni, DDT &amp; Fatturazione SDI</span>
-            <span class="role-sub">🚚 Resp. Spedizioni + Autisti + Amministrazione</span>
-          </div>
-          <div class="cols-3">
-            <div class="subcard"><strong>🚚 Carico Camion</strong><span>Pallettizzazione finale, reggiatura e tracking consegne</span></div>
-            <div class="subcard"><strong>📄 DDT &amp; Scarico</strong><span>Emissione DDT su pesi reali e scarico automatico stock</span></div>
-            <div class="subcard"><strong>🧾 FatturaPA SDI</strong><span>IVA 4% ortaggi freschi, scadenze 30 gg deperibili</span></div>
-          </div>
-        </div>
+    <div class="rules-box">
+      <div class="rule-item">
+        <strong>👤 Regola Nomi Operatori</strong>
+        <span>In tutta la dashboard e nei messaggi Telegram i nomi compaiono sempre come <b>Nome + iniziale puntata</b> (es. <code>Simone A.</code>, <code>Aldo G.</code>).</span>
       </div>
-
-      <!-- Dettaglio -->
-      <aside class="sidebar-box">
-        <span class="pill" id="dStep">Fase 3 / 7</span>
-        <h2 class="detail-h" id="dTitle"></h2>
-        <p class="detail-p" id="dDesc"></p>
-        <div class="meta-lbl">👥 Ruoli nell'Organigramma</div>
-        <div id="dRoles"></div>
-        <div class="meta-lbl">📲 Strumenti &amp; Bot</div>
-        <div id="dTools" style="font-size:12.5px; font-weight:700;"></div>
-        <div class="meta-lbl">➡️ Input</div>
-        <div id="dIn" style="font-size:12.5px; color:var(--muted);"></div>
-        <div class="meta-lbl">✅ Output verso fase successiva</div>
-        <div id="dOut" style="font-size:12.5px; color:var(--muted);"></div>
-      </aside>
+      <div class="rule-item">
+        <strong>⚖️ Precisione Quintali (Q.li)</strong>
+        <span>Tutti i pesi in quintali sono mostrati fino alla <b>terza cifra decimale</b> (es. <code>34,620 Q.li</code>), con conversione <code>1 Q.le = 100 kg</code>.</span>
+      </div>
+      <div class="rule-item">
+        <strong>🤖 Bot Centrale Unico</strong>
+        <span>Un solo Bot Telegram aziendale gestisce tutti i reparti (Campo, Bilancia, Linea, Direzione) riconoscendo automaticamente ruolo e permessi del mittente.</span>
+      </div>
+      <div class="rule-item">
+        <strong>📲 Attivazione 1-Click</strong>
+        <span>Invito inviato su WhatsApp (QR diretto o WA Web); il collaboratore preme solo <code>/start</code> su Telegram e diventa subito operativo senza passaggi extra.</span>
+      </div>
     </div>
   </div>
 
   <script>
-    const D = {
-      direzione: { step: 'Fase 0 • Governance', title: 'Direzione & Setup Aziendale', desc: 'Il Titolare configura campi, colture, Setup Tare Magazzino a 3 livelli e abilita i ruoli degli operatori sull\'unico Bot Telegram Centrale (con accesso completo per la Direzione).', roles: ['Titolare', 'Supervisore', 'Agronomo'], tools: 'Dashboard Titolare • Bot Centrale (Accesso Completo)', inp: 'Piano colturale, tare imballi, anagrafiche clienti/fornitori.', out: 'Parametri attivi sincronizzati su tutti i reparti.' },
-      campo: { step: 'Fase 1 / 7', title: 'Reparto Campo & Raccolta', desc: 'Le squadre raccolgono nei campi assegnati e il caposquadra invia un vocale o testo multilingua sul Bot Centrale. Il bot riconosce il ruolo Campo, registra il carico parziale e avvisa subito Magazzino e Titolare.', roles: ['Caposquadra', 'Braccianti / Operai'], tools: 'Bot Centrale Telegram (Ruolo Campo)', inp: 'Briefing inizio turno e piano raccolta giornaliero.', out: 'Carico dichiarato (colli + kg stimati) + Alert al Magazzino.' },
-      trasporto: { step: 'Fase 2 / 7', title: 'Trasporto verso Magazzino (3 Livelli)', desc: 'Movimentazione su Pedana in EPAL (25 kg) o Pedana Leggera (12 kg) con sopra Cassette o Cartoni (Liv. 2), oppure in Bin (35 kg) con prodotto diretto sfuso.', roles: ['Trattorista', 'Mulettista'], tools: 'Setup 3 Livelli Magazzino', inp: 'Colli o bins riempiti in campo.', out: 'Unità di carico posizionata in bilancia.' },
-      pesatura: { step: 'Fase 3 / 7', title: 'Bilancia, Scomputo Tare & Congruenza', desc: 'Pesatura manuale comunicata via Telegram sul Bot Centrale (ruolo Magazzino): il sistema sottrae automaticamente Tara Mezzo (Liv. 1) + Tara Cassette/Cartoni (Liv. 2) dal peso lordo per ottenere il Peso Netto Prodotto.', roles: ['Addetto Pesa', 'Magazziniere', 'Mulettista'], tools: 'Bot Centrale Telegram (Ruolo Magazzino) + Setup Tare', inp: 'Peso lordo letto in bilancia, mezzo e numero colli.', out: 'Peso Netto Prodotto certificato e riscontro vs campo.' },
-      frigo: { step: 'Fase 4 / 7', title: 'Stoccaggio in Celle Frigorifere', desc: 'Smistamento nelle celle frigo o area bins con aggiornamento giacenze live (kg netti, pedane, bins) e monitoraggio freschezza FEFO (>48h in priorità).', roles: ['Responsabile Celle Frigo', 'Magazziniere'], tools: 'Magazzino → Stoccaggio in Frigorifero', inp: 'Lotti certificati dalla bilancia.', out: 'Giacenza disponibile live per Confezionamento e Vendite.' },
-      confezionamento: { step: 'Fase 5 / 7', title: 'Lavorazione & Confezionamento', desc: 'Prelievo FEFO da cella, cernita, calibratura, confezionamento nei formati vendita richiesti dal cliente e pallettizzazione finita.', roles: ['Resp. Confezionamento', 'Addetti Linea'], tools: 'Schede Packaging & Picking List', inp: 'Merce da cella frigo + specifiche cliente.', out: 'Pedane/bins pronti al banco spedizioni.' },
-      commerciale: { step: 'Fase 6 / 7', title: 'Commerciale & Gestione Ordini', desc: 'Acquisizione ordini B2B/GDO/Industria con controllo stock immediato: se disponibile genera Picking List; se parziale/mancante propone alternative al cliente e allerta il Campo.', roles: ['Resp. Commerciale', 'Addetto Ordini'], tools: 'Bot Centrale (Ruolo Commerciale) • Portale Ordini B2B', inp: 'Ordini clienti + giacenze live + previsioni campo.', out: 'Picking List confermata o priorità raccolta verso Campo.' },
-      spedizioni: { step: 'Fase 7 / 7', title: 'Spedizioni, DDT & Fatturazione SDI', desc: 'Allestimento bancali, carico camion, tracking consegna, emissione DDT su pesi netti reali con scarico stock e FatturaPA SDI (IVA 4%, 30 gg deperibili).', roles: ['Resp. Spedizioni', 'Autisti', 'Amministrazione'], tools: 'Settore Spedizioni • Export Excel • SDI', inp: 'Picking List evasa e bancali pronti.', out: 'Consegna firmata, DDT archiviato e fattura SDI emessa.' }
-    };
-    function sel(k) {
-      const x = D[k]; if (!x) return;
-      document.querySelectorAll('.node').forEach(n => n.classList.toggle('selected', n.dataset.k === k));
-      document.getElementById('dStep').textContent = x.step;
-      document.getElementById('dTitle').textContent = x.title;
-      document.getElementById('dDesc').textContent = x.desc;
-      document.getElementById('dRoles').innerHTML = x.roles.map(r => `<span class="chip">${r}</span>`).join('');
-      document.getElementById('dTools').textContent = x.tools;
-      document.getElementById('dIn').textContent = x.inp;
-      document.getElementById('dOut').textContent = x.out;
+    const STAGES = [
+      {
+        id: 'setup',
+        step: 'FASE 0 • CONFIGURAZIONE',
+        icon: '⚙️',
+        title: 'Setup Aziendale, Anagrafiche & Personale',
+        desc: 'Configura Ragione Sociale, Prodotti in Raccolta, Campi, Contenitori & Tare, Tipologie di Confezionamento (conf./pedana), Anagrafica Clienti e Personale Operativo.',
+        tags: [
+          { text: '🏢 Ragione Sociale & Clienti', cls: '' },
+          { text: '🧺 Conf. / Pedana', cls: '' },
+          { text: '📲 Invito WhatsApp', cls: 'wa' },
+          { text: '🤖 Attivazione solo /start', cls: 'tg' }
+        ],
+        roles: ['Titolare / Direzione (configurazione completa)', 'Ragioniere (anagrafica clienti e ordini)'],
+        features: [
+          'Anagrafica Clienti: Ragione Sociale, P.IVA/C.F., Referente, Telefono, Email, Indirizzo, Città, CAP e Dati di Fatturazione (SDI, PEC, IBAN).',
+          'Tipologie di Confezionamento: peso netto/conf. e numero confezioni per pedana (conf./ped.) per calcolo automatico pedane.',
+          'Personale & Ruoli Operativi suddivisi in 3 reparti: Campo (Caposquadra), Magazzino (Mulettista, Magazziniere), Direzione (Titolare, Ragioniere).',
+          'Il tasto Salva Collaboratore si attiva solo dopo l\'invio riuscito dell\'invito WhatsApp; il collaboratore compare subito in tabella (🟡 In attesa → 🟢 Attivo).',
+          'Click sulla pillola del collaboratore apre il pop-up rapido: Rinnova Invito su WhatsApp oppure Elimina Collaboratore.'
+        ],
+        telegram: [
+          {
+            label: '🤖 Bot → Collaboratore (dopo /start da invito WhatsApp)',
+            text: '✅ Attivazione completata!\n👤 Simone A.\n📍 Assegnazione: Caposquadra ai Campi'
+          },
+          {
+            label: '🤖 Bot → Collaboratore (rimozione ruolo)',
+            text: 'ℹ️ Aggiornamento Ruolo — Azienda Rossi\n\nCiao Simone A.,\nnon sei più assegnato al ruolo:\n• 🌾 Caposquadra — Campo 2'
+          }
+        ]
+      },
+      {
+        id: 'campo',
+        step: 'FASE 1 • CAMPO',
+        icon: '🌾',
+        title: 'Raccolta nei Campi Aziendali',
+        desc: 'Monitoraggio live dei campi attivi, assegnazione rapida di prodotto e caposquadra (anche multi-campo) e registro carichi giornalieri da Telegram.',
+        tags: [
+          { text: '👤 Caposquadra Multi-Campo', cls: '' },
+          { text: '🎙️ Note Vocali / Testo', cls: 'tg' },
+          { text: '🔔 Notifica Cambio Campo', cls: 'tg' }
+        ],
+        roles: ['Caposquadra (reparto Campo — assegnabile anche a più campi contemporaneamente)'],
+        features: [
+          'Click su Campo → rinomina campo; click su Destinato a → pop-up Prodotti in Raccolta (con opzione "Campo non in raccolta" + tasto ✓ Conferma).',
+          'Click su Caposquadra → pop-up con soli Capisquadra del Personale di Campo (disabilitato se il campo non è in raccolta).',
+          'Rimuovere un caposquadra da un campo NON lo elimina dal personale né disattiva il bot: resta attivo per future assegnazioni.',
+          'Colonne Raccolto Oggi (contenitori) e Peso Previsto (Q.li a 3 decimali) aggiornate in tempo reale; pulsante 📋 Registro per dettaglio carichi.'
+        ],
+        telegram: [
+          {
+            label: '🎙️ Caposquadra → Bot Centrale',
+            text: '«Ho raccolto 120 casse di pomodoro nel Campo 2»\n→ AI registra il carico e aggiorna Raccolto Oggi e Peso Previsto.'
+          },
+          {
+            label: '🤖 Bot → Caposquadra (assegnazione / rimozione campo da dashboard)',
+            text: '🌾 Aggiornamento Campo Assegnato\n\nCiao Simone A., sei stato assegnato come Caposquadra su: Campo 2.\n📋 Campi attivi: Campo 1, Campo 2'
+          }
+        ]
+      },
+      {
+        id: 'bilancia',
+        step: 'FASE 2 • INGRESSO MAGAZZINO',
+        icon: '⚖️',
+        title: 'Bilancia - Pesate',
+        desc: 'Registrazione pesate in ingresso (Peso Lordo, Tara, Peso Netto in Q.li a 3 decimali) con apertura registro cliccando ovunque sulla riga.',
+        tags: [
+          { text: '🚜 Mulettista', cls: '' },
+          { text: '⚖️ Lordo / Tara / Netto', cls: '' },
+          { text: '🤖 Pesate via Telegram', cls: 'tg' }
+        ],
+        roles: ['Mulettista (reparto Magazzino)'],
+        features: [
+          'Tabella prodotti in raccolta con Peso Lordo, Tara e Peso Netto formattati alla 3ª cifra decimale (Q.li).',
+          'Click sull\'intera riga del prodotto apre il Registro Pesate dettagliato con orario, operatore e tara applicata.',
+          'Il Peso Netto verificato in bilancia alimenta automaticamente il Pesato Raccolto in Cella Frigorifera.'
+        ],
+        telegram: [
+          {
+            label: '🎙️ Mulettista → Bot Centrale',
+            text: '«Pesati 4107 kg lordi di pomodoro, 10 pedane con 20 casse»\n→ Calcolo automatico tara (345 kg) → Netto 37,620 Q.li caricato in Frigo.'
+          }
+        ]
+      },
+      {
+        id: 'frigo',
+        step: 'FASE 3 • GIACENZE',
+        icon: '❄️',
+        title: 'Cella Frigorifera',
+        desc: 'Giacenze live divise tra Pesato Raccolto (grezzo), Confezionato (pronto), dettaglio Confezioni e numero di Pedane.',
+        tags: [
+          { text: '❄️ Pesato Raccolto (Q.li)', cls: '' },
+          { text: '📦 Confezioni & 🪵 Pedane', cls: '' },
+          { text: '♻️ Scarico Scarto Auto', cls: 'warn' }
+        ],
+        roles: ['Titolare / Ragioniere (controllo giacenze e rettifiche)', 'Magazziniere (scarico automatico da linea)'],
+        features: [
+          'Colonne: Prodotto | Pesato Raccolto | Confezionato | Confezioni | Pedane | Azioni.',
+          'Modifica inline (✏️) con step 0,001 Q.li e azzeramento rapido (↺) sincronizzati sul server.',
+          'Al completamento di un ordine in Linea di Lavorazione, il Pesato Raccolto viene scalato di (peso confezioni + peso scarto obbligatorio).'
+        ],
+        telegram: [
+          {
+            label: '🔄 Aggiornamento automatico da Telegram',
+            text: 'Pesata Bilancia (+Pesato Raccolto)\n  ↓\nCompletamento Linea (-Pesato Raccolto -Scarto, +Confezionato +Pedane)\n  ↓\nSpedizione (-Confezionato -Pedane)'
+          }
+        ]
+      },
+      {
+        id: 'ordini',
+        step: 'FASE 4 • PIANIFICAZIONE',
+        icon: '🧾',
+        title: 'Ordini di Lavorazioni & Archivio',
+        desc: 'Creazione e modifica ordini con selezione Cliente, calcolo automatico pedane, confezioni su pedana incompleta, residuo Frigo e Archivio spediti.',
+        tags: [
+          { text: '🏢 Cliente da Anagrafica', cls: '' },
+          { text: '🪵 Pedane & Residuo Live', cls: '' },
+          { text: '🗄️ Archivio Dedicato', cls: '' },
+          { text: '🔔 Push Telegram Linea', cls: 'tg' }
+        ],
+        roles: ['Ragioniere / Titolare (emissione e modifica ordini)'],
+        features: [
+          'Pop-up Nuovo Ordine: 1. Cliente (da Anagrafica Clienti), 2. Prodotto, 3. Tipo confezione, 4. Numero confezioni.',
+          'Riepilogo live: Disponibile in Frigo, Confezioni realizzabili, Pedane necessarie (conf./ped. sempre visibile), Su pedana incompleta, Per completare la pedana, Residuo dopo ordine.',
+          'Aggiornamento automatico in tempo reale (nessun bottone Aggiorna manuale).',
+          'Pulsante 🗄️ Archivio (tabella dedicata a pagina intera): gli ordini spediti spariscono automaticamente dagli attivi e vanno in Archivio.'
+        ],
+        telegram: [
+          {
+            label: '🤖 Bot → Magazzinieri (push immediato alla creazione ordine)',
+            text: '🔔 NUOVO ORDINE DI LAVORAZIONE\n📌 Stato: 🟠 DA LAVORARE\n🥬 Prodotto: Pomodoro\n📦 Quantità: 600 conf. V/PE (Vaschetta)\n🔢 Stoccaggio: 3 pedane\n🧾 Inviato da: Ragioniere\n\n[ ✅ Prendi in carico ]   [ ⚠️ Segnala Problema ]'
+          }
+        ]
+      },
+      {
+        id: 'linea',
+        step: 'FASE 5 • TRASFORMAZIONE',
+        icon: '🏭',
+        title: 'Linea di Trasformazione',
+        desc: 'Presa in carico ordini da parte del Magazziniere e chiusura lavorazione con indicazione obbligatoria del peso scarto.',
+        tags: [
+          { text: '👷 Magazziniere', cls: '' },
+          { text: '♻️ Scarto Obbligatorio (kg)', cls: 'warn' },
+          { text: '🤖 Bot Inline Buttons', cls: 'tg' }
+        ],
+        roles: ['Magazziniere (reparto Magazzino)'],
+        features: [
+          'Stati ordine: 🟠 Da lavorare → 🔵 In lavorazione → 🟢 Pronto per spedizione.',
+          'Al completamento delle confezioni è obbligatorio inserire il peso dello scarto di lavorazione (kg) per mantenere esatto il residuo in Cella Frigorifera.',
+          'Operatività sincronizzata sia da pulsanti inline Telegram sia da pannello web.'
+        ],
+        telegram: [
+          {
+            label: '🤖 Flusso completamento su Telegram',
+            text: '1) Magazziniere tocca [ ✅ Prendi in carico ] → Stato 🔵 IN LAVORAZIONE\n2) Tocca [ ✅ Completa Ordine ] → Bot chiede peso scarto (kg)\n3) Inserisce es. "24 kg" → Stato 🟢 PRONTO PER SPEDIZIONE + aggiornamento Frigo.'
+          }
+        ]
+      },
+      {
+        id: 'spedizioni',
+        step: 'FASE 6 • USCITA MERCE',
+        icon: '🚚',
+        title: 'Spedizioni Pronte & Archiviazione',
+        desc: 'Gestione ordini pronti alla partenza, conferma spedizione con scarico dal Frigo e archiviazione automatica dello storico.',
+        tags: [
+          { text: '🚚 Segna come Spedito', cls: '' },
+          { text: '🗑️ Elimina Spedizione', cls: '' },
+          { text: '🗄️ Spostamento in Archivio', cls: '' }
+        ],
+        roles: ['Magazziniere / Ragioniere / Titolare'],
+        features: [
+          'Gli ordini completati in Linea compaiono subito in Pronti per la Spedizione con formato, quantità, pedane e scarto.',
+          'Click su 🚚 Segna come Spedito → stato 🚚 Spedito, scarico automatico del Confezionato in Cella Frigorifera e spostamento in Archivio Ordini Spediti.',
+          'Pulsante 🗑️ per eliminare una spedizione se necessario.'
+        ],
+        telegram: [
+          {
+            label: '🤖 Notifica di conferma spedizione',
+            text: '🚚 Ordine Spedito\n🏢 Cliente: MD\n🥬 Prodotto: Pomodoro — 600 conf. V/PE (Vaschetta)\n🔢 Stoccaggio: 3 pedane'
+          }
+        ]
+      }
+    ];
+
+    let selectedId = 'setup';
+    let activeFilter = 'all';
+
+    function renderFlow() {
+      const box = document.getElementById('flowList');
+      box.innerHTML = STAGES.map((s, idx) => {
+        const isSel = s.id === selectedId;
+        const isDim = activeFilter !== 'all' && activeFilter !== s.id;
+        return `
+          ${idx > 0 ? '<div class="arrow">↓</div>' : ''}
+          <div class="node ${isSel ? 'selected' : ''} ${isDim ? 'dimmed' : ''}" onclick="selectStage('${s.id}')">
+            <div class="node-head">
+              <div class="node-title"><span>${s.icon}</span><span>${s.title}</span></div>
+              <span class="step-badge">${s.step}</span>
+            </div>
+            <div class="node-desc">${s.desc}</div>
+            <div class="tags">
+              ${s.tags.map(t => `<span class="tag ${t.cls}">${t.text}</span>`).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
     }
-    document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () => sel(n.dataset.k)));
-    document.querySelectorAll('.fbtn').forEach(b => b.addEventListener('click', () => {
-      document.querySelectorAll('.fbtn').forEach(x => x.classList.remove('active'));
-      b.classList.add('active');
-      const f = b.dataset.f;
-      document.querySelectorAll('.node').forEach(n => n.classList.toggle('dimmed', f !== 'all' && n.dataset.dept !== f));
-    }));
-    sel('pesatura');
+
+    function renderInspector() {
+      const s = STAGES.find(x => x.id === selectedId) || STAGES[0];
+      const panel = document.getElementById('inspectorPanel');
+      panel.innerHTML = `
+        <div class="insp-kicker">${s.step}</div>
+        <div class="insp-title">${s.icon} ${s.title}</div>
+        <p style="font-size:12.5px; color:#CBD5E1;">${s.desc}</p>
+
+        <div class="insp-sec">
+          <h4>👥 Ruoli Coinvolti</h4>
+          <ul class="insp-list">
+            ${s.roles.map(r => `<li>${r}</li>`).join('')}
+          </ul>
+        </div>
+
+        <div class="insp-sec">
+          <h4>⚡ Funzioni Implementate</h4>
+          <ul class="insp-list">
+            ${s.features.map(f => `<li>${f}</li>`).join('')}
+          </ul>
+        </div>
+
+        <div class="insp-sec">
+          <h4>🤖 Messaggistica Telegram / WhatsApp</h4>
+          ${s.telegram.map(m => `
+            <span class="tg-bubble-lbl">${m.label}</span>
+            <div class="tg-bubble">${m.text}</div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function selectStage(id) {
+      selectedId = id;
+      renderFlow();
+      renderInspector();
+    }
+
+    document.getElementById('filterBar').addEventListener('click', (e) => {
+      const btn = e.target.closest('.fbtn');
+      if (!btn) return;
+      activeFilter = btn.getAttribute('data-filter') || 'all';
+      document.querySelectorAll('.fbtn').forEach(b => b.classList.toggle('active', b === btn));
+      if (activeFilter !== 'all') selectedId = activeFilter;
+      renderFlow();
+      renderInspector();
+    });
+
+    renderFlow();
+    renderInspector();
   </script>
 </body>
 </html>
