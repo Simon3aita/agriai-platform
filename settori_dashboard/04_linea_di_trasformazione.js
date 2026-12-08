@@ -322,132 +322,121 @@ function renderMagLavorazioniPanel() {
 
     const thReady = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:13px 16px; white-space:nowrap;';
     cont.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <div style="font-size:13px; font-weight:800; color:#34D399;">⚙️ Coda Ordini in Linea di Lavorazione (${dbOrdiniLinea.length})</div>
-        <button type="button" onclick="if(typeof fetchOrdiniLavorazioneDB==='function') fetchOrdiniLavorazioneDB(true);" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.16); color:#CBD5E1; font-weight:750; font-size:11.5px; padding:6px 11px; border-radius:8px; cursor:pointer;">🔄 Aggiorna Coda</button>
-      </div>
-      <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.32); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35); margin-bottom:20px;">
-        <table style="width:100%; border-collapse:collapse; min-width:780px; text-align:left;">
-          <thead>
-            <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
-              <th style="${thReady}">Data / Ora Invio</th>
-              <th style="${thReady}">Prodotto &amp; Formato</th>
-              <th style="${thReady}">Quantità</th>
-              <th style="${thReady}">Responsabile</th>
-              <th style="${thReady}">Stato Lavorazione</th>
-              <th style="${thReady} text-align:right;">Scadenza</th>
+      ${(() => {
+        const renderOrderRow = (o) => {
+          const dtObj = o.timestamp_creazione ? new Date(o.timestamp_creazione) : null;
+          const isValidDt = dtObj && !isNaN(dtObj.getTime());
+          const oraInvio = isValidDt ? dtObj.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '—';
+          const dataInvio = isValidDt ? dtObj.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+          const respShort = o.responsabile_nome
+            ? (typeof _formatShortPersonName === 'function' ? _formatShortPersonName(o.responsabile_nome) : o.responsabile_nome)
+            : '';
+          return `
+            <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+              <td style="padding:11px 16px; white-space:nowrap;">
+                <div style="font-size:13.5px; font-weight:850; color:#F8FAFC;">${_escapeMagHtml(oraInvio)}</div>
+                ${dataInvio ? `<div style="font-size:11px; color:#94A3B8; margin-top:2px;">${_escapeMagHtml(dataInvio)}</div>` : ''}
+              </td>
+              <td style="padding:11px 16px;">
+                <div style="font-size:13.5px; font-weight:850; color:#F8FAFC;">${_escapeMagHtml(o.prodotto || '—')}</div>
+                <div style="font-size:11.5px; color:#94A3B8;">📦 ${_escapeMagHtml(o.formato_confezione || '—')}</div>
+              </td>
+              <td style="padding:11px 16px; font-size:13px; font-weight:850; color:#34D399; white-space:nowrap;">${_escapeMagHtml(o.quantita || '—')}</td>
+              <td style="padding:11px 16px; font-size:12.5px; font-weight:700; color:#CBD5E1;">${respShort ? `👷 ${_escapeMagHtml(respShort)}` : '<span style="color:#64748B;">In attesa</span>'}</td>
+              <td style="padding:11px 16px; text-align:right;">
+                <div>${renderStatoBadge(o.stato)}</div>
+                ${o.note_problema ? `<div style="font-size:11px; color:#FCA5A5; margin-top:3px;">⚠️ ${_escapeMagHtml(o.note_problema)}</div>` : ''}
+                ${o.pedane_o_lotto ? `<div style="font-size:11px; color:#6EE7B7; margin-top:3px;">🪵 ${_escapeMagHtml(o.pedane_o_lotto)}</div>` : ''}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            ${dbOrdiniLinea.length === 0 ? `
-              <tr>
-                <td colspan="6" style="padding:24px 16px; text-align:center; color:#94A3B8; font-size:13px;">
-                  Nessun ordine in coda. Gli ordini creati dal Ragioniere (da <strong>Ordini di Lavorazioni</strong> o via <code>/nuovo_ordine</code> su Telegram) appariranno qui in tempo reale.
-                </td>
-              </tr>
-            ` : dbOrdiniLinea.map(o => {
-              const dtObj = o.timestamp_creazione ? new Date(o.timestamp_creazione) : null;
-              const isValidDt = dtObj && !isNaN(dtObj.getTime());
-              const oraInvio = isValidDt ? dtObj.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '—';
-              const dataInvio = isValidDt ? dtObj.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
-              const respShort = o.responsabile_nome
-                ? (typeof _formatShortPersonName === 'function' ? _formatShortPersonName(o.responsabile_nome) : o.responsabile_nome)
-                : '';
-              return `
-              <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
-                <td style="padding:11px 16px; white-space:nowrap;">
-                  <div style="font-size:13.5px; font-weight:850; color:#F8FAFC;">${_escapeMagHtml(oraInvio)}</div>
-                  ${dataInvio ? `<div style="font-size:11px; color:#94A3B8; margin-top:2px;">${_escapeMagHtml(dataInvio)}</div>` : ''}
-                </td>
-                <td style="padding:11px 16px;">
-                  <div style="font-size:13px; font-weight:800; color:#F8FAFC;">${_escapeMagHtml(o.prodotto || '—')}</div>
-                  <div style="font-size:11.5px; color:#94A3B8;">📦 ${_escapeMagHtml(o.formato_confezione || '—')}</div>
-                </td>
-                <td style="padding:11px 16px; font-size:13px; font-weight:850; color:#34D399; white-space:nowrap;">${_escapeMagHtml(o.quantita || '—')}</td>
-                <td style="padding:11px 16px; font-size:12.5px; font-weight:700; color:#CBD5E1;">${respShort ? `👷 ${_escapeMagHtml(respShort)}` : '<span style="color:#64748B;">In attesa</span>'}</td>
-                <td style="padding:11px 16px;">
-                  <div>${renderStatoBadge(o.stato)}</div>
-                  ${o.note_problema ? `<div style="font-size:11px; color:#FCA5A5; margin-top:3px;">⚠️ ${_escapeMagHtml(o.note_problema)}</div>` : ''}
-                  ${o.pedane_o_lotto ? `<div style="font-size:11px; color:#6EE7B7; margin-top:3px;">🪵 ${_escapeMagHtml(o.pedane_o_lotto)}</div>` : ''}
-                </td>
-                <td style="padding:11px 16px; text-align:right; font-size:12px; color:#CBD5E1; white-space:nowrap;">⏰ ${_escapeMagHtml(o.scadenza_consegna || '—')}</td>
-              </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
-      <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.25); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
-        <table style="width:100%; border-collapse:collapse; min-width:920px; table-layout:fixed; text-align:left; font-variant-numeric:tabular-nums;">
-          <colgroup>
-            <col style="width:22%;">
-            <col style="width:16%;">
-            <col style="width:18%;">
-            <col style="width:16%;">
-            <col style="width:14%;">
-            <col style="width:14%;">
-          </colgroup>
-          <thead>
-            <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
-              <th style="${thReady}">Prodotto</th>
-              <th style="${thReady} text-align:center;">In lavorazione</th>
-              <th style="${thReady} text-align:center;">Tipo di confezione</th>
-              <th style="${thReady} text-align:center;">Confezionato</th>
-              <th style="${thReady} text-align:center;">Quantità confezioni</th>
-              <th style="${thReady} text-align:right;">Scarto</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${readyRows.length === 0 ? `
-              <tr>
-                <td colspan="6" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">Nessun prodotto presente in Cella Frigorifera.</td>
-              </tr>
-            ` : readyRows.map(row => {
-              const hasQty = row.kg > 0 || row.colli > 0 || row.prepCount > 0 || row.inLavorazioneKg > 0 || row.scartoKg > 0;
-              const baseBg = hasQty ? 'rgba(52,211,153,0.04)' : 'transparent';
-              return `
-                <tr onclick="openMagLavorazioniProductDetail('${_escapeMagHtml(row.cropId)}')"
-                  style="cursor:pointer; border-bottom:1px solid rgba(255,255,255,0.06); background:${baseBg}; transition:background 0.18s ease;"
-                  onmouseenter="this.style.background='rgba(52,211,153,0.10)';"
-                  onmouseleave="this.style.background='${baseBg}';">
-                  <td style="padding:13px 16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-                      <div style="width:34px; height:34px; flex-shrink:0; border-radius:10px; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.4); display:flex; align-items:center; justify-content:center; font-size:18px;">
-                        ${_escapeMagHtml(row.icon)}
-                      </div>
-                      <span style="font-size:15px; font-weight:850; color:#F8FAFC; overflow:hidden; text-overflow:ellipsis;">${_escapeMagHtml(row.prodName)}</span>
-                      ${row.prepCount > 0 ? `<span style="font-size:10.5px; font-weight:800; color:#FCD34D; background:rgba(251,191,36,0.14); border:1px solid rgba(251,191,36,0.35); padding:2px 7px; border-radius:999px;">${row.prepCount} in prep.</span>` : ''}
-                    </div>
-                  </td>
-                  <td style="padding:13px 12px; text-align:center; white-space:nowrap;">
-                    ${row.inLavorazioneKg > 0
-                      ? `<span style="font-size:15.5px; font-weight:900; color:#7DD3FC;">${_formatMagQli(row.inLavorazioneKg)}</span>`
-                      : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
-                  </td>
-                  <td style="padding:13px 12px; text-align:center; font-size:13.5px; color:#CBD5E1; font-weight:700; white-space:nowrap;">
-                    ${_escapeMagHtml(row.packType)}
-                  </td>
-                  <td style="padding:13px 12px; text-align:center; white-space:nowrap;">
-                    ${row.kg > 0
-                      ? `<span style="font-size:16px; font-weight:900; color:#34D399;">${_formatMagQli(row.kg)}</span>`
-                      : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
-                  </td>
-                  <td style="padding:13px 12px; text-align:center; white-space:nowrap;">
-                    ${row.colli > 0
-                      ? `<span style="font-size:16px; font-weight:900; color:#F8FAFC;">${Math.round(row.colli).toLocaleString('it-IT')}</span>`
-                      : `<span style="font-size:14px; font-weight:800; color:#64748B;">0</span>`}
-                  </td>
-                  <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
-                    ${row.scartoKg > 0
-                      ? `<span style="font-size:15px; font-weight:850; color:#FCA5A5;">${_formatMagQli(row.scartoKg)}</span>`
-                      : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
-                  </td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
+          `;
+        };
+
+        const groups = [
+          {
+            key: 'IN_LAVORAZIONE',
+            title: '🟡 In Lavorazione',
+            border: 'rgba(251,191,36,0.38)',
+            color: '#FBBF24',
+            emptyMsg: 'Nessun ordine attualmente in lavorazione.',
+            items: dbOrdiniLinea.filter(o => String(o.stato || '').toUpperCase() === 'IN_LAVORAZIONE'),
+            alwaysShow: true
+          },
+          {
+            key: 'DA_LAVORARE',
+            title: '🟠 Da Lavorare',
+            border: 'rgba(251,146,60,0.38)',
+            color: '#FB923C',
+            emptyMsg: 'Nessun ordine in attesa di lavorazione.',
+            items: dbOrdiniLinea.filter(o => {
+              const s = String(o.stato || '').toUpperCase();
+              return !s || s === 'DA_LAVORARE';
+            }),
+            alwaysShow: true
+          },
+          {
+            key: 'BLOCCATO',
+            title: '🔴 Bloccati / Con Problema',
+            border: 'rgba(248,113,113,0.42)',
+            color: '#F87171',
+            emptyMsg: 'Nessun ordine bloccato.',
+            items: dbOrdiniLinea.filter(o => String(o.stato || '').toUpperCase() === 'BLOCCATO'),
+            alwaysShow: false
+          },
+          {
+            key: 'PRONTO_PER_SPEDIZIONE',
+            title: '🟢 Pronti / Completati',
+            border: 'rgba(52,211,153,0.38)',
+            color: '#34D399',
+            emptyMsg: 'Nessun ordine completato oggi.',
+            items: dbOrdiniLinea.filter(o => {
+              const s = String(o.stato || '').toUpperCase();
+              return s === 'PRONTO_PER_SPEDIZIONE' || s === 'COMPLETATO';
+            }),
+            alwaysShow: true
+          }
+        ];
+
+        const headerBar = `
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <div style="font-size:13px; font-weight:800; color:#34D399;">⚙️ Coda Ordini in Linea di Lavorazione (${dbOrdiniLinea.length})</div>
+            <button type="button" onclick="if(typeof fetchOrdiniLavorazioneDB==='function') fetchOrdiniLavorazioneDB(true);" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.16); color:#CBD5E1; font-weight:750; font-size:11.5px; padding:6px 11px; border-radius:8px; cursor:pointer;">🔄 Aggiorna Coda</button>
+          </div>
+        `;
+
+        const sectionsHtml = groups
+          .filter(g => g.alwaysShow || g.items.length > 0)
+          .map(g => `
+            <div style="margin-bottom:18px;">
+              <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+                <span style="font-size:13px; font-weight:850; color:${g.color};">${g.title}</span>
+                <span style="font-size:11px; font-weight:800; color:${g.color}; background:rgba(255,255,255,0.06); border:1px solid ${g.border}; padding:2px 8px; border-radius:999px;">${g.items.length}</span>
+              </div>
+              <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid ${g.border}; border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.32);">
+                <table style="width:100%; border-collapse:collapse; min-width:720px; text-align:left;">
+                  <thead>
+                    <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid ${g.border};">
+                      <th style="${thReady}">Data / Ora Invio</th>
+                      <th style="${thReady}">Prodotto &amp; Formato</th>
+                      <th style="${thReady}">Quantità</th>
+                      <th style="${thReady}">Magazziniere</th>
+                      <th style="${thReady} text-align:right;">Stato</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${g.items.length === 0 ? `
+                      <tr>
+                        <td colspan="5" style="padding:18px 16px; text-align:center; color:#64748B; font-size:12.5px;">${g.emptyMsg}</td>
+                      </tr>
+                    ` : g.items.map(renderOrderRow).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `).join('');
+
+        return headerBar + sectionsHtml;
+      })()}
     `;
     return;
   }
