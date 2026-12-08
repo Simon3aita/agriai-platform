@@ -1709,6 +1709,17 @@ def resolve_magazzino_tare_breakdown(p_info: dict, company_state: dict, prodotto
     }
 
 
+def _format_short_person_name(full_name: str) -> str:
+    """Formatta un nome come 'Nome I.' (es. 'Aldo Gagliardo' -> 'Aldo G.')."""
+    raw = str(full_name or "").strip()
+    if not raw or raw.lower() == "da assegnare" or raw == "—":
+        return raw
+    parts = [p for p in raw.split() if p]
+    if len(parts) <= 1:
+        return parts[0] if parts else raw
+    return f"{parts[0]} {parts[-1][0].upper()}."
+
+
 def build_fields_keyboard(company_state: dict) -> dict:
     """Rimuove qualsiasi tastiera predefinita per lasciare l'interfaccia pulita."""
     return {"remove_keyboard": True}
@@ -3322,6 +3333,7 @@ def build_out_of_scope_message(
     reason_code: str = "",
 ) -> str:
     """Costruisce il messaggio di avviso quando l'operatore invia una richiesta non pertinente al ruolo assegnato."""
+    nome = _format_short_person_name(nome)
     role_desc_it = {
         ROLE_CAMPO: "Campo & Raccolta (puoi inviare solo carichi in cassette, cartoni o cassoni (bins), modifiche/annullamento dell'ultimo carico e segnalazioni dal campo — i pesi in kg possono essere inviati solo dal Mulettista / Magazzino)",
         ROLE_MAGAZZINO: "Magazzino & Bilancia (puoi inviare solo pesature alla bilancia, stoccaggi in cella frigo e avanzamento lavorazioni)",
@@ -4050,9 +4062,10 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         print(f"[TELEGRAM] Collegato telegramChatId={user_id_str} per {mansione_label} {nome_ufficiale} (@{username}, ruolo={role})")
         print(f"[TELEGRAM] Collegato telegramChatId={user_id_str} per {mansione_label} {nome_ufficiale} (@{username})")
 
-    sender_name = f"{nome_ufficiale} ({mansione_label})"
+    nome_display = _format_short_person_name(nome_ufficiale)
+    sender_name = f"{nome_display} ({mansione_label})"
     greeting_header = (
-        f"👋 <b>Ciao {mansione_label} {nome_ufficiale}!</b>\n"
+        f"👋 <b>Ciao {mansione_label} {nome_display}!</b>\n"
         f"✅ <i>Utente riconosciuto e abilitato all'invio.</i>"
     )
 
@@ -4280,7 +4293,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             if not str(tb_tit.get("chatId") or "").strip():
                 tb_tit["chatId"] = user_id_str
                 save_company_state_file(azienda_id, company_state)
-            welcome_msg = build_supervisor_welcome_message(mansione_label, nome_ufficiale)
+            welcome_msg = build_supervisor_welcome_message(mansione_label, nome_display)
         start_markup = {"remove_keyboard": True}
         if role == ROLE_CAMPO:
             _start_campo = (
@@ -4390,7 +4403,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 sup_mod_msg = (
                     f"🗑️ <b>CARICO ANNULLATO DAL CAMPO</b>\n"
                     f"• Data {now_dt.strftime('%d/%m/%Y')} alle ore {now_dt.strftime('%H:%M')}\n"
-                    f"• {mansione_label} {nome_ufficiale} - <b>{res_mod['campo']}</b> • {c_icon_mod} <b>{res_mod['coltura']}</b>\n"
+                    f"• {mansione_label} {nome_display} - <b>{res_mod['campo']}</b> • {c_icon_mod} <b>{res_mod['coltura']}</b>\n"
                     f"• Carico rimosso: <b>{res_mod['old_units']} {res_mod['contenitore']}</b>\n\n"
                     f"{sup_daily}"
                 )
@@ -4399,7 +4412,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 sup_mod_msg = (
                     f"✏️ <b>CARICO MODIFICATO DAL CAMPO</b>\n"
                     f"• Data {now_dt.strftime('%d/%m/%Y')} alle ore {now_dt.strftime('%H:%M')}\n"
-                    f"• {mansione_label} {nome_ufficiale} - <b>{res_mod['campo']}</b> • {c_icon_mod} <b>{res_mod['coltura']}</b>\n"
+                    f"• {mansione_label} {nome_display} - <b>{res_mod['campo']}</b> • {c_icon_mod} <b>{res_mod['coltura']}</b>\n"
                     f"• Variazione: <s>{res_mod['old_units']}</s> → <b>{res_mod['new_units']} {res_mod['contenitore']}</b> (~{kg_it} kg)\n\n"
                     f"{sup_daily}"
                 )
@@ -4775,7 +4788,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     sup_msg = (
                         f"🗑️ <b>CARICO ANNULLATO DAL CAMPO</b>\n"
                         f"• Data {now_dt.strftime('%d/%m/%Y')} alle ore {now_dt.strftime('%H:%M')}\n"
-                        f"• {mansione_label} {nome_ufficiale} - <b>{res_mod['campo']}</b> • {c_icon_mod} <b>{res_mod['coltura']}</b>\n"
+                        f"• {mansione_label} {nome_display} - <b>{res_mod['campo']}</b> • {c_icon_mod} <b>{res_mod['coltura']}</b>\n"
                         f"• Carico rimosso: <b>{res_mod['old_units']} {res_mod['contenitore']}</b>\n\n"
                         f"{sup_daily}"
                     )
@@ -4784,7 +4797,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     sup_msg = (
                         f"✏️ <b>CARICO MODIFICATO DAL CAMPO</b>\n"
                         f"• Data {now_dt.strftime('%d/%m/%Y')} alle ore {now_dt.strftime('%H:%M')}\n"
-                        f"• {mansione_label} {nome_ufficiale} - <b>{res_mod['campo']}</b> • {c_icon_mod} <b>{res_mod['coltura']}</b>\n"
+                        f"• {mansione_label} {nome_display} - <b>{res_mod['campo']}</b> • {c_icon_mod} <b>{res_mod['coltura']}</b>\n"
                         f"• Variazione: <s>{res_mod['old_units']}</s> → <b>{res_mod['new_units']} {res_mod['contenitore']}</b> (~{kg_it} kg)\n\n"
                         f"{sup_daily}"
                     )
@@ -4890,7 +4903,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             if mag_tok and mag_recipients:
                 notif_magazzino = (
                     f"📦 <b>NUOVO CARICO IN ARRIVO DAI CAMPI!</b>\n"
-                    f"• <b>Inviato da:</b> {mansione_label} {nome_ufficiale}\n"
+                    f"• <b>Inviato da:</b> {mansione_label} {nome_display}\n"
                     f"• <b>Campo:</b> {nuovo_lotto['campo']}\n"
                     f"• <b>Prodotto:</b> {nuovo_lotto['coltura']}\n"
                     f"• <b>Carico Stimato:</b> {nuovo_lotto['unita']} {nuovo_lotto['contenitore']} (~{nuovo_lotto['kgStimati']} kg)\n"
@@ -4911,7 +4924,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             notif_titolare = (
                 f"🌱 <b>NUOVO CARICO PARZIALE REGISTRATO</b>\n"
                 f"• Data {data_str} alle ore {ora_str}\n"
-                f"• {mansione_label} {nome_ufficiale} - <b>{c_nome}</b> • {c_icon} <b>{colt_nome}</b>\n"
+                f"• {mansione_label} {nome_display} - <b>{c_nome}</b> • {c_icon} <b>{colt_nome}</b>\n"
                 f"• Quantità: <b>{unita_val} {cont_val}</b> (~{kg_it} kg)\n\n"
                 f"{sup_daily}"
             )
@@ -4933,7 +4946,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             # Alert urgente a TUTTI i Supervisori / Bot Titolare!
             alert_msg = (
                 f"⚠️ <b>SEGNALAZIONE GUASTO / PROBLEMA DAL CAMPO</b>\n"
-                f"• <b>Segnalato da:</b> {mansione_label} {nome_ufficiale}\n"
+                f"• <b>Segnalato da:</b> {mansione_label} {nome_display}\n"
                 f"• <b>Campo:</b> <b>{c_prob}</b>\n"
                 f"• <b>Descrizione:</b> {desc_prob}\n"
                 f"• <b>Urgenza:</b> {prob.get('urgenza', 'alta').upper()}\n"
@@ -5023,7 +5036,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             notif_mag_sup = (
                 f"⚖️ <b>PESATA MAGAZZINO REGISTRATA</b>\n"
                 f"• Data {now_dt.strftime('%d/%m/%Y')} alle ore {now_dt.strftime('%H:%M')}\n"
-                f"• {mansione_label} {nome_ufficiale} - <b>{campo_prov}</b>{prod_line}\n"
+                f"• {mansione_label} {nome_display} - <b>{campo_prov}</b>{prod_line}\n"
                 f"• Peso Netto Prodotto: <b>{netto_txt} kg</b>{tara_det}"
                 + (f"\n• Mezzo: <b>{num_mezzi or 1}× {mezzo_tr}</b>" if mezzo_tr else "")
                 + (f"\n• Imballi: <b>{unita_pes} {cont_pes}</b>" if unita_pes else "")
@@ -5245,7 +5258,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         if sint_comm:
             notif_comm_sup = (
                 f"🚚 <b>AGGIORNAMENTO COMMERCIALE / SPEDIZIONI ({ora_str})</b>\n"
-                f"• <b>Operatore:</b> {mansione_label} {nome_ufficiale}\n"
+                f"• <b>Operatore:</b> {mansione_label} {nome_display}\n"
                 f"• <b>Dettaglio:</b> {sint_comm}"
             )
             await notify_supervisors_realtime(company_state, bot_token, notif_comm_sup, exclude_chat_id=user_id_str)
@@ -5896,7 +5909,7 @@ async def notifica_inizio_turno(request: Request):
             testo_personale = (
                 f"☀️ <b>AiGrario — BRIEFING INIZIO TURNO</b>\n"
                 f"📅 <i>{d_str}</i>\n\n"
-                f"🌾 Ciao <b>{p_nome}</b>!\n"
+                f"🌾 Ciao <b>{_format_short_person_name(p_nome)}</b>!\n"
                 f"📍 <b>Oggi ti occuperai esclusivamente di:</b>\n"
                 f"👉 <b>{p_campo}</b>\n"
                 f"{c_icon} <b>Tipo di Raccolto:</b> <b>{c_name}</b>\n\n"

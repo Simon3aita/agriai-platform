@@ -1108,7 +1108,7 @@ function generaMessaggioPersonalizzatoSingolo(p, notaExtra = '') {
 
   if (rep === 'campo') {
     const coltura = getColturaInfoPerCampo(assegnazione);
-    msg += `🌾 Ciao <b>${p.nome}</b>!\n`;
+    msg += `🌾 Ciao <b>${_formatShortPersonName(p.nome)}</b>!\n`;
     msg += `📍 <b>Oggi ti occuperai esclusivamente di:</b>\n`;
     msg += `👉 <b>Caposquadra — ${assegnazione}</b>\n`;
     msg += `${coltura.icon} <b>Tipo di Raccolto:</b> <b>${coltura.nome}</b>\n\n`;
@@ -1118,14 +1118,14 @@ function generaMessaggioPersonalizzatoSingolo(p, notaExtra = '') {
     const attivitaMag = ruoloMag === 'Responsabile Linea Trasformazione'
       ? 'Coordinamento linea di trasformazione, lavorazioni ordini e confezionamento'
       : 'Pesatura colli alla bilancia, controllo tara e stoccaggio in cella frigorifera';
-    msg += `📦 Ciao <b>${p.nome}</b>!\n`;
+    msg += `📦 Ciao <b>${_formatShortPersonName(p.nome)}</b>!\n`;
     msg += `📍 <b>Ruolo assegnato oggi:</b>\n`;
     msg += `👉 <b>${ruoloMag}</b>\n`;
     msg += `⚙️ <b>Attività:</b> ${attivitaMag}\n\n`;
     msg += `🤖 <b>Canale Telegram per bilancia, celle e linea:</b>\n${cfg.botHandle}\n`;
   } else {
     const ruoloDir = _resolvePersonaleRuolo(p);
-    msg += `💼 Ciao <b>${p.nome}</b>!\n`;
+    msg += `💼 Ciao <b>${_formatShortPersonName(p.nome)}</b>!\n`;
     msg += `📍 <b>Ruolo Direzione:</b>\n`;
     msg += `👉 <b>${ruoloDir}</b>\n`;
     msg += `📊 <b>Attività:</b> Direzione operativa, ordini clienti e supervisione aziendale\n\n`;
@@ -1160,7 +1160,7 @@ function generaTestoInizioTurno(repartoTarget = null) {
       const crp = (rep === 'campo') ? getColturaInfoPerCampo(p.campoAssegnato || p.assegnazione) : null;
       const colturaTxt = crp ? ` (${crp.icon} ${crp.nome})` : '';
       const ruoloLabel = rep === 'campo' ? (p.campoAssegnato || p.assegnazione || 'Campo 1') : _resolvePersonaleRuolo(p);
-      sec += `• <b>${p.nome}</b>: ${ruoloLabel}${colturaTxt}\n`;
+      sec += `• <b>${_formatShortPersonName(p.nome)}</b>: ${ruoloLabel}${colturaTxt}\n`;
     });
     sec += `👉 <b>Canale Telegram per invio attività:</b> ${cfg.botHandle}\n\n`;
     return sec;
