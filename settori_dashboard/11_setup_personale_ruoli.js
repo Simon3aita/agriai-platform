@@ -570,20 +570,18 @@ function renderTreCardReparti(container, list) {
               <!-- BOX IN EVIDENZA: TABELLA COLLABORATORI DESTINATI A QUESTO RUOLO -->
               <div style="background:rgba(8,28,18,0.85); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 12px; margin-bottom:14px;">
                 ${repKey === 'campo' ? `
-                  <!-- INTESTAZIONE 3 COLONNE: NOME - CAMPO - RACCOLTO -->
-                  <div style="display:grid; grid-template-columns: 1fr 0.75fr 1.55fr; gap:6px; padding:0 8px 6px 8px; font-size:10px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; border-bottom:1px solid rgba(255,255,255,0.08); margin-bottom:6px;">
+                  <!-- INTESTAZIONE 2 COLONNE: NOME - CAMPO -->
+                  <div style="display:grid; grid-template-columns: 1fr auto; gap:10px; padding:0 8px 6px 8px; font-size:10px; font-weight:800; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; border-bottom:1px solid rgba(255,255,255,0.08); margin-bottom:6px;">
                     <div>Nome</div>
-                    <div style="text-align:center;">Campo</div>
-                    <div style="text-align:left;">Raccolto</div>
+                    <div style="text-align:right;">Campo</div>
                   </div>
 
                   <div style="display:flex; flex-direction:column; gap:6px;">
                     ${addettiRep.length > 0 ? addettiRep.map(p => {
-                      const campo = p.campoAssegnato || p.assegnazione || 'Campo 1';
-                      const coltura = getColturaInfoPerCampo(campo);
-                      const labelRaccolto = coltura.nomeBreve || coltura.nome;
+                      const rawCampo = String(p.campoAssegnato || p.assegnazione || '').trim();
+                      const campo = (rawCampo && rawCampo.toLowerCase() !== 'caposquadra') ? rawCampo : 'Da assegnare';
                       return `
-                        <div style="display:grid; grid-template-columns: 1fr 0.75fr 1.55fr; gap:6px; align-items:center; padding:7px 8px; background:rgba(255,255,255,0.03); border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
+                        <div style="display:grid; grid-template-columns: 1fr auto; gap:10px; align-items:center; padding:7px 8px; background:rgba(255,255,255,0.03); border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
                           <!-- Colonna 1: Nome -->
                           <div style="display:flex; align-items:center; gap:6px; min-width:0;">
                             <span style="font-size:13px; flex-shrink:0;">👤</span>
@@ -591,17 +589,9 @@ function renderTreCardReparti(container, list) {
                           </div>
 
                           <!-- Colonna 2: Campo -->
-                          <div style="text-align:center; min-width:0;">
-                            <span style="font-size:11px; font-weight:750; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.25); padding:3px 7px; border-radius:6px; display:inline-block; white-space:nowrap;">
+                          <div style="text-align:right; min-width:0;">
+                            <span style="font-size:11px; font-weight:750; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.25); padding:3px 8px; border-radius:6px; display:inline-block; white-space:nowrap;">
                               ${campo}
-                            </span>
-                          </div>
-
-                          <!-- Colonna 3: Raccolto -->
-                          <div style="min-width:0;">
-                            <span style="font-size:11px; font-weight:750; color:#34D399; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.25); padding:3px 7px; border-radius:6px; display:inline-flex; align-items:center; gap:4px; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${coltura.nome}">
-                              <span style="font-size:12px; flex-shrink:0;">${coltura.icon}</span>
-                              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${labelRaccolto}</span>
                             </span>
                           </div>
                         </div>
