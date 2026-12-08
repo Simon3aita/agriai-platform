@@ -3493,7 +3493,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             await notify_supervisors_activation(
                 company_state,
                 bot_token,
-                f"✅ <b>Attivazione completata!</b>\n👤 <b>{nome_ok}</b> ({ruolo_ok}) ha confermato l'invito ed è ora operativo su <b>{channel_name}</b>{dest_line}.",
+                f"✅ <b>Attivazione completata!</b>\n👤 <b>{_format_short_person_name(nome_ok)}</b> ({ruolo_ok}) ha confermato l'invito ed è ora operativo su <b>{channel_name}</b>{dest_line}.",
             )
             print(f"[TELEGRAM] Invito inline {inv_code} confermato da {nome_ok} (@{cq_username}, chat_id={cq_chat_id}, ruolo={inv_role}, campo={campo_ok})")
             return {"ok": True}
@@ -3846,7 +3846,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             await notify_supervisors_activation(
                 company_state,
                 bot_token,
-                f"✅ <b>Attivazione completata!</b>\n👤 <b>{nome_ok}</b> ({ruolo_ok}) ha verificato il numero ed è ora operativo su <b>{inv_channel_name}</b>{dest_line}.",
+                f"✅ <b>Attivazione completata!</b>\n👤 <b>{_format_short_person_name(nome_ok)}</b> ({ruolo_ok}) ha verificato il numero ed è ora operativo su <b>{inv_channel_name}</b>{dest_line}.",
             )
             return {"ok": True}
 

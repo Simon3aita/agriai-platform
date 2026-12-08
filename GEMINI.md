@@ -21,3 +21,7 @@ Ogni modifica al codice o alle pagine dell'applicazione **NON** deve mai rimaner
 ## 3. Sicurezza Dati Aziendali & Archivio Backup
 - Non sovrascrivere né cancellare mai `aziende_data/`, `aziende_registry.json`, `agriai_harvest.db` o `.env` sul server remoto.
 - La cartella esterna `/Users/simoneaita/Documents/AI_AGRICOLTURA_BACKUP_2026-12-03` è un **archivio congelato di solo backup**: non va mai modificata né usata per nuovi sviluppi. La cartella attiva contiene esclusivamente i file live di produzione sincronizzati 1:1 con `app.aigrario.it` e GitHub.
+
+## 4. Regola Generale Nomi Operatori (Nome + Iniziale Puntata del Cognome)
+- In **tutta l'applicazione** (dashboard web, tabelle, pop-up, chat, registri e **tutti i messaggi/notifiche Telegram**), i nomi di operatori, capisquadra, mulettisti, magazzinieri, ragionieri e titolari devono essere sempre mostrati nel formato **Nome + iniziale puntata del cognome** (es. `Aldo G.`, `Simone A.`).
+- Usa sempre `_formatShortPersonName(...)` sul frontend (`00_core_state.js`) e `_format_short_person_name(...)` sul backend (`main.py`), mantenendo il nome completo solo in anagrafica/DB per il matching interno.
