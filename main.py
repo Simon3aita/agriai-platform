@@ -4463,13 +4463,24 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 return {"ok": True}
 
     # Se il collaboratore ha un campo assegnato (ruolo Campo o Titolare con campo predefinito) e non è stato digitato un altro campo
-    assigned_dest = (matched_cs.get("campoAssegnato") or (matched_cs.get("assegnazione") if ROLE_CAMPO in allowed_roles and role == ROLE_CAMPO else "")) if matched_cs else None
+    assigned_dest_raw = (matched_cs.get("campoAssegnato") or (matched_cs.get("assegnazione") if ROLE_CAMPO in allowed_roles and role == ROLE_CAMPO else "")) if matched_cs else ""
+    assigned_fields_list = [f.strip() for f in str(assigned_dest_raw or "").split(",") if f.strip() and f.strip().lower() != "caposquadra"]
+    assigned_dest = assigned_fields_list[0] if len(assigned_fields_list) == 1 else ""
     if not detected_field and matched_cs and assigned_dest and ROLE_CAMPO in allowed_roles:
         detected_field = assigned_dest
         assigned_crop = get_crop_for_field(detected_field, company_state)
         active_field_ctx = {
             "campo": detected_field,
             "coltura": assigned_crop,
+            "caposquadra": nome_ufficiale,
+            "mansione": mansione_label
+        }
+    elif not detected_field and len(assigned_fields_list) > 1 and ROLE_CAMPO in allowed_roles:
+        # Caposquadra assegnato a più campi: passiamo la lista all'AI così capisce quale campo viene nominato
+        active_field_ctx = {
+            "campo": ", ".join(assigned_fields_list),
+            "campi_assegnati": assigned_fields_list,
+            "coltura": "",
             "caposquadra": nome_ufficiale,
             "mansione": mansione_label
         }
@@ -4812,7 +4823,30 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             lot_code = f"car_{datetime.now().strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}"
             
             c_nome = r_info.get("campo_nome")
-            if (not c_nome or str(c_nome).lower() == "campo 1") and active_field_ctx:
+            if len(assigned_fields_list) > 1:
+                # Verifica se il campo indicato dall'AI corrisponde a uno dei campi assegnati
+                ai_c_low = str(c_nome or "").strip().lower()
+                matched_assigned = next(
+                    (f for f in assigned_fields_list if f.lower() == ai_c_low or ai_c_low in f.lower() or f.lower() in ai_c_low),
+                    None
+                ) if ai_c_low and "," not in ai_c_low else None
+                if matched_assigned:
+                    c_nome = matched_assigned
+                else:
+                    ask_map = {
+                        "en": f"📍 Which field are these containers from? Please specify: <b>{', '.join(assigned_fields_list)}</b>.",
+                        "ro": f"📍 Din ce câmp provin? Te rog specifică: <b>{', '.join(assigned_fields_list)}</b>.",
+                        "es": f"📍 ¿De qué campo son? Por favor indica: <b>{', '.join(assigned_fields_list)}</b>.",
+                        "fr": f"📍 De quel champ proviennent-ils ? Merci de préciser : <b>{', '.join(assigned_fields_list)}</b>.",
+                        "ar": f"📍 من أي حقل هذه الصناديق؟ يرجى تحديد الحقل: <b>{', '.join(assigned_fields_list)}</b>.",
+                    }
+                    ask_msg = ask_map.get(
+                        lang_code,
+                        f"📍 Da quale campo provengono questi contenitori? Specifica il campo: <b>{', '.join(assigned_fields_list)}</b>."
+                    )
+                    await send_telegram_message(bot_token, chat_id, ask_msg)
+                    return {"ok": True}
+            elif (not c_nome or str(c_nome).lower() == "campo 1") and active_field_ctx:
                 c_nome = active_field_ctx.get("campo", c_nome)
             c_nome = normalize_field_name(c_nome, company_state)
             
@@ -4872,16 +4906,11 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             except Exception as e:
                 print(f"[DB] Errore salvataggio lotto nel DB: {e}")
 
-            kg_fmt = f"{kg_val:.1f}".replace(".", ",") if lang_code == "it" else f"{kg_val:.1f}"
             cont_lbl = translate_container_label(cont_val, lang_code)
-            daily_block = format_daily_totals_block(azienda_id, company_state, c_nome, cont_val, lang_code)
-
             reply_text = (
                 f"{tr['ok_load']}\n"
-                + (f"💬 {ai_reply_raw}\n\n" if ai_reply_raw else "\n")
-                + f"📝 <b>{tr['qty']}:</b> <b>{unita_val} {cont_lbl}</b> — {c_icon} <b>{colt_nome}</b> (~{kg_fmt} kg)\n"
-                + f"📍 <b>{tr['field']}:</b> <b>{c_nome}</b>\n\n"
-                + f"{daily_block}"
+                f"📦 <b>{unita_val} {cont_lbl}</b> — {c_icon} <b>{colt_nome}</b>\n"
+                f"📍 <b>{tr['field']}:</b> <b>{c_nome}</b>"
             )
             reply_markup_to_send = build_lot_action_keyboard(lot_code, lang_code)
 
