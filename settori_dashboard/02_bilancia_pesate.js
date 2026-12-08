@@ -440,7 +440,6 @@ function _renderMagPesateProductsHub() {
               <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Peso Lordo</th>
               <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Tara</th>
               <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Peso Netto</th>
-              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Registro</th>
             </tr>
           </thead>
           <tbody>
@@ -484,9 +483,6 @@ function _renderMagPesateProductsHub() {
                   </td>
                   <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
                     <span style="font-size: 17px; font-weight: 900; color: #34D399;">${qliTodayTxt}</span>
-                  </td>
-                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
-                    <span style="font-size: 12px; font-weight: 800; color: #34D399; display: inline-flex; align-items: center; gap: 5px;">Apri Registro Pesate <span>➔</span></span>
                   </td>
                 </tr>
               `;
