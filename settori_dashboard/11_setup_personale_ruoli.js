@@ -1655,7 +1655,8 @@ function openPersonaleModal(pId = null, repartoPreimpostato = null, assegnazione
         <button type="button" onclick="closePersonaleModal()" style="background:rgba(255,255,255,0.08); border:none; color:#CBD5E1; font-weight:700; font-size:12px; padding:8px 16px; border-radius:8px; cursor:pointer;">
           Annulla
         </button>
-        <button type="button" onclick="salvaPersonaleModal()" style="background:linear-gradient(135deg, #059669, #10B981); border:none; color:white; font-weight:800; font-size:12.5px; padding:8px 20px; border-radius:8px; cursor:pointer; box-shadow:0 4px 12px rgba(16,185,129,0.35);">
+        <button type="button" id="pModalSaveBtn" onclick="salvaPersonaleModal()" ${isEdit ? '' : 'disabled title="Invia prima l\'invito per attivare il salvataggio"'}
+          style="background:linear-gradient(135deg, #059669, #10B981); border:none; color:white; font-weight:800; font-size:12.5px; padding:8px 20px; border-radius:8px; cursor:${isEdit ? 'pointer' : 'not-allowed'}; opacity:${isEdit ? '1' : '0.42'}; box-shadow:0 4px 12px rgba(16,185,129,0.35); transition:opacity 0.18s ease;">
           💾 ${isEdit ? 'Salva Modifiche' : 'Salva Collaboratore'}
         </button>
       </div>
@@ -1755,13 +1756,21 @@ async function inviaInvitoDaPersonaleModal() {
   };
 
   if (typeof window.invitaOperatoreWhatsApp === 'function') {
-    await window.invitaOperatoreWhatsApp(pObj);
+    const inviteOk = await window.invitaOperatoreWhatsApp(pObj);
+    if (!inviteOk) return;
     const invEl = document.getElementById('pModalInvitoInviato');
     const badge = document.getElementById('pModalInviteStatusBadge');
+    const saveBtn = document.getElementById('pModalSaveBtn');
     if (invEl) invEl.value = '1';
     if (badge) {
       badge.style.color = '#FBBF24';
       badge.textContent = '🟡 Invito inviato — In attesa di accettazione';
+    }
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.style.opacity = '1';
+      saveBtn.style.cursor = 'pointer';
+      saveBtn.removeAttribute('title');
     }
 
     // Salva subito il collaboratore in tabella (anche se non ha ancora accettato l'invito)

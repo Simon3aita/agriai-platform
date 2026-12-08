@@ -3808,7 +3808,7 @@ async function _eseguiInvitoWhatsApp(payload) {
     const data = await res.json();
     if (!res.ok || !data.success) {
       alert('⚠️ ' + (data.detail || data.error || 'Impossibile generare invito WhatsApp'));
-      return;
+      return false;
     }
 
     if (data.sentDirectly) {
@@ -3819,7 +3819,7 @@ async function _eseguiInvitoWhatsApp(payload) {
       if (typeof showToast === 'function') {
         showToast(`✅ Invito WhatsApp inviato direttamente a ${payload.nome}!`);
       }
-      return;
+      return true;
     }
 
     if (data.waConnected && data.directError) {
@@ -3830,7 +3830,7 @@ async function _eseguiInvitoWhatsApp(payload) {
       if (typeof showToast === 'function') {
         showToast('⚠️ Invio diretto fallito: controlla il numero WhatsApp');
       }
-      return;
+      return false;
     }
 
     // Fallback se WhatsApp non è ancora collegato via QR Code (o manca il numero di telefono)
@@ -3842,8 +3842,10 @@ async function _eseguiInvitoWhatsApp(payload) {
       );
     }
     window.open(data.whatsappUrl, '_blank', 'noopener,noreferrer');
+    return true;
   } catch (err) {
     alert('❌ Errore di rete durante la generazione dell\'invito: ' + err.message);
+    return false;
   }
 }
 
@@ -3936,7 +3938,7 @@ window.invitaOperatoreWhatsApp = async function(personObj) {
     : ((rep === 'ordini' || rep === 'commerciale' || rep === 'spedizioni')
       ? 'botCommerciale'
       : ((rep === 'direzione' || rep === 'titolare' || rep === 'supervisore') ? 'botTitolare' : 'botCampo'));
-  await _eseguiInvitoWhatsApp({
+  return await _eseguiInvitoWhatsApp({
     contactId: personObj.id || '',
     contactSource: 'personale',
     nome: personObj.nome || 'Collaboratore',
