@@ -4828,7 +4828,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 re.search(r"\b(campo|campi|field|serra|tunnel|appezzamento|câmp|champ|حقل)\b", _raw_spoken)
                 or any(f.lower() in _raw_spoken for f in assigned_fields_list)
             )
-            if role == ROLE_CAMPO and not _explicit_field_mentioned:
+            if execution_role == ROLE_CAMPO and not _explicit_field_mentioned:
                 _u_tmp = int(r_info.get("unita_raccolte") or 0)
                 _c_tmp = translate_container_label(r_info.get("tipo_contenitore") or "casse", lang_code)
                 _fld_hint = ", ".join(assigned_fields_list) if assigned_fields_list else "—"
