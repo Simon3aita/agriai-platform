@@ -1407,12 +1407,18 @@ def _format_order_card_text(ordine: Dict[str, Any], header_prefix: str = "📦 <
     rag_line = f"\n🧾 <b>Inviato da:</b> {rag_short}" if rag_short else ""
     lotto_line = f"\n🪵 <b>Pedane / Lotto:</b> {ordine.get('pedane_o_lotto')}" if ordine.get("pedane_o_lotto") else ""
     prob_line = f"\n⚠️ <b>Problema segnalato:</b> {ordine.get('note_problema')}" if ordine.get("note_problema") else ""
+    raw_qty = str(ordine.get("quantita") or "").strip()
+    formato = str(ordine.get("formato_confezione") or "").strip()
+    m_conf = re.match(r"^(\d+\s*conf\.?)", raw_qty, flags=re.IGNORECASE)
+    m_ped = re.search(r"(\d+\s*pedan[ae])", raw_qty, flags=re.IGNORECASE)
+    qty_display = f"{m_conf.group(1)} {formato}".strip() if m_conf else f"{raw_qty} {formato}".strip()
+    stoccaggio_line = f"\n🔢 <b>Stoccaggio:</b> {m_ped.group(1)}" if m_ped else ""
     return (
         f"{header_prefix}\n"
         f"📌 <b>Stato:</b> {stato_lbl}\n"
         f"🥬 <b>Prodotto:</b> {ordine.get('prodotto')}\n"
-        f"📦 <b>Tipo di Confezione:</b> {ordine.get('formato_confezione')}\n"
-        f"🔢 <b>Quantità:</b> {ordine.get('quantita')}"
+        f"📦 <b>Quantità:</b> {qty_display}"
+        f"{stoccaggio_line}"
         f"{rag_line}{resp_line}{lotto_line}{prob_line}"
     )
 
