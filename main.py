@@ -4960,12 +4960,38 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
 
     elif execution_role == ROLE_MAGAZZINO:
         if intent_ai == "pesatura_stoccaggio" and ai_result.get("pesatura"):
-            p_info = ai_result["pesatura"]
+            p_info = dict(ai_result["pesatura"])
             lotti = company_state.get("lottiRaccolto", [])
             campo_prov_raw = p_info.get("campo_provenienza") or (lotti[0].get("campo") if lotti else "")
             campo_prov = normalize_field_name(campo_prov_raw, company_state) if campo_prov_raw else "Magazzino"
             prodotto_pesato = p_info.get("prodotto") or (get_crop_for_field(campo_prov, company_state) if campo_prov_raw else "")
             dest_stocc = p_info.get("destinazione_stoccaggio") or "Cella Frigorifera"
+
+            # Regole bilancia Mulettista:
+            # - Pedane: 1 pedana per volta
+            # - Bins: fino a 3 bins insieme
+            _raw_cont = str(p_info.get("contenitore") or p_info.get("tipo_contenitore") or "").lower()
+            _raw_mezzo = str(p_info.get("mezzo_trasporto") or "").lower()
+            _is_bins = ("bin" in _raw_cont) or ("bin" in _raw_mezzo) or ("casson" in _raw_cont) or ("casson" in _raw_mezzo)
+            if _is_bins:
+                _n_bins = int(p_info.get("unita") or p_info.get("numero_mezzi") or 1)
+                if _n_bins > 3:
+                    _err_bins_map = {
+                        "en": "⚠️ You can weigh at most <b>3 bins</b> together on the scale. Please send a new weighing (1 to 3 bins).",
+                        "ro": "⚠️ Poți cântări maximum <b>3 bins</b> împreună pe cântar. Trimite o nouă cântărire (1–3 bins).",
+                        "es": "⚠️ Puedes pesar como máximo <b>3 bins</b> juntos en la báscula. Envía un nuevo pesaje (1 a 3 bins).",
+                        "fr": "⚠️ Vous pouvez peser au maximum <b>3 bins</b> ensemble sur la balance. Envoyez une nouvelle pesée (1 à 3 bins).",
+                        "ar": "⚠️ يمكنك وزن <b>3 صناديق كبيرة (bins)</b> كحد أقصى معاً على الميزان. أرسل وزنة جديدة (من 1 إلى 3).",
+                    }
+                    await send_telegram_message(
+                        bot_token,
+                        chat_id,
+                        _err_bins_map.get(lang_code, "⚠️ Sulla bilancia puoi pesare al massimo <b>3 bins</b> insieme. Invia una nuova pesata (da 1 a 3 bins).")
+                    )
+                    return {"ok": True}
+            else:
+                # Pedane pesate 1 per volta
+                p_info["numero_mezzi"] = 1
 
             tare_res = resolve_magazzino_tare_breakdown(p_info, company_state, prodotto_pesato)
             p_lordo = tare_res["peso_lordo_kg"]
@@ -5016,24 +5042,33 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             company_state["pesateMagazzino"].insert(0, pesata_rec)
             company_state["pesateMagazzino"] = company_state["pesateMagazzino"][:300]
 
-            netto_txt = f"{float(p_netto):.1f}".replace(".", ",") if p_netto is not None else "—"
-            mezzo_line = f"\n🪵 <b>Mezzo (Liv. 1):</b> <b>{num_mezzi or 1}× {mezzo_tr}</b>" if mezzo_tr else ""
-            qty_line = f"\n📦 <b>Imballi (Liv. 2):</b> <b>{unita_pes} {cont_pes}</b>" if unita_pes else ""
+            netto_txt = f"{float(p_netto):.1f}".replace(".", ",") if (p_netto is not None and lang_code == "it") else (f"{float(p_netto):.1f}" if p_netto is not None else "—")
+            lordo_txt = f"{float(p_lordo):.1f}".replace(".", ",") if (p_lordo is not None and lang_code == "it") else (f"{float(p_lordo):.1f}" if p_lordo is not None else "—")
+            tara_txt = f"{float(p_tara or 0):.1f}".replace(".", ",") if lang_code == "it" else f"{float(p_tara or 0):.1f}"
+            cont_lbl_m = translate_container_label(cont_pes or ("bins" if _is_bins else "casse"), lang_code)
             prod_line = f" • <b>{prodotto_pesato}</b>" if prodotto_pesato else ""
-            tara_det = ""
-            if p_lordo is not None:
-                if p_tara_mezzo is not None or p_tara_imballi is not None:
-                    tara_det = f" (Lordo {p_lordo} kg − Tara {p_tara} kg [Mezzo {p_tara_mezzo or 0} + Imballi {p_tara_imballi or 0}])"
-                else:
-                    tara_det = f" (Lordo {p_lordo} kg, Tara {p_tara or 0} kg)"
+            tara_det = f" (Lordo {lordo_txt} kg − Tara {tara_txt} kg)" if p_lordo is not None else ""
+
+            _w_i18n = {
+                "it": ("✅ <b>Pesata registrata!</b>", "Lordo", "Tara", "Netto", "1 pedana"),
+                "en": ("✅ <b>Weight recorded!</b>", "Gross", "Tare", "Net", "1 pallet"),
+                "ro": ("✅ <b>Cântărire înregistrată!</b>", "Brut", "Tară", "Net", "1 palet"),
+                "es": ("✅ <b>¡Pesaje registrado!</b>", "Bruto", "Tara", "Neto", "1 palet"),
+                "fr": ("✅ <b>Pesée enregistrée !</b>", "Brut", "Tare", "Net", "1 palette"),
+                "ar": ("✅ <b>تم تسجيل الوزن!</b>", "إجمالي", "وزن فارغ", "صافي", "طبلية واحدة"),
+            }
+            _w_ok, _w_lordo, _w_tara, _w_netto, _w_ped = _w_i18n.get(lang_code, _w_i18n["it"])
+            if _is_bins:
+                _n_b = unita_pes or num_mezzi or 1
+                _desc_pack = f"<b>{_n_b} bins</b>"
+            else:
+                _desc_pack = f"<b>{unita_pes} {cont_lbl_m}</b> ({_w_ped})" if unita_pes else f"<b>{_w_ped}</b>"
+            _prod_suffix = f" — <b>{prodotto_pesato}</b>" if prodotto_pesato else ""
             reply_text = (
-                f"{greeting_header}\n\n"
-                f"⚖️ <b>Pesata registrata:</b> Netto Prodotto <b>{netto_txt} kg</b>{tara_det}"
-                f"{mezzo_line}{qty_line}\n📍 <b>Provenienza:</b> <b>{campo_prov}</b>{prod_line}\n"
-                f"❄️ <b>Stoccaggio:</b> <b>{dest_stocc}</b>"
+                f"{_w_ok}\n"
+                f"📦 {_desc_pack}{_prod_suffix}\n"
+                f"⚖️ {_w_lordo}: <b>{lordo_txt} kg</b> | {_w_tara}: <b>{tara_txt} kg</b> | {_w_netto}: <b>{netto_txt} kg</b>"
             )
-            if is_non_italian and ai_reply_raw:
-                reply_text += f"\n\n💬 {ai_reply_raw}"
 
             # Notifica in tempo reale al Bot Titolare / Supervisori
             now_dt = datetime.now()
