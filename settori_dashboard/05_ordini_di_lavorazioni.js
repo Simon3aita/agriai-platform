@@ -644,14 +644,6 @@ function renderSpedizioniPanel() {
               <label style="${fLbl}">4. Numero confezioni</label>
               <input id="spedNewNumConf" type="number" min="0" step="1" placeholder="Es. 60" oninput="onSpedNewOrderCalcChange()" style="${fIn}" />
             </div>
-            <div>
-              <label style="${fLbl}">5. Tipo di trasporto</label>
-              <input id="spedNewTrasporto" type="text" placeholder="Es. Pedana in EPAL, Furgone Frigo" style="${fIn}" />
-            </div>
-            <div>
-              <label style="${fLbl}">6. Data consegna</label>
-              <input id="spedNewData" type="date" value="${new Date().toISOString().slice(0, 10)}" style="${fIn}" />
-            </div>
           </div>
           <div id="spedNewCalcPreview" style="margin-top:10px; padding:8px 12px; border-radius:8px; background:rgba(251,191,36,0.10); border:1px solid rgba(251,191,36,0.30); color:#FCD34D; font-size:12px; font-weight:750; display:none;"></div>
           <div style="margin-top:10px; display:flex; justify-content:flex-end;">
@@ -671,8 +663,6 @@ function renderSpedizioniPanel() {
               <th style="${thStyle}">Tipo di Confezione</th>
               <th style="${thStyle} text-align:right;">Peso Confezione</th>
               <th style="${thStyle} text-align:right;">N° Confezioni</th>
-              <th style="${thStyle}">Tipo di Trasporto</th>
-              <th style="${thStyle}">Data Consegna</th>
               <th style="${thStyle}">Stato Avanzamento</th>
               <th style="${thStyle} text-align:right;">Azioni</th>
             </tr>
@@ -680,7 +670,7 @@ function renderSpedizioniPanel() {
           <tbody>
             ${filteredRows.length === 0 ? `
               <tr>
-                <td colspan="8" style="padding:30px 16px; text-align:center; color:#94A3B8;">
+                <td colspan="6" style="padding:30px 16px; text-align:center; color:#94A3B8;">
                   Nessun ordine trovato per questo filtro.
                 </td>
               </tr>
@@ -688,10 +678,6 @@ function renderSpedizioniPanel() {
               const st = _getSpedStatusMeta(r.stato);
               const pesoConfVal = Number(r.pesoConfezioneKg || (r.raw && r.raw.pesoConfezioneKg)) || 0;
               const numConfVal = Number(r.numConfezioni || (r.raw && r.raw.numConfezioni)) || 0;
-              const dataConsRaw = String(r.dataConsegna || (r.raw && r.raw.dataConsegna) || '').trim();
-              const dataConsFmt = /^\d{4}-\d{2}-\d{2}$/.test(dataConsRaw)
-                ? dataConsRaw.split('-').reverse().join('/')
-                : (dataConsRaw || '—');
               return `
                 <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
                   <td style="padding:12px 14px; white-space:nowrap;">
@@ -706,12 +692,6 @@ function renderSpedizioniPanel() {
                   <td style="padding:12px 14px; text-align:right; white-space:nowrap;">
                     <div style="font-weight:900; color:#34D399; font-size:13.5px;">${numConfVal > 0 ? numConfVal.toLocaleString('it-IT') : '—'}</div>
                     ${r.pesoKg > 0 ? `<div style="font-size:11px; color:#94A3B8;">${_fmtSpedQli(r.pesoKg)}</div>` : ''}
-                  </td>
-                  <td style="padding:12px 14px; color:#CBD5E1; font-weight:750;">
-                    ${_escSped(r.tipoTrasporto || '—')}
-                  </td>
-                  <td style="padding:12px 14px; color:#E2E8F0; font-weight:750; white-space:nowrap;">
-                    ${_escSped(dataConsFmt)}
                   </td>
                   <td style="padding:12px 14px; min-width:175px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
