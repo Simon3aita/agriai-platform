@@ -1176,6 +1176,7 @@ from ai_engine import (
     process_user_input,
     contains_weight_mention,
     contains_non_harvest_order_intent,
+    extract_harvest_fallback,
     ROLE_CAMPO,
     ROLE_MAGAZZINO,
     ROLE_COMMERCIALE,
@@ -4493,6 +4494,29 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             ai_result["target_role"] = ROLE_COMMERCIALE
             ai_result["ordine"] = fb_ord
             ai_reply_raw = ""
+
+    # Recupero falso positivo Caposquadra: se l'AI blocca erroneamente con "peso_non_consentito"
+    # ma il testo trascritto contiene solo contenitori ammessi (es. "250 cassette") e NESSUN peso
+    if (
+        role == ROLE_CAMPO
+        and intent_ai == "fuori_competenza"
+        and str(ai_result.get("reason_code") or "") == "peso_non_consentito"
+    ):
+        spoken_campo = " ".join([str(text_content or ""), str(ai_result.get("transcription") or "")]).strip()
+        if (
+            spoken_campo
+            and not contains_weight_mention(spoken_campo)
+            and not contains_non_harvest_order_intent(spoken_campo)
+        ):
+            fb_campo = extract_harvest_fallback(spoken_campo, active_field_ctx, company_state)
+            if fb_campo and fb_campo.get("intent") == "raccolto":
+                intent_ai = "raccolto"
+                ai_result["intent"] = "raccolto"
+                ai_result["reason_code"] = None
+                ai_result["requested_role"] = None
+                ai_result["raccolto"] = fb_campo.get("raccolto")
+                ai_result["italian_summary"] = fb_campo.get("italian_summary") or ai_result.get("italian_summary")
+                ai_reply_raw = fb_campo.get("reply_to_user") or ""
 
     # Guardrail deterministico Caposquadra: solo cassette, cartoni e cassoni (bins); mai pesi
     if (
