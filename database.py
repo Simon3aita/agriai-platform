@@ -943,3 +943,22 @@ def delete_ordine_lavorazione(azienda_id: str, id_ordine: str) -> bool:
     conn.commit()
     conn.close()
     return deleted
+
+
+def mark_ordine_spedito(azienda_id: str, id_ordine: str) -> Optional[Dict[str, Any]]:
+    now_iso = datetime.now().isoformat()
+    conn, db_type = get_db_connection()
+    cur = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    cur.execute(
+        f"""
+        UPDATE ordini_lavorazione
+        SET stato = 'SPEDITO',
+            timestamp_aggiornamento = {ph}
+        WHERE id_ordine = {ph} AND azienda_id = {ph}
+        """,
+        (now_iso, str(id_ordine).strip(), str(azienda_id or "rossi")),
+    )
+    conn.commit()
+    conn.close()
+    return get_ordine_lavorazione(azienda_id, id_ordine)

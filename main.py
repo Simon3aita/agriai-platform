@@ -5547,6 +5547,15 @@ async def api_delete_ordine_lavorazione(id_ordine: str, request: Request):
     return JSONResponse(content={"ok": True, "deleted": id_ordine})
 
 
+@app.post("/api/ordini-lavorazione/{id_ordine}/spedisci")
+async def api_spedisci_ordine_lavorazione(id_ordine: str, request: Request):
+    azienda_id, _ = _load_company_state_for_api(request)
+    updated = database.mark_ordine_spedito(azienda_id, id_ordine)
+    if not updated:
+        return JSONResponse(status_code=404, content={"ok": False, "error": "Ordine non trovato"})
+    return JSONResponse(content={"ok": True, "ordine": updated})
+
+
 @app.post("/api/magazzino/chat/svuota")
 async def svuota_chat_magazzino(request: Request):
     azienda_id, state = _load_company_state_for_api(request)

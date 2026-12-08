@@ -295,6 +295,7 @@ if (!window._ordiniLavLivePollStarted) {
           if (typeof renderSpedizioniPanel === 'function') renderSpedizioniPanel();
           if (typeof renderMagLavorazioniPanel === 'function') renderMagLavorazioniPanel();
           if (typeof renderMagFrigoPanel === 'function') renderMagFrigoPanel();
+          if (typeof renderSpedizioniProntePanel === 'function') renderSpedizioniProntePanel();
         }
       }
     } catch (e) {}
@@ -907,6 +908,131 @@ function renderLiveSpedizioniFromMagazzino() {
   renderSpedizioniPanel();
 }
 window.renderLiveSpedizioniFromMagazzino = renderLiveSpedizioniFromMagazzino;
+
+function renderSpedizioniProntePanel() {
+  const cont = document.getElementById('spedizioniPronteContainer');
+  if (!cont) return;
+  if (!window._ordiniLavorazioneLoaded) {
+    fetchOrdiniLavorazioneDB(true);
+  }
+  const dbOrdini = Array.isArray(window._ordiniLavorazioneDB) ? window._ordiniLavorazioneDB : [];
+  const pronti = dbOrdini.filter(o => {
+    const s = String(o.stato || '').toUpperCase();
+    return s === 'PRONTO_PER_SPEDIZIONE' || s === 'COMPLETATO';
+  });
+  const spediti = dbOrdini.filter(o => String(o.stato || '').toUpperCase() === 'SPEDITO');
+
+  const thS = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:12px 16px; white-space:nowrap;';
+  const renderRow = (o, isSpedito) => {
+    const tsRaw = o.timestamp_completamento || o.timestamp_aggiornamento || o.timestamp_creazione;
+    const dtObj = tsRaw ? new Date(tsRaw) : null;
+    const isValid = dtObj && !isNaN(dtObj.getTime());
+    const ora = isValid ? dtObj.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '—';
+    const data = isValid ? dtObj.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+    const respShort = o.responsabile_nome
+      ? (typeof _formatShortPersonName === 'function' ? _formatShortPersonName(o.responsabile_nome) : o.responsabile_nome)
+      : '—';
+    return `
+      <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+        <td style="padding:12px 16px; white-space:nowrap;">
+          <div style="font-size:13.5px; font-weight:850; color:#F8FAFC;">${_escapeMagHtml(ora)}</div>
+          ${data ? `<div style="font-size:11px; color:#94A3B8; margin-top:2px;">${_escapeMagHtml(data)}</div>` : ''}
+        </td>
+        <td style="padding:12px 16px;">
+          <div style="font-size:14px; font-weight:850; color:#F8FAFC;">${_escapeMagHtml(o.prodotto || '—')}</div>
+          <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">📦 ${_escapeMagHtml(o.formato_confezione || '—')}</div>
+        </td>
+        <td style="padding:12px 16px; font-size:13.5px; font-weight:850; color:#34D399; white-space:nowrap;">
+          ${_escapeMagHtml(o.quantita || '—')}
+        </td>
+        <td style="padding:12px 16px; font-size:12.5px; font-weight:700; color:#6EE7B7;">
+          ${o.pedane_o_lotto ? `🪵 ${_escapeMagHtml(o.pedane_o_lotto)}` : '<span style="color:#64748B;">—</span>'}
+        </td>
+        <td style="padding:12px 16px; font-size:12.5px; font-weight:700; color:#CBD5E1; white-space:nowrap;">
+          👷 ${_escapeMagHtml(respShort)}
+        </td>
+        <td style="padding:12px 16px; text-align:right; white-space:nowrap;">
+          ${isSpedito
+            ? '<span style="background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.45); color:#38BDF8; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:800;">🚚 Spedito</span>'
+            : `<button type="button" onclick="segnaOrdineSpedito('${_escapeMagHtml(o.id_ordine)}')"
+                style="background:linear-gradient(135deg,#0284C7,#0EA5E9); border:none; color:white; font-weight:850; font-size:12px; padding:7px 13px; border-radius:8px; cursor:pointer; box-shadow:0 4px 12px rgba(14,165,233,0.3);">
+                🚚 Segna Spedito
+              </button>`}
+        </td>
+      </tr>
+    `;
+  };
+
+  cont.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <div style="font-size:13px; font-weight:850; color:#34D399;">🟢 Pronti per la Spedizione (${pronti.length})</div>
+      <button type="button" onclick="fetchOrdiniLavorazioneDB(true)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.16); color:#CBD5E1; font-weight:750; font-size:11.5px; padding:6px 11px; border-radius:8px; cursor:pointer;">🔄 Aggiorna</button>
+    </div>
+    <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.38); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35); margin-bottom:22px;">
+      <table style="width:100%; border-collapse:collapse; min-width:780px; text-align:left; font-variant-numeric:tabular-nums;">
+        <thead>
+          <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.25);">
+            <th style="${thS}">Completato il</th>
+            <th style="${thS}">Prodotto &amp; Formato</th>
+            <th style="${thS}">Quantità</th>
+            <th style="${thS}">Pedane / Lotto</th>
+            <th style="${thS}">Magazziniere</th>
+            <th style="${thS} text-align:right;">Azione</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${pronti.length === 0 ? `
+            <tr>
+              <td colspan="6" style="padding:26px 16px; text-align:center; color:#94A3B8; font-size:13px;">
+                Nessun ordine pronto per la spedizione. Appena il Magazziniere completa un ordine dalla <strong>Linea di Lavorazione</strong>, apparirà qui automaticamente.
+              </td>
+            </tr>
+          ` : pronti.map(o => renderRow(o, false)).join('')}
+        </tbody>
+      </table>
+    </div>
+
+    ${spediti.length > 0 ? `
+      <div style="font-size:13px; font-weight:850; color:#38BDF8; margin-bottom:8px;">🚚 Già Spediti (${spediti.length})</div>
+      <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(56,189,248,0.32); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.3);">
+        <table style="width:100%; border-collapse:collapse; min-width:780px; text-align:left; font-variant-numeric:tabular-nums;">
+          <thead>
+            <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(56,189,248,0.22);">
+              <th style="${thS}">Data / Ora</th>
+              <th style="${thS}">Prodotto &amp; Formato</th>
+              <th style="${thS}">Quantità</th>
+              <th style="${thS}">Pedane / Lotto</th>
+              <th style="${thS}">Magazziniere</th>
+              <th style="${thS} text-align:right;">Stato</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${spediti.map(o => renderRow(o, true)).join('')}
+          </tbody>
+        </table>
+      </div>
+    ` : ''}
+  `;
+}
+window.renderSpedizioniProntePanel = renderSpedizioniProntePanel;
+
+async function segnaOrdineSpedito(idOrdine) {
+  if (!idOrdine) return;
+  try {
+    const resp = await fetch(`/api/ordini-lavorazione/${encodeURIComponent(idOrdine)}/spedisci`, { method: 'POST' });
+    const data = await resp.json();
+    if (data && data.ok) {
+      if (typeof showToast === 'function') showToast('🚚 Ordine segnato come Spedito!');
+      await fetchOrdiniLavorazioneDB(true);
+      renderSpedizioniProntePanel();
+    } else {
+      alert((data && data.error) || 'Errore aggiornamento spedizione.');
+    }
+  } catch (e) {
+    console.error('Errore spedizione ordine:', e);
+  }
+}
+window.segnaOrdineSpedito = segnaOrdineSpedito;
 
 function applyTrucksUI() {
   renderSpedizioniPanel();

@@ -1122,6 +1122,13 @@ function openSector(sectorId, btn) {
     } else if (typeof renderSpedizioniPanel === 'function') {
       renderSpedizioniPanel();
     }
+  } else if (sectorId === 'spedizioni-pronte') {
+    if (typeof fetchOrdiniLavorazioneDB === 'function') {
+      fetchOrdiniLavorazioneDB(true);
+    }
+    if (typeof renderSpedizioniProntePanel === 'function') {
+      renderSpedizioniProntePanel();
+    }
   } else if (sectorId === 'simulatore-campo') {
     if (typeof resetHarvestFieldsOverview === 'function') {
       resetHarvestFieldsOverview();
