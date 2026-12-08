@@ -741,7 +741,9 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
       const repSafeJs = _escPersJs(normKey);
 
       const rowsHtml = tblCfg.roles.map(roleItem => {
-        const assignedStaff = addetti.filter(p => _resolvePersonaleRuolo(p) === roleItem.ruolo);
+        const assignedStaff = (normKey === 'campo' && roleItem.ruolo === 'Caposquadra')
+          ? addetti
+          : addetti.filter(p => _resolvePersonaleRuolo(p) === roleItem.ruolo);
         const countLabel = assignedStaff.length === 1 ? '1 addetto' : `${assignedStaff.length} addetti`;
         const ruoloSafeHtml = _escPersHtml(roleItem.ruolo);
         const ruoloSafeJs = _escPersJs(roleItem.ruolo);
