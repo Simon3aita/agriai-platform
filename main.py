@@ -3254,7 +3254,7 @@ def resolve_authorized_sender(company_state: dict, user_id_str: str, username: s
             "botTitolare",
         )
         has_active_titolare_entry = any(infer_role_from_person(cs) == ROLE_TITOLARE for _, cs in active_entries)
-        if is_titolare_revoked and not has_active_titolare_entry:
+        if not has_active_titolare_entry and (is_titolare_revoked or bool(active_entries) or bool(revoked_entries)):
             is_owner_match = False
 
     if is_owner_match:
