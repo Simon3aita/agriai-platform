@@ -341,10 +341,13 @@ function renderHarvestFieldsOverview() {
                   </div>
                 </td>
                 <td style="padding: 13px 16px; white-space: nowrap;">
-                  <select onchange="if(typeof setFieldCropQuick==='function') setFieldCropQuick('${ff.id}', this.value)" title="Clicca per cambiare il prodotto di raccolta"
-                    style="background: #07130D; border: 1px solid ${destName ? 'rgba(52,211,153,0.42)' : 'rgba(255,255,255,0.14)'}; color: ${destName ? '#34D399' : '#94A3B8'}; border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 800; cursor: pointer; max-width: 195px;">
-                    ${cropSelectOpts}
-                  </select>
+                  <div onclick="if(typeof openFieldCropPickerModal==='function') openFieldCropPickerModal('${ff.id}')" title="Clicca per cambiare il prodotto di raccolta"
+                    style="display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 800; color: ${destName ? '#34D399' : '#94A3B8'}; cursor: pointer; padding: 5px 10px; margin: -5px -10px; border-radius: 8px; transition: background 0.15s ease;"
+                    onmouseenter="this.style.background='rgba(52,211,153,0.14)';"
+                    onmouseleave="this.style.background='transparent';">
+                    <span>${cropIcon}</span>
+                    <span>${cropName}</span>
+                  </div>
                 </td>
                 <td style="padding: 13px 16px; white-space: nowrap;">
                   <select onchange="if(typeof setFieldCaposquadraQuick==='function') setFieldCaposquadraQuick('${ff.id}', this.value)" title="${capoTooltip}"

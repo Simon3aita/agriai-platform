@@ -611,6 +611,84 @@ function setFieldCropQuick(fieldId, cropName) {
 }
 window.setFieldCropQuick = setFieldCropQuick;
 
+function closeFieldCropPickerModal() {
+  const el = document.getElementById('fieldCropPickerOverlay');
+  if (el) el.remove();
+}
+window.closeFieldCropPickerModal = closeFieldCropPickerModal;
+
+function openFieldCropPickerModal(fieldId) {
+  const ff = farmFields.find(x => x.id === fieldId);
+  if (!ff) return;
+  closeFieldCropPickerModal();
+
+  const prodList = Array.isArray(window.prodottiRaccoltoConfig) ? window.prodottiRaccoltoConfig : [];
+  const sortedProds = [...prodList].sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' })
+  );
+  const currentDest = String(ff.raccoltoDestinato || '').trim().toLowerCase();
+
+  const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const escJs = s => String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+  const itemsHtml = sortedProds.length === 0
+    ? `<div style="text-align:center; padding:22px 12px; color:#94A3B8; font-size:13px;">
+         Nessun prodotto inserito in <strong>Prodotti in Raccolta</strong>.
+       </div>`
+    : sortedProds.map(p => {
+        const pName = String(p.name || '').trim();
+        const pIcon = p.icon || '🌱';
+        const isSelected = currentDest && pName.toLowerCase() === currentDest;
+        return `
+          <button type="button"
+            onclick="setFieldCropQuick('${escJs(ff.id)}', '${escJs(pName)}'); closeFieldCropPickerModal();"
+            style="width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 14px; border-radius:10px; cursor:pointer; text-align:left; transition:background 0.15s ease;
+              background:${isSelected ? 'rgba(16,185,129,0.20)' : 'rgba(255,255,255,0.04)'};
+              border:1.5px solid ${isSelected ? 'rgba(52,211,153,0.70)' : 'rgba(255,255,255,0.10)'};
+              color:${isSelected ? '#34D399' : '#F8FAFC'};"
+            onmouseenter="this.style.background='${isSelected ? 'rgba(16,185,129,0.28)' : 'rgba(52,211,153,0.12)'}';"
+            onmouseleave="this.style.background='${isSelected ? 'rgba(16,185,129,0.20)' : 'rgba(255,255,255,0.04)'}';">
+            <span style="display:inline-flex; align-items:center; gap:10px; font-size:14.5px; font-weight:800;">
+              <span style="font-size:20px; line-height:1;">${esc(pIcon)}</span>
+              <span>${esc(pName)}</span>
+            </span>
+            ${isSelected ? `<span style="font-size:12px; font-weight:800; color:#34D399;">✓ Selezionato</span>` : ''}
+          </button>
+        `;
+      }).join('');
+
+  const overlay = document.createElement('div');
+  overlay.id = 'fieldCropPickerOverlay';
+  overlay.style.cssText = 'position:fixed; inset:0; z-index:10000; background:rgba(2,10,6,0.72); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; padding:16px;';
+  overlay.onclick = (e) => { if (e.target === overlay) closeFieldCropPickerModal(); };
+
+  overlay.innerHTML = `
+    <div style="width:100%; max-width:420px; background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.35); border-radius:16px; box-shadow:0 20px 50px rgba(0,0,0,0.6); overflow:hidden;">
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 18px; border-bottom:1px solid rgba(52,211,153,0.18);">
+        <div>
+          <div style="font-size:15.5px; font-weight:900; color:#F8FAFC;">🌱 Prodotto in Raccolta</div>
+          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Seleziona il prodotto destinato a <strong style="color:#E2E8F0;">${esc(ff.name)}</strong></div>
+        </div>
+        <button type="button" onclick="closeFieldCropPickerModal()"
+          style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#CBD5E1; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:15px; font-weight:800; display:flex; align-items:center; justify-content:center;">✕</button>
+      </div>
+      <div style="padding:14px 18px; display:flex; flex-direction:column; gap:8px; max-height:60vh; overflow-y:auto;">
+        ${itemsHtml}
+        ${currentDest ? `
+          <button type="button"
+            onclick="setFieldCropQuick('${escJs(ff.id)}', ''); closeFieldCropPickerModal();"
+            style="margin-top:6px; width:100%; padding:10px 14px; border-radius:10px; cursor:pointer; background:rgba(239,68,68,0.10); border:1px solid rgba(239,68,68,0.30); color:#FCA5A5; font-size:12.5px; font-weight:800; text-align:center;">
+            — Rimuovi prodotto (Da assegnare)
+          </button>
+        ` : ''}
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+}
+window.openFieldCropPickerModal = openFieldCropPickerModal;
+
 function setFieldContainerQuick(fieldId, containerName) {
   const ff = farmFields.find(x => x.id === fieldId);
   if (!ff) return;
