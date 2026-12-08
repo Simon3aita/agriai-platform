@@ -287,41 +287,43 @@ function openNuovoOrdineLavModal() {
     document.body.appendChild(modal);
   }
   const prodList = _getProdottiRaccoltoList();
-  const prodOptions = prodList.map(p => `<option value="${_escapeMagHtml(p.name || p.id)}">${_escapeMagHtml(p.name || p.id)}</option>`).join('');
+  const sortedProds = [...prodList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' }));
+  const prodOptions = sortedProds.map(p => `<option value="${_escapeMagHtml(p.name || p.id)}">${_escapeMagHtml((p.icon || '🌱') + ' ' + (p.name || p.id))}</option>`).join('');
   modal.innerHTML = `
-    <div style="background:#081C12; border:1.5px solid #34D399; border-radius:16px; width:94%; max-width:500px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.75); color:white; font-family:inherit;">
+    <div style="background:#081C12; border:1.5px solid #34D399; border-radius:16px; width:94%; max-width:480px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.75); color:white; font-family:inherit;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:10px;">
         <h3 style="margin:0; font-size:16px; font-weight:850; color:#34D399;">🧾 Nuovo Ordine di Lavorazione</h3>
         <button type="button" onclick="document.getElementById('nuovoOrdineLavModal').style.display='none'" style="background:none; border:none; color:#94A3B8; font-size:22px; cursor:pointer; font-weight:bold;">&times;</button>
       </div>
-      <div style="display:flex; flex-direction:column; gap:11px;">
+      <div style="display:flex; flex-direction:column; gap:12px;">
         <div>
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">Cliente / Canale *</label>
-          <input type="text" id="ordLavCliente" placeholder="Es: Supermercato Conad, Ristorante..." style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:8px 11px; color:white; font-size:13px; box-sizing:border-box;">
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">1. Prodotto *</label>
+          ${sortedProds.length > 0 ? `
+            <select id="ordLavProdotto" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
+              ${prodOptions}
+            </select>
+          ` : `<input type="text" id="ordLavProdotto" placeholder="Es: Pomodoro" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">`}
         </div>
         <div>
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">Prodotto *</label>
-          <input type="text" id="ordLavProdotto" list="ordLavProdList" placeholder="Es: Pomodoro" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:8px 11px; color:white; font-size:13px; box-sizing:border-box;">
-          <datalist id="ordLavProdList">${prodOptions}</datalist>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">2. Tipo di confezione *</label>
+          <select id="ordLavFormato" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
+            ${PACKAGING_PRESET_OPTIONS_HTML}
+          </select>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
           <div>
-            <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">Formato Confezione *</label>
-            <input type="text" id="ordLavFormato" placeholder="Es: vaschette 500g" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:8px 11px; color:white; font-size:13px; box-sizing:border-box;">
+            <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">3. Peso confezione (kg) *</label>
+            <input type="number" id="ordLavPesoConf" min="0.05" step="0.05" placeholder="Es: 1" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
           </div>
           <div>
-            <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">Quantità *</label>
-            <input type="text" id="ordLavQuantita" placeholder="Es: 100 colli / 5 Q.li" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:8px 11px; color:white; font-size:13px; box-sizing:border-box;">
+            <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">4. Numero confezioni *</label>
+            <input type="number" id="ordLavNumConf" min="1" step="1" placeholder="Es: 300" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
           </div>
-        </div>
-        <div>
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">Scadenza Consegna *</label>
-          <input type="text" id="ordLavScadenza" placeholder="Es: Oggi 17:00" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:8px 11px; color:white; font-size:13px; box-sizing:border-box;">
         </div>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px; border-top:1px solid rgba(255,255,255,0.1); padding-top:12px;">
         <button type="button" onclick="document.getElementById('nuovoOrdineLavModal').style.display='none'" style="background:rgba(255,255,255,0.08); border:none; color:#CBD5E1; font-weight:700; font-size:12px; padding:8px 15px; border-radius:8px; cursor:pointer;">Annulla</button>
-        <button type="button" id="ordLavSubmitBtn" onclick="submitNuovoOrdineLavModal()" style="background:linear-gradient(135deg,#059669,#10B981); border:none; color:white; font-weight:800; font-size:12.5px; padding:8px 18px; border-radius:8px; cursor:pointer;">📨 Crea e Notifica Linea</button>
+        <button type="button" id="ordLavSubmitBtn" onclick="submitNuovoOrdineLavModal()" style="background:linear-gradient(135deg,#059669,#10B981); border:none; color:white; font-weight:800; font-size:12.5px; padding:8px 18px; border-radius:8px; cursor:pointer;">📨 Invia a Linea di Lavorazione</button>
       </div>
     </div>
   `;
@@ -330,17 +332,24 @@ function openNuovoOrdineLavModal() {
 window.openNuovoOrdineLavModal = openNuovoOrdineLavModal;
 
 async function submitNuovoOrdineLavModal() {
-  const payload = {
-    cliente_canale: (document.getElementById('ordLavCliente')?.value || '').trim(),
-    prodotto: (document.getElementById('ordLavProdotto')?.value || '').trim(),
-    formato_confezione: (document.getElementById('ordLavFormato')?.value || '').trim(),
-    quantita: (document.getElementById('ordLavQuantita')?.value || '').trim(),
-    scadenza_consegna: (document.getElementById('ordLavScadenza')?.value || '').trim(),
-  };
-  if (!payload.cliente_canale || !payload.prodotto || !payload.formato_confezione || !payload.quantita || !payload.scadenza_consegna) {
-    alert('Compila tutti i campi obbligatori.');
+  const prodotto = (document.getElementById('ordLavProdotto')?.value || '').trim();
+  const formato = (document.getElementById('ordLavFormato')?.value || '').trim();
+  const pesoConf = parseFloat(String(document.getElementById('ordLavPesoConf')?.value || '').replace(',', '.')) || 0;
+  const numConf = parseInt(String(document.getElementById('ordLavNumConf')?.value || ''), 10) || 0;
+  if (!prodotto || !formato || pesoConf <= 0 || numConf <= 0) {
+    alert('Compila tutti e 4 i campi: Prodotto, Tipo di confezione, Peso confezione (kg) e Numero confezioni.');
     return;
   }
+  const totKg = Number((pesoConf * numConf).toFixed(2));
+  const totQli = (totKg / 100).toFixed(2).replace('.', ',');
+  const pesoStr = pesoConf.toLocaleString('it-IT', { maximumFractionDigits: 2 });
+  const payload = {
+    cliente_canale: 'Linea di Lavorazione',
+    prodotto,
+    formato_confezione: formato,
+    quantita: `${numConf} conf. × ${pesoStr} kg (${totQli} Q.li)`,
+    scadenza_consegna: 'Oggi',
+  };
   const btn = document.getElementById('ordLavSubmitBtn');
   if (btn) { btn.disabled = true; btn.textContent = 'Invio...'; }
   try {
@@ -353,7 +362,7 @@ async function submitNuovoOrdineLavModal() {
     if (data && data.ok) {
       document.getElementById('nuovoOrdineLavModal').style.display = 'none';
       if (typeof showToast === 'function') {
-        showToast(`✅ Ordine ${data.ordine.id_ordine} creato! Notificati ${data.notified_responsabili || 0} Responsabili Linea.`);
+        showToast(`✅ Ordine ${data.ordine.id_ordine} inviato! Notificati ${data.notified_responsabili || 0} Responsabili Linea.`);
       }
       await fetchOrdiniLavorazioneDB(true);
     } else {
@@ -362,7 +371,7 @@ async function submitNuovoOrdineLavModal() {
   } catch (e) {
     console.error('Errore creazione ordine lavorazione:', e);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '📨 Crea e Notifica Linea'; }
+    if (btn) { btn.disabled = false; btn.textContent = '📨 Invia a Linea di Lavorazione'; }
   }
 }
 window.submitNuovoOrdineLavModal = submitNuovoOrdineLavModal;
@@ -411,7 +420,7 @@ function renderSpedizioniPanel() {
     cont.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
         <div style="font-size:13px; font-weight:800; color:#34D399;">
-          📋 Ordini di Lavorazione Live (Telegram &amp; Gestionale) — ${dbOrdini.length} ${dbOrdini.length === 1 ? 'ordine' : 'ordini'}
+          📋 Ordini di Lavorazione — ${dbOrdini.length} ${dbOrdini.length === 1 ? 'ordine' : 'ordini'}
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
           <button type="button" onclick="fetchOrdiniLavorazioneDB(true)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.16); color:#CBD5E1; font-weight:750; font-size:12px; padding:8px 12px; border-radius:9px; cursor:pointer;">🔄 Aggiorna</button>
@@ -419,111 +428,51 @@ function renderSpedizioniPanel() {
         </div>
       </div>
 
-      <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.32); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35); margin-bottom:20px;">
-        <table style="width:100%; border-collapse:collapse; min-width:740px; text-align:left;">
+      <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.32); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
+        <table style="width:100%; border-collapse:collapse; min-width:740px; text-align:left; font-variant-numeric:tabular-nums;">
           <thead>
             <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
-              <th style="${thStyle}">ID &amp; Scadenza</th>
-              <th style="${thStyle}">Cliente / Canale</th>
-              <th style="${thStyle}">Prodotto &amp; Formato</th>
-              <th style="${thStyle}">Quantità</th>
-              <th style="${thStyle}">Stato &amp; Responsabile</th>
+              <th style="${thStyle}">Prodotto</th>
+              <th style="${thStyle}">Tipo di Confezione</th>
+              <th style="${thStyle} text-align:right;">Peso Confezione</th>
+              <th style="${thStyle} text-align:right;">N° Confezioni</th>
+              <th style="${thStyle} text-align:right;">Stato</th>
             </tr>
           </thead>
           <tbody>
             ${dbOrdini.length === 0 ? `
               <tr>
-                <td colspan="5" style="padding:26px 16px; text-align:center; color:#94A3B8; font-size:13px;">
-                  Nessun ordine di lavorazione presente. Usa <strong>➕ Nuovo Ordine di Lavorazione</strong> oppure <code>/nuovo_ordine</code> su Telegram.
+                <td colspan="5" style="padding:28px 16px; text-align:center; color:#94A3B8; font-size:13px;">
+                  Nessun ordine di lavorazione presente. Usa <strong>➕ Nuovo Ordine di Lavorazione</strong> per inviare un ordine al Responsabile Linea.
                 </td>
               </tr>
-            ` : dbOrdini.map(o => `
-              <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
-                <td style="padding:12px 16px; white-space:nowrap;">
-                  <div style="font-size:13px; font-weight:850; color:#34D399;">${_escapeMagHtml(o.id_ordine)}</div>
-                  <div style="font-size:11px; color:#94A3B8; margin-top:2px;">⏰ ${_escapeMagHtml(o.scadenza_consegna || '—')}</div>
-                </td>
-                <td style="padding:12px 16px; font-size:13.5px; font-weight:750; color:#F8FAFC;">
-                  ${_escapeMagHtml(o.cliente_canale || '—')}
-                </td>
-                <td style="padding:12px 16px;">
-                  <div style="font-size:13.5px; font-weight:800; color:#F8FAFC;">${_escapeMagHtml(o.prodotto || '—')}</div>
-                  <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">📦 ${_escapeMagHtml(o.formato_confezione || '—')}</div>
-                </td>
-                <td style="padding:12px 16px; font-size:13.5px; font-weight:850; color:#34D399; white-space:nowrap;">
-                  ${_escapeMagHtml(o.quantita || '—')}
-                </td>
-                <td style="padding:12px 16px;">
-                  <div>${_renderOrdiniLavStatoBadge(o.stato)}</div>
-                  ${o.responsabile_nome ? `<div style="font-size:11px; color:#CBD5E1; margin-top:4px;">👷 ${_escapeMagHtml(o.responsabile_nome)}</div>` : ''}
-                  ${o.note_problema ? `<div style="font-size:11px; color:#FCA5A5; margin-top:3px;">⚠️ ${_escapeMagHtml(o.note_problema)}</div>` : ''}
-                  ${o.pedane_o_lotto ? `<div style="font-size:11px; color:#6EE7B7; margin-top:3px;">🪵 ${_escapeMagHtml(o.pedane_o_lotto)}</div>` : ''}
-                </td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
-
-      <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.25); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
-        <table style="width:100%; border-collapse:collapse; min-width:1020px; text-align:left; font-variant-numeric:tabular-nums;">
-          <thead>
-            <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
-              <th style="${thStyle}">Prodotto</th>
-              <th style="${thStyle}">Cliente</th>
-              <th style="${thStyle}">Dettaglio ordine</th>
-              <th style="${thStyle} text-align:center;">Confezionato (Quintali)</th>
-              <th style="${thStyle} text-align:center;">Tipo di confezione</th>
-              <th style="${thStyle} text-align:center;">Tipo di trasporto</th>
-              <th style="${thStyle} text-align:right;">Stato</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${tableRows.length === 0 ? `
-              <tr>
-                <td colspan="7" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
-                  Nessun prodotto in raccolta configurato.
-                </td>
-              </tr>
-            ` : tableRows.map(r => {
-              const hasQty = r.pesoKg > 0 || r.id !== null;
-              const baseBg = hasQty ? 'rgba(52,211,153,0.04)' : 'transparent';
-              const st = r.stato ? _getSpedStatusMeta(r.stato) : null;
+            ` : dbOrdini.map(o => {
+              const qStr = String(o.quantita || '').trim();
+              const mParsed = qStr.match(/^(\d+)\s*conf\.?\s*[×x]\s*([\d.,]+)\s*kg(?:\s*\(([^)]+)\))?/i);
+              const numConfDisp = mParsed ? Number(mParsed[1]).toLocaleString('it-IT') : (qStr || '—');
+              const pesoConfDisp = mParsed ? `${mParsed[2]} kg` : '—';
+              const qliSubDisp = mParsed && mParsed[3] ? mParsed[3] : '';
               return `
-                <tr onclick="openSpedizioniRegister('${_escSped(r.prodotto)}')"
-                  style="cursor:pointer; border-bottom:1px solid rgba(255,255,255,0.06); background:${baseBg}; transition:background 0.18s ease;"
-                  onmouseenter="this.style.background='rgba(52,211,153,0.10)';"
-                  onmouseleave="this.style.background='${baseBg}';">
+                <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
                   <td style="padding:13px 16px; white-space:nowrap;">
-                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-                      <div style="width:34px; height:34px; flex-shrink:0; border-radius:10px; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.4); display:flex; align-items:center; justify-content:center; font-size:18px;">
-                        ${_escSped(r.icon)}
-                      </div>
-                      <span style="font-size:15px; font-weight:850; color:#F8FAFC;">${_escSped(r.prodotto)}</span>
-                    </div>
+                    <div style="font-size:14.5px; font-weight:850; color:#F8FAFC;">${_escapeMagHtml(o.prodotto || '—')}</div>
+                    <div style="font-size:11px; color:#94A3B8; margin-top:2px;">${_escapeMagHtml(o.id_ordine || '')}</div>
                   </td>
-                  <td style="padding:13px 16px;">
-                    <div style="font-size:13.5px; font-weight:750; color:${r.cliente === '—' ? '#64748B' : '#E2E8F0'};">${_escSped(r.cliente)}</div>
-                    ${r.provenienza && r.provenienza !== '—' ? `<div style="font-size:11px; color:#94A3B8; margin-top:2px;">Da: <strong style="color:#CBD5E1;">${_escSped(r.provenienza)}</strong></div>` : ''}
+                  <td style="padding:13px 16px; font-size:13.5px; font-weight:750; color:#CBD5E1;">
+                    ${_escapeMagHtml(o.formato_confezione || '—')}
                   </td>
-                  <td style="padding:13px 16px; font-size:13px; color:${r.dettaglioOrdine === '—' ? '#64748B' : '#CBD5E1'}; max-width:260px;">
-                    ${_escSped(r.dettaglioOrdine)}
-                  </td>
-                  <td style="padding:13px 16px; text-align:center; white-space:nowrap;">
-                    ${r.pesoKg > 0
-                      ? `<span style="font-size:16px; font-weight:900; color:#34D399;">${_fmtSpedQli(r.pesoKg)}</span> <span style="font-size:11.5px; color:#94A3B8; font-weight:600;">(${Math.round(r.pesoKg).toLocaleString('it-IT')} kg)</span>${r.raccoltoNecessarioKg > 0 ? `<div style="font-size:11px; color:#FBBF24; font-weight:750; margin-top:2px;">Raccolto nec.: ${_fmtSpedQli(r.raccoltoNecessarioKg)}</div>` : ''}`
-                      : `<span style="font-size:14px; font-weight:800; color:#64748B;">0,00 Q.li</span>`}
-                  </td>
-                  <td style="padding:13px 16px; text-align:center; font-size:13.5px; color:#CBD5E1; font-weight:700; white-space:nowrap;">
-                    ${_escSped(r.tipoConfezione)}
-                  </td>
-                  <td style="padding:13px 16px; text-align:center; font-size:13.5px; font-weight:700; color:${r.tipoTrasporto === '—' ? '#64748B' : '#CBD5E1'}; white-space:nowrap;">
-                    ${_escSped(r.tipoTrasporto)}
+                  <td style="padding:13px 16px; text-align:right; font-size:13.5px; font-weight:800; color:#E2E8F0; white-space:nowrap;">
+                    ${_escapeMagHtml(pesoConfDisp)}
                   </td>
                   <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
-                    ${st
-                      ? `<span style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:800; color:${st.color}; background:${st.bg}; border:1px solid ${st.border}; padding:4px 10px; border-radius:999px;">${st.icon} ${st.label}</span>`
-                      : `<span style="font-size:13px; font-weight:700; color:#64748B;">—</span>`}
+                    <div style="font-size:15px; font-weight:900; color:#34D399;">${_escapeMagHtml(numConfDisp)}</div>
+                    ${qliSubDisp ? `<div style="font-size:11px; color:#94A3B8; margin-top:2px;">${_escapeMagHtml(qliSubDisp)}</div>` : ''}
+                  </td>
+                  <td style="padding:13px 16px; text-align:right;">
+                    <div>${_renderOrdiniLavStatoBadge(o.stato)}</div>
+                    ${o.responsabile_nome ? `<div style="font-size:11px; color:#CBD5E1; margin-top:4px;">👷 ${_escapeMagHtml(typeof _formatShortPersonName === 'function' ? _formatShortPersonName(o.responsabile_nome) : o.responsabile_nome)}</div>` : ''}
+                    ${o.note_problema ? `<div style="font-size:11px; color:#FCA5A5; margin-top:3px;">⚠️ ${_escapeMagHtml(o.note_problema)}</div>` : ''}
+                    ${o.pedane_o_lotto ? `<div style="font-size:11px; color:#6EE7B7; margin-top:3px;">🪵 ${_escapeMagHtml(o.pedane_o_lotto)}</div>` : ''}
                   </td>
                 </tr>
               `;
