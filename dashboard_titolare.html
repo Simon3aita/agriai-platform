@@ -235,6 +235,71 @@
     @media (max-width: 768px) {
       .campi-desktop-table { display: none !important; }
       .campi-mobile-cards { display: flex !important; flex-direction: column; gap: 12px; }
+
+      /* Trasformazione automatica di tutte le altre tabelle in card mobile */
+      .sector-page table {
+        min-width: 0 !important;
+        width: 100% !important;
+        display: block !important;
+        table-layout: auto !important;
+      }
+      .sector-page table thead,
+      .sector-page table colgroup {
+        display: none !important;
+      }
+      .sector-page table tbody {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 12px !important;
+        width: 100% !important;
+      }
+      .sector-page table tbody tr {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 2px !important;
+        background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%) !important;
+        border: 1.5px solid rgba(52, 211, 153, 0.28) !important;
+        border-radius: 14px !important;
+        padding: 12px 14px !important;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32) !important;
+      }
+      .sector-page table tbody tr td {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 10px !important;
+        padding: 7px 0 !important;
+        text-align: right !important;
+        white-space: normal !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+      }
+      .sector-page table tbody tr td:last-child {
+        border-bottom: none !important;
+        padding-bottom: 2px !important;
+      }
+      .sector-page table tbody tr td[colspan] {
+        justify-content: center !important;
+        text-align: center !important;
+      }
+      .sector-page table tbody tr td[colspan]::before {
+        display: none !important;
+      }
+      .sector-page table tbody tr td[data-label]::before {
+        content: attr(data-label);
+        font-size: 10.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #94A3B8;
+        text-align: left;
+        flex-shrink: 0;
+        max-width: 44%;
+      }
+      .sector-page table tbody tr td > div {
+        max-width: 100%;
+      }
     }
 
     /* Sector Pages */
@@ -1899,6 +1964,31 @@
             closeMobileSidebar();
           }
         });
+      }
+
+      // Popola automaticamente data-label su tutte le celle <td> per le card mobile
+      const _syncMobileTableLabels = () => {
+        document.querySelectorAll('.sector-page table').forEach((tbl) => {
+          const headers = Array.from(tbl.querySelectorAll('thead th')).map((th) => th.textContent.trim());
+          if (!headers.length) return;
+          tbl.querySelectorAll('tbody tr').forEach((tr) => {
+            const cells = tr.querySelectorAll('td');
+            cells.forEach((td, idx) => {
+              if (!td.hasAttribute('colspan') && headers[idx] && td.getAttribute('data-label') !== headers[idx]) {
+                td.setAttribute('data-label', headers[idx]);
+              }
+            });
+          });
+        });
+      };
+      _syncMobileTableLabels();
+      const _mainEl = document.querySelector('.main');
+      if (_mainEl && typeof MutationObserver !== 'undefined') {
+        let _lblTimer = null;
+        new MutationObserver(() => {
+          if (_lblTimer) clearTimeout(_lblTimer);
+          _lblTimer = setTimeout(_syncMobileTableLabels, 40);
+        }).observe(_mainEl, { childList: true, subtree: true });
       }
     });
 
