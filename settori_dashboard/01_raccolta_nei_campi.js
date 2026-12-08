@@ -350,10 +350,13 @@ function renderHarvestFieldsOverview() {
                   </div>
                 </td>
                 <td style="padding: 13px 16px; white-space: nowrap;">
-                  <select onchange="if(typeof setFieldCaposquadraQuick==='function') setFieldCaposquadraQuick('${ff.id}', this.value)" title="${capoTooltip}"
-                    style="border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 800; cursor: pointer; max-width: 195px; ${capoBadgeStyle}">
-                    ${capoSelectOpts}
-                  </select>
+                  <button type="button" onclick="if(typeof openFieldCaposquadraModal==='function') openFieldCaposquadraModal('${ff.id}')" title="${capoTooltip} — Clicca per gestire il caposquadra"
+                    style="display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 6px 11px; font-size: 12.5px; font-weight: 800; cursor: pointer; transition: filter 0.15s ease; ${capoBadgeStyle}"
+                    onmouseenter="this.style.filter='brightness(1.15)';"
+                    onmouseleave="this.style.filter='none';">
+                    <span>👤</span>
+                    <span>${capoDisplay}</span>
+                  </button>
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap; cursor: default;">
                   <span style="font-size: 18px; font-weight: 900; color: #F8FAFC;">${todayUnits.toLocaleString('it-IT')}</span>

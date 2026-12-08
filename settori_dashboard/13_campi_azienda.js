@@ -689,6 +689,289 @@ function openFieldCropPickerModal(fieldId) {
 }
 window.openFieldCropPickerModal = openFieldCropPickerModal;
 
+function closeFieldCaposquadraModal() {
+  const el = document.getElementById('fieldCaposquadraOverlay');
+  if (el) el.remove();
+}
+window.closeFieldCaposquadraModal = closeFieldCaposquadraModal;
+
+function _getAllContactsForCaposquadraPicker() {
+  let rawList = [];
+  if (typeof _getImportedContactsForPersonale === 'function') {
+    rawList = _getImportedContactsForPersonale();
+  } else if (window.telegramBots && Array.isArray(window.telegramBots.extraContacts)) {
+    rawList = window.telegramBots.extraContacts;
+  } else {
+    try {
+      const saved = localStorage.getItem('agri_telegram_bots');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && Array.isArray(parsed.extraContacts)) rawList = parsed.extraContacts;
+      }
+    } catch (e) {}
+  }
+  return Array.isArray(rawList) ? rawList : [];
+}
+
+async function _assignContactAsCaposquadra(fieldId, nome, telefono, username, existingPersonId, sendWaInvite) {
+  const ff = farmFields.find(x => x.id === fieldId);
+  if (!ff) return;
+  const cleanName = String(nome || '').trim();
+  const cleanTel = String(telefono || '').trim();
+  const cleanUser = String(username || '').replace(/^@+/, '').trim();
+  if (!cleanName && !existingPersonId) {
+    alert('Inserisci almeno il nome del caposquadra.');
+    return;
+  }
+
+  let pers = (typeof getPersonaleList === 'function')
+    ? getPersonaleList()
+    : (Array.isArray(window.personale) ? window.personale : []);
+
+  let target = existingPersonId ? pers.find(p => p && String(p.id) === String(existingPersonId)) : null;
+  if (!target && cleanName) {
+    const lowName = cleanName.toLowerCase();
+    target = pers.find(p => p && (
+      String(p.nome || '').trim().toLowerCase() === lowName ||
+      (cleanTel && String(p.telefono || '').replace(/\D/g, '') === cleanTel.replace(/\D/g, ''))
+    ));
+  }
+
+  if (!target) {
+    target = {
+      id: 'pers_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      nome: cleanName,
+      ruolo: 'Caposquadra',
+      reparto: 'campo',
+      telefono: cleanTel,
+      telegramUsername: cleanUser,
+      campoAssegnato: ff.name,
+      assegnazione: ff.name
+    };
+    pers.push(target);
+  } else {
+    if (cleanTel && !target.telefono) target.telefono = cleanTel;
+    if (cleanUser && !target.telegramUsername) target.telegramUsername = cleanUser;
+    target.reparto = 'campo';
+    if (!target.ruolo) target.ruolo = 'Caposquadra';
+  }
+
+  if (typeof savePersonaleList === 'function') {
+    savePersonaleList(pers);
+  } else {
+    window.personale = pers;
+  }
+
+  await setFieldCaposquadraQuick(fieldId, target.id);
+
+  if (sendWaInvite) {
+    if (typeof window.invitaOperatoreWhatsApp === 'function') {
+      await window.invitaOperatoreWhatsApp(target);
+    } else if (typeof showToast === 'function') {
+      showToast('Caposquadra assegnato! Apri Configurazione Canali per inviare l\'invito WhatsApp.');
+    }
+  }
+
+  openFieldCaposquadraModal(fieldId);
+}
+window._assignContactAsCaposquadra = _assignContactAsCaposquadra;
+
+async function _removeCaposquadraFromFieldModal(fieldId) {
+  await setFieldCaposquadraQuick(fieldId, '');
+  openFieldCaposquadraModal(fieldId);
+}
+window._removeCaposquadraFromFieldModal = _removeCaposquadraFromFieldModal;
+
+function _renderCaposquadraSearchResults(fieldId, query) {
+  const box = document.getElementById('capoPickerResultsBox');
+  if (!box) return;
+  const q = String(query || '').trim().toLowerCase();
+  const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const escJs = s => String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+  const pers = (typeof getPersonaleList === 'function')
+    ? getPersonaleList()
+    : (Array.isArray(window.personale) ? window.personale : []);
+  const persCampo = pers.filter(p => {
+    if (!p) return false;
+    const rep = (typeof _resolvePersonaleReparto === 'function')
+      ? _resolvePersonaleReparto(p)
+      : String(p.reparto || '').trim().toLowerCase();
+    return rep === 'campo';
+  });
+
+  const contacts = _getAllContactsForCaposquadraPicker();
+
+  const combined = [];
+  const seenKeys = new Set();
+
+  persCampo.forEach(p => {
+    const key = `${String(p.nome || '').trim().toLowerCase()}|${String(p.telefono || '').replace(/\D/g, '')}`;
+    seenKeys.add(key);
+    combined.push({
+      id: p.id || '',
+      nome: p.nome || '',
+      shortNome: (typeof _formatShortPersonName === 'function') ? _formatShortPersonName(p.nome) : (p.nome || ''),
+      telefono: p.telefono || '',
+      username: p.telegramUsername || p.username || '',
+      source: 'Personale'
+    });
+  });
+
+  contacts.forEach(c => {
+    const nome = String(c.nome || '').trim();
+    const tel = String(c.telefono || c.phone || '').trim();
+    const user = String(c.username || c.telegramUsername || '').replace(/^@+/, '').trim();
+    const key = `${nome.toLowerCase()}|${tel.replace(/\D/g, '')}`;
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    combined.push({
+      id: '',
+      nome,
+      shortNome: (typeof _formatShortPersonName === 'function') ? _formatShortPersonName(nome) : nome,
+      telefono: tel,
+      username: user,
+      source: 'Rubrica'
+    });
+  });
+
+  const filtered = q
+    ? combined.filter(c =>
+        c.nome.toLowerCase().includes(q) ||
+        c.telefono.toLowerCase().includes(q) ||
+        c.username.toLowerCase().includes(q)
+      )
+    : combined.slice(0, 12);
+
+  if (filtered.length === 0) {
+    box.innerHTML = `<div style="text-align:center; padding:16px 10px; color:#94A3B8; font-size:12.5px;">
+      Nessun contatto trovato${q ? ` per "<strong>${esc(query)}</strong>"` : ''}. Usa il modulo qui sotto per aggiungerlo manualmente.
+    </div>`;
+    return;
+  }
+
+  box.innerHTML = filtered.slice(0, 25).map(c => `
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.09);">
+      <div style="min-width:0;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span style="font-size:13.5px; font-weight:800; color:#F8FAFC;">👤 ${esc(c.shortNome)}</span>
+          <span style="font-size:10px; font-weight:800; padding:2px 6px; border-radius:99px; background:${c.source === 'Personale' ? 'rgba(56,189,248,0.16)' : 'rgba(52,211,153,0.14)'}; color:${c.source === 'Personale' ? '#7DD3FC' : '#34D399'};">${c.source}</span>
+        </div>
+        <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
+          ${c.telefono ? `📞 ${esc(c.telefono)}` : 'Nessun numero'}${c.username ? ` • @${esc(c.username)}` : ''}
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+        <button type="button"
+          onclick="_assignContactAsCaposquadra('${escJs(fieldId)}', '${escJs(c.nome)}', '${escJs(c.telefono)}', '${escJs(c.username)}', '${escJs(c.id)}', false)"
+          style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#E2E8F0; border-radius:8px; padding:6px 10px; font-size:11.5px; font-weight:800; cursor:pointer;"
+          title="Assegna a questo campo">Assegna</button>
+        <button type="button"
+          onclick="_assignContactAsCaposquadra('${escJs(fieldId)}', '${escJs(c.nome)}', '${escJs(c.telefono)}', '${escJs(c.username)}', '${escJs(c.id)}', true)"
+          style="background:rgba(37,211,102,0.18); border:1px solid rgba(37,211,102,0.52); color:#4ADE80; border-radius:8px; padding:6px 10px; font-size:11.5px; font-weight:800; cursor:pointer; white-space:nowrap;"
+          title="Assegna e invia invito su WhatsApp">📲 Invita WA</button>
+      </div>
+    </div>
+  `).join('');
+}
+window._renderCaposquadraSearchResults = _renderCaposquadraSearchResults;
+
+function openFieldCaposquadraModal(fieldId) {
+  const ff = farmFields.find(x => x.id === fieldId);
+  if (!ff) return;
+  closeFieldCaposquadraModal();
+
+  const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const escJs = s => String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+  const capis = (typeof getCapisquadraForField === 'function') ? getCapisquadraForField(ff) : [];
+  const currentCapo = capis.length > 0 ? capis[0] : null;
+  const currentCapoShort = currentCapo
+    ? ((typeof _formatShortPersonName === 'function') ? _formatShortPersonName(currentCapo.nome) : currentCapo.nome)
+    : '';
+  const isConnected = currentCapo && !!(currentCapo.chatId || currentCapo.telegramChatId);
+
+  const currentSectionHtml = currentCapo ? `
+    <div style="background:rgba(16,185,129,0.10); border:1.5px solid rgba(52,211,153,0.35); border-radius:12px; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+      <div>
+        <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#94A3B8;">Caposquadra Attuale</div>
+        <div style="font-size:15px; font-weight:900; color:#F8FAFC; margin-top:2px;">👤 ${esc(currentCapoShort)}</div>
+        <div style="font-size:11.5px; color:${isConnected ? '#7DD3FC' : '#FDE047'}; margin-top:2px;">
+          ${isConnected ? '✅ Attivo su Telegram' : '⏳ In attesa di attivazione'}${currentCapo.telefono ? ` • 📞 ${esc(currentCapo.telefono)}` : ''}
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button type="button"
+          onclick="if(typeof invitaPersonaleSuWhatsApp==='function') invitaPersonaleSuWhatsApp('${escJs(currentCapo.id)}')"
+          style="background:rgba(37,211,102,0.18); border:1px solid rgba(37,211,102,0.52); color:#4ADE80; border-radius:8px; padding:7px 11px; font-size:12px; font-weight:800; cursor:pointer;">
+          📲 Invita WA
+        </button>
+        <button type="button"
+          onclick="_removeCaposquadraFromFieldModal('${escJs(ff.id)}')"
+          style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.40); color:#FCA5A5; border-radius:8px; padding:7px 11px; font-size:12px; font-weight:800; cursor:pointer;">
+          🗑️ Elimina
+        </button>
+      </div>
+    </div>
+  ` : `
+    <div style="background:rgba(255,255,255,0.03); border:1px dashed rgba(255,255,255,0.16); border-radius:10px; padding:10px 14px; font-size:12.5px; color:#94A3B8;">
+      Nessun caposquadra assegnato a <strong style="color:#E2E8F0;">${esc(ff.name)}</strong>.
+    </div>
+  `;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'fieldCaposquadraOverlay';
+  overlay.style.cssText = 'position:fixed; inset:0; z-index:10000; background:rgba(2,10,6,0.72); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; padding:16px;';
+  overlay.onclick = (e) => { if (e.target === overlay) closeFieldCaposquadraModal(); };
+
+  overlay.innerHTML = `
+    <div style="width:100%; max-width:520px; background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.35); border-radius:16px; box-shadow:0 20px 50px rgba(0,0,0,0.6); overflow:hidden;">
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 18px; border-bottom:1px solid rgba(52,211,153,0.18);">
+        <div>
+          <div style="font-size:15.5px; font-weight:900; color:#F8FAFC;">👤 Gestisci Caposquadra — ${esc(ff.name)}</div>
+          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Cerca nei contatti, assegna o rimuovi e invia l'invito su WhatsApp.</div>
+        </div>
+        <button type="button" onclick="closeFieldCaposquadraModal()"
+          style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#CBD5E1; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:15px; font-weight:800; display:flex; align-items:center; justify-content:center;">✕</button>
+      </div>
+      <div style="padding:16px 18px; display:flex; flex-direction:column; gap:14px; max-height:76vh; overflow-y:auto;">
+        ${currentSectionHtml}
+
+        <div>
+          <label style="display:block; font-size:11.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#94A3B8; margin-bottom:6px;">
+            📇 Cerca nei Contatti
+          </label>
+          <input type="text" id="capoPickerSearchInput" placeholder="Scrivi nome o numero di telefono..."
+            oninput="_renderCaposquadraSearchResults('${escJs(ff.id)}', this.value)"
+            style="width:100%; box-sizing:border-box; background:#07130D; border:1.5px solid rgba(52,211,153,0.35); color:#F8FAFC; border-radius:10px; padding:10px 12px; font-size:13.5px; font-weight:700; outline:none;">
+          <div id="capoPickerResultsBox" style="margin-top:8px; display:flex; flex-direction:column; gap:7px; max-height:220px; overflow-y:auto;"></div>
+        </div>
+
+        <div style="border-top:1px solid rgba(255,255,255,0.09); padding-top:12px;">
+          <div style="font-size:11.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#94A3B8; margin-bottom:8px;">
+            ➕ Oppure aggiungi nuovo caposquadra
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <input type="text" id="capoPickerNewName" placeholder="Nome e Cognome"
+              style="background:#07130D; border:1px solid rgba(255,255,255,0.16); color:#F8FAFC; border-radius:8px; padding:8px 10px; font-size:13px; font-weight:700;">
+            <input type="tel" id="capoPickerNewTel" placeholder="Telefono WhatsApp (es. 333...)"
+              style="background:#07130D; border:1px solid rgba(255,255,255,0.16); color:#F8FAFC; border-radius:8px; padding:8px 10px; font-size:13px; font-weight:700;">
+          </div>
+          <button type="button"
+            onclick="_assignContactAsCaposquadra('${escJs(ff.id)}', document.getElementById('capoPickerNewName').value, document.getElementById('capoPickerNewTel').value, '', '', true)"
+            style="margin-top:8px; width:100%; background:linear-gradient(135deg, #16A34A 0%, #15803D 100%); border:none; color:#FFFFFF; border-radius:10px; padding:10px 14px; font-size:13px; font-weight:850; cursor:pointer;">
+            📲 Aggiungi Caposquadra & Invia Invito WhatsApp
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+  _renderCaposquadraSearchResults(ff.id, '');
+}
+window.openFieldCaposquadraModal = openFieldCaposquadraModal;
+
 function setFieldContainerQuick(fieldId, containerName) {
   const ff = farmFields.find(x => x.id === fieldId);
   if (!ff) return;
