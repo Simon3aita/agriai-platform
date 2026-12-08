@@ -509,8 +509,9 @@ async function deleteOrdineLavDB(idOrdine) {
     const resp = await fetch(`/api/ordini-lavorazione/${encodeURIComponent(idOrdine)}`, { method: 'DELETE' });
     const data = await resp.json();
     if (data && data.ok) {
-      if (typeof showToast === 'function') showToast('🗑️ Ordine annullato.');
+      if (typeof showToast === 'function') showToast('🗑️ Ordine eliminato.');
       await fetchOrdiniLavorazioneDB(true);
+      if (typeof renderSpedizioniProntePanel === 'function') renderSpedizioniProntePanel();
     } else {
       alert((data && data.error) || 'Errore annullamento ordine.');
     }
@@ -970,12 +971,16 @@ function renderSpedizioniProntePanel() {
           👷 ${_escapeMagHtml(respShort)}
         </td>
         <td style="padding:12px 16px; text-align:right; white-space:nowrap;">
-          ${isSpedito
-            ? '<span style="background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.45); color:#38BDF8; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:800;">🚚 Spedito</span>'
-            : `<button type="button" onclick="segnaOrdineSpedito('${_escapeMagHtml(o.id_ordine)}')"
-                style="background:linear-gradient(135deg,#0284C7,#0EA5E9); border:none; color:white; font-weight:850; font-size:12px; padding:7px 13px; border-radius:8px; cursor:pointer; box-shadow:0 4px 12px rgba(14,165,233,0.3);">
-                🚚 Segna Spedito
-              </button>`}
+          <div style="display:inline-flex; align-items:center; gap:6px;">
+            ${isSpedito
+              ? '<span style="background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.45); color:#38BDF8; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:800;">🚚 Spedito</span>'
+              : `<button type="button" onclick="segnaOrdineSpedito('${_escapeMagHtml(o.id_ordine)}')"
+                  style="background:linear-gradient(135deg,#0284C7,#0EA5E9); border:none; color:white; font-weight:850; font-size:12px; padding:7px 13px; border-radius:8px; cursor:pointer; box-shadow:0 4px 12px rgba(14,165,233,0.3);">
+                  🚚 Segna Spedito
+                </button>`}
+            <button type="button" onclick="deleteOrdineLavDB('${_escapeMagHtml(o.id_ordine)}')" title="Elimina spedizione"
+              style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#F87171; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:800; cursor:pointer;">🗑</button>
+          </div>
         </td>
       </tr>
     `;
