@@ -5420,7 +5420,7 @@ async def invia_lavorazione_telegram(request: Request):
         "sender": f"{ordine_rec.get('richiedente') or 'Titolare'} · Dashboard" if not existing else f"{ordine_rec.get('richiedente') or 'Direzione'} · Reinvio",
         "username": "",
         "type": "text",
-        "text": ("Reinvio ordine da preparare: " if existing else "Da preparare: ") + f"{colli_lbl or prod_lbl} {('di ' + prod_lbl) if colli_lbl else ''} per {ordine_rec['cliente']} (" + f"{float(ordine_rec.get('pesoRichiestoTotKg') or 0)/100:.2f}".replace(".", ",") + " Q.li)",
+        "text": ("Reinvio ordine da preparare: " if existing else "Da preparare: ") + f"{colli_lbl or prod_lbl} {('di ' + prod_lbl) if colli_lbl else ''} per {ordine_rec['cliente']} (" + f"{float(ordine_rec.get('pesoRichiestoTotKg') or 0)/100:.3f}".replace(".", ",") + " Q.li)",
         "aiSummary": ordine_rec.get("note") or "",
         "intent": "nuovo_ordine",
         "reply": (f"📲 Inviato su Telegram alla Linea Produttiva ({dest_lbl})." if tg_res.get("sent") else "⚠️ Registrato in Lavorazioni (nessun Responsabile Linea Produttiva collegato a Telegram)."),

@@ -269,12 +269,12 @@ function _escapeMagHtml(val) {
 
 function _kgToQliRounded(kg) {
   const n = Number(kg) || 0;
-  return Math.round(n + (n >= 0 ? 1e-9 : -1e-9)) / 100;
+  return Math.round((n * 10) + (n >= 0 ? 1e-9 : -1e-9)) / 1000;
 }
 
 function _formatMagQli(kg) {
   const qli = _kgToQliRounded(kg);
-  return `${qli.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Q.li`;
+  return `${qli.toLocaleString('it-IT', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} Q.li`;
 }
 
 function _formatMagTaraKg(kg) {

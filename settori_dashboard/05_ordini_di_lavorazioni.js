@@ -21,7 +21,7 @@ function _escSped(v) {
 
 function _fmtSpedQli(kg) {
   const num = Number(kg) || 0;
-  return `${(num / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Q.li`;
+  return `${(num / 100).toLocaleString('it-IT', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} Q.li`;
 }
 
 function _getSpedCropIcon(prodName) {
@@ -370,7 +370,7 @@ function updateOrdLavFrigoPreview() {
   const availKg = _getOrdLavAvailableFrigoKg(prodName);
   const availQliTxt = typeof _formatMagQli === 'function'
     ? _formatMagQli(availKg)
-    : `${(availKg / 100).toFixed(2).replace('.', ',')} Q.li`;
+    : `${(availKg / 100).toFixed(3).replace('.', ',')} Q.li`;
 
   const fmtOpt = fmtEl && !fmtEl.disabled ? fmtEl.options[fmtEl.selectedIndex] : null;
   const pesoConf = fmtOpt ? (parseFloat(fmtOpt.getAttribute('data-peso') || '') || 0) : 0;
@@ -385,7 +385,7 @@ function updateOrdLavFrigoPreview() {
   const afterKg = Number((availKg - reqKg).toFixed(2));
   const afterQliTxt = typeof _formatMagQli === 'function'
     ? _formatMagQli(afterKg)
-    : `${(afterKg / 100).toFixed(2).replace('.', ',')} Q.li`;
+    : `${(afterKg / 100).toFixed(3).replace('.', ',')} Q.li`;
   const isNeg = afterKg < 0;
 
   box.innerHTML = `
@@ -570,7 +570,7 @@ async function submitNuovoOrdineLavModal() {
     return;
   }
   const totKg = Number((pesoConf * numConf).toFixed(2));
-  const totQli = (totKg / 100).toFixed(2).replace('.', ',');
+  const totQli = (totKg / 100).toFixed(3).replace('.', ',');
   const pesoStr = pesoConf.toLocaleString('it-IT', { maximumFractionDigits: 2 });
   const cpp = fmtOpt ? (parseInt(fmtOpt.getAttribute('data-cpp') || '', 10) || 0) : 0;
   const pedaneNec = cpp > 0 ? Math.ceil(numConf / cpp) : 0;
@@ -806,7 +806,7 @@ function renderSpedizioniPanel() {
               const residQliTxt = residKg !== null
                 ? (typeof _formatMagQli === 'function'
                     ? _formatMagQli(residKg)
-                    : `${(residKg / 100).toFixed(2).replace('.', ',')} Q.li`)
+                    : `${(residKg / 100).toFixed(3).replace('.', ',')} Q.li`)
                 : '—';
               return `
                 <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">

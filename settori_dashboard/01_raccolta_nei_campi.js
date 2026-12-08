@@ -278,7 +278,7 @@ function renderHarvestFieldsOverview() {
                 )
               : null;
             const todayKg = todayLots.reduce((sum, l) => sum + _computeLotNetEstimatedKg(l, crp), 0);
-            const todayQliStr = (todayKg / 100).toFixed(2).replace('.', ',') + ' Q.li';
+            const todayQliStr = (todayKg / 100).toFixed(3).replace('.', ',') + ' Q.li';
             const cropIcon = destName ? ((prodMatch && prodMatch.icon) || (crp && crp.icon) || '🌱') : '—';
             const cropName = destName || 'Da assegnare';
             const containerName = ff.contenitoreRaccolta || ((crp && crp.harvestContainer) ? crp.harvestContainer : 'Cassa');
@@ -467,7 +467,7 @@ function renderHarvestFieldDetail() {
   const calcLotKg = (l) => _computeLotNetEstimatedKg(l, currCrop);
   const formatKgDisplay = (kg) => {
     if (!kg || kg === 0) return '0 Q.li';
-    return (kg / 100).toLocaleString('it-IT', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' Q.li';
+    return (kg / 100).toLocaleString('it-IT', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' Q.li';
   };
 
   const targetTotalUnits = fieldLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
@@ -930,7 +930,7 @@ function renderHarvestLotRow(lot, idx, fallbackCrop) {
   const kgVal = _computeLotNetEstimatedKg(lot, fallbackCrop || null);
   const qliStr = kgVal === 0
     ? '0 Q.li'
-    : (kgVal / 100).toLocaleString('it-IT', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' Q.li';
+    : (kgVal / 100).toLocaleString('it-IT', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' Q.li';
 
   return `
     <tr style="border-bottom:1px solid rgba(255,255,255,0.05); background:${idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)'};">

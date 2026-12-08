@@ -927,7 +927,7 @@ function renderTopKpis() {
   if (kSurf) kSurf.textContent = `${plannedFieldsSqm.toLocaleString('it-IT')} m² impegnati (${(freeSqm / 10000).toFixed(2).replace('.', ',')} ha liberi)`;
 
   const kKg = document.getElementById('kpiDailyKg');
-  if (kKg) kKg.textContent = `${(totalPredKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Q.li`;
+  if (kKg) kKg.textContent = `${(totalPredKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} Q.li`;
   const kUnits = document.getElementById('kpiDailyUnits');
   if (kUnits) kUnits.textContent = `${totalPredKg.toLocaleString('it-IT')} kg da parametri piantumazione`;
 
