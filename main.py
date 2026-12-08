@@ -5793,12 +5793,19 @@ async def assegna_personale(request: Request):
             
     body = await request.json()
     target_id = body.get("id") or body.get("caposquadraId")
-    nuova_assegnazione = body.get("assegnazione") or body.get("campo", "Campo 1")
-    
+    if "assegnazione" in body:
+        nuova_assegnazione = str(body.get("assegnazione") or "").strip()
+    elif "campo" in body:
+        nuova_assegnazione = str(body.get("campo") or "").strip()
+    else:
+        nuova_assegnazione = ""
+
     personale = state.get("personale", [])
     updated = None
+    vecchia_assegnazione = ""
     for p in personale:
         if p.get("id") == target_id:
+            vecchia_assegnazione = str(p.get("campoAssegnato") or p.get("assegnazione") or "").strip()
             p["assegnazione"] = nuova_assegnazione
             if p.get("reparto") == "campo":
                 p["campoAssegnato"] = nuova_assegnazione
@@ -5808,12 +5815,74 @@ async def assegna_personale(request: Request):
     capisquadra = state.get("capisquadra", [])
     for cs in capisquadra:
         if cs.get("id") == target_id:
+            if not vecchia_assegnazione:
+                vecchia_assegnazione = str(cs.get("campoAssegnato") or cs.get("assegnazione") or "").strip()
             cs["campoAssegnato"] = nuova_assegnazione
             cs["assegnazione"] = nuova_assegnazione
             break
-            
+
     save_company_state_file(azienda_id, state)
-    return JSONResponse(content={"ok": True, "personale": updated, "personaleList": personale, "capisquadraList": capisquadra})
+
+    # Notifica Telegram al caposquadra se ha già il bot attivo (senza revocare né richiedere nuovo invito)
+    telegram_notified = False
+    if updated and str(updated.get("reparto") or "").strip().lower() == "campo":
+        chat_id = str(updated.get("telegramChatId") or updated.get("chatId") or "").strip()
+        token = get_central_bot_token(state)
+        if chat_id and token:
+            old_fields = [f.strip() for f in vecchia_assegnazione.split(",") if f.strip()]
+            new_fields = [f.strip() for f in nuova_assegnazione.split(",") if f.strip()]
+            old_low = {f.lower() for f in old_fields}
+            new_low = {f.lower() for f in new_fields}
+            added = [f for f in new_fields if f.lower() not in old_low]
+            removed = [f for f in old_fields if f.lower() not in new_low]
+
+            if added or removed:
+                import html as _html
+                short_name = _format_short_person_name(updated.get("nome") or "Caposquadra")
+                if added and not removed:
+                    msg = (
+                        f"🌾 <b>Aggiornamento Campo Assegnato</b>\n\n"
+                        f"Ciao <b>{_html.escape(short_name)}</b>, sei stato assegnato come <b>Caposquadra</b> su: "
+                        f"<b>{_html.escape(', '.join(added))}</b>."
+                    )
+                    if len(new_fields) > len(added):
+                        msg += f"\n📋 Campi attivi: <b>{_html.escape(', '.join(new_fields))}</b>"
+                elif removed and not added:
+                    msg = (
+                        f"🌾 <b>Aggiornamento Campo Assegnato</b>\n\n"
+                        f"Ciao <b>{_html.escape(short_name)}</b>, non sei più assegnato come <b>Caposquadra</b> su: "
+                        f"<b>{_html.escape(', '.join(removed))}</b>."
+                    )
+                    if new_fields:
+                        msg += f"\n📋 Rimani assegnato su: <b>{_html.escape(', '.join(new_fields))}</b>"
+                    else:
+                        msg += "\nℹ️ Al momento non hai campi assegnati. Resti comunque attivo sul bot per future assegnazioni."
+                else:
+                    msg = (
+                        f"🌾 <b>Cambio Campo Assegnato</b>\n\n"
+                        f"Ciao <b>{_html.escape(short_name)}</b>, non sei più Caposquadra su "
+                        f"<b>{_html.escape(', '.join(removed))}</b> e sei stato assegnato su: "
+                        f"<b>{_html.escape(', '.join(added))}</b>."
+                    )
+                    if new_fields:
+                        msg += f"\n📋 Campi attivi: <b>{_html.escape(', '.join(new_fields))}</b>"
+                try:
+                    async with httpx.AsyncClient(timeout=8.0) as client:
+                        resp = await client.post(
+                            f"https://api.telegram.org/bot{token}/sendMessage",
+                            json={"chat_id": chat_id, "text": msg, "parse_mode": "HTML"}
+                        )
+                        telegram_notified = (resp.status_code == 200)
+                except Exception as exc:
+                    print(f"[PERSONALE ASSEGNA] Errore notifica Telegram: {exc}")
+
+    return JSONResponse(content={
+        "ok": True,
+        "personale": updated,
+        "personaleList": personale,
+        "capisquadraList": capisquadra,
+        "telegramNotified": telegram_notified
+    })
 
 @app.post("/api/personale/elimina")
 @app.post("/api/capisquadra/elimina")
