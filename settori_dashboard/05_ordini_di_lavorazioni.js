@@ -399,23 +399,25 @@ function updateOrdLavFrigoPreview() {
         <strong style="color:#34D399;">max ${maxConf.toLocaleString('it-IT')} conf.</strong>
       </div>
     ` : ''}
-    ${pedaneNec > 0 ? `
+    ${cpp > 0 ? `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:5px;">
         <span style="color:#94A3B8;">🪵 Pedane necessarie:</span>
         <strong style="color:#FBBF24;">${pedaneNec} ${pedaneNec === 1 ? 'pedana' : 'pedane'} <span style="font-weight:600; opacity:0.8;">(${cpp} conf./ped.)</span></strong>
       </div>
-      ${mancantiPedana > 0 ? `
+      ${pedaneNec > 0 ? `
+        ${mancantiPedana > 0 ? `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
+            <span style="color:#94A3B8;">📦 Su pedana incompleta:</span>
+            <strong style="color:#38BDF8;">${(numConf % cpp).toLocaleString('it-IT')} conf.</strong>
+          </div>
+        ` : ''}
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
-          <span style="color:#94A3B8;">📦 Su pedana incompleta:</span>
-          <strong style="color:#38BDF8;">${(numConf % cpp).toLocaleString('it-IT')} conf.</strong>
+          <span style="color:#94A3B8;">➕ Per completare la pedana:</span>
+          ${mancantiPedana > 0
+            ? `<strong style="color:#FBBF24;">+${mancantiPedana.toLocaleString('it-IT')} conf.</strong>`
+            : `<strong style="color:#34D399;">✅ Pedana completa</strong>`}
         </div>
       ` : ''}
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
-        <span style="color:#94A3B8;">➕ Per completare la pedana:</span>
-        ${mancantiPedana > 0
-          ? `<strong style="color:#FBBF24;">+${mancantiPedana.toLocaleString('it-IT')} conf.</strong>`
-          : `<strong style="color:#34D399;">✅ Pedana completa</strong>`}
-      </div>
     ` : ''}
     ${reqKg > 0 ? `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:5px; padding-top:5px; border-top:1px solid rgba(255,255,255,0.08);">
