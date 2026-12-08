@@ -112,21 +112,57 @@ function addPackagingTypeConfig() {
   }
 
   const list = _getPackagingTypesList();
-  list.push({
-    id: 'pkg_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-    prodotto,
-    nome,
-    pesoNettoKg: Number(pesoNettoKg.toFixed(2)),
-    confezioniPerPedana: confezioniPerPedana > 0 ? confezioniPerPedana : 0,
-    scartoPct: 0
-  });
+  const editId = String(window._editingPkgId || '').trim();
+  if (editId) {
+    const existing = list.find(x => x && x.id === editId);
+    if (existing) {
+      existing.prodotto = prodotto;
+      existing.nome = nome;
+      existing.pesoNettoKg = Number(pesoNettoKg.toFixed(2));
+      existing.confezioniPerPedana = confezioniPerPedana > 0 ? confezioniPerPedana : 0;
+    }
+    window._editingPkgId = '';
+  } else {
+    list.push({
+      id: 'pkg_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      prodotto,
+      nome,
+      pesoNettoKg: Number(pesoNettoKg.toFixed(2)),
+      confezioniPerPedana: confezioniPerPedana > 0 ? confezioniPerPedana : 0,
+      scartoPct: 0
+    });
+  }
 
   renderConfezionamentoSetupSection();
   updateConfezionamentoSetupBadge();
   if (typeof saveHarvests === 'function') saveHarvests();
-  if (typeof showToast === 'function') showToast(`Tipologia "${nome}" salvata!`);
+  if (typeof showToast === 'function') showToast(editId ? `Tipologia "${nome}" aggiornata!` : `Tipologia "${nome}" salvata!`);
 }
 window.addPackagingTypeConfig = addPackagingTypeConfig;
+
+function editPackagingTypeConfig(pkgId) {
+  const list = _getPackagingTypesList();
+  const item = list.find(p => p && p.id === pkgId);
+  if (!item) return;
+  window._editingPkgId = pkgId;
+  renderConfezionamentoSetupSection();
+  const prodEl = document.getElementById('pkgNewProdotto');
+  const nomeEl = document.getElementById('pkgNewNome');
+  const pesoEl = document.getElementById('pkgNewPesoNetto');
+  const cppEl = document.getElementById('pkgNewConfPerPedana');
+  if (prodEl) prodEl.value = item.prodotto || 'Tutti i prodotti';
+  if (nomeEl) nomeEl.value = item.nome || '';
+  if (pesoEl) pesoEl.value = item.pesoNettoKg != null ? String(item.pesoNettoKg) : '';
+  if (cppEl) cppEl.value = item.confezioniPerPedana > 0 ? String(item.confezioniPerPedana) : '';
+  if (cppEl) cppEl.focus();
+}
+window.editPackagingTypeConfig = editPackagingTypeConfig;
+
+function cancelEditPackagingTypeConfig() {
+  window._editingPkgId = '';
+  renderConfezionamentoSetupSection();
+}
+window.cancelEditPackagingTypeConfig = cancelEditPackagingTypeConfig;
 
 function deletePackagingTypeConfig(pkgId) {
   window.packagingTypesConfig = _getPackagingTypesList().filter(p => p && p.id !== pkgId);
@@ -160,7 +196,7 @@ function renderConfezionamentoSetupSection() {
 
   cont.innerHTML = `
     <div style="background:linear-gradient(145deg, #091E15 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.35); border-radius:14px; padding:16px 18px; margin-bottom:16px; box-shadow:0 6px 20px rgba(0,0,0,0.3);">
-      <div style="font-size:14px; font-weight:850; color:#F8FAFC; margin-bottom:12px;">➕ Aggiungi Tipologia di Confezionamento</div>
+      <div style="font-size:14px; font-weight:850; color:#F8FAFC; margin-bottom:12px;">${window._editingPkgId ? '✏️ Modifica Tipologia di Confezionamento' : '➕ Aggiungi Tipologia di Confezionamento'}</div>
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; align-items:end;">
         <div>
           <label style="${fLbl}">Prodotto</label>
@@ -188,11 +224,15 @@ function renderConfezionamentoSetupSection() {
           <label style="${fLbl}">Conf. / Pedana</label>
           <input id="pkgNewConfPerPedana" type="number" min="1" step="1" placeholder="Es. 80" style="${fIn}" />
         </div>
-        <div>
+        <div style="display:flex; gap:6px;">
           <button type="button" onclick="addPackagingTypeConfig()"
-            style="width:100%; background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:9px 14px; border-radius:8px; font-size:12.5px; font-weight:900; cursor:pointer;">
-            ✓ Aggiungi Tipologia
+            style="flex:1; background:linear-gradient(135deg, #10B981, #059669); border:none; color:#041E14; padding:9px 14px; border-radius:8px; font-size:12.5px; font-weight:900; cursor:pointer;">
+            ${window._editingPkgId ? '💾 Salva Modifica' : '✓ Aggiungi Tipologia'}
           </button>
+          ${window._editingPkgId ? `
+            <button type="button" onclick="cancelEditPackagingTypeConfig()" title="Annulla modifica"
+              style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#CBD5E1; padding:9px 12px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer;">✕</button>
+          ` : ''}
         </div>
       </div>
     </div>
@@ -226,9 +266,13 @@ function renderConfezionamentoSetupSection() {
                 <td style="padding:13px 16px; text-align:center; font-weight:850; color:#E2E8F0;">${Number(p.pesoNettoKg).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} kg</td>
                 <td style="padding:13px 16px; text-align:center; font-weight:850; color:#38BDF8;">${cpp > 0 ? `${cpp.toLocaleString('it-IT')} conf.` : '—'}</td>
                 <td style="padding:13px 16px; text-align:center; font-weight:900; color:#FBBF24;">${raccPerConf.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg</td>
-                <td style="padding:13px 16px; text-align:right;">
-                  <button type="button" onclick="deletePackagingTypeConfig('${_escSped(p.id)}')" title="Elimina"
-                    style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#F87171; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:800; cursor:pointer;">🗑</button>
+                <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
+                  <div style="display:inline-flex; align-items:center; gap:6px;">
+                    <button type="button" onclick="editPackagingTypeConfig('${_escSped(p.id)}')" title="Modifica"
+                      style="background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.4); color:#34D399; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:800; cursor:pointer;">✏️</button>
+                    <button type="button" onclick="deletePackagingTypeConfig('${_escSped(p.id)}')" title="Elimina"
+                      style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#F87171; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:800; cursor:pointer;">🗑</button>
+                  </div>
                 </td>
               </tr>
             `;
