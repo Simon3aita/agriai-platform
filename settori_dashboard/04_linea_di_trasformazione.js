@@ -245,6 +245,8 @@ function _renderMagLavEmptyBox(icon, title, subtitle) {
 }
 
 function renderMagLavorazioniPanel() {
+  const frigoHdrBtn = document.getElementById('magFrigoHeaderEditBtn');
+  if (frigoHdrBtn) frigoHdrBtn.style.display = 'none';
   const cont = document.getElementById('magLavorazioniContainer');
   _updateMagLavorazioniBadge();
   if (!cont) return;

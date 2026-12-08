@@ -482,6 +482,8 @@ function _renderMagPesateLivePanel() {
   }
 
   // Aggiorna la griglia dei prodotti se siamo nella sottosezione hub
+  const frigoHdrBtnP = document.getElementById('magFrigoHeaderEditBtn');
+  if (frigoHdrBtnP) frigoHdrBtnP.style.display = 'none';
   _ensureMagazzinoLivePolling();
   if (window._selectedMagPesateCropId === null) {
     _renderMagPesateProductsHub();
