@@ -1776,6 +1776,64 @@ async function inviaInvitoDaPersonaleModal() {
       badge.style.color = '#FBBF24';
       badge.textContent = '🟡 Invito inviato — In attesa di accettazione';
     }
+
+    // Salva subito il collaboratore in tabella (anche se non ha ancora accettato l'invito)
+    const list = getPersonaleList();
+    const curId = document.getElementById('pModalId')?.value || '';
+    let targetP = curId ? list.find(x => String(x?.id ?? '') === String(curId)) : null;
+    if (!targetP) {
+      targetP = list.find(x =>
+        x &&
+        String(x.nome || '').trim().toLowerCase() === nome.toLowerCase() &&
+        _resolvePersonaleReparto(x) === reparto &&
+        String(x.assegnazione || x.campoAssegnato || x.ruolo || '').trim().toLowerCase() === assegnazione.toLowerCase()
+      );
+    }
+    if (!targetP) {
+      targetP = {
+        id: pObj.id,
+        reparto: reparto,
+        nome: nome,
+        ruolo: ruolo,
+        telegramUsername: telegramUsername,
+        telegramChatId: (document.getElementById('pModalChatId')?.value || '').trim(),
+        assegnazione: assegnazione,
+        campoAssegnato: reparto === 'campo' ? assegnazione : '',
+        telefono: telefono,
+        attivo: true,
+        invitoInviato: true,
+        note: (document.getElementById('pModalNote')?.value || '').trim()
+      };
+      list.push(targetP);
+    } else {
+      targetP.nome = nome;
+      targetP.reparto = reparto;
+      targetP.ruolo = ruolo;
+      targetP.assegnazione = assegnazione;
+      targetP.campoAssegnato = reparto === 'campo' ? assegnazione : '';
+      if (telefono) targetP.telefono = telefono;
+      if (telegramUsername) targetP.telegramUsername = telegramUsername;
+      targetP.invitoInviato = true;
+    }
+
+    const idEl = document.getElementById('pModalId');
+    if (idEl) idEl.value = targetP.id;
+
+    window._tgLastLocalMutationAt = Date.now();
+    window.personale = list;
+    try { localStorage.setItem('agri_personale', JSON.stringify(list)); } catch (e) {}
+    try {
+      await callPersonaleApi('/api/personale', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(targetP)
+      });
+      window._tgLastLocalMutationAt = Date.now();
+    } catch (err) {
+      console.warn('[PERSONALE] Errore salvataggio server post-invito:', err);
+    }
+    renderPersonaleSetupSection();
+    if (typeof renderFieldSimulatorSection === 'function') renderFieldSimulatorSection();
   } else {
     alert('Apri Configurazione Canali Telegram per inviare l\'invito WhatsApp.');
   }
