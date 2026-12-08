@@ -404,6 +404,12 @@ function updateOrdLavFrigoPreview() {
         <span style="color:#94A3B8;">🪵 Pedane necessarie:</span>
         <strong style="color:#FBBF24;">${pedaneNec} ${pedaneNec === 1 ? 'pedana' : 'pedane'} <span style="font-weight:600; opacity:0.8;">(${cpp} conf./ped.)</span></strong>
       </div>
+      ${mancantiPedana > 0 ? `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
+          <span style="color:#94A3B8;">📦 Su pedana incompleta:</span>
+          <strong style="color:#38BDF8;">${(numConf % cpp).toLocaleString('it-IT')} conf.</strong>
+        </div>
+      ` : ''}
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
         <span style="color:#94A3B8;">➕ Per completare la pedana:</span>
         ${mancantiPedana > 0
