@@ -316,8 +316,8 @@ function _getOrdLavAvailableFrigoKg(prodName) {
   const pKey = String(prodName || '').trim().toLowerCase();
   if (!pKey) return 0;
   let frigoKg = 0;
-  if (typeof _getMagFrigoInventory === 'function') {
-    const inv = _getMagFrigoInventory();
+  if (typeof _computeMagFrigoInventory === 'function') {
+    const inv = _computeMagFrigoInventory();
     const match = (inv && Array.isArray(inv.items) ? inv.items : []).find(
       it => String((it.crop && it.crop.name) || it.name || '').trim().toLowerCase() === pKey
     );
@@ -529,8 +529,8 @@ function renderSpedizioniPanel() {
 
     // Calcolo disponibilità residua in Cella Frigorifera per prodotto, scalata in ordine progressivo (#1 -> #N)
     const frigoAvailByProd = {};
-    if (typeof _getMagFrigoInventory === 'function') {
-      const inv = _getMagFrigoInventory();
+    if (typeof _computeMagFrigoInventory === 'function') {
+      const inv = _computeMagFrigoInventory();
       (inv && Array.isArray(inv.items) ? inv.items : []).forEach(it => {
         const k = String((it.crop && it.crop.name) || it.name || '').trim().toLowerCase();
         if (k) frigoAvailByProd[k] = Number(it.campoKg) || 0;
