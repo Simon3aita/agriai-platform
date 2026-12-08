@@ -278,7 +278,7 @@ function renderHarvestFieldsOverview() {
 
             // Caposquadra assegnato
             const capis = getCapisquadraForField(ff);
-            const capoDisplay = capis.length > 0 ? capis.map(c => c.nome).join(', ') : 'Da assegnare';
+            const capoDisplay = capis.length > 0 ? capis.map(c => _formatShortPersonName(c.nome)).join(', ') : 'Da assegnare';
             const isBotConnected = capis.some(c => !!(c.chatId || c.telegramChatId));
 
             const capoBadgeStyle = capis.length > 0
@@ -440,10 +440,10 @@ function renderHarvestFieldDetail() {
   const capoUsernames = capisquadraDelCampo.map(c => (c.username || '').replace('@', '').toLowerCase().trim()).filter(Boolean);
   const capoChatIds = capisquadraDelCampo.map(c => String(c.chatId || '')).filter(Boolean);
   const capoDisplay = capisquadraDelCampo.length > 0 
-    ? capisquadraDelCampo.map(c => c.nome + (c.username ? ` (@${c.username.replace('@','')})` : '')).join(', ')
+    ? capisquadraDelCampo.map(c => _formatShortPersonName(c.nome) + (c.username ? ` (@${c.username.replace('@','')})` : '')).join(', ')
     : 'Caposquadra';
   const capoNamesOnly = capisquadraDelCampo.length > 0
-    ? capisquadraDelCampo.map(c => c.nome).filter(Boolean).join(', ')
+    ? capisquadraDelCampo.map(c => _formatShortPersonName(c.nome)).filter(Boolean).join(', ')
     : 'Caposquadra';
 
   // Filtra lo storico Telegram per mostrare SOLO i messaggi inviati dal caposquadra destinato/i a questo campo
@@ -766,7 +766,7 @@ function renderTelegramFeedBubble(m) {
 
   const isVoice = (m.type === 'voice');
   const timeStr = m.timestamp ? new Date(m.timestamp).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '12:00';
-  const senderName = m.sender || 'Caposquadra';
+  const senderName = _formatShortPersonName(m.sender || 'Caposquadra');
   const usernameStr = m.username ? `@${m.username.replace('@','')}` : '';
   
   return `
@@ -876,7 +876,7 @@ function renderHarvestLotRow(lot, idx, fallbackCrop) {
   const dateStr = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
   const timeStr = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   const rawOperaio = String(lot.operaio || 'Operaio').trim();
-  const cleanCapoName = rawOperaio.replace(/\s*\(.*?\)\s*/g, ' ').trim() || rawOperaio;
+  const cleanCapoName = _formatShortPersonName(rawOperaio.replace(/\s*\(.*?\)\s*/g, ' ').trim() || rawOperaio);
   const kgVal = _computeLotNetEstimatedKg(lot, fallbackCrop || null);
   const qliStr = kgVal === 0
     ? '0 Q.li'

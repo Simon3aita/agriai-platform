@@ -587,7 +587,7 @@ function renderTreCardReparti(container, list) {
                           <!-- Colonna 1: Nome -->
                           <div style="display:flex; align-items:center; gap:6px; min-width:0;">
                             <span style="font-size:13px; flex-shrink:0;">👤</span>
-                            <span style="font-size:12.5px; font-weight:800; color:#FFFFFF; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${p.nome}</span>
+                            <span style="font-size:12.5px; font-weight:800; color:#FFFFFF; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_formatShortPersonName(p.nome)}</span>
                           </div>
 
                           <!-- Colonna 2: Campo -->
@@ -626,7 +626,7 @@ function renderTreCardReparti(container, list) {
                       <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:rgba(255,255,255,0.03); border-radius:8px; border:1px solid rgba(255,255,255,0.05); gap:10px;">
                         <div style="display:flex; align-items:center; gap:8px; min-width:80px;">
                           <span style="font-size:13px;">👤</span>
-                          <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${p.nome}</span>
+                          <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_formatShortPersonName(p.nome)}</span>
                         </div>
                         <span style="font-size:11px; font-weight:700; color:${cfg.color}; background:${cfg.badgeBg}; border:1px solid ${cfg.border}; padding:3px 9px; border-radius:6px; text-align:right; max-width:65%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${ruoloLabel}">
                           ${ruoloLabel}
@@ -717,7 +717,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                       <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:rgba(8,28,18,0.85); border:1px solid rgba(52,211,153,0.28); border-radius:10px; padding:7px 10px;">
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;">
                           <span style="font-size:13px;">👤</span>
-                          <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(p.nome)}</span>
+                          <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(_formatShortPersonName(p.nome))}</span>
                           ${p.telegramChatId ? `
                             <span style="font-size:10.5px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.32); padding:2px 7px; border-radius:6px;">🟢 Attivo</span>
                           ` : `
@@ -805,7 +805,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 12px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:9px;">
                   <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                     <span>👤</span>
-                    <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(p.nome)}</span>
+                    <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(_formatShortPersonName(p.nome))}</span>
                     <span style="font-size:11px; color:#94A3B8;">(${_escPersHtml(p.campoAssegnato || p.assegnazione || 'Nessun campo')})</span>
                   </div>
                   <div style="display:flex; align-items:center; gap:6px;">
@@ -905,7 +905,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                       <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:rgba(8,28,18,0.85); border:1px solid ${tblCfg.pillBorder}; border-radius:10px; padding:7px 10px;">
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;">
                           <span style="font-size:13px;">👤</span>
-                          <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(p.nome)}</span>
+                          <span style="font-size:13px; font-weight:800; color:#FFFFFF;">${_escPersHtml(_formatShortPersonName(p.nome))}</span>
                           ${p.telegramChatId ? `
                             <span style="font-size:10.5px; font-weight:800; color:#34D399; background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.32); padding:2px 7px; border-radius:6px;">🟢 Attivo</span>
                           ` : `
@@ -976,7 +976,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
                     </div>
                     <div>
                       <div style="font-size:15.5px; font-weight:800; color:white;">
-                        ${p.nome}
+                        ${_formatShortPersonName(p.nome)}
                       </div>
                       <div style="font-size:12px; font-weight:700; color:${cfg.color}; margin-top:2px;">
                         ${_resolvePersonaleRuolo(p)}
@@ -1287,7 +1287,7 @@ function renderInizioTurnoModalContent(modalEl = null) {
               return `
                 <button type="button" onclick="onSelezionaPersonaAnteprima('${p.id}')" style="background:${isSel ? 'rgba(56,189,248,0.25)' : 'rgba(255,255,255,0.06)'}; border:1.5px solid ${isSel ? '#38BDF8' : 'rgba(255,255,255,0.12)'}; color:${isSel ? '#38BDF8' : '#CBD5E1'}; font-weight:${isSel ? '800' : '600'}; font-size:11.5px; padding:5px 10px; border-radius:7px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
                   <span>👤</span>
-                  <span>${p.nome}</span>
+                  <span>${_formatShortPersonName(p.nome)}</span>
                   <span style="font-size:10px; background:rgba(0,0,0,0.3); padding:1px 5px; border-radius:4px; color:${isSel ? '#7DD3FC' : '#94A3B8'};">
                     ${badgeTxt}
                   </span>
@@ -1607,7 +1607,7 @@ function openAssegnaRuoloRepartoModal(repartoKey, roleName) {
               <div style="min-width:0;">
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                   <span>👤</span>
-                  <span style="font-size:13.5px; font-weight:800; color:#FFFFFF;">${_escPersHtml(p.nome)}</span>
+                  <span style="font-size:13.5px; font-weight:800; color:#FFFFFF;">${_escPersHtml(_formatShortPersonName(p.nome))}</span>
                 </div>
                 <div style="font-size:11.5px; color:#94A3B8; margin-top:2px;">
                   Ruolo attuale: <strong style="color:#CBD5E1;">${_escPersHtml(curRuolo)}</strong>

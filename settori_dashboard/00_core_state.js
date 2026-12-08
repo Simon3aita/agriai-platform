@@ -10,6 +10,20 @@ const STORAGE_FIELDS_KEY = 'agriagent_titolare_campi_azienda_v5';
 const STORAGE_TIMESTAMP_KEY = 'agriagent_last_saved_timestamp_v5';
 const STORAGE_MAGAZZINO_SETUP_KEY = 'agriagent_magazzino_setup_v1';
 
+// Formatta il nome di un operatore come "Nome I." (es. "Aldo Gagliardo" -> "Aldo G.")
+function _formatShortPersonName(fullName) {
+  const raw = String(fullName || '').trim();
+  if (!raw || raw.toLowerCase() === 'da assegnare' || raw === '—') return raw;
+  const suffixMatch = raw.match(/(\s*\([^)]*\))\s*$/);
+  const suffix = suffixMatch ? suffixMatch[1] : '';
+  const base = suffix ? raw.slice(0, raw.length - suffix.length).trim() : raw;
+  const parts = base.split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return (parts[0] || base) + suffix;
+  const firstName = parts[0];
+  const lastInitial = parts[parts.length - 1].charAt(0).toUpperCase();
+  return `${firstName} ${lastInitial}.${suffix}`;
+}
+
 // Anagrafica iniziale reale dei Campi dell'Azienda Agricola (sincronizzata con dati_azienda_agriagent.json)
 const DEFAULT_FARM_FIELDS = [
   { id: 'ff_1795627611746', name: 'Campo 1', type: 'Serra / Tunnel', widthM: 80,  lengthM: 150, sqm: 12000, notes: '' },
