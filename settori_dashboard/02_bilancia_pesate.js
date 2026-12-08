@@ -373,6 +373,13 @@ function _getMagazzinoLiveStats(cropObj = null) {
   const todayLoadsKg = todayLoads.reduce((acc, l) => acc + (Number(l.kgStimati || l.totalKg) || 0), 0);
 
   const todayPesate = pesate.filter(p => p && _isSameDayLocalMag(p.timestamp, todayStr));
+  const todayPesateLordoKg = todayPesate.reduce((acc, p) => acc + (Number(p.pesoLordo ?? p.pesoNetto) || 0), 0);
+  const todayPesateTaraKg = todayPesate.reduce((acc, p) => {
+    if (p.tara != null) return acc + (Number(p.tara) || 0);
+    const tm = Number(p.taraMezzo ?? p.tara_mezzo_kg) || 0;
+    const ti = Number(p.taraImballi ?? p.tara_imballi_kg) || 0;
+    return acc + tm + ti;
+  }, 0);
   const todayPesateKg = todayPesate.reduce((acc, p) => acc + (Number(p.pesoNetto ?? p.pesoLordo) || 0), 0);
   const totalPesateKg = pesate.reduce((acc, p) => acc + (Number(p.pesoNetto ?? p.pesoLordo) || 0), 0);
 
@@ -382,6 +389,8 @@ function _getMagazzinoLiveStats(cropObj = null) {
     allMagMsgs,
     pesate,
     todayPesate,
+    todayPesateLordoKg,
+    todayPesateTaraKg,
     todayPesateKg,
     totalPesateKg
   };
@@ -422,7 +431,9 @@ function _renderMagPesateProductsHub() {
             <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
               <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Prodotto</th>
               <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Campo di Raccolta</th>
-              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Oggi</th>
+              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Peso Lordo</th>
+              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Tara</th>
+              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Peso Netto</th>
               <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Registro</th>
             </tr>
           </thead>
@@ -435,6 +446,8 @@ function _renderMagPesateProductsHub() {
                 .map(ff => ff.name)
                 .filter(Boolean);
               const campoLabel = campiNomi.length > 0 ? campiNomi.join(', ') : '—';
+              const qliLordoTxt = _formatMagQli(st.todayPesateLordoKg);
+              const qliTaraTxt = _formatMagQli(st.todayPesateTaraKg);
               const qliTodayTxt = _formatMagQli(st.todayPesateKg);
               const hasActivity = st.todayPesate.length > 0;
               const baseBg = hasActivity ? 'rgba(52,211,153,0.05)' : 'transparent';
@@ -456,6 +469,12 @@ function _renderMagPesateProductsHub() {
                   </td>
                   <td style="padding: 13px 16px; font-size: 13.5px; font-weight: 750; color: #CBD5E1; white-space: nowrap;">
                     🌾 ${_escapeMagHtml(campoLabel)}
+                  </td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                    <span style="font-size: 15px; font-weight: 800; color: #E2E8F0;">${qliLordoTxt}</span>
+                  </td>
+                  <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                    <span style="font-size: 14.5px; font-weight: 750; color: #94A3B8;">${qliTaraTxt}</span>
                   </td>
                   <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
                     <span style="font-size: 17px; font-weight: 900; color: #34D399;">${qliTodayTxt}</span>
