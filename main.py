@@ -4849,6 +4849,55 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             elif (not c_nome or str(c_nome).lower() == "campo 1") and active_field_ctx:
                 c_nome = active_field_ctx.get("campo", c_nome)
             c_nome = normalize_field_name(c_nome, company_state)
+
+            # Guard 1: se è un Caposquadra (non Titolare), può registrare SOLO sui propri campi assegnati
+            if role == ROLE_CAMPO:
+                if not assigned_fields_list:
+                    _no_fld_map = {
+                        "en": "⛔ You currently have no assigned fields. Contact management.",
+                        "ro": "⛔ Momentan nu ai niciun câmp alocat. Contactează conducerea.",
+                        "es": "⛔ Actualmente no tienes ningún campo asignado. Contacta con la dirección.",
+                        "fr": "⛔ Vous n'avez actuellement aucun champ assigné. Contactez la direction.",
+                        "ar": "⛔ ليس لديك حالياً أي حقل مخصص. تواصل مع الإدارة.",
+                    }
+                    await send_telegram_message(bot_token, chat_id, _no_fld_map.get(lang_code, "⛔ Al momento non hai nessun campo assegnato. Contatta la direzione."))
+                    return {"ok": True}
+                _allowed_low = {f.lower() for f in assigned_fields_list}
+                if str(c_nome or "").strip().lower() not in _allowed_low:
+                    _wrong_fld_map = {
+                        "en": f"⛔ You are not assigned to <b>{c_nome}</b>. You can only record loads for: <b>{', '.join(assigned_fields_list)}</b>.",
+                        "ro": f"⛔ Nu ești alocat pe <b>{c_nome}</b>. Poți înregistra încărcări doar pentru: <b>{', '.join(assigned_fields_list)}</b>.",
+                        "es": f"⛔ No estás asignado a <b>{c_nome}</b>. Solo puedes registrar cargas en: <b>{', '.join(assigned_fields_list)}</b>.",
+                        "fr": f"⛔ Vous n'êtes pas assigné à <b>{c_nome}</b>. Vous pouvez enregistrer uniquement pour : <b>{', '.join(assigned_fields_list)}</b>.",
+                        "ar": f"⛔ أنت غير مخصص لـ <b>{c_nome}</b>. يمكنك التسجيل فقط في: <b>{', '.join(assigned_fields_list)}</b>.",
+                    }
+                    await send_telegram_message(
+                        bot_token,
+                        chat_id,
+                        _wrong_fld_map.get(lang_code, f"⛔ Non sei assegnato a <b>{c_nome}</b>. Puoi registrare carichi solo su: <b>{', '.join(assigned_fields_list)}</b>.")
+                    )
+                    return {"ok": True}
+
+            # Guard 2: il campo deve avere un prodotto attualmente in raccolta (raccoltoDestinato)
+            _ff_list = company_state.get("farmFields") or []
+            _ff_match = next(
+                (f for f in _ff_list if isinstance(f, dict) and str(f.get("name") or "").strip().lower() == str(c_nome or "").strip().lower()),
+                None
+            )
+            if _ff_match is not None and not str(_ff_match.get("raccoltoDestinato") or "").strip():
+                _not_harv_map = {
+                    "en": f"⛔ <b>{c_nome}</b> is not currently in harvest (no product assigned).",
+                    "ro": f"⛔ <b>{c_nome}</b> nu este în recoltare momentan (niciun produs alocat).",
+                    "es": f"⛔ <b>{c_nome}</b> no está actualmente en cosecha (sin producto asignado).",
+                    "fr": f"⛔ <b>{c_nome}</b> n'est pas en récolte actuellement (aucun produit assigné).",
+                    "ar": f"⛔ <b>{c_nome}</b> ليس في موسم الحصاد حالياً (لا يوجد منتج مخصص).",
+                }
+                await send_telegram_message(
+                    bot_token,
+                    chat_id,
+                    _not_harv_map.get(lang_code, f"⛔ <b>{c_nome}</b> non è attualmente in raccolta (nessun prodotto assegnato).")
+                )
+                return {"ok": True}
             
             colt_nome = r_info.get("coltura_nome")
             if not colt_nome or str(colt_nome).lower() in ["fragole", "coltura", "none", "null"]:
