@@ -615,6 +615,86 @@ async function submitNuovoOrdineLavModal() {
 }
 window.submitNuovoOrdineLavModal = submitNuovoOrdineLavModal;
 
+function closeOrdiniArchivioModal() {
+  const el = document.getElementById('ordiniArchivioOverlay');
+  if (el) el.remove();
+}
+window.closeOrdiniArchivioModal = closeOrdiniArchivioModal;
+
+function openOrdiniArchivioModal() {
+  closeOrdiniArchivioModal();
+  const dbOrdini = Array.isArray(window._ordiniLavorazioneDB) ? window._ordiniLavorazioneDB : [];
+  const archived = dbOrdini.filter(o => String(o.stato || '').toUpperCase() === 'SPEDITO');
+
+  const overlay = document.createElement('div');
+  overlay.id = 'ordiniArchivioOverlay';
+  overlay.style.cssText = 'position:fixed; inset:0; z-index:10000; background:rgba(2,10,6,0.75); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; padding:16px;';
+  overlay.onclick = (e) => { if (e.target === overlay) closeOrdiniArchivioModal(); };
+
+  const thS = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:11px 14px; white-space:nowrap;';
+  overlay.innerHTML = `
+    <div style="width:100%; max-width:860px; max-height:82vh; display:flex; flex-direction:column; background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.38); border-radius:16px; box-shadow:0 20px 55px rgba(0,0,0,0.65); overflow:hidden;">
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid rgba(52,211,153,0.18);">
+        <div>
+          <div style="font-size:16px; font-weight:900; color:#F8FAFC;">🗄️ Archivio Ordini Spediti (${archived.length})</div>
+          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Storico degli ordini completati e spediti.</div>
+        </div>
+        <button type="button" onclick="closeOrdiniArchivioModal()"
+          style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#CBD5E1; width:32px; height:32px; border-radius:8px; cursor:pointer; font-size:16px; font-weight:800; display:flex; align-items:center; justify-content:center;">✕</button>
+      </div>
+      <div style="overflow:auto; flex:1;">
+        <table style="width:100%; border-collapse:collapse; min-width:680px; text-align:left; font-variant-numeric:tabular-nums;">
+          <thead>
+            <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.2);">
+              <th style="${thS}">Data / Ora</th>
+              <th style="${thS}">Cliente</th>
+              <th style="${thS}">Prodotto &amp; Formato</th>
+              <th style="${thS}">Quantità</th>
+              <th style="${thS} text-align:right;">Stato</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${archived.length === 0 ? `
+              <tr>
+                <td colspan="5" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
+                  Nessun ordine in archivio. Gli ordini spediti vengono spostati qui automaticamente.
+                </td>
+              </tr>
+            ` : archived.map(o => {
+              const dtStr = o.timestamp_aggiornamento || o.timestamp_creazione || '';
+              let timeLbl = '—';
+              if (dtStr) {
+                const d = new Date(dtStr);
+                if (!isNaN(d.getTime())) {
+                  timeLbl = d.toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                }
+              }
+              const cli = String(o.cliente_canale || '').trim();
+              const cliLbl = (cli && cli.toLowerCase() !== 'linea di lavorazione') ? cli : '—';
+              return `
+                <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+                  <td style="padding:12px 14px; font-size:12px; color:#94A3B8; white-space:nowrap;">${_escapeMagHtml(timeLbl)}</td>
+                  <td style="padding:12px 14px; font-size:13px; font-weight:800; color:#E2E8F0;">${cliLbl !== '—' ? `🏢 ${_escapeMagHtml(cliLbl)}` : '<span style="color:#64748B;">—</span>'}</td>
+                  <td style="padding:12px 14px;">
+                    <div style="font-size:13.5px; font-weight:850; color:#F8FAFC;">${_escapeMagHtml(o.prodotto || '—')}</div>
+                    <div style="font-size:11.5px; color:#94A3B8;">📦 ${_escapeMagHtml(o.formato_confezione || '—')}</div>
+                  </td>
+                  <td style="padding:12px 14px; font-size:12.5px; font-weight:800; color:#34D399;">${_escapeMagHtml(o.quantita || '—')}</td>
+                  <td style="padding:12px 14px; text-align:right; white-space:nowrap;">
+                    <span style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.35); padding:4px 10px; border-radius:999px;">🚚 Spedito</span>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+}
+window.openOrdiniArchivioModal = openOrdiniArchivioModal;
+
 function renderSpedizioniPanel() {
   const cont = document.getElementById('spedizioniMainContainer');
   if (!cont) return;
@@ -656,6 +736,9 @@ function renderSpedizioniPanel() {
       stato: null
     }));
 
+    const activeOrdini = dbOrdini.filter(o => String(o.stato || '').toUpperCase() !== 'SPEDITO');
+    const archivedOrdini = dbOrdini.filter(o => String(o.stato || '').toUpperCase() === 'SPEDITO');
+
     // Calcolo disponibilità residua in Cella Frigorifera per prodotto, scalata in ordine progressivo (#1 -> #N)
     const frigoAvailByProd = {};
     if (typeof _computeMagFrigoInventory === 'function') {
@@ -666,16 +749,16 @@ function renderSpedizioniPanel() {
       });
     }
     const runningFrigoByProd = { ...frigoAvailByProd };
-    const residuoByOrderIdx = new Array(dbOrdini.length).fill(null);
-    for (let i = dbOrdini.length - 1; i >= 0; i--) {
-      const o = dbOrdini[i];
+    const residuoByOrderIdx = new Array(activeOrdini.length).fill(null);
+    for (let i = activeOrdini.length - 1; i >= 0; i--) {
+      const o = activeOrdini[i];
       const pKey = String(o.prodotto || '').trim().toLowerCase();
       const qStr = String(o.quantita || '').trim();
       const mP = qStr.match(/^(\d+)\s*conf\.?\s*[×x]\s*([\d.,]+)\s*kg/i);
       const reqKg = mP ? (Number(mP[1]) * (parseFloat(mP[2].replace(',', '.')) || 0)) : 0;
       const startKg = Object.prototype.hasOwnProperty.call(runningFrigoByProd, pKey) ? runningFrigoByProd[pKey] : 0;
       const statoUp = String(o.stato || '').toUpperCase();
-      const afterKg = statoUp === 'COMPLETATO' ? startKg : Number((startKg - reqKg).toFixed(2));
+      const afterKg = (statoUp === 'COMPLETATO' || statoUp === 'PRONTO_PER_SPEDIZIONE') ? startKg : Number((startKg - reqKg).toFixed(2));
       runningFrigoByProd[pKey] = afterKg;
       residuoByOrderIdx[i] = afterKg;
     }
@@ -683,10 +766,10 @@ function renderSpedizioniPanel() {
     cont.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
         <div style="font-size:13px; font-weight:800; color:#34D399;">
-          📋 Ordini di Lavorazione — ${dbOrdini.length} ${dbOrdini.length === 1 ? 'ordine' : 'ordini'}
+          📋 Ordini di Lavorazione — ${activeOrdini.length} ${activeOrdini.length === 1 ? 'ordine' : 'ordini'}
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
-          <button type="button" onclick="fetchOrdiniLavorazioneDB(true)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.16); color:#CBD5E1; font-weight:750; font-size:12px; padding:8px 12px; border-radius:9px; cursor:pointer;">🔄 Aggiorna</button>
+          <button type="button" onclick="openOrdiniArchivioModal()" style="background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.38); color:#7DD3FC; font-weight:800; font-size:12px; padding:8px 13px; border-radius:9px; cursor:pointer;">🗄️ Archivio (${archivedOrdini.length})</button>
           <button type="button" onclick="openNuovoOrdineLavModal()" style="background:linear-gradient(135deg,#059669,#10B981); border:1px solid rgba(52,211,153,0.6); color:white; font-weight:800; font-size:12.5px; padding:8px 15px; border-radius:9px; cursor:pointer; box-shadow:0 4px 12px rgba(16,185,129,0.3);">➕ Nuovo Ordine di Lavorazione</button>
         </div>
       </div>
@@ -705,13 +788,13 @@ function renderSpedizioniPanel() {
             </tr>
           </thead>
           <tbody>
-            ${dbOrdini.length === 0 ? `
+            ${activeOrdini.length === 0 ? `
               <tr>
                 <td colspan="7" style="padding:28px 16px; text-align:center; color:#94A3B8; font-size:13px;">
-                  Nessun ordine di lavorazione presente. Usa <strong>➕ Nuovo Ordine di Lavorazione</strong> per inviare un ordine al Responsabile Linea.
+                  Nessun ordine di lavorazione attivo. Usa <strong>➕ Nuovo Ordine di Lavorazione</strong> oppure consulta l'<strong>🗄️ Archivio</strong>.
                 </td>
               </tr>
-            ` : dbOrdini.map((o, idx) => {
+            ` : activeOrdini.map((o, idx) => {
               const qStr = String(o.quantita || '').trim();
               const mParsed = qStr.match(/^(\d+)\s*conf\.?\s*[×x]\s*([\d.,]+)\s*kg(?:\s*\(([^)]+)\))?/i);
               const numConfDisp = mParsed ? Number(mParsed[1]).toLocaleString('it-IT') : (qStr || '—');
