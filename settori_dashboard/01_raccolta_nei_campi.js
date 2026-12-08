@@ -667,7 +667,7 @@ function renderHarvestFieldDetail() {
 
   // Costruzione HTML Dettaglio Campo (2 colonne: Sinistra = Raccolto di Oggi + Chat, Destra = Registro Carichi)
   let html = `
-    <div style="display:grid; grid-template-columns: 420px minmax(0, 1fr); gap:20px; align-items:stretch; height:calc(100vh - 150px); min-height:420px;">
+    <div class="campo-detail-grid" style="display:grid; grid-template-columns: 420px minmax(0, 1fr); gap:20px; align-items:stretch; height:calc(100vh - 150px); min-height:420px;">
 
       <!-- COLONNA SINISTRA: RACCOLTO DI OGGI + STORICO CHAT TELEGRAM -->
       <div style="display:flex; flex-direction:column; gap:16px; height:100%; min-height:0;">
@@ -760,8 +760,8 @@ function renderHarvestFieldDetail() {
           ` : ''}
         </div>
 
-        <!-- Tabella Carichi Reali -->
-        <div style="flex:1; min-height:0; overflow:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+        <!-- Tabella Carichi Reali (Desktop) -->
+        <div class="campi-desktop-table" style="flex:1; min-height:0; overflow:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
           <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
             <thead style="position:sticky; top:0; z-index:2;">
               <tr style="background:#0F172A; color:#94A3B8; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); font-size:11px; text-transform:uppercase; letter-spacing:0.4px;">
@@ -784,6 +784,52 @@ function renderHarvestFieldDetail() {
               ` : fieldLots.map((lot, idx) => renderHarvestLotRow(lot, idx, currCrop)).join('')}
             </tbody>
           </table>
+        </div>
+
+        <!-- Card Carichi Reali (Mobile <= 768px) -->
+        <div class="campi-mobile-cards" style="margin-top:4px;">
+          ${fieldLots.length === 0 ? `
+            <div style="text-align:center; padding:24px 14px; color:#94A3B8; background:rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.08); border-radius:12px;">
+              <div style="font-size:22px; margin-bottom:4px;">📦</div>
+              <div style="font-weight:700; color:white; font-size:13px;">Nessun carico registrato per ${currField.name}</div>
+            </div>
+          ` : fieldLots.map((lot) => {
+            const dObj = lot.timestamp ? new Date(lot.timestamp) : null;
+            const timeStr = (dObj && !isNaN(dObj.getTime()))
+              ? dObj.toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+              : '—';
+            const capoRaw = lot.caposquadra || lot.operatore || 'Caposquadra';
+            const capoShort = (typeof _formatShortPersonName === 'function') ? _formatShortPersonName(capoRaw) : capoRaw;
+            const units = Number(lot.unita || lot.count) || 0;
+            const contLbl = lot.contenitore || (currCrop && currCrop.harvestContainer) || 'casse';
+            const kgEst = _computeLotNetEstimatedKg(lot, currCrop);
+            const qliEst = (kgEst / 100).toFixed(3).replace('.', ',') + ' Q.li';
+            const safeLotId = String(lot.id || '').replace(/'/g, "\\'");
+            return `
+              <div style="background:rgba(6,20,13,0.75); border:1px solid rgba(52,211,153,0.28); border-radius:12px; padding:12px 13px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+                  <span style="font-size:12px; font-weight:800; color:#7DD3FC;">👤 ${capoShort}</span>
+                  <span style="font-size:11px; font-weight:700; color:#94A3B8;">🕒 ${timeStr}</span>
+                </div>
+                <div style="display:flex; align-items:baseline; justify-content:space-between; gap:10px; background:rgba(0,0,0,0.28); border-radius:8px; padding:8px 10px; margin-bottom:10px;">
+                  <div>
+                    <div style="font-size:10px; font-weight:800; color:#94A3B8; text-transform:uppercase;">Quantità</div>
+                    <div style="font-size:16px; font-weight:900; color:#F8FAFC;">${units.toLocaleString('it-IT')} <span style="font-size:12px; font-weight:700; color:#CBD5E1;">${contLbl}</span></div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div style="font-size:10px; font-weight:800; color:#94A3B8; text-transform:uppercase;">Peso Stimato</div>
+                    <div style="font-size:15px; font-weight:900; color:#34D399;">${qliEst}</div>
+                  </div>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                  <button type="button" onclick="apriModaleModificaCarico('${safeLotId}')"
+                    style="background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.38); color:#34D399; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:800; cursor:pointer;">✏️ Modifica</button>
+                  <button type="button" onclick="eliminaCaricoSingolo('${safeLotId}')"
+                    style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#FCA5A5; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:800; cursor:pointer;">🗑️ Elimina</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
         </div>
       </div>
 

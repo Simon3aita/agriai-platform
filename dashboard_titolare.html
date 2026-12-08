@@ -223,6 +223,15 @@
     }
 
     .campi-mobile-cards { display: none; }
+    @media (max-width: 960px) {
+      .campo-detail-grid {
+        grid-template-columns: 1fr !important;
+        height: auto !important;
+        min-height: 0 !important;
+        gap: 14px !important;
+      }
+      .campo-detail-grid .kpi-num { font-size: 20px !important; }
+    }
     @media (max-width: 768px) {
       .campi-desktop-table { display: none !important; }
       .campi-mobile-cards { display: flex !important; flex-direction: column; gap: 12px; }
