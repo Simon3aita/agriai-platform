@@ -3460,41 +3460,26 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             ruolo_ok = inv.get("ruolo") or (matched_obj.get("ruolo") if matched_obj else get_mansione_label(matched_obj, inv_role))
             campo_ok = inv.get("campo_assegnato") or (matched_obj.get("campoAssegnato") if matched_obj else "") or (matched_obj.get("assegnazione") if matched_obj else "")
 
-            crop_suffix = ""
-            daily_suffix = ""
-            if inv_role == ROLE_CAMPO and campo_ok:
-                c_name, c_icon = resolve_field_crop_info(campo_ok, company_state)
-                crop_suffix = f" ({c_icon} {c_name})"
-                daily_block = format_daily_totals_block(azienda_id, company_state, campo_ok, "casse", "it")
-                if daily_block:
-                    daily_suffix = f"\n\n{daily_block}"
+            nome_short = _format_short_person_name(nome_ok)
+            if inv_role == ROLE_CAMPO:
+                ass_label = "Caposquadra ai Campi"
+            else:
+                ass_label = (ruolo_ok or campo_ok or channel_name).strip()
 
-            dest_line = f"\n📍 <b>Assegnazione:</b> <b>{campo_ok}</b>{crop_suffix}" if campo_ok else ""
-            welcome_inv_text = (
-                build_supervisor_welcome_message(ruolo_ok, nome_ok)
-                if inv_role == ROLE_TITOLARE else
-                (
-                    f"✅ <b>Invito confermato! Accesso attivato.</b>\n\n"
-                    f"👋 Benvenuto <b>{nome_ok}</b> ({ruolo_ok})\n"
-                    f"🎯 <b>Ruolo assegnato:</b> {channel_name}{dest_line}\n\n"
-                    f"🎙️ Da questo momento puoi inviare direttamente note vocali o messaggi su questa chat. Buon lavoro!"
-                    f"{daily_suffix}"
-                )
+            activation_msg = (
+                f"✅ <b>Attivazione completata!</b>\n"
+                f"👤 <b>{nome_short}</b>\n"
+                f"📍 <b>Assegnazione:</b> {ass_label}"
             )
-            await answer_telegram_callback_query(bot_token, cq_id, "✅ Accesso attivato!")
+            await answer_telegram_callback_query(bot_token, cq_id, "✅ Attivazione completata!")
             await edit_telegram_reply_markup(bot_token, cq_chat_id, cq_msg_id, {"inline_keyboard": []})
             await send_telegram_message(
                 bot_token,
                 cq_chat_id,
-                welcome_inv_text,
+                activation_msg,
                 reply_markup={"remove_keyboard": True},
             )
-            await notify_supervisors_activation(
-                company_state,
-                bot_token,
-                f"✅ <b>Attivazione completata!</b>\n👤 <b>{_format_short_person_name(nome_ok)}</b> ({ruolo_ok}) ha confermato l'invito ed è ora operativo su <b>{channel_name}</b>{dest_line}.",
-            )
-            print(f"[TELEGRAM] Invito inline {inv_code} confermato da {nome_ok} (@{cq_username}, chat_id={cq_chat_id}, ruolo={inv_role}, campo={campo_ok})")
+            print(f"[TELEGRAM] Invito inline {inv_code} confermato da {nome_short} (@{cq_username}, chat_id={cq_chat_id}, ruolo={inv_role})")
             return {"ok": True}
 
         auth_status, matched_cs, active_role, allowed_roles, mansione_label = resolve_authorized_sender(
@@ -3960,39 +3945,23 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         ruolo_ok = inv.get("ruolo") or (matched_obj.get("ruolo") if matched_obj else get_mansione_label(matched_obj, inv_role))
         campo_ok = inv.get("campo_assegnato") or (matched_obj.get("campoAssegnato") if matched_obj else "") or (matched_obj.get("assegnazione") if matched_obj else "")
 
-        crop_suffix = ""
-        daily_suffix = ""
-        if inv_role == ROLE_CAMPO and campo_ok:
-            c_name, c_icon = resolve_field_crop_info(campo_ok, company_state)
-            crop_suffix = f" ({c_icon} {c_name})"
-            daily_block = format_daily_totals_block(azienda_id, company_state, campo_ok, "casse", "it")
-            if daily_block:
-                daily_suffix = f"\n\n{daily_block}"
+        if inv_role == ROLE_CAMPO:
+            ass_label = "Caposquadra ai Campi"
+        else:
+            ass_label = (ruolo_ok or campo_ok or inv_channel_name).strip()
 
-        dest_line = f"\n📍 <b>Assegnazione:</b> <b>{campo_ok}</b>{crop_suffix}" if campo_ok else ""
-        welcome_inv_text = (
-            build_supervisor_welcome_message(ruolo_ok, nome_short)
-            if inv_role == ROLE_TITOLARE else
-            (
-                f"✅ <b>Accesso attivato!</b>\n\n"
-                f"👋 Benvenuto <b>{nome_short}</b> ({ruolo_ok})\n"
-                f"🎯 <b>Ruolo assegnato:</b> {inv_channel_name}{dest_line}\n\n"
-                f"🎙️ Da questo momento puoi inviare direttamente note vocali o messaggi su questa chat. Buon lavoro!"
-                f"{daily_suffix}"
-            )
+        activation_msg = (
+            f"✅ <b>Attivazione completata!</b>\n"
+            f"👤 <b>{nome_short}</b>\n"
+            f"📍 <b>Assegnazione:</b> {ass_label}"
         )
         await send_telegram_message(
             bot_token,
             chat_id,
-            welcome_inv_text,
+            activation_msg,
             reply_markup={"remove_keyboard": True},
         )
-        await notify_supervisors_activation(
-            company_state,
-            bot_token,
-            f"✅ <b>Attivazione completata!</b>\n👤 <b>{nome_short}</b> ({ruolo_ok}) ha attivato il bot ed è ora operativo su <b>{inv_channel_name}</b>{dest_line}.",
-        )
-        print(f"[TELEGRAM] Invito {inv_code} attivato direttamente via /start da {nome_short} (@{username}, chat_id={user_id_str}, ruolo={inv_role}, campo={campo_ok})")
+        print(f"[TELEGRAM] Invito {inv_code} attivato direttamente via /start da {nome_short} (@{username}, chat_id={user_id_str}, ruolo={inv_role})")
         return {"ok": True}
 
     auth_status, matched_cs, role, allowed_roles, mansione_label = resolve_authorized_sender(
