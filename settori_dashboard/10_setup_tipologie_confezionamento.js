@@ -136,13 +136,11 @@ function deletePackagingTypeConfig(pkgId) {
 window.deletePackagingTypeConfig = deletePackagingTypeConfig;
 
 const PACKAGING_PRESET_OPTIONS_HTML = `
-  <optgroup label="Cartone">
-    <option value="Cartone — Poliform">Cartone — Poliform</option>
-    <option value="Cartone — Vaschetta PE">Cartone — Vaschetta PE</option>
-    <option value="Cartone — Busta PE">Cartone — Busta PE</option>
-  </optgroup>
-  <option value="Cassa">Cassa</option>
-  <option value="Bins/Cassone">Bins/Cassone</option>
+  <option value="PLF (Poliform)">PLF (Poliform)</option>
+  <option value="V/PE (Vaschetta)">V/PE (Vaschetta)</option>
+  <option value="CST (Cassa)">CST (Cassa)</option>
+  <option value="CTN (Cartone)">CTN (Cartone)</option>
+  <option value="BNZ (Cassone)">BNZ (Cassone)</option>
 `;
 
 function renderConfezionamentoSetupSection() {
