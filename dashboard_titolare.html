@@ -126,15 +126,100 @@
       padding: 24px 32px;
     }
 
+    .mobile-topbar {
+      display: none;
+    }
+    .mobile-sidebar-close {
+      display: none;
+    }
+    #mobileSidebarBackdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(2, 10, 6, 0.72);
+      backdrop-filter: blur(3px);
+    }
+
     @media (max-width: 960px) {
-      body { flex-direction: column; }
-      .sidebar { position: static; width: 100%; border-right: none; border-bottom: 1px solid var(--border); padding: 16px; }
-      .sector-nav { flex-direction: row; flex-wrap: wrap; }
-      .sector-btn { width: auto; flex: 1; min-width: 140px; padding: 10px 12px; font-size: 13px; }
-      .sidebar-footer { flex-direction: row; flex-wrap: wrap; }
-      .main { margin-left: 0; width: 100%; padding: 16px; }
-      .page-header { margin: -16px -16px 18px -16px; padding: 14px 16px; }
-      #fieldTabsContainer { margin: -8px -16px 16px -16px; padding: 10px 16px; }
+      body { flex-direction: column; overflow-x: hidden; }
+      .mobile-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        position: sticky;
+        top: 0;
+        z-index: 900;
+        height: 56px;
+        padding: 0 14px;
+        background: rgba(6, 20, 13, 0.96);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border);
+      }
+      .mobile-menu-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: rgba(16, 185, 129, 0.14);
+        border: 1px solid rgba(52, 211, 153, 0.35);
+        color: #34D399;
+        font-size: 20px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .mobile-sidebar-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        color: #CBD5E1;
+        font-size: 16px;
+        font-weight: 800;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 280px;
+        max-width: 84vw;
+        z-index: 1001;
+        padding: 16px;
+        border-right: 1px solid var(--border);
+        border-bottom: none;
+        transform: translateX(-105%);
+        transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        box-shadow: 12px 0 36px rgba(0, 0, 0, 0.65);
+        overflow-y: auto;
+      }
+      body.mobile-nav-open .sidebar {
+        transform: translateX(0);
+      }
+      body.mobile-nav-open #mobileSidebarBackdrop {
+        display: block;
+      }
+      .sector-nav { flex-direction: column; flex-wrap: nowrap; }
+      .sector-btn { width: 100%; flex: none; padding: 11px 12px; font-size: 13.5px; }
+      .sidebar-footer { flex-direction: column; }
+      .main { margin-left: 0; width: 100%; padding: 14px; }
+      .page-header {
+        top: 56px;
+        min-height: auto;
+        margin: -14px -14px 16px -14px;
+        padding: 12px 14px;
+        gap: 10px;
+      }
+      .page-header h2 { font-size: 20px; }
+      #fieldTabsContainer { margin: -8px -14px 14px -14px; padding: 10px 14px; }
     }
 
     /* Sector Pages */
@@ -1026,6 +1111,16 @@
 </head>
 <body>
 
+  <!-- TOPBAR MOBILE (solo <= 960px) -->
+  <div class="mobile-topbar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Apri menu">☰</button>
+      <img src="/bot_avatars/wordmark_aigrario_dark.png?v=3" alt="AiGrario" style="height:22px; width:auto; display:block;">
+    </div>
+    <span style="font-size:11px; font-weight:800; color:#34D399; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.3); padding:3px 9px; border-radius:999px;">Dashboard</span>
+  </div>
+  <div id="mobileSidebarBackdrop" onclick="closeMobileSidebar()"></div>
+
   <!-- SIDEBAR SETTORI -->
   <aside class="sidebar">
     <div>
@@ -1037,6 +1132,7 @@
             <p id="sidebarCompanySubtitle" style="font-size:10.5px; color:var(--muted); font-weight:600; line-height:1.25; margin-top:3px; word-break:break-word;" title="AiGrario Società Agricola S.r.l.">AiGrario Società Agricola S.r.l.</p>
           </div>
         </div>
+        <button type="button" class="mobile-sidebar-close" onclick="closeMobileSidebar()" aria-label="Chiudi menu">✕</button>
       </div>
 
       <div class="nav-label">Gestione Direzionale</div>
@@ -1779,7 +1875,26 @@
           e.returnValue = 'Ci sono modifiche non salvate. Vuoi uscire senza salvare?';
         }
       });
+
+      // Chiusura automatica sidebar mobile al click su qualsiasi voce di menu
+      const sb = document.querySelector('.sidebar');
+      if (sb) {
+        sb.addEventListener('click', (e) => {
+          if (window.innerWidth <= 960 && e.target.closest('.sector-btn, .ext-link')) {
+            closeMobileSidebar();
+          }
+        });
+      }
     });
+
+    function toggleMobileSidebar() {
+      document.body.classList.toggle('mobile-nav-open');
+    }
+    function closeMobileSidebar() {
+      document.body.classList.remove('mobile-nav-open');
+    }
+    window.toggleMobileSidebar = toggleMobileSidebar;
+    window.closeMobileSidebar = closeMobileSidebar;
   </script>
 
   <!-- Barra Flottante Notifica Modifiche Non Salvate -->
