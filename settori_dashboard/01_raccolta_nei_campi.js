@@ -295,15 +295,44 @@ function renderHarvestFieldsOverview() {
               ? 'Nessun caposquadra assegnato'
               : (isBotConnected ? `${capoDisplay} • Attivo su Telegram` : `${capoDisplay} • In attesa di attivazione`);
 
+            const sortedProdsInline = [...prodList].sort((a, b) =>
+              String(a.name || '').localeCompare(String(b.name || ''), 'it', { sensitivity: 'base' })
+            );
+            const cropSelectOpts = `<option value="">— Da assegnare</option>` +
+              sortedProdsInline.map(p => {
+                const sel = destName && String(p.name || '').trim().toLowerCase() === destName.toLowerCase() ? 'selected' : '';
+                return `<option value="${String(p.name || '').replace(/"/g, '&quot;')}" ${sel}>${(p.icon || '🌱')} ${String(p.name || '')}</option>`;
+              }).join('');
+
+            const allPersInline = (typeof getPersonaleList === 'function')
+              ? getPersonaleList()
+              : (Array.isArray(window.personale) ? window.personale : []);
+            const capisAllInline = allPersInline.filter(p => {
+              if (!p) return false;
+              const rep = (typeof _resolvePersonaleReparto === 'function')
+                ? _resolvePersonaleReparto(p)
+                : String(p.reparto || '').trim().toLowerCase();
+              return rep === 'campo';
+            });
+            const assignedCapoIdInline = capis.length > 0 ? String(capis[0].id || '') : '';
+            const capoSelectOpts = `<option value="">👤 Da assegnare</option>` +
+              capisAllInline.map(p => {
+                const pShort = (typeof _formatShortPersonName === 'function') ? _formatShortPersonName(p.nome) : p.nome;
+                const sel = String(p.id || '') === assignedCapoIdInline ? 'selected' : '';
+                return `<option value="${String(p.id || '').replace(/"/g, '&quot;')}" ${sel}>👤 ${String(pShort || '')}</option>`;
+              }).join('');
+
             return `
               <tr
-                ${destName ? `onclick="apriDettaglioCampo('${ff.id}')"` : ''}
-                style="cursor: ${destName ? 'pointer' : 'default'}; border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;"
-                onmouseenter="this.style.background='rgba(52,211,153,0.08)';"
+                style="cursor: default; border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.18s ease;"
+                onmouseenter="this.style.background='rgba(52,211,153,0.05)';"
                 onmouseleave="this.style.background='transparent';"
               >
                 <td style="padding: 13px 16px; white-space: nowrap;">
-                  <div style="display: flex; align-items: center; gap: 10px;">
+                  <div onclick="if(typeof openEditFieldModal==='function') openEditFieldModal('${ff.id}')" title="Clicca per modificare il nome del campo"
+                    style="display: inline-flex; align-items: center; gap: 10px; cursor: pointer; padding: 3px 6px; margin: -3px -6px; border-radius: 8px; transition: background 0.15s ease;"
+                    onmouseenter="this.style.background='rgba(52,211,153,0.14)';"
+                    onmouseleave="this.style.background='transparent';">
                     <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; overflow: hidden; background: rgba(52,211,153,0.12); border: 1.5px solid rgba(52,211,153,0.35); display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(0,0,0,0.28);">
                       <img src="/bot_avatars/icon_campo.jpg" alt="Campo" style="width: 100%; height: 100%; object-fit: cover; display: block;"
                         onerror="this.style.display='none'; this.parentElement.textContent='🌾';">
@@ -312,22 +341,22 @@ function renderHarvestFieldsOverview() {
                   </div>
                 </td>
                 <td style="padding: 13px 16px; white-space: nowrap;">
-                  <div style="display:inline-flex; align-items:center; gap:7px; font-size:13.5px; font-weight:800; color:#34D399;">
-                    <span style="font-size:16px;">${cropIcon}</span>
-                    <span>${cropName}</span>
-                  </div>
+                  <select onchange="if(typeof setFieldCropQuick==='function') setFieldCropQuick('${ff.id}', this.value)" title="Clicca per cambiare il prodotto di raccolta"
+                    style="background: #07130D; border: 1px solid ${destName ? 'rgba(52,211,153,0.42)' : 'rgba(255,255,255,0.14)'}; color: ${destName ? '#34D399' : '#94A3B8'}; border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 800; cursor: pointer; max-width: 195px;">
+                    ${cropSelectOpts}
+                  </select>
                 </td>
                 <td style="padding: 13px 16px; white-space: nowrap;">
-                  <span title="${capoTooltip}" style="font-size:11.5px; font-weight:800; padding:4px 10px; border-radius:8px; display:inline-flex; align-items:center; gap:5px; max-width:210px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; ${capoBadgeStyle}">
-                    <span>👤</span>
-                    <span style="overflow:hidden; text-overflow:ellipsis;">${capoDisplay}</span>
-                  </span>
+                  <select onchange="if(typeof setFieldCaposquadraQuick==='function') setFieldCaposquadraQuick('${ff.id}', this.value)" title="${capoTooltip}"
+                    style="border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 800; cursor: pointer; max-width: 195px; ${capoBadgeStyle}">
+                    ${capoSelectOpts}
+                  </select>
                 </td>
-                <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                <td style="padding: 13px 16px; text-align: right; white-space: nowrap; cursor: default;">
                   <span style="font-size: 18px; font-weight: 900; color: #F8FAFC;">${todayUnits.toLocaleString('it-IT')}</span>
                   <div style="font-size: 11px; color: #94A3B8; font-weight: 600; margin-top: 1px;">Contenitori (${containerName})</div>
                 </td>
-                <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                <td style="padding: 13px 16px; text-align: right; white-space: nowrap; cursor: default;">
                   <span style="font-size: 15.5px; font-weight: 900; color: ${todayKg > 0 ? '#34D399' : '#64748B'};">${todayQliStr}</span>
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
