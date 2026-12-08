@@ -91,7 +91,7 @@ function _computeMagFrigoInventory() {
       scartoKg += (Number(o.pesoScartoKg) || 0);
     });
 
-    // Aggrega anche gli Ordini di Lavorazione completati (PRONTO_PER_SPEDIZIONE / COMPLETATO)
+    // Aggrega anche gli Ordini di Lavorazione completati (PRONTO_PER_SPEDIZIONE / COMPLETATO / SPEDITO)
     const dbOrdini = Array.isArray(window._ordiniLavorazioneDB) ? window._ordiniLavorazioneDB : [];
     const cropNameLow = String(crop.name || crop.id || '').trim().toLowerCase();
     const confByType = {};
@@ -99,17 +99,27 @@ function _computeMagFrigoInventory() {
     dbOrdini.forEach(o => {
       if (!o || String(o.prodotto || '').trim().toLowerCase() !== cropNameLow) return;
       const stUp = String(o.stato || '').toUpperCase();
-      if (stUp !== 'PRONTO_PER_SPEDIZIONE' && stUp !== 'COMPLETATO') return;
+      if (stUp !== 'PRONTO_PER_SPEDIZIONE' && stUp !== 'COMPLETATO' && stUp !== 'SPEDITO') return;
       const mP = String(o.quantita || '').trim().match(/^(\d+)\s*conf\.?\s*[×x]\s*([\d.,]+)\s*kg/i);
       if (mP) {
         const nConf = parseInt(mP[1], 10) || 0;
         const wConf = parseFloat(mP[2].replace(',', '.')) || 0;
         const oKg = Number((nConf * wConf).toFixed(2));
-        lavoratoKg += oKg;
         prelevatoKg += oKg;
-        totConfezioni += nConf;
-        const tipo = String(o.formato_confezione || 'Confezione').trim();
-        confByType[tipo] = (confByType[tipo] || 0) + nConf;
+        if (stUp !== 'SPEDITO') {
+          lavoratoKg += oKg;
+          totConfezioni += nConf;
+          const tipo = String(o.formato_confezione || 'Confezione').trim();
+          confByType[tipo] = (confByType[tipo] || 0) + nConf;
+        }
+      }
+      const mSc = String(o.pedane_o_lotto || '').match(/scarto\s*:\s*(\d+(?:[.,]\d+)?)\s*kg/i);
+      if (mSc) {
+        const scKg = parseFloat(mSc[1].replace(',', '.')) || 0;
+        if (scKg > 0) {
+          prelevatoKg += scKg;
+          scartoKg += scKg;
+        }
       }
     });
     const confezioniSummary = Object.entries(confByType).map(([tipo, count]) => ({ tipo, count }));

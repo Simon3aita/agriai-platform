@@ -3615,7 +3615,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                         await edit_telegram_reply_markup(bot_token, cq_chat_id, cq_msg_id, reply_markup={"inline_keyboard": []})
                     return {"ok": True}
 
-                await answer_telegram_callback_query(bot_token, cq_id, "📦 Inserisci pedane/lotto o chiudi subito")
+                await answer_telegram_callback_query(bot_token, cq_id, "⚖️ Inserisci il peso dello scarto (kg)")
                 if cq_msg_id:
                     await edit_telegram_reply_markup(bot_token, cq_chat_id, cq_msg_id, reply_markup={"inline_keyboard": []})
                 _set_order_session(azienda_id, str(cq_chat_id), {
@@ -3626,13 +3626,9 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 await send_telegram_message(
                     bot_token,
                     cq_chat_id,
-                    f"📦 <b>Chiusura Ordine [{id_ordine}]</b>\n"
-                    f"Scrivi opzionalmente il <b>numero pedane o lotto utilizzato</b> (es. <i>3 pedane EPAL • Lotto L24</i>), oppure premi il pulsante qui sotto per chiudere subito:",
-                    reply_markup={
-                        "inline_keyboard": [[
-                            {"text": "✅ Salta e Chiudi Subito", "callback_data": f"confirm_complete:{id_ordine}"}
-                        ]]
-                    },
+                    f"⚖️ <b>Chiusura Ordine [{id_ordine}] — Scarto di Lavorazione (Obbligatorio)</b>\n"
+                    f"Inserisci il <b>peso dello scarto di lavorazione in kg</b> (es. <code>0</code>, <code>15</code>, <code>25.5</code>) per completare l'ordine e aggiornare il Pesato Raccolto in Cella Frigorifera:",
+                    reply_markup={"force_reply": True, "selective": True},
                 )
                 return {"ok": True}
 
@@ -4139,8 +4135,20 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     await send_telegram_message(bot_token, chat_id, "⛔ Operazione riservata al Magazziniere.")
                     return {"ok": True}
                 id_ord = active_order_sess["id_ordine"]
+                m_scarto = re.search(r"(\d+(?:[.,]\d+)?)", txt_clean)
+                if not m_scarto:
+                    await send_telegram_message(
+                        bot_token,
+                        chat_id,
+                        f"⚠️ <b>Dato obbligatorio:</b> inserisci il peso dello scarto di lavorazione in <b>kg</b> (es. <code>0</code>, <code>15</code>, <code>25.5</code>):",
+                        reply_markup={"force_reply": True, "selective": True},
+                    )
+                    return {"ok": True}
+                scarto_val = float(m_scarto.group(1).replace(",", "."))
+                scarto_str = f"{scarto_val:g}".replace(".", ",")
+                scarto_label = f"Scarto: {scarto_str} kg"
                 _clear_order_session(azienda_id, user_id_str)
-                ordine_done = database.complete_ordine_lavorazione(azienda_id, id_ord, pedane_o_lotto=txt_clean)
+                ordine_done = database.complete_ordine_lavorazione(azienda_id, id_ord, pedane_o_lotto=scarto_label)
                 if not ordine_done:
                     await send_telegram_message(bot_token, chat_id, f"❌ Ordine <code>{id_ord}</code> non trovato.")
                     return {"ok": True}
