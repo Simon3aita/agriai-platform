@@ -615,85 +615,11 @@ async function submitNuovoOrdineLavModal() {
 }
 window.submitNuovoOrdineLavModal = submitNuovoOrdineLavModal;
 
-function closeOrdiniArchivioModal() {
-  const el = document.getElementById('ordiniArchivioOverlay');
-  if (el) el.remove();
+function toggleOrdiniArchivioView(show) {
+  window._ordiniShowArchivio = !!show;
+  renderSpedizioniPanel();
 }
-window.closeOrdiniArchivioModal = closeOrdiniArchivioModal;
-
-function openOrdiniArchivioModal() {
-  closeOrdiniArchivioModal();
-  const dbOrdini = Array.isArray(window._ordiniLavorazioneDB) ? window._ordiniLavorazioneDB : [];
-  const archived = dbOrdini.filter(o => String(o.stato || '').toUpperCase() === 'SPEDITO');
-
-  const overlay = document.createElement('div');
-  overlay.id = 'ordiniArchivioOverlay';
-  overlay.style.cssText = 'position:fixed; inset:0; z-index:10000; background:rgba(2,10,6,0.75); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; padding:16px;';
-  overlay.onclick = (e) => { if (e.target === overlay) closeOrdiniArchivioModal(); };
-
-  const thS = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:11px 14px; white-space:nowrap;';
-  overlay.innerHTML = `
-    <div style="width:100%; max-width:860px; max-height:82vh; display:flex; flex-direction:column; background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.38); border-radius:16px; box-shadow:0 20px 55px rgba(0,0,0,0.65); overflow:hidden;">
-      <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid rgba(52,211,153,0.18);">
-        <div>
-          <div style="font-size:16px; font-weight:900; color:#F8FAFC;">🗄️ Archivio Ordini Spediti (${archived.length})</div>
-          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Storico degli ordini completati e spediti.</div>
-        </div>
-        <button type="button" onclick="closeOrdiniArchivioModal()"
-          style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#CBD5E1; width:32px; height:32px; border-radius:8px; cursor:pointer; font-size:16px; font-weight:800; display:flex; align-items:center; justify-content:center;">✕</button>
-      </div>
-      <div style="overflow:auto; flex:1;">
-        <table style="width:100%; border-collapse:collapse; min-width:680px; text-align:left; font-variant-numeric:tabular-nums;">
-          <thead>
-            <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.2);">
-              <th style="${thS}">Data / Ora</th>
-              <th style="${thS}">Cliente</th>
-              <th style="${thS}">Prodotto &amp; Formato</th>
-              <th style="${thS}">Quantità</th>
-              <th style="${thS} text-align:right;">Stato</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${archived.length === 0 ? `
-              <tr>
-                <td colspan="5" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
-                  Nessun ordine in archivio. Gli ordini spediti vengono spostati qui automaticamente.
-                </td>
-              </tr>
-            ` : archived.map(o => {
-              const dtStr = o.timestamp_aggiornamento || o.timestamp_creazione || '';
-              let timeLbl = '—';
-              if (dtStr) {
-                const d = new Date(dtStr);
-                if (!isNaN(d.getTime())) {
-                  timeLbl = d.toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-                }
-              }
-              const cli = String(o.cliente_canale || '').trim();
-              const cliLbl = (cli && cli.toLowerCase() !== 'linea di lavorazione') ? cli : '—';
-              return `
-                <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
-                  <td style="padding:12px 14px; font-size:12px; color:#94A3B8; white-space:nowrap;">${_escapeMagHtml(timeLbl)}</td>
-                  <td style="padding:12px 14px; font-size:13px; font-weight:800; color:#E2E8F0;">${cliLbl !== '—' ? `🏢 ${_escapeMagHtml(cliLbl)}` : '<span style="color:#64748B;">—</span>'}</td>
-                  <td style="padding:12px 14px;">
-                    <div style="font-size:13.5px; font-weight:850; color:#F8FAFC;">${_escapeMagHtml(o.prodotto || '—')}</div>
-                    <div style="font-size:11.5px; color:#94A3B8;">📦 ${_escapeMagHtml(o.formato_confezione || '—')}</div>
-                  </td>
-                  <td style="padding:12px 14px; font-size:12.5px; font-weight:800; color:#34D399;">${_escapeMagHtml(o.quantita || '—')}</td>
-                  <td style="padding:12px 14px; text-align:right; white-space:nowrap;">
-                    <span style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.35); padding:4px 10px; border-radius:999px;">🚚 Spedito</span>
-                  </td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(overlay);
-}
-window.openOrdiniArchivioModal = openOrdiniArchivioModal;
+window.toggleOrdiniArchivioView = toggleOrdiniArchivioView;
 
 function renderSpedizioniPanel() {
   const cont = document.getElementById('spedizioniMainContainer');
@@ -739,6 +665,69 @@ function renderSpedizioniPanel() {
     const activeOrdini = dbOrdini.filter(o => String(o.stato || '').toUpperCase() !== 'SPEDITO');
     const archivedOrdini = dbOrdini.filter(o => String(o.stato || '').toUpperCase() === 'SPEDITO');
 
+    if (window._ordiniShowArchivio) {
+      cont.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div style="font-size:13.5px; font-weight:850; color:#7DD3FC;">
+            🗄️ Archivio Ordini Spediti — ${archivedOrdini.length} ${archivedOrdini.length === 1 ? 'ordine' : 'ordini'}
+          </div>
+          <button type="button" onclick="toggleOrdiniArchivioView(false)"
+            style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#F8FAFC; font-weight:800; font-size:12.5px; padding:8px 15px; border-radius:9px; cursor:pointer;">
+            ← Torna agli Ordini di Lavorazione
+          </button>
+        </div>
+
+        <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(56,189,248,0.32); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
+          <table style="width:100%; border-collapse:collapse; min-width:720px; text-align:left; font-variant-numeric:tabular-nums;">
+            <thead>
+              <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(56,189,248,0.22);">
+                <th style="${thStyle}">Data / Ora</th>
+                <th style="${thStyle}">Cliente</th>
+                <th style="${thStyle}">Prodotto &amp; Formato</th>
+                <th style="${thStyle}">Quantità</th>
+                <th style="${thStyle} text-align:right;">Stato</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${archivedOrdini.length === 0 ? `
+                <tr>
+                  <td colspan="5" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
+                    Nessun ordine in archivio. Gli ordini spediti vengono spostati qui automaticamente.
+                  </td>
+                </tr>
+              ` : archivedOrdini.map(o => {
+                const dtStr = o.timestamp_aggiornamento || o.timestamp_creazione || '';
+                let timeLbl = '—';
+                if (dtStr) {
+                  const d = new Date(dtStr);
+                  if (!isNaN(d.getTime())) {
+                    timeLbl = d.toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                  }
+                }
+                const cli = String(o.cliente_canale || '').trim();
+                const cliLbl = (cli && cli.toLowerCase() !== 'linea di lavorazione') ? cli : '—';
+                return `
+                  <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+                    <td style="padding:13px 16px; font-size:12.5px; color:#94A3B8; white-space:nowrap;">${_escapeMagHtml(timeLbl)}</td>
+                    <td style="padding:13px 16px; font-size:13.5px; font-weight:800; color:#E2E8F0;">${cliLbl !== '—' ? `🏢 ${_escapeMagHtml(cliLbl)}` : '<span style="color:#64748B;">—</span>'}</td>
+                    <td style="padding:13px 16px;">
+                      <div style="font-size:14px; font-weight:850; color:#F8FAFC;">${_escapeMagHtml(o.prodotto || '—')}</div>
+                      <div style="font-size:11.5px; color:#94A3B8;">📦 ${_escapeMagHtml(o.formato_confezione || '—')}</div>
+                    </td>
+                    <td style="padding:13px 16px; font-size:13px; font-weight:800; color:#34D399;">${_escapeMagHtml(o.quantita || '—')}</td>
+                    <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
+                      <span style="display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.35); padding:4px 11px; border-radius:999px;">🚚 Spedito</span>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      return;
+    }
+
     // Calcolo disponibilità residua in Cella Frigorifera per prodotto, scalata in ordine progressivo (#1 -> #N)
     const frigoAvailByProd = {};
     if (typeof _computeMagFrigoInventory === 'function') {
@@ -769,7 +758,7 @@ function renderSpedizioniPanel() {
           📋 Ordini di Lavorazione — ${activeOrdini.length} ${activeOrdini.length === 1 ? 'ordine' : 'ordini'}
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
-          <button type="button" onclick="openOrdiniArchivioModal()" style="background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.38); color:#7DD3FC; font-weight:800; font-size:12px; padding:8px 13px; border-radius:9px; cursor:pointer;">🗄️ Archivio (${archivedOrdini.length})</button>
+          <button type="button" onclick="toggleOrdiniArchivioView(true)" style="background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.38); color:#7DD3FC; font-weight:800; font-size:12px; padding:8px 13px; border-radius:9px; cursor:pointer;">🗄️ Archivio (${archivedOrdini.length})</button>
           <button type="button" onclick="openNuovoOrdineLavModal()" style="background:linear-gradient(135deg,#059669,#10B981); border:1px solid rgba(52,211,153,0.6); color:white; font-weight:800; font-size:12.5px; padding:8px 15px; border-radius:9px; cursor:pointer; box-shadow:0 4px 12px rgba(16,185,129,0.3);">➕ Nuovo Ordine di Lavorazione</button>
         </div>
       </div>
