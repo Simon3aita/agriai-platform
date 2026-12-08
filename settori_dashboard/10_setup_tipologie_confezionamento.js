@@ -245,19 +245,17 @@ function renderConfezionamentoSetupSection() {
             <th style="${thStyle}">Tipologia di Confezionamento</th>
             <th style="${thStyle} text-align:center;">Peso Netto / Conf.</th>
             <th style="${thStyle} text-align:center;">Conf. / Pedana</th>
-            <th style="${thStyle} text-align:center;">Raccolto Necessario / Conf.</th>
             <th style="${thStyle} text-align:right;">Azioni</th>
           </tr>
         </thead>
         <tbody>
           ${list.length === 0 ? `
             <tr>
-              <td colspan="6" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
+              <td colspan="5" style="padding:32px 16px; text-align:center; color:#94A3B8; font-size:13px;">
                 Nessuna tipologia di confezionamento configurata. Aggiungi la prima tipologia qui sopra per attivare il calcolo automatico del raccolto necessario negli Ordini.
               </td>
             </tr>
           ` : list.map(p => {
-            const raccPerConf = p.scartoPct > 0 ? (p.pesoNettoKg / (1 - p.scartoPct / 100)) : p.pesoNettoKg;
             const cpp = Number(p.confezioniPerPedana) || 0;
             return `
               <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
@@ -265,7 +263,6 @@ function renderConfezionamentoSetupSection() {
                 <td style="padding:13px 16px; font-weight:800; color:#34D399;">${_escSped(p.nome)}</td>
                 <td style="padding:13px 16px; text-align:center; font-weight:850; color:#E2E8F0;">${Number(p.pesoNettoKg).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} kg</td>
                 <td style="padding:13px 16px; text-align:center; font-weight:850; color:#38BDF8;">${cpp > 0 ? `${cpp.toLocaleString('it-IT')} conf.` : '—'}</td>
-                <td style="padding:13px 16px; text-align:center; font-weight:900; color:#FBBF24;">${raccPerConf.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg</td>
                 <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
                   <div style="display:inline-flex; align-items:center; gap:6px;">
                     <button type="button" onclick="editPackagingTypeConfig('${_escSped(p.id)}')" title="Modifica"
