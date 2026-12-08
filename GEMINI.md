@@ -16,7 +16,11 @@ Ogni modifica al codice o alle pagine dell'applicazione **NON** deve mai rimaner
 
 ## 2. Sito Vetrina (`aigrario.it` su VHosting)
 - I file in `vhosting_deploy/aigrario_it_vetrina/` appartengono al sito vetrina pubblico `https://aigrario.it/` ospitato su VHosting (separato dal Raspberry Pi di `app.aigrario.it`).
-- Se modifichi file dentro `vhosting_deploy/`, avvisa sempre esplicitamente l'utente che quei file vanno caricati anche su VHosting (finché non viene configurato un deploy automatico FTP/SFTP).
+- Dopo ogni modifica ai file dentro `vhosting_deploy/aigrario_it_vetrina/`, esegui sempre:
+  ```bash
+  python3 deploy_vhosting.py
+  ```
+  *(Carica i file in `/httpdocs` su VHosting via FTPS cifrato usando le credenziali in `.env`)* e verifica online con `curl` su `https://aigrario.it/`.
 
 ## 3. Sicurezza Dati Aziendali & Archivio Backup
 - Non sovrascrivere né cancellare mai `aziende_data/`, `aziende_registry.json`, `agriai_harvest.db` o `.env` sul server remoto.
