@@ -352,15 +352,9 @@ function openNuovoOrdineLavModal() {
           <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">2. Tipo di confezione * <span style="font-weight:500; opacity:0.75;">(da Tipologie di Confezionamento)</span></label>
           <select id="ordLavFormato" onchange="onOrdLavFormatoChange()" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;"></select>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-          <div>
-            <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">3. Peso confezione (kg) *</label>
-            <input type="number" id="ordLavPesoConf" readonly style="width:100%; background:#071710; border:1px solid rgba(52,211,153,0.3); border-radius:8px; padding:9px 11px; color:#34D399; font-weight:800; font-size:13px; box-sizing:border-box; cursor:not-allowed;">
-          </div>
-          <div>
-            <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">4. Numero confezioni *</label>
-            <input type="number" id="ordLavNumConf" min="1" step="1" placeholder="Es: 300" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
-          </div>
+        <div>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">3. Numero confezioni *</label>
+          <input type="number" id="ordLavNumConf" min="1" step="1" placeholder="Es: 300" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
         </div>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px; border-top:1px solid rgba(255,255,255,0.1); padding-top:12px;">
@@ -379,7 +373,7 @@ async function submitNuovoOrdineLavModal() {
   const fmtEl = document.getElementById('ordLavFormato');
   const fmtOpt = fmtEl ? fmtEl.options[fmtEl.selectedIndex] : null;
   const formato = (fmtOpt ? (fmtOpt.getAttribute('data-nome') || fmtOpt.value) : '').trim();
-  const pesoConf = parseFloat(String(document.getElementById('ordLavPesoConf')?.value || '').replace(',', '.')) || 0;
+  const pesoConf = fmtOpt ? (parseFloat(fmtOpt.getAttribute('data-peso') || '') || 0) : 0;
   const numConf = parseInt(String(document.getElementById('ordLavNumConf')?.value || ''), 10) || 0;
   if (!prodotto || !formato || pesoConf <= 0 || numConf <= 0) {
     alert('Seleziona Prodotto, una Tipologia di Confezionamento configurata e inserisci il Numero confezioni.');
