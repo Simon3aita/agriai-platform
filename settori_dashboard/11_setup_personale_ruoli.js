@@ -66,7 +66,7 @@ const DEFAULT_PERSONALE = [
     assegnazione: "Magazziniere",
     telefono: "+39 333 4455667",
     attivo: true,
-    note: "Coordinamento linea di trasformazione e confezionamento"
+    note: "Coordinamento linea di lavorazione e confezionamento"
   },
   {
     id: "pers_5",
@@ -707,7 +707,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
             {
               ruolo: 'Magazziniere',
               icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><circle cx="9.2" cy="10.2" r="2.7" fill="#EF4444" stroke="#FCA5A5" stroke-width="1"/><circle cx="14.8" cy="10.2" r="2.7" fill="#EF4444" stroke="#FCA5A5" stroke-width="1"/><circle cx="12" cy="8.5" r="2.6" fill="#F87171" stroke="#FECACA" stroke-width="1"/><path d="M11.4 5.8c.4-.9 1.3-1.3 2-.9" stroke="#34D399" stroke-width="1.5"/><path d="M3.5 11.5h17l-1.6 7.2a1.8 1.8 0 0 1-1.76 1.3H6.86a1.8 1.8 0 0 1-1.76-1.3L3.5 11.5z" fill="rgba(16,185,129,0.22)" stroke="#34D399" stroke-width="1.8"/><rect x="8.5" y="14.2" width="7" height="3.2" rx="0.8" fill="#F8FAFC" opacity="0.9"/><line x1="10" y1="15.8" x2="14" y2="15.8" stroke="#065F46" stroke-width="1.2"/></svg>',
-              desc: 'Coordinamento linea di trasformazione, lavorazioni ordini e confezionamento',
+              desc: 'Coordinamento linea di lavorazione, lavorazioni ordini e confezionamento',
               btnLabel: 'Aggiungi Magazziniere'
             }
           ]
@@ -986,7 +986,7 @@ function generaMessaggioPersonalizzatoSingolo(p, notaExtra = '') {
   } else if (rep === 'magazzino') {
     const ruoloMag = _resolvePersonaleRuolo(p);
     const attivitaMag = ruoloMag === 'Magazziniere'
-      ? 'Coordinamento linea di trasformazione, lavorazioni ordini e confezionamento'
+      ? 'Coordinamento linea di lavorazione, lavorazioni ordini e confezionamento'
       : 'Pesatura colli alla bilancia, controllo tara e stoccaggio in cella frigorifera';
     msg += `📦 Ciao <b>${_formatShortPersonName(p.nome)}</b>!\n`;
     msg += `📍 <b>Ruolo assegnato oggi:</b>\n`;
@@ -1788,7 +1788,7 @@ function onPersonaleRepartoChange(newReparto) {
     if (newReparto === 'campo') {
       hint.textContent = `🌾 Sul Bot Centrale (${ch}) sarà autorizzato come Caposquadra per il campo assegnato.`;
     } else if (newReparto === 'magazzino') {
-      hint.textContent = `📦 Sul Bot Centrale (${ch}) sarà autorizzato per le attività Magazzino (Mulettista / Linea Trasformazione).`;
+      hint.textContent = `📦 Sul Bot Centrale (${ch}) sarà autorizzato per le attività Magazzino (Mulettista / Magazziniere).`;
     } else {
       hint.textContent = `💼 Sul Bot Centrale (${ch}) avrà accesso Direzione (Titolare / Ragioniere).`;
     }

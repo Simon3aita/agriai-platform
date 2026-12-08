@@ -323,7 +323,7 @@ function renderMagLavorazioniPanel() {
     const thReady = 'font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#94A3B8; padding:13px 16px; white-space:nowrap;';
     cont.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <div style="font-size:13px; font-weight:800; color:#34D399;">⚙️ Coda Ordini in Linea Trasformazione (${dbOrdiniLinea.length})</div>
+        <div style="font-size:13px; font-weight:800; color:#34D399;">⚙️ Coda Ordini in Linea di Lavorazione (${dbOrdiniLinea.length})</div>
         <button type="button" onclick="if(typeof fetchOrdiniLavorazioneDB==='function') fetchOrdiniLavorazioneDB(true);" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.16); color:#CBD5E1; font-weight:750; font-size:11.5px; padding:6px 11px; border-radius:8px; cursor:pointer;">🔄 Aggiorna Coda</button>
       </div>
       <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.32); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35); margin-bottom:20px;">
@@ -779,7 +779,7 @@ function openMagLavorazioniHub() {
     backBtn.style.display = window._magEntryDirect ? 'none' : 'inline-flex';
     backBtn.title = 'Torna al Magazzino';
   }
-  if (title) title.textContent = '⚙️ Linea di Trasformazione';
+  if (title) title.textContent = '⚙️ Linea di Lavorazione';
   if (sub) sub.textContent = 'Seleziona un prodotto per aprire la chat e il registro delle lavorazioni.';
   renderMagLavorazioniPanel();
 }
@@ -795,13 +795,13 @@ function openMagLavorazioniProductDetail(cropId) {
   const crop = cropList.find(c => c.id === window._selectedMagLavCropId) || null;
   if (backBtn) {
     backBtn.style.display = 'inline-flex';
-    backBtn.title = 'Torna a Linea di Trasformazione';
+    backBtn.title = 'Torna a Linea di Lavorazione';
   }
   if (crop) {
-    if (title) title.textContent = `⚙️ Linea di Trasformazione — ${crop.icon || '🌱'} ${crop.name}`;
+    if (title) title.textContent = `⚙️ Linea di Lavorazione — ${crop.icon || '🌱'} ${crop.name}`;
     if (sub) sub.textContent = `Richieste inviate e registro ordini da preparare per ${crop.name}.`;
   } else {
-    if (title) title.textContent = '⚙️ Linea di Trasformazione — Tutti i Prodotti';
+    if (title) title.textContent = '⚙️ Linea di Lavorazione — Tutti i Prodotti';
     if (sub) sub.textContent = 'Richieste inviate e registro ordini da preparare.';
   }
   renderMagLavorazioniPanel();
