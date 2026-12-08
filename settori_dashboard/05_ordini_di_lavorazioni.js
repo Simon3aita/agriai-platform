@@ -456,6 +456,30 @@ function renderSpedizioniPanel() {
       stato: null
     }));
 
+    // Calcolo disponibilità residua in Cella Frigorifera per prodotto, scalata in ordine progressivo (#1 -> #N)
+    const frigoAvailByProd = {};
+    if (typeof _getMagFrigoInventory === 'function') {
+      const inv = _getMagFrigoInventory();
+      (inv && Array.isArray(inv.items) ? inv.items : []).forEach(it => {
+        const k = String(it.name || '').trim().toLowerCase();
+        if (k) frigoAvailByProd[k] = Number(it.campoKg) || 0;
+      });
+    }
+    const runningFrigoByProd = { ...frigoAvailByProd };
+    const residuoByOrderIdx = new Array(dbOrdini.length).fill(null);
+    for (let i = dbOrdini.length - 1; i >= 0; i--) {
+      const o = dbOrdini[i];
+      const pKey = String(o.prodotto || '').trim().toLowerCase();
+      const qStr = String(o.quantita || '').trim();
+      const mP = qStr.match(/^(\d+)\s*conf\.?\s*[×x]\s*([\d.,]+)\s*kg/i);
+      const reqKg = mP ? (Number(mP[1]) * (parseFloat(mP[2].replace(',', '.')) || 0)) : 0;
+      const startKg = Object.prototype.hasOwnProperty.call(runningFrigoByProd, pKey) ? runningFrigoByProd[pKey] : 0;
+      const statoUp = String(o.stato || '').toUpperCase();
+      const afterKg = statoUp === 'COMPLETATO' ? startKg : Number((startKg - reqKg).toFixed(2));
+      runningFrigoByProd[pKey] = afterKg;
+      residuoByOrderIdx[i] = afterKg;
+    }
+
     cont.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
         <div style="font-size:13px; font-weight:800; color:#34D399;">
@@ -468,20 +492,21 @@ function renderSpedizioniPanel() {
       </div>
 
       <div style="background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.32); border-radius:14px; overflow-x:auto; box-shadow:0 8px 24px rgba(0,0,0,0.35);">
-        <table style="width:100%; border-collapse:collapse; min-width:740px; text-align:left; font-variant-numeric:tabular-nums;">
+        <table style="width:100%; border-collapse:collapse; min-width:840px; text-align:left; font-variant-numeric:tabular-nums;">
           <thead>
             <tr style="background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(52,211,153,0.22);">
               <th style="${thStyle}">Prodotto</th>
               <th style="${thStyle}">Tipo di Confezione</th>
               <th style="${thStyle} text-align:right;">Peso Confezione</th>
               <th style="${thStyle} text-align:right;">N° Confezioni</th>
+              <th style="${thStyle} text-align:right;">Residuo Frigo</th>
               <th style="${thStyle} text-align:right;">Stato</th>
             </tr>
           </thead>
           <tbody>
             ${dbOrdini.length === 0 ? `
               <tr>
-                <td colspan="5" style="padding:28px 16px; text-align:center; color:#94A3B8; font-size:13px;">
+                <td colspan="6" style="padding:28px 16px; text-align:center; color:#94A3B8; font-size:13px;">
                   Nessun ordine di lavorazione presente. Usa <strong>➕ Nuovo Ordine di Lavorazione</strong> per inviare un ordine al Responsabile Linea.
                 </td>
               </tr>
@@ -492,6 +517,13 @@ function renderSpedizioniPanel() {
               const pesoConfDisp = mParsed ? `${mParsed[2]} kg` : '—';
               const qliSubDisp = mParsed && mParsed[3] ? mParsed[3] : '';
               const progNum = dbOrdini.length - idx;
+              const residKg = residuoByOrderIdx[idx];
+              const isNeg = residKg !== null && residKg < 0;
+              const residQliTxt = residKg !== null
+                ? (typeof _formatMagQli === 'function'
+                    ? _formatMagQli(residKg)
+                    : `${(residKg / 100).toFixed(2).replace('.', ',')} Q.li`)
+                : '—';
               return `
                 <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
                   <td style="padding:13px 16px; white-space:nowrap;">
@@ -507,6 +539,11 @@ function renderSpedizioniPanel() {
                   <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
                     <div style="font-size:15px; font-weight:900; color:#34D399;">${_escapeMagHtml(numConfDisp)}</div>
                     ${qliSubDisp ? `<div style="font-size:11px; color:#94A3B8; margin-top:2px;">${_escapeMagHtml(qliSubDisp)}</div>` : ''}
+                  </td>
+                  <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
+                    <div style="font-size:14.5px; font-weight:900; color:${isNeg ? '#F87171' : '#38BDF8'};">
+                      ${isNeg ? '⚠️ ' : '❄️ '}${_escapeMagHtml(residQliTxt)}
+                    </div>
                   </td>
                   <td style="padding:13px 16px; text-align:right;">
                     <div>${_renderOrdiniLavStatoBadge(o.stato)}</div>
