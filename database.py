@@ -905,9 +905,9 @@ def update_ordine_lavorazione_fields(
     quantita: str,
 ) -> Optional[Dict[str, Any]]:
     now_iso = datetime.now().isoformat()
-    conn, is_pg = get_db_connection()
+    conn, db_type = get_db_connection()
     cur = conn.cursor()
-    ph = "%s" if is_pg else "?"
+    ph = "%s" if db_type == "postgres" else "?"
     cur.execute(
         f"""
         UPDATE ordini_lavorazione
@@ -932,9 +932,9 @@ def update_ordine_lavorazione_fields(
 
 
 def delete_ordine_lavorazione(azienda_id: str, id_ordine: str) -> bool:
-    conn, is_pg = get_db_connection()
+    conn, db_type = get_db_connection()
     cur = conn.cursor()
-    ph = "%s" if is_pg else "?"
+    ph = "%s" if db_type == "postgres" else "?"
     cur.execute(
         f"DELETE FROM ordini_lavorazione WHERE id_ordine = {ph} AND azienda_id = {ph}",
         (str(id_ordine).strip(), str(azienda_id or "rossi")),
