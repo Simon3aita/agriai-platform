@@ -277,6 +277,12 @@ function _formatMagQli(kg) {
   return `${qli.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Q.li`;
 }
 
+function _formatMagTaraKg(kg) {
+  const n = Number(kg) || 0;
+  const isInt = Math.abs(n - Math.round(n)) < 0.001;
+  return `${n.toLocaleString('it-IT', { minimumFractionDigits: isInt ? 0 : 1, maximumFractionDigits: 2 })} kg`;
+}
+
 function _formatMagKg(kg) {
   const n = Number(kg) || 0;
   if (n <= 0) return '0,00 Q.li';
@@ -726,9 +732,9 @@ function _renderMagPesateLivePanel() {
                   ${(!mezzoStr && !colliStr) ? `<div>${_escapeMagHtml(p.prodotto || 'Merce')}</div>` : ''}
                 </td>
                 <td style="padding:10px 10px; color:white; white-space:nowrap;">
-                  <div style="font-size:12px; font-weight:800; color:white;">Peso pedane: ${_formatMagQli(pesoPedaneKg)}</div>
-                  <div style="font-size:12px; font-weight:700; color:#CBD5E1; margin-top:2px;">Peso cassette: ${_formatMagQli(pesoCassetteKg)}</div>
-                  <div style="font-size:10.5px; font-weight:600; color:#94A3B8; margin-top:3px;">Totale: ${_formatMagQli(taraTotKg)}</div>
+                  <div style="font-size:12px; font-weight:800; color:white;">Peso pedane: ${_formatMagTaraKg(pesoPedaneKg)}</div>
+                  <div style="font-size:12px; font-weight:700; color:#CBD5E1; margin-top:2px;">Peso cassette: ${_formatMagTaraKg(pesoCassetteKg)}</div>
+                  <div style="font-size:10.5px; font-weight:600; color:#94A3B8; margin-top:3px;">Totale: ${_formatMagTaraKg(taraTotKg)}</div>
                 </td>
                 <td style="padding:10px 10px; font-weight:800; color:#FCD34D; white-space:nowrap; text-align:right;">
                   ${netto}
