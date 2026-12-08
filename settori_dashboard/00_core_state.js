@@ -428,6 +428,7 @@ function buildFullJsonPayload() {
     lavorazioniMagazzino: window.lavorazioniMagazzino || [],
     spedizioniLive: window.spedizioniLive || [],
     packagingTypesConfig: window.packagingTypesConfig || [],
+    clientiAnagrafica: window.clientiAnagrafica || [],
     prodottiRaccoltoConfig: window.prodottiRaccoltoConfig || [],
     frigoProductsConfig: window.frigoProductsConfig || [],
     telegramFeed: window.telegramFeed || [],
@@ -676,6 +677,11 @@ function applyLoadedState(data) {
   }
   if (Array.isArray(data.packagingTypesConfig)) {
     window.packagingTypesConfig = data.packagingTypesConfig;
+  }
+  if (Array.isArray(data.clientiAnagrafica)) {
+    window.clientiAnagrafica = data.clientiAnagrafica;
+    try { localStorage.setItem('agri_clienti_anagrafica', JSON.stringify(data.clientiAnagrafica)); } catch (e) {}
+    if (typeof updateClientiSetupBadge === 'function') updateClientiSetupBadge();
   }
   if (Array.isArray(data.prodottiRaccoltoConfig)) {
     window.prodottiRaccoltoConfig = data.prodottiRaccoltoConfig;
@@ -973,7 +979,7 @@ function openSetupDedicated(tabId) {
   if (tabId === 'telegram') {
     tabId = 'personale';
   }
-  if (!['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'confezionamento', 'prodotti_raccolto'].includes(tabId)) {
+  if (!['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'confezionamento', 'prodotti_raccolto', 'clienti'].includes(tabId)) {
     tabId = 'campi';
   }
   activeSetupTab = tabId;
@@ -1017,9 +1023,12 @@ function openSetupDedicated(tabId) {
   } else if (tabId === 'prodotti_raccolto') {
     if (title) title.textContent = '🌱 Prodotti in Raccolta';
     if (sub) sub.textContent = 'Definisci e gestisci i prodotti in raccolta destinati alla raccolta aziendale.';
+  } else if (tabId === 'clienti') {
+    if (title) title.textContent = '🤝 Anagrafica Clienti';
+    if (sub) sub.textContent = 'Elenco e anagrafica completa dei clienti da associare agli ordini di lavorazione.';
   }
 
-  ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'confezionamento', 'prodotti_raccolto'].forEach(id => {
+  ['campi', 'piantumazione', 'raccolti', 'azienda_fatturazione', 'personale', 'confezionamento', 'prodotti_raccolto', 'clienti'].forEach(id => {
     const el = document.getElementById('setupSub_' + id);
     if (el) el.style.display = (id === tabId) ? 'block' : 'none';
   });
@@ -1051,6 +1060,9 @@ function openSetupDedicated(tabId) {
   }
   if (tabId === 'prodotti_raccolto' && typeof renderProdottiRaccoltoSetupSection === 'function') {
     renderProdottiRaccoltoSetupSection();
+  }
+  if (tabId === 'clienti' && typeof renderClientiSetupSection === 'function') {
+    renderClientiSetupSection();
   }
 }
 window.openSetupDedicated = openSetupDedicated;

@@ -1220,6 +1220,23 @@
               <span class="setup-hub-action" style="color: #34D399; font-weight: 700;">Configura Confezioni ➔</span>
             </div>
           </button>
+
+          <!-- Scheda 7: Anagrafica Clienti -->
+          <button type="button" class="setup-hub-card-btn" onclick="openSetupDedicated('clienti')" style="border-color: rgba(56, 189, 248, 0.42);">
+            <div class="setup-hub-card-header">
+              <div class="setup-hub-icon-wrap" style="background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.45); font-size: 24px;" aria-hidden="true">
+                🤝
+              </div>
+              <div class="setup-hub-content">
+                <div class="setup-hub-title" style="color: #38BDF8;">Anagrafica Clienti</div>
+                <div class="setup-hub-desc">Gestisci l'elenco dei clienti, P.IVA, referenti, indirizzi e contatti da selezionare nei nuovi ordini di lavorazione.</div>
+              </div>
+            </div>
+            <div class="setup-hub-footer">
+              <span class="setup-hub-badge" id="setupBadge_clienti" style="background: rgba(56, 189, 248, 0.18); color: #38BDF8; font-weight: 800;">0 clienti</span>
+              <span class="setup-hub-action" style="color: #38BDF8; font-weight: 700;">Gestisci Clienti ➔</span>
+            </div>
+          </button>
         </div>
       </div>
 
@@ -1301,6 +1318,11 @@
         <!-- Sotto-Pannello 8: Prodotti Destinati al Raccolto -->
         <div id="setupSub_prodotti_raccolto" class="setup-sub-panel" style="display:none;">
           <div id="prodottiRaccoltoSetupContainer"></div>
+        </div>
+
+        <!-- Sotto-Pannello 9: Anagrafica Clienti -->
+        <div id="setupSub_clienti" class="setup-sub-panel" style="display:none;">
+          <div id="clientiSetupContainer"></div>
         </div>
       </div>
     </section>
@@ -1719,6 +1741,7 @@
   <script src="settori_dashboard/12_setup_bot_telegram.js?v=1.3"></script>
   <script src="settori_dashboard/13_campi_azienda.js?v=1.0"></script>
   <script src="settori_dashboard/14_pianificazione_raccolti.js?v=1.0"></script>
+  <script src="settori_dashboard/16_setup_clienti.js?v=1.0"></script>
 
   <!-- Inizializzazione Principale -->
   <script>

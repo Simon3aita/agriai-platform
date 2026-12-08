@@ -453,10 +453,23 @@ function openNuovoOrdineLavModal(editOrderId) {
     return `<option value="${_escapeMagHtml(p.name || p.id)}" ${sel}>${_escapeMagHtml((p.icon || '🌱') + ' ' + (p.name || p.id))}</option>`;
   }).join('');
   let initNumConf = '';
+  let initCliente = '';
   if (editOrd) {
     const mE = String(editOrd.quantita || '').trim().match(/^(\d+)\s*conf\.?/i);
     if (mE) initNumConf = mE[1];
+    const rawCli = String(editOrd.cliente_canale || '').trim();
+    if (rawCli && rawCli.toLowerCase() !== 'linea di lavorazione') initCliente = rawCli;
   }
+  const clientiList = (typeof getClientiAnagraficaList === 'function') ? getClientiAnagraficaList() : (Array.isArray(window.clientiAnagrafica) ? window.clientiAnagrafica : []);
+  const sortedClienti = [...clientiList].sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'it', { sensitivity: 'base' }));
+  const clienteOpts = `<option value="">— Seleziona cliente (opzionale) —</option>` +
+    sortedClienti.map(c => {
+      const sel = initCliente && String(c.nome || '').trim().toLowerCase() === initCliente.toLowerCase() ? 'selected' : '';
+      return `<option value="${_escapeMagHtml(c.nome)}" ${sel}>🏢 ${_escapeMagHtml(c.nome)}</option>`;
+    }).join('') +
+    (initCliente && !sortedClienti.some(c => String(c.nome || '').trim().toLowerCase() === initCliente.toLowerCase())
+      ? `<option value="${_escapeMagHtml(initCliente)}" selected>🏢 ${_escapeMagHtml(initCliente)}</option>`
+      : '');
   modal.innerHTML = `
     <div style="background:#081C12; border:1.5px solid #34D399; border-radius:16px; width:94%; max-width:480px; padding:22px 24px; box-shadow:0 20px 50px rgba(0,0,0,0.75); color:white; font-family:inherit;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:10px;">
@@ -465,7 +478,15 @@ function openNuovoOrdineLavModal(editOrderId) {
       </div>
       <div style="display:flex; flex-direction:column; gap:12px;">
         <div>
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">1. Prodotto *</label>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">1. Cliente <span style="font-weight:500; opacity:0.75;">(da Anagrafica Clienti)</span></label>
+          ${sortedClienti.length > 0 ? `
+            <select id="ordLavCliente" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
+              ${clienteOpts}
+            </select>
+          ` : `<input type="text" id="ordLavCliente" value="${_escapeMagHtml(initCliente)}" placeholder="Es: Ortofrutta Bianchi S.r.l. (o aggiungi in Setup → Clienti)" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">`}
+        </div>
+        <div>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">2. Prodotto *</label>
           ${sortedProds.length > 0 ? `
             <select id="ordLavProdotto" onchange="onOrdLavProdottoChange()" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
               ${prodOptions}
@@ -473,11 +494,11 @@ function openNuovoOrdineLavModal(editOrderId) {
           ` : `<input type="text" id="ordLavProdotto" value="${_escapeMagHtml(editOrd ? editOrd.prodotto : '')}" oninput="onOrdLavProdottoChange()" placeholder="Es: Pomodoro" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">`}
         </div>
         <div>
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">2. Tipo di confezione * <span style="font-weight:500; opacity:0.75;">(da Tipologie di Confezionamento)</span></label>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">3. Tipo di confezione * <span style="font-weight:500; opacity:0.75;">(da Tipologie di Confezionamento)</span></label>
           <select id="ordLavFormato" onchange="onOrdLavFormatoChange()" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;"></select>
         </div>
         <div>
-          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">3. Numero confezioni *</label>
+          <label style="display:block; font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px;">4. Numero confezioni *</label>
           <input type="number" id="ordLavNumConf" min="1" step="1" value="${_escapeMagHtml(initNumConf)}" placeholder="Es: 300" oninput="updateOrdLavFrigoPreview()" style="width:100%; background:#0D2A1C; border:1px solid rgba(52,211,153,0.45); border-radius:8px; padding:9px 11px; color:white; font-size:13px; box-sizing:border-box;">
         </div>
         <div id="ordLavFrigoPreviewBox" style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.28); border-radius:10px; padding:10px 12px; font-size:12px;"></div>
@@ -546,8 +567,9 @@ async function submitNuovoOrdineLavModal() {
   const cpp = fmtOpt ? (parseInt(fmtOpt.getAttribute('data-cpp') || '', 10) || 0) : 0;
   const pedaneNec = cpp > 0 ? Math.ceil(numConf / cpp) : 0;
   const pedaneStr = pedaneNec > 0 ? ` • ${pedaneNec} ${pedaneNec === 1 ? 'pedana' : 'pedane'}` : '';
+  const clienteVal = (document.getElementById('ordLavCliente')?.value || '').trim();
   const payload = {
-    cliente_canale: 'Linea di Lavorazione',
+    cliente_canale: clienteVal || 'Linea di Lavorazione',
     prodotto,
     formato_confezione: formato,
     quantita: `${numConf} conf. × ${pesoStr} kg (${totQli} Q.li${pedaneStr})`,
