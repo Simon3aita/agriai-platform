@@ -2091,17 +2091,29 @@ def _get_product_emoji(prodotto: str) -> str:
     return ""
 
 
+def _get_order_display_num(all_orders: list, id_ordine: str) -> str:
+    """Restituisce il numero progressivo dell'ordine identico alla dashboard (es. '#2')."""
+    if isinstance(all_orders, list):
+        total = len(all_orders)
+        for idx, o in enumerate(all_orders):
+            if isinstance(o, dict) and str(o.get("id_ordine") or "").strip() == str(id_ordine or "").strip():
+                return f"#{total - idx}"
+    return str(id_ordine or "")
+
+
 def _estimate_theoretical_pedane(quantita_str: str) -> int:
     """Stima il fabbisogno teorico di pedane dalla quantità indicata dal Ragioniere."""
     txt = str(quantita_str or "").lower().strip().replace(",", ".")
+    # 1) Se il testo indica già esplicitamente le pedane (es. '4 pedane'), usa quel numero esatto
+    m_ped = re.search(r"(\d+(?:\.\d+)?)\s*(?:pedan\w*|pallet\w*|bins?)", txt)
+    if m_ped:
+        return max(1, int(math.ceil(float(m_ped.group(1)))))
     m = re.search(r"(\d+(?:\.\d+)?)", txt)
     if not m:
         return 1
     val = float(m.group(1))
     if val <= 0:
         return 1
-    if any(k in txt for k in ("pedan", "pallet", "bins", "bin")):
-        return max(1, int(math.ceil(val)))
     if any(k in txt for k in ("q.li", "qli", "quintal")):
         return max(1, int(math.ceil(val / 5.0)))
     if "kg" in txt or "chili" in txt:
@@ -3882,10 +3894,12 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     return {"ok": True}
 
                 all_ords_mg = database.list_ordini_lavorazione(azienda_id, limit=100)
+                ord_num_lbl = _get_order_display_num(all_ords_mg, id_ordine)
                 stock_info = _get_warehouse_stock_summary(company_state, ord_mg.get("prodotto", ""), ord_mg.get("quantita", ""), all_ords_mg)
                 MAGAZZINIERE_FLOW_SESSIONS[str(cq_chat_id)] = {
                     "step": "pedane",
                     "id_ordine": id_ordine,
+                    "ord_num": ord_num_lbl,
                     "cliente": ord_mg.get("cliente_canale", ""),
                     "prodotto": ord_mg.get("prodotto", ""),
                     "formato": ord_mg.get("formato_confezione", ""),
@@ -3909,7 +3923,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 kb_rows.append([{"text": "❌ Annulla", "callback_data": "mg_cancel"}])
                 step2_txt = (
                     f"📦 <b>Step 2/5 — Pedane da destinare alla linea</b>\n\n"
-                    f"• Ordine: <b>{id_ordine}</b> — <b>{ord_mg.get('cliente_canale', '')}</b>\n"
+                    f"• Ordine: <b>{ord_num_lbl}</b> — <b>{ord_mg.get('cliente_canale', '')}</b>\n"
                     f"• Prodotto: <b>{ord_mg.get('prodotto', '')}</b> ({ord_mg.get('formato_confezione', '')})\n"
                     f"• Quantità ordine: <b>{ord_mg.get('quantita', '')}</b>\n"
                     f"• Pedane teoriche necessarie: <b>{stock_info['fabbisogno_pedane']}</b>\n"
@@ -4266,10 +4280,12 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     )
                 return {"ok": True}
             all_ords_mg = database.list_ordini_lavorazione(azienda_id, limit=100)
+            ord_num_lbl = _get_order_display_num(all_ords_mg, id_ord_mg)
             stock_info = _get_warehouse_stock_summary(company_state, ord_mg.get("prodotto", ""), ord_mg.get("quantita", ""), all_ords_mg)
             MAGAZZINIERE_FLOW_SESSIONS[str(cq_chat_id)] = {
                 "step": "pedane",
                 "id_ordine": id_ord_mg,
+                "ord_num": ord_num_lbl,
                 "cliente": ord_mg.get("cliente_canale", ""),
                 "prodotto": ord_mg.get("prodotto", ""),
                 "formato": ord_mg.get("formato_confezione", ""),
@@ -4293,7 +4309,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             kb_rows.append([{"text": "❌ Annulla", "callback_data": "mg_cancel"}])
             step2_txt = (
                 f"📦 <b>Step 2/5 — Pedane da destinare alla linea</b>\n\n"
-                f"• Ordine: <b>{id_ord_mg}</b> — <b>{ord_mg.get('cliente_canale', '')}</b>\n"
+                f"• Ordine: <b>{ord_num_lbl}</b> — <b>{ord_mg.get('cliente_canale', '')}</b>\n"
                 f"• Prodotto: <b>{ord_mg.get('prodotto', '')}</b> ({ord_mg.get('formato_confezione', '')})\n"
                 f"• Quantità ordine: <b>{ord_mg.get('quantita', '')}</b>\n"
                 f"• Pedane teoriche necessarie: <b>{stock_info['fabbisogno_pedane']}</b>\n"
@@ -4342,7 +4358,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             hdr_prefix = f"{hdr_ico} " if hdr_ico else ""
             step3_txt = (
                 f"{hdr_prefix}<b>Step 3/5 — Prodotto da Lavorare</b>\n\n"
-                f"• Ordine: <b>{sess_mg['id_ordine']}</b> — {sess_mg['cliente']}\n"
+                f"• Ordine: <b>{sess_mg.get('ord_num') or sess_mg['id_ordine']}</b> — {sess_mg['cliente']}\n"
                 f"• Pedane scelte: <b>{sess_mg['pedane_scelte']}</b> (teoriche: {sess_mg['fabbisogno_pedane']})\n\n"
                 f"Seleziona il <b>prodotto da lavorare</b>:"
             )
@@ -4380,7 +4396,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             kb_line.append([{"text": "❌ Annulla", "callback_data": "mg_cancel"}])
             step4_txt = (
                 f"🏭 <b>Step 4/5 — Linea di Lavorazione</b>\n\n"
-                f"• Ordine: <b>{sess_mg['id_ordine']}</b> — {sess_mg['cliente']}\n"
+                f"• Ordine: <b>{sess_mg.get('ord_num') or sess_mg['id_ordine']}</b> — {sess_mg['cliente']}\n"
                 f"• Prodotto: <b>{sess_mg['prodotto']}</b>\n"
                 f"• Pedane scelte: <b>{sess_mg['pedane_scelte']}</b> (teoriche: {sess_mg['fabbisogno_pedane']})\n\n"
                 f"Seleziona la <b>linea di lavorazione</b>:"
@@ -4407,7 +4423,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             sess_mg["ts"] = datetime.now().timestamp()
             step5_txt = (
                 f"📋 <b>Step 5/5 — Riepilogo Assegnazione</b>\n\n"
-                f"• Ordine: <b>{sess_mg['id_ordine']}</b> — {sess_mg['cliente']}\n"
+                f"• Ordine: <b>{sess_mg.get('ord_num') or sess_mg['id_ordine']}</b> — {sess_mg['cliente']}\n"
                 f"• Pedane teoriche: <b>{sess_mg['fabbisogno_pedane']}</b>\n"
                 f"• Pedane inviate alla linea: <b>{sess_mg['pedane_scelte']}</b>\n"
                 f"• Prodotto da lavorare: <b>{sess_mg['prodotto']}</b>\n"
@@ -4451,7 +4467,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             await answer_telegram_callback_query(bot_token, cq_id, "✅ Inviato al Mulettista!")
             done_txt = (
                 f"✅ <b>Lavorazione Inviata al Mulettista</b>\n\n"
-                f"• Ordine: <b>{sess_mg['id_ordine']}</b> — {sess_mg['cliente']}\n"
+                f"• Ordine: <b>{sess_mg.get('ord_num') or sess_mg['id_ordine']}</b> — {sess_mg['cliente']}\n"
                 f"• Prodotto: <b>{sess_mg['prodotto']}</b>\n"
                 f"• Pedane inviate: <b>{sess_mg['pedane_scelte']}</b> (teoriche: {sess_mg['fabbisogno_pedane']})\n"
                 f"• Linea: <b>{sess_mg['linea']}</b>"
@@ -4470,7 +4486,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 f"🚜 <b>ISTRUZIONE MOVIMENTAZIONE PEDANE</b>\n"
                 f"• Portare <b>{sess_mg['pedane_scelte']} pedane</b> di <b>{sess_mg['prodotto']}</b>\n"
                 f"• Destinazione: <b>{sess_mg['linea']}</b>\n"
-                f"• Ordine: <b>{sess_mg['id_ordine']}</b> ({sess_mg['cliente']})\n"
+                f"• Ordine: <b>{sess_mg.get('ord_num') or sess_mg['id_ordine']}</b> ({sess_mg['cliente']})\n"
                 f"• Disposto da: <b>{nome_short_mg}</b>"
             )
             kb_mulettista = {
@@ -5525,13 +5541,14 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             lines_txt = ["📋 <b>Lavorazioni Non Gestite</b>\n"]
             kb_rows = []
             for o in pending_ords[:15]:
+                o_num = _get_order_display_num(all_ords, o["id_ordine"])
                 st_s = _get_warehouse_stock_summary(company_state, o.get("prodotto", ""), o.get("quantita", ""), all_ords)
                 lines_txt.append(
-                    f"• <b>{o['id_ordine']}</b> — {o.get('cliente_canale', '')}\n"
+                    f"• <b>Ordine {o_num}</b> — {o.get('cliente_canale', '')}\n"
                     f"  Prodotto: <b>{o.get('prodotto', '')}</b> ({o.get('quantita', '')})\n"
                     f"  Fabbisogno teorico: <b>{st_s['fabbisogno_pedane']} pedane</b> | Magazzino: <b>{st_s['pedane_disp']} pedane</b> ({st_s['qli_fmt']} Q.li)"
                 )
-                kb_rows.append([{"text": f"📦 {o['id_ordine']} — {str(o.get('cliente_canale', ''))[:24]}", "callback_data": f"mg_ord:{o['id_ordine']}"}])
+                kb_rows.append([{"text": f"📦 Ordine {o_num} — {str(o.get('cliente_canale', ''))[:24]}", "callback_data": f"mg_ord:{o['id_ordine']}"}])
             kb_rows.append([{"text": "❌ Annulla", "callback_data": "mg_cancel"}])
             await send_telegram_message(
                 bot_token,
