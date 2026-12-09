@@ -565,7 +565,7 @@ function renderTelegramSetupSection() {
             </div>
           </div>
         </div>
-        <div style="display:flex; flex-direction:column; gap:8px; align-items:stretch; flex-shrink:0; margin-left:auto; min-width:230px;">
+        <div style="display:grid; grid-template-columns:repeat(2, minmax(200px, 1fr)); gap:8px; align-items:stretch; flex-shrink:0; margin-left:auto;">
           <button type="button" id="btnOpenWaConnectPopup" onclick="apriPopupCollegaWhatsApp()"
             style="padding:9px 16px; font-size:13px; font-weight:800; color:#042014; background:linear-gradient(135deg, #22C55E 0%, #16A34A 100%); border:1px solid #4ADE80; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(34,197,94,0.32); transition:all 0.2s ease; white-space:nowrap;"
             onmouseenter="this.style.filter='brightness(1.08)'; this.style.transform='translateY(-1px)';"
