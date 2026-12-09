@@ -2002,10 +2002,10 @@ def _is_mulettista_person(person: Optional[dict], mansione_label: str = "") -> b
 
 
 def build_mulettista_persistent_keyboard(azienda_id: str = "", chat_id: str = "") -> dict:
-    """Menu persistente con pulsante grande per il Mulettista (flusso guidato step-by-step in chat)."""
+    """Menu persistente compatto per il Mulettista (flusso guidato step-by-step in chat)."""
     return {
         "keyboard": [[{"text": "⚖️ Registra Pesata"}]],
-        "resize_keyboard": False,
+        "resize_keyboard": True,
         "is_persistent": True,
     }
 
