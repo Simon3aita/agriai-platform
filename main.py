@@ -3531,12 +3531,6 @@ def _sanitize_company_rbac_state(azienda_id: str, state: dict) -> bool:
             if len(new_sups) != len(sups):
                 tb["supervisori"] = new_sups
                 changed = True
-        extras = tb.get("extraContacts")
-        if isinstance(extras, list):
-            new_extras = [e for e in extras if isinstance(e, dict) and str(e.get("id") or "").strip() in valid_ids]
-            if len(new_extras) != len(extras):
-                tb["extraContacts"] = new_extras
-                changed = True
         for bot_k in ("botTitolare", "botCentrale"):
             bk = tb.get(bot_k)
             if isinstance(bk, dict):

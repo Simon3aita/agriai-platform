@@ -593,6 +593,15 @@ function renderTelegramSetupSection() {
             <span>Importa Rubrica Contatti</span>
           </button>
           <input type="file" id="tgTopImportContactsInput" accept=".json,.vcf,.csv" style="display:none;" onchange="importaContattiDaFileTelegram(event)">
+          <button type="button" id="btnTopAddContactManual" onclick="apriPopupAggiungiContattoRubrica()"
+            title="Aggiungi manualmente un numero di telefono alla rubrica aziendale"
+            style="padding:9px 16px; font-size:13px; font-weight:800; color:#D1FAE5; background:rgba(16,185,129,0.18); border:1px solid rgba(52,211,153,0.5); border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; transition:all 0.2s ease; white-space:nowrap;"
+            onmouseenter="this.style.background='rgba(16,185,129,0.3)'; this.style.transform='translateY(-1px)';"
+            onmouseleave="this.style.background='rgba(16,185,129,0.18)'; this.style.transform='translateY(0)';"
+          >
+            <span>➕</span>
+            <span>Aggiungi Contatto in Rubrica</span>
+          </button>
         </div>
       </div>
     </div>
@@ -603,6 +612,75 @@ function renderTelegramSetupSection() {
   _startTelegramActivationPolling(6000);
   syncTelegramActivationsLive({ isInitial: true });
 }
+
+function apriPopupAggiungiContattoRubrica() {
+  chiudiPopupAggiungiContattoRubrica();
+  const overlay = document.createElement('div');
+  overlay.id = 'modalAddRubricaContact';
+  overlay.style.cssText = 'position:fixed; inset:0; background:rgba(2,6,23,0.78); backdrop-filter:blur(6px); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;';
+  overlay.onclick = (e) => { if (e.target === overlay) chiudiPopupAggiungiContattoRubrica(); };
+  overlay.innerHTML = `
+    <div style="width:100%; max-width:420px; background:#0B1714; border:1px solid rgba(52,211,153,0.35); border-radius:16px; padding:22px; box-shadow:0 24px 60px rgba(0,0,0,0.55); color:#F8FAFC;">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+        <div style="font-size:16px; font-weight:900; color:#F8FAFC;">📇 Aggiungi Contatto in Rubrica</div>
+        <button type="button" onclick="chiudiPopupAggiungiContattoRubrica()" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12); color:#CBD5E1; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:15px;">✕</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Nome *</label>
+          <input type="text" id="rubricaNewNome" placeholder="Es. Mario" style="width:100%; box-sizing:border-box; padding:10px 12px; border-radius:9px; border:1px solid rgba(255,255,255,0.16); background:rgba(15,23,42,0.75); color:#F8FAFC; font-size:13.5px; outline:none;">
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Cognome *</label>
+          <input type="text" id="rubricaNewCognome" placeholder="Es. Rossi" style="width:100%; box-sizing:border-box; padding:10px 12px; border-radius:9px; border:1px solid rgba(255,255,255,0.16); background:rgba(15,23,42,0.75); color:#F8FAFC; font-size:13.5px; outline:none;">
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; color:#94A3B8; margin-bottom:5px;">Numero di telefono *</label>
+          <input type="tel" id="rubricaNewTelefono" placeholder="Es. +39 333 1234567" style="width:100%; box-sizing:border-box; padding:10px 12px; border-radius:9px; border:1px solid rgba(255,255,255,0.16); background:rgba(15,23,42,0.75); color:#F8FAFC; font-size:13.5px; outline:none;">
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+        <button type="button" onclick="chiudiPopupAggiungiContattoRubrica()" style="padding:9px 14px; border-radius:9px; border:1px solid rgba(255,255,255,0.16); background:rgba(255,255,255,0.06); color:#CBD5E1; font-size:13px; font-weight:700; cursor:pointer;">Annulla</button>
+        <button type="button" onclick="salvaContattoRubricaManuale()" style="padding:9px 16px; border-radius:9px; border:none; background:linear-gradient(135deg,#10B981,#059669); color:#FFFFFF; font-size:13px; font-weight:800; cursor:pointer;">💾 Salva in Rubrica</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  setTimeout(() => { const el = document.getElementById('rubricaNewNome'); if (el) el.focus(); }, 50);
+}
+
+function chiudiPopupAggiungiContattoRubrica() {
+  const el = document.getElementById('modalAddRubricaContact');
+  if (el) el.remove();
+}
+
+function salvaContattoRubricaManuale() {
+  const nome = (document.getElementById('rubricaNewNome')?.value || '').trim();
+  const cognome = (document.getElementById('rubricaNewCognome')?.value || '').trim();
+  const telefono = (document.getElementById('rubricaNewTelefono')?.value || '').trim();
+  if (!nome || !cognome || !telefono) {
+    alert('Compila tutti i campi: Nome, Cognome e Numero di telefono.');
+    return;
+  }
+  const nomeCompleto = `${nome} ${cognome}`.trim();
+  const tb = _ensureTelegramContactsStore();
+  tb.extraContacts.unshift({
+    id: 'tg_c_' + Date.now(),
+    nome: nomeCompleto,
+    username: '',
+    telefono,
+    roleKey: '',
+    chatId: '',
+    canaleRevocato: false,
+    note: 'Contatto Rubrica'
+  });
+  if (typeof saveHarvests === 'function') saveHarvests();
+  chiudiPopupAggiungiContattoRubrica();
+  if (typeof showToast === 'function') showToast(`✅ ${nomeCompleto} aggiunto alla rubrica!`);
+}
+window.apriPopupAggiungiContattoRubrica = apriPopupAggiungiContattoRubrica;
+window.chiudiPopupAggiungiContattoRubrica = chiudiPopupAggiungiContattoRubrica;
+window.salvaContattoRubricaManuale = salvaContattoRubricaManuale;
 
 function apriPopupCollegaWhatsApp() {
   chiudiPopupCollegaWhatsApp();
