@@ -1988,6 +1988,19 @@ MULETTISTA_WEIGH_SESSIONS: Dict[str, dict] = {}
 LOT_EDIT_WINDOW_MINUTES = 5
 
 
+def _is_mulettista_person(person: Optional[dict], mansione_label: str = "") -> bool:
+    """Restituisce True solo se il collaboratore ha mansione/ruolo Mulettista (esclude il Magazziniere)."""
+    parts = [str(mansione_label or "")]
+    if isinstance(person, dict):
+        parts.extend([
+            str(person.get("ruolo") or ""),
+            str(person.get("mansione") or ""),
+            str(person.get("qualifica") or ""),
+        ])
+    joined = " ".join(parts).lower()
+    return "mulett" in joined
+
+
 def build_mulettista_persistent_keyboard() -> dict:
     """Menu persistente con il solo pulsante principale per il Mulettista / Magazziniere."""
     return {
@@ -3780,7 +3793,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             return {"ok": True}
 
         if cq_data.startswith("mw_field:"):
-            if ROLE_MAGAZZINO not in allowed_roles:
+            if ROLE_MAGAZZINO not in allowed_roles or not _is_mulettista_person(matched_cs, mansione_label):
                 await answer_telegram_callback_query(bot_token, cq_id, "⛔ Non autorizzato", show_alert=True)
                 return {"ok": True}
             sel_field = cq_data.split(":", 1)[1].strip()
@@ -3805,7 +3818,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             return {"ok": True}
 
         if cq_data.startswith("mw_sup:"):
-            if ROLE_MAGAZZINO not in allowed_roles:
+            if ROLE_MAGAZZINO not in allowed_roles or not _is_mulettista_person(matched_cs, mansione_label):
                 await answer_telegram_callback_query(bot_token, cq_id, "⛔ Non autorizzato", show_alert=True)
                 return {"ok": True}
             sess = MULETTISTA_WEIGH_SESSIONS.get(str(cq_chat_id))
@@ -3857,7 +3870,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             return {"ok": True}
 
         if cq_data == "mw_confirm":
-            if ROLE_MAGAZZINO not in allowed_roles:
+            if ROLE_MAGAZZINO not in allowed_roles or not _is_mulettista_person(matched_cs, mansione_label):
                 await answer_telegram_callback_query(bot_token, cq_id, "⛔ Non autorizzato", show_alert=True)
                 return {"ok": True}
             sess = MULETTISTA_WEIGH_SESSIONS.get(str(cq_chat_id))
@@ -4645,7 +4658,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 if matched_cs else ""
             )
             start_markup = build_campo_container_keyboard(company_state, _start_campo)
-        elif role == ROLE_MAGAZZINO:
+        elif role == ROLE_MAGAZZINO and _is_mulettista_person(matched_cs, mansione_label):
             start_markup = build_mulettista_persistent_keyboard()
         await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup=start_markup)
         return {"ok": True}
@@ -4691,8 +4704,8 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         save_company_state_file(azienda_id, company_state)
         return {"ok": True}
 
-    # --- FLUSSO GUIDATO "⚖️ Registra Pesata" PER MULETTISTA / MAGAZZINIERE ---
-    if ROLE_MAGAZZINO in allowed_roles and not voice_obj and text_content:
+    # --- FLUSSO GUIDATO "⚖️ Registra Pesata" SOLO PER MULETTISTA ---
+    if ROLE_MAGAZZINO in allowed_roles and _is_mulettista_person(matched_cs, mansione_label) and not voice_obj and text_content:
         _mw_txt = text_content.strip()
         if _mw_txt == "⚖️ Registra Pesata":
             _h_fields = _get_harvesting_fields_for_weighing(company_state)
