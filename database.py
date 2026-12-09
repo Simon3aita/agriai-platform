@@ -633,6 +633,37 @@ def consume_telegram_invite(code: str, chat_id: str) -> bool:
     return True
 
 
+def revoke_telegram_invites_for_person(
+    azienda_id: str,
+    person_id: str = "",
+    chat_id: str = "",
+) -> int:
+    """Invalida/elimina eventuali inviti Telegram pendenti o associati a un operatore rimosso."""
+    conn, db_type = get_db_connection()
+    cursor = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    clauses = []
+    params = [str(azienda_id or "rossi")]
+    if str(person_id or "").strip():
+        clauses.append(f"person_id = {ph}")
+        params.append(str(person_id).strip())
+    if str(chat_id or "").strip():
+        clauses.append(f"used_by_chat_id = {ph}")
+        params.append(str(chat_id).strip())
+    if not clauses:
+        conn.close()
+        return 0
+    where_sql = " OR ".join(clauses)
+    cursor.execute(
+        f"DELETE FROM telegram_invites WHERE azienda_id = {ph} AND ({where_sql})",
+        tuple(params),
+    )
+    deleted = cursor.rowcount if cursor.rowcount is not None else 0
+    conn.commit()
+    conn.close()
+    return deleted
+
+
 def delete_harvest_lot(lot_id: str, azienda_id: str = "rossi") -> bool:
     """Elimina un singolo lotto di raccolta dal database (es. annullamento ultimo carico)."""
     conn, db_type = get_db_connection()

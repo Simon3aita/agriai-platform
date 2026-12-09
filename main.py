@@ -283,6 +283,10 @@ def on_startup():
         database.init_db()
     except Exception as e:
         print(f"[STARTUP] Inizializzazione DB: {e}")
+    try:
+        _run_startup_rbac_sanitization()
+    except Exception as e:
+        print(f"[STARTUP] Bonifica RBAC iniziale: {e}")
 
 class LoginRequest(BaseModel):
     username: str
@@ -3362,10 +3366,143 @@ def sync_lavorazione_to_spedizioni(company_state: dict, ordine_rec: dict):
         company_state["spedizioniLive"] = sp_list[:200]
 
 
+def _clear_operator_ram_sessions(chat_id_str: str) -> None:
+    """Pulisce tutte le sessioni attive in RAM per uno specifico chat_id Telegram."""
+    cid = str(chat_id_str or "").strip()
+    if not cid:
+        return
+    MULETTISTA_WEIGH_SESSIONS.pop(cid, None)
+    MAGAZZINIERE_FLOW_SESSIONS.pop(cid, None)
+    PENDING_LOT_EDIT.pop(cid, None)
+    PENDING_HARVEST_FIELD.pop(cid, None)
+    for k in list(TELEGRAM_ORDER_SESSIONS.keys()):
+        if isinstance(k, tuple) and len(k) >= 2 and str(k[1]) == cid:
+            TELEGRAM_ORDER_SESSIONS.pop(k, None)
+        elif str(k) == cid:
+            TELEGRAM_ORDER_SESSIONS.pop(k, None)
+
+
+def _sanitize_company_rbac_state(azienda_id: str, state: dict) -> bool:
+    """
+    Routine sicura e idempotente di bonifica RBAC:
+    - Deduplica record identici in personale (stesso chat_id + stesso ruolo, mantiene il più recente)
+    - Azzera telegramChatId su record già marcati attivo=False o canaleRevocato=True
+    - Rimuove voci orfane in capisquadra e telegramBots.supervisori non presenti in personale
+    - NON tocca carichi_raccolta, pesateMagazzino o ordini_lavorazione.
+    """
+    if not isinstance(state, dict):
+        return False
+    changed = False
+    pers = state.get("personale")
+    if not isinstance(pers, list):
+        pers = []
+        state["personale"] = pers
+
+    cleaned_pers = []
+    seen_chat_role = {}
+    for p in pers:
+        if not isinstance(p, dict):
+            changed = True
+            continue
+        p_copy = dict(p)
+        is_inactive = (p_copy.get("attivo") is False) or (p_copy.get("canaleRevocato") is True)
+        if is_inactive:
+            if p_copy.get("telegramChatId") or p_copy.get("chatId"):
+                p_copy["telegramChatId"] = ""
+                p_copy["chatId"] = ""
+                changed = True
+            cleaned_pers.append(p_copy)
+            continue
+        p_chat = str(p_copy.get("telegramChatId") or p_copy.get("chatId") or "").strip()
+        p_role = infer_role_from_person(p_copy)
+        if p_chat:
+            key = (p_chat, p_role)
+            if key in seen_chat_role:
+                # Sostituisci il vecchio duplicato con quello più recente
+                cleaned_pers[seen_chat_role[key]] = p_copy
+                changed = True
+                continue
+            seen_chat_role[key] = len(cleaned_pers)
+        cleaned_pers.append(p_copy)
+
+    if len(cleaned_pers) != len(pers):
+        changed = True
+    state["personale"] = cleaned_pers
+
+    valid_ids = {str(p.get("id") or "").strip() for p in cleaned_pers if p.get("id")}
+    valid_chats = {
+        str(p.get("telegramChatId") or p.get("chatId") or "").strip()
+        for p in cleaned_pers
+        if p.get("attivo") is not False and p.get("canaleRevocato") is not True
+        and str(p.get("telegramChatId") or p.get("chatId") or "").strip()
+    }
+    valid_titolare_chats = {
+        str(p.get("telegramChatId") or p.get("chatId") or "").strip()
+        for p in cleaned_pers
+        if p.get("attivo") is not False and p.get("canaleRevocato") is not True
+        and infer_role_from_person(p) == ROLE_TITOLARE
+        and str(p.get("telegramChatId") or p.get("chatId") or "").strip()
+    }
+
+    # Pulisci capisquadra orfani
+    caps = state.get("capisquadra")
+    if isinstance(caps, list):
+        new_caps = [c for c in caps if isinstance(c, dict) and str(c.get("id") or "").strip() in valid_ids]
+        if len(new_caps) != len(caps):
+            state["capisquadra"] = new_caps
+            changed = True
+
+    # Pulisci supervisori legacy orfani o non più Titolare
+    tb = state.get("telegramBots")
+    if isinstance(tb, dict):
+        sups = tb.get("supervisori")
+        if isinstance(sups, list):
+            new_sups = [
+                s for s in sups
+                if isinstance(s, dict)
+                and (
+                    str(s.get("id") or "").strip() in valid_ids
+                    or str(s.get("telegramChatId") or s.get("chatId") or "").strip() in valid_titolare_chats
+                )
+            ]
+            if len(new_sups) != len(sups):
+                tb["supervisori"] = new_sups
+                changed = True
+        for bot_k in ("botTitolare", "botCentrale"):
+            bk = tb.get(bot_k)
+            if isinstance(bk, dict):
+                bcid = str(bk.get("chatId") or "").strip()
+                if bcid and bcid not in valid_titolare_chats and bcid in valid_chats:
+                    bk["chatId"] = ""
+                    changed = True
+
+    return changed
+
+
+def _run_startup_rbac_sanitization() -> None:
+    """Esegue la bonifica RBAC all'avvio su tutte le aziende registrate in aziende_data/."""
+    data_dir = os.path.join(BASE_DIR, "aziende_data")
+    if not os.path.isdir(data_dir):
+        return
+    for entry in os.listdir(data_dir):
+        st_path = os.path.join(data_dir, entry, "state.json")
+        if not os.path.isfile(st_path):
+            continue
+        try:
+            with open(st_path, "r", encoding="utf-8") as f:
+                st = json.load(f)
+            if _sanitize_company_rbac_state(entry, st):
+                save_company_state_file(entry, st)
+                print(f"[STARTUP] Bonifica RBAC completata per azienda '{entry}'.")
+        except Exception as exc:
+            print(f"[STARTUP] Errore bonifica RBAC azienda '{entry}': {exc}")
+
+
 def resolve_authorized_sender(company_state: dict, user_id_str: str, username: str, sender_name: str):
     """
-    Identifica il mittente sul Bot Centrale, verifica revoche/autorizzazioni e determina
-    il ruolo operativo + la lista dei ruoli abilitati.
+    Identifica il mittente sul Bot Centrale usando ESCLUSIVAMENTE company_state["personale"]
+    (record con attivo != False e canaleRevocato != True) come unica fonte di verità RBAC.
+    Nessun override hardcoded, nessun fallback automatico a Titolare o Accesso Completo Multi-Ruolo.
     Ritorna: (status, matched_person, active_role, allowed_roles, mansione_label)
       status in {"authorized", "revoked", "unregistered"}
     """
@@ -3404,37 +3541,7 @@ def resolve_authorized_sender(company_state: dict, user_id_str: str, username: s
         return False
 
     pers_all = company_state.get("personale", []) if isinstance(company_state.get("personale"), list) else []
-    caps_all = company_state.get("capisquadra", []) if isinstance(company_state.get("capisquadra"), list) else []
-    sups_all = tb.get("supervisori", []) if isinstance(tb.get("supervisori"), list) else []
-    extra_all = tb.get("extraContacts", []) if isinstance(tb.get("extraContacts"), list) else []
-
-    ordered_sources = [
-        ("personale", pers_all),
-        ("supervisori", sups_all),
-        ("capisquadra", caps_all),
-        ("extra", extra_all),
-    ]
-
-    candidates = []
-    seen_keys = set()
-    for src_name, src_list in ordered_sources:
-        if not isinstance(src_list, list):
-            continue
-        for item in src_list:
-            if not isinstance(item, dict):
-                continue
-            item_copy = dict(item)
-            if src_name == "supervisori":
-                item_copy["isSupervisor"] = True
-                item_copy.setdefault("reparto", "supervisore")
-            item_key = (
-                f"{src_name}:{item_copy.get('id') or ''}:{item_copy.get('reparto') or ''}:"
-                f"{(item_copy.get('telegramUsername') or item_copy.get('username') or item_copy.get('telefono') or item_copy.get('nome') or '')}"
-            )
-            if item_key in seen_keys:
-                continue
-            seen_keys.add(item_key)
-            candidates.append((src_name, item_copy))
+    candidates = [("personale", dict(item)) for item in pers_all if isinstance(item, dict)]
 
     matched_entries = []
     seen_match_ids = set()
@@ -3445,7 +3552,7 @@ def resolve_authorized_sender(company_state: dict, user_id_str: str, username: s
             seen_match_ids.add(uniq)
             matched_entries.append((src_name, cs))
 
-    # Priorità 1: Match esatto per Chat ID (incluso previousTelegramChatId per rilevare revocati)
+    # Priorità 1: Match esatto per Chat ID
     if user_id_str:
         for src_name, cs in candidates:
             cs_chat = str(cs.get("telegramChatId") or cs.get("chatId") or "").strip()
@@ -3470,16 +3577,6 @@ def resolve_authorized_sender(company_state: dict, user_id_str: str, username: s
             if cs_nome and len(cs_nome) >= 3 and (cs_nome == sender_low or sender_low.split()[0] == cs_nome):
                 _add_match(src_name, cs)
 
-    # Verifica se coincide con ownerTelegram / chatId direzione
-    owner_handle = str(tb.get("ownerTelegram") or "").strip().lstrip("@").lower()
-    titolare_chat = str((tb.get("botTitolare") or {}).get("chatId") or "").strip()
-    centrale_chat = str((tb.get("botCentrale") or {}).get("chatId") or "").strip()
-    is_owner_match = bool(
-        (owner_handle and user_handle and owner_handle == user_handle)
-        or (titolare_chat and user_id_str and user_id_str == titolare_chat)
-        or (centrale_chat and user_id_str and user_id_str == centrale_chat)
-    )
-
     active_entries = []
     revoked_entries = []
     for src_name, cs in matched_entries:
@@ -3490,55 +3587,7 @@ def resolve_authorized_sender(company_state: dict, user_id_str: str, username: s
         else:
             active_entries.append((src_name, cs))
 
-    if is_owner_match:
-        is_titolare_revoked = is_in_revoked(
-            {"telegramChatId": user_id_str, "telegramUsername": user_handle, "nome": sender_name},
-            "botTitolare",
-        )
-        has_active_titolare_entry = any(infer_role_from_person(cs) == ROLE_TITOLARE for _, cs in active_entries)
-        if not has_active_titolare_entry and (is_titolare_revoked or bool(active_entries) or bool(revoked_entries)):
-            is_owner_match = False
-
-    if is_owner_match:
-        owner_person = None
-        for _, cs in active_entries:
-            if infer_role_from_person(cs) == ROLE_TITOLARE:
-                owner_person = dict(cs)
-                break
-        if not owner_person:
-            owner_person = {
-                "id": "owner_titolare",
-                "nome": (active_entries[0][1].get("nome") if active_entries else None) or sender_name or (f"@{owner_handle}" if owner_handle else "Titolare"),
-                "telegramUsername": owner_handle or username,
-                "telegramChatId": user_id_str,
-                "reparto": "direzione",
-                "ruolo": "Titolare",
-                "isOwner": True,
-            }
-        for _, cs in active_entries:
-            if not owner_person.get("campoAssegnato") and cs.get("campoAssegnato"):
-                owner_person["campoAssegnato"] = cs.get("campoAssegnato")
-            if not owner_person.get("assegnazione") and cs.get("assegnazione"):
-                owner_person["assegnazione"] = cs.get("assegnazione")
-        return "authorized", owner_person, ROLE_TITOLARE, [ROLE_TITOLARE, ROLE_CAMPO, ROLE_MAGAZZINO, ROLE_COMMERCIALE], "Titolare"
-
     if active_entries:
-        # Se l'utente ha ruoli espliciti in personale/capisquadra (es. Caposquadra) senza un ruolo Titolare in personale,
-        # ignora eventuali voci legacy in telegramBots.supervisori
-        has_explicit_non_titolare = any(
-            src in ("personale", "capisquadra") and infer_role_from_person(cs) != ROLE_TITOLARE
-            for src, cs in active_entries
-        )
-        has_explicit_titolare_in_personale = any(
-            src == "personale" and infer_role_from_person(cs) == ROLE_TITOLARE
-            for src, cs in active_entries
-        )
-        if has_explicit_non_titolare and not has_explicit_titolare_in_personale:
-            active_entries = [
-                (src, cs) for src, cs in active_entries
-                if src != "supervisori"
-            ]
-
         sup_entry = next((cs for _, cs in active_entries if infer_role_from_person(cs) == ROLE_TITOLARE), None)
         if sup_entry:
             merged_sup = dict(sup_entry)
@@ -7006,6 +7055,8 @@ async def save_personale(request: Request):
                 return False
             tb["revokedContacts"] = [r for r in tb["revokedContacts"] if not _matches_revoked(r)]
 
+    _clear_operator_ram_sessions(str(body.get("telegramChatId") or body.get("chatId") or ""))
+    _sanitize_company_rbac_state(azienda_id, state)
     save_company_state_file(azienda_id, state)
     return JSONResponse(content={"ok": True, "personale": state["personale"], "capisquadra": state.get("capisquadra", []), "saved": body})
 
@@ -7158,6 +7209,43 @@ async def elimina_personale(request: Request):
     removed_records = [p for p in pers_list if _matches_target(p)]
     state["personale"] = [p for p in pers_list if not _matches_target(p)]
     state["capisquadra"] = [cs for cs in cs_list if not _matches_target(cs)]
+
+    # Pulizia completa riferimenti legacy (supervisori, ownerTelegram, botTitolare/botCentrale), inviti SQLite e sessioni RAM
+    tb_del = state.get("telegramBots")
+    removed_chats = {
+        str(r.get("telegramChatId") or r.get("chatId") or "").strip()
+        for r in removed_records
+        if str(r.get("telegramChatId") or r.get("chatId") or "").strip()
+    }
+    removed_users = {
+        str(r.get("telegramUsername") or r.get("username") or "").strip().lstrip("@").lower()
+        for r in removed_records
+        if str(r.get("telegramUsername") or r.get("username") or "").strip()
+    }
+    if isinstance(tb_del, dict):
+        if isinstance(tb_del.get("supervisori"), list):
+            tb_del["supervisori"] = [
+                s for s in tb_del["supervisori"]
+                if not _matches_target(s)
+                and str(s.get("telegramChatId") or s.get("chatId") or "").strip() not in removed_chats
+            ]
+        if str(tb_del.get("ownerTelegram") or "").strip().lstrip("@").lower() in removed_users:
+            tb_del["ownerTelegram"] = ""
+        for bk_name in ("botTitolare", "botCentrale"):
+            bk_obj = tb_del.get(bk_name)
+            if isinstance(bk_obj, dict) and str(bk_obj.get("chatId") or "").strip() in removed_chats:
+                bk_obj["chatId"] = ""
+
+    for r in removed_records:
+        r_pid = str(r.get("id") or "").strip()
+        r_cid = str(r.get("telegramChatId") or r.get("chatId") or "").strip()
+        _clear_operator_ram_sessions(r_cid)
+        try:
+            database.revoke_telegram_invites_for_person(azienda_id, person_id=r_pid, chat_id=r_cid)
+        except Exception as exc:
+            print(f"[PERSONALE ELIMINA] Errore revoca inviti SQLite: {exc}")
+
+    _sanitize_company_rbac_state(azienda_id, state)
     save_company_state_file(azienda_id, state)
     notified = []
     if removed_records:
