@@ -2912,29 +2912,24 @@ def apply_harvest_lot_modification(
 
 
 def normalize_phone_digits(raw: Optional[str]) -> str:
-    """Normalizza un numero di telefono in sole cifre (es. '+39 340 123-4567' -> '393401234567')."""
+    """Normalizza un numero di telefono in sole cifre canoniche (gestendo 00 iniziale e prefisso 39)."""
     if not raw:
         return ""
     digits = re.sub(r"\D+", "", str(raw))
     if digits.startswith("00"):
         digits = digits[2:]
-    # Numeri mobili italiani senza prefisso internazionale (10 cifre che iniziano con 3)
     if len(digits) == 10 and digits.startswith("3"):
         digits = "39" + digits
     return digits
 
 
 def phones_match(p1: Optional[str], p2: Optional[str]) -> bool:
+    """Confronto esatto tra numeri normalizzati (lunghezza minima >= 9 cifre, nessun substring match)."""
     d1 = normalize_phone_digits(p1)
     d2 = normalize_phone_digits(p2)
-    if not d1 or not d2:
+    if len(d1) < 9 or len(d2) < 9:
         return False
-    if d1 == d2:
-        return True
-    # Confronto ultime 10 cifre per tollerare prefissi diversi (+39 / assente)
-    if len(d1) >= 9 and len(d2) >= 9 and d1[-10:] == d2[-10:]:
-        return True
-    return False
+    return d1 == d2
 
 
 def build_request_contact_keyboard() -> dict:
@@ -3407,9 +3402,11 @@ def _sanitize_company_rbac_state(azienda_id: str, state: dict) -> bool:
         p_copy = dict(p)
         is_inactive = (p_copy.get("attivo") is False) or (p_copy.get("canaleRevocato") is True)
         if is_inactive:
-            if p_copy.get("telegramChatId") or p_copy.get("chatId"):
+            if p_copy.get("telegramChatId") or p_copy.get("chatId") or p_copy.get("telefono") or p_copy.get("phone"):
                 p_copy["telegramChatId"] = ""
                 p_copy["chatId"] = ""
+                p_copy["telefono"] = ""
+                p_copy["phone"] = ""
                 changed = True
             cleaned_pers.append(p_copy)
             continue
@@ -3467,6 +3464,12 @@ def _sanitize_company_rbac_state(azienda_id: str, state: dict) -> bool:
             ]
             if len(new_sups) != len(sups):
                 tb["supervisori"] = new_sups
+                changed = True
+        extras = tb.get("extraContacts")
+        if isinstance(extras, list):
+            new_extras = [e for e in extras if isinstance(e, dict) and str(e.get("id") or "").strip() in valid_ids]
+            if len(new_extras) != len(extras):
+                tb["extraContacts"] = new_extras
                 changed = True
         for bot_k in ("botTitolare", "botCentrale"):
             bk = tb.get(bot_k)
@@ -4626,38 +4629,37 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             )
             return {"ok": True}
 
-        # 2) Altrimenti cerca il numero certificato nella rubrica autorizzata dell'azienda
-        tb = company_state.get("telegramBots", {}) if isinstance(company_state.get("telegramBots"), dict) else {}
+        # 2) Altrimenti cerca il numero certificato ESCLUSIVAMENTE in personale attivo (unica fonte di verità)
         phone_match = None
-        for src_name, src_list in [
-            ("supervisori", tb.get("supervisori", [])),
-            ("personale", company_state.get("personale", [])),
-            ("capisquadra", company_state.get("capisquadra", [])),
-            ("extra", tb.get("extraContacts", [])),
-        ]:
-            if not isinstance(src_list, list):
-                continue
-            for item in src_list:
-                if isinstance(item, dict) and phones_match(item.get("telefono") or item.get("phone"), verified_digits):
+        if len(verified_digits) >= 9:
+            for item in (company_state.get("personale") or []):
+                if not isinstance(item, dict):
+                    continue
+                if item.get("attivo") is False or item.get("canaleRevocato") is True:
+                    continue
+                if phones_match(item.get("telefono") or item.get("phone"), verified_digits):
                     phone_match = dict(item)
-                    if src_name == "supervisori":
-                        phone_match["isSupervisor"] = True
-                        phone_match.setdefault("reparto", "supervisore")
                     break
-            if phone_match:
-                break
 
         if not phone_match:
             await send_telegram_message(
                 bot_token,
                 chat_id,
-                f"⛔ Il numero <code>+{verified_digits}</code> non risulta registrato tra i collaboratori autorizzati dell'azienda.\n\n📞 Contatta il titolare o il ragioniere per farti aggiungere in rubrica.",
+                f"⛔ Il numero <code>+{verified_digits}</code> non è associato ad alcun ruolo attivo in azienda.\n\n📞 Contatta il titolare o il ragioniere per farti aggiungere in rubrica.",
                 reply_markup={"remove_keyboard": True},
             )
             return {"ok": True}
 
         matched_role = infer_role_from_person(phone_match)
-        matched_role_key = ROLE_TO_BOT_KEY.get(matched_role, "botCampo")
+        matched_role_key = ROLE_TO_BOT_KEY.get(matched_role, "")
+        if not matched_role_key:
+            await send_telegram_message(
+                bot_token,
+                chat_id,
+                f"⛔ Il numero <code>+{verified_digits}</code> non è associato ad alcun ruolo attivo in azienda.",
+                reply_markup={"remove_keyboard": True},
+            )
+            return {"ok": True}
         matched_channel_name = get_channel_display_name(matched_role)
 
         if phone_match.get("canaleRevocato") is True or phone_match.get("attivo") is False:
@@ -7222,12 +7224,30 @@ async def elimina_personale(request: Request):
         for r in removed_records
         if str(r.get("telegramUsername") or r.get("username") or "").strip()
     }
+    removed_phones = {
+        normalize_phone_digits(r.get("telefono") or r.get("phone"))
+        for r in removed_records
+        if len(normalize_phone_digits(r.get("telefono") or r.get("phone"))) >= 9
+    }
+    if removed_phones:
+        state["capisquadra"] = [
+            cs for cs in state["capisquadra"]
+            if normalize_phone_digits(cs.get("telefono") or cs.get("phone")) not in removed_phones
+        ]
     if isinstance(tb_del, dict):
         if isinstance(tb_del.get("supervisori"), list):
             tb_del["supervisori"] = [
                 s for s in tb_del["supervisori"]
                 if not _matches_target(s)
                 and str(s.get("telegramChatId") or s.get("chatId") or "").strip() not in removed_chats
+                and normalize_phone_digits(s.get("telefono") or s.get("phone")) not in removed_phones
+            ]
+        if isinstance(tb_del.get("extraContacts"), list):
+            tb_del["extraContacts"] = [
+                e for e in tb_del["extraContacts"]
+                if not _matches_target(e)
+                and str(e.get("telegramChatId") or e.get("chatId") or "").strip() not in removed_chats
+                and normalize_phone_digits(e.get("telefono") or e.get("phone")) not in removed_phones
             ]
         if str(tb_del.get("ownerTelegram") or "").strip().lstrip("@").lower() in removed_users:
             tb_del["ownerTelegram"] = ""
