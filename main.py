@@ -3821,23 +3821,17 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             resp_nome = str(matched_cs.get("nome") or cq_sender).strip()
 
             if action_key == "take_order":
-                acquired, ordine = database.take_ordine_lavorazione_atomic(
-                    azienda_id=azienda_id,
-                    id_ordine=id_ordine,
-                    id_responsabile=resp_id,
-                    responsabile_chat_id=str(cq_chat_id),
-                    responsabile_nome=resp_nome,
-                )
-                if not ordine:
+                ord_mg = database.get_ordine_lavorazione(azienda_id, id_ordine)
+                if not ord_mg:
                     await answer_telegram_callback_query(bot_token, cq_id, "❌ Ordine non trovato", show_alert=True)
                     return {"ok": True}
-                if not acquired:
-                    chi = ordine.get("responsabile_nome") or "un altro responsabile"
-                    st = ordine.get("stato") or ""
+                if ord_mg.get("stato") != "DA_LAVORARE" or str(ord_mg.get("linea_assegnata") or "").strip():
+                    chi = _format_short_person_name(ord_mg.get("responsabile_nome") or "un altro operatore")
+                    st = ord_mg.get("stato") or ""
                     await answer_telegram_callback_query(
                         bot_token,
                         cq_id,
-                        f"⚠️ Ordine già in stato {st} (preso in carico da {chi}).",
+                        f"⚠️ Ordine già in stato {st} (gestito da {chi}).",
                         show_alert=True,
                     )
                     if cq_msg_id:
@@ -3845,25 +3839,61 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                             bot_token,
                             cq_chat_id,
                             cq_msg_id,
-                            _format_order_card_text(ordine),
+                            _format_order_card_text(ord_mg),
                             reply_markup={"inline_keyboard": []},
                         )
                     return {"ok": True}
 
-                await answer_telegram_callback_query(bot_token, cq_id, "✅ Ordine preso in carico!")
+                all_ords_mg = database.list_ordini_lavorazione(azienda_id, limit=100)
+                stock_info = _get_warehouse_stock_summary(company_state, ord_mg.get("prodotto", ""), ord_mg.get("quantita", ""), all_ords_mg)
+                MAGAZZINIERE_FLOW_SESSIONS[str(cq_chat_id)] = {
+                    "step": "pedane",
+                    "id_ordine": id_ordine,
+                    "cliente": ord_mg.get("cliente_canale", ""),
+                    "prodotto": ord_mg.get("prodotto", ""),
+                    "formato": ord_mg.get("formato_confezione", ""),
+                    "quantita": ord_mg.get("quantita", ""),
+                    "fabbisogno_pedane": stock_info["fabbisogno_pedane"],
+                    "pedane_disp": stock_info["pedane_disp"],
+                    "qli_fmt": stock_info["qli_fmt"],
+                    "ts": datetime.now().timestamp(),
+                }
+                max_ped_opts = min(12, max(stock_info["fabbisogno_pedane"] + 2, stock_info["pedane_disp"], 6))
+                kb_rows = []
+                row_buf = []
+                for n_p in range(1, max_ped_opts + 1):
+                    lbl_p = f"📦 {n_p} pedana" if n_p == 1 else f"📦 {n_p} pedane"
+                    row_buf.append({"text": lbl_p, "callback_data": f"mg_ped:{n_p}"})
+                    if len(row_buf) == 3:
+                        kb_rows.append(row_buf)
+                        row_buf = []
+                if row_buf:
+                    kb_rows.append(row_buf)
+                kb_rows.append([{"text": "❌ Annulla", "callback_data": "mg_cancel"}])
+                step2_txt = (
+                    f"📦 <b>Step 2/5 — Pedane da destinare alla linea</b>\n\n"
+                    f"• Ordine: <b>{id_ordine}</b> — <b>{ord_mg.get('cliente_canale', '')}</b>\n"
+                    f"• Prodotto: <b>{ord_mg.get('prodotto', '')}</b> ({ord_mg.get('formato_confezione', '')})\n"
+                    f"• Quantità ordine: <b>{ord_mg.get('quantita', '')}</b>\n"
+                    f"• Pedane teoriche necessarie: <b>{stock_info['fabbisogno_pedane']}</b>\n"
+                    f"• Disponibilità reale a magazzino: <b>{stock_info['pedane_disp']} pedane</b> ({stock_info['qli_fmt']} Q.li)\n\n"
+                    f"Seleziona quante <b>pedane</b> inviare effettivamente alla linea:"
+                )
+                await answer_telegram_callback_query(bot_token, cq_id, "✅ Avvio configurazione lavorazione")
                 if cq_msg_id:
-                    in_prog_markup = {
-                        "inline_keyboard": [[
-                            {"text": "✅ Segna come Pronto", "callback_data": f"complete_order:{id_ordine}"},
-                            {"text": "⚠️ Segnala Problema", "callback_data": f"report_issue:{id_ordine}"},
-                        ]]
-                    }
                     await edit_telegram_message_text(
                         bot_token,
                         cq_chat_id,
                         cq_msg_id,
-                        _format_order_card_text(ordine, header_prefix="🟡 <b>ORDINE IN LAVORAZIONE</b>"),
-                        reply_markup=in_prog_markup,
+                        step2_txt,
+                        reply_markup={"inline_keyboard": kb_rows},
+                    )
+                else:
+                    await send_telegram_message(
+                        bot_token,
+                        cq_chat_id,
+                        step2_txt,
+                        reply_markup={"inline_keyboard": kb_rows},
                     )
                 return {"ok": True}
 
