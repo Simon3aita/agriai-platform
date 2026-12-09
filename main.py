@@ -2973,14 +2973,20 @@ async def notify_supervisors_realtime(
             if cid and cid.lstrip("-").isdigit():
                 chat_ids.add(cid)
     owner_handle = str(tb.get("ownerTelegram") or "").strip().lstrip("@").lower()
+    titolare_personale_cids = set()
+    non_titolare_personale_cids = set()
     for p in (company_state.get("personale") or []):
         if isinstance(p, dict) and p.get("attivo", True) is not False and p.get("canaleRevocato") is not True:
             p_rep = str(p.get("reparto") or "").strip().lower()
-            p_user = str(p.get("telegramUsername") or p.get("username") or "").strip().lstrip("@").lower()
-            if p_rep in ("supervisore", "titolare", "direzione") or (owner_handle and p_user == owner_handle):
-                cid = str(p.get("telegramChatId") or p.get("chatId") or "").strip()
-                if cid and cid.lstrip("-").isdigit():
-                    chat_ids.add(cid)
+            p_cid = str(p.get("telegramChatId") or p.get("chatId") or "").strip()
+            if p_rep in ("supervisore", "titolare", "direzione"):
+                if p_cid and p_cid.lstrip("-").isdigit():
+                    chat_ids.add(p_cid)
+                    titolare_personale_cids.add(p_cid)
+            elif p_cid and p_cid.lstrip("-").isdigit():
+                non_titolare_personale_cids.add(p_cid)
+    # Escludi chi in Personale & Ruoli ha solo ruoli operativi (es. Caposquadra/Mulettista) e NON è Titolare
+    chat_ids -= (non_titolare_personale_cids - titolare_personale_cids)
 
     excl = str(exclude_chat_id or "").strip()
     for cid in chat_ids:
