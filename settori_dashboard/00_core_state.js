@@ -992,7 +992,11 @@ function openSector(sectorId, btn) {
   const targetSec = document.getElementById('sector-' + sectorId);
   if (targetSec) targetSec.classList.add('active');
 
-  if (sectorId === 'setup-azienda') {
+  if (sectorId === 'quadro-live') {
+    if (typeof renderQuadroAziendaleLive === 'function') {
+      renderQuadroAziendaleLive(true);
+    }
+  } else if (sectorId === 'setup-azienda') {
     if (subTabToActivate) {
       openSetupDedicated(subTabToActivate);
     } else {

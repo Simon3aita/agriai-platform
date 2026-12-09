@@ -1205,7 +1205,7 @@
   <aside class="sidebar">
     <div>
       <div class="brand" style="display:flex; justify-content:space-between; align-items:center;">
-        <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+        <div onclick="openSector('quadro-live', null); if (typeof closeMobileSidebar === 'function') closeMobileSidebar();" title="Apri Quadro Aziendale Live" style="display:flex; align-items:center; gap:9px; min-width:0; cursor:pointer;">
           <div class="brand-logo" style="flex-shrink:0;"><img src="/bot_avatars/favicon_aigrario.png?v=4" alt="AiGrario"></div>
           <div style="min-width:0;">
             <img src="/bot_avatars/wordmark_aigrario_dark.png?v=3" alt="AiGrario" style="height:20px; width:auto; max-width:118px; display:block; object-fit:contain;">
@@ -1260,6 +1260,10 @@
     <!-- ========================================================
          SETTORE PRINCIPALE: SETUP AZIENDA (HUB CONFIGURAZIONE)
          ======================================================== -->
+    <section class="sector-page" id="sector-quadro-live">
+      <div id="quadroLiveContainer"></div>
+    </section>
+
     <section class="sector-page" id="sector-setup-azienda">
       <div class="page-header" id="setupPageHeader">
         <div style="display:flex; align-items:center; gap:12px;">
@@ -1918,6 +1922,7 @@
   <script src="settori_dashboard/13_campi_azienda.js?v=1.0"></script>
   <script src="settori_dashboard/14_pianificazione_raccolti.js?v=1.0"></script>
   <script src="settori_dashboard/16_setup_clienti.js?v=1.0"></script>
+  <script src="settori_dashboard/17_quadro_aziendale_live.js?v=1.0"></script>
 
   <!-- Inizializzazione Principale -->
   <script>
