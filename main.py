@@ -5018,12 +5018,12 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     )
                     await send_telegram_message(bot_token, chat_id, ask_msg)
                     return {"ok": True}
-            elif (not c_nome or str(c_nome).lower() == "campo 1") and active_field_ctx:
+            elif not c_nome and active_field_ctx:
                 c_nome = active_field_ctx.get("campo", c_nome)
             c_nome = normalize_field_name(c_nome, company_state)
 
-            # Guard 1: se è un Caposquadra (non Titolare), può registrare SOLO sui propri campi assegnati
-            if role == ROLE_CAMPO:
+            # Guard 1: il Caposquadra può registrare SOLO sui propri campi assegnati (mai sovrascrivere Campo 1 con Campo 2!)
+            if execution_role == ROLE_CAMPO and (role == ROLE_CAMPO or assigned_fields_list):
                 if not assigned_fields_list:
                     _no_fld_map = {
                         "en": "⛔ You currently have no assigned fields. Contact management.",
