@@ -4310,11 +4310,16 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             f"👤 <b>{nome_short}</b>\n"
             f"📍 <b>Assegnazione:</b> {ass_label}"
         )
+        _act_markup = (
+            build_mulettista_persistent_keyboard()
+            if (inv_role == ROLE_MAGAZZINO and _is_mulettista_person(matched_obj, ruolo_ok))
+            else {"remove_keyboard": True}
+        )
         await send_telegram_message(
             bot_token,
             chat_id,
             activation_msg,
-            reply_markup={"remove_keyboard": True},
+            reply_markup=_act_markup,
         )
         print(f"[TELEGRAM] Invito {inv_code} attivato direttamente via /start da {nome_short} (@{username}, chat_id={user_id_str}, ruolo={inv_role})")
         return {"ok": True}
@@ -5961,6 +5966,8 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             await notify_supervisors_realtime(company_state, bot_token, notif_comm_sup, exclude_chat_id=user_id_str)
 
     # 2. Invia risposta su Telegram all'utente abilitato (con eventuali pulsanti rapidi Modifica / Annulla)
+    if reply_markup_to_send is None and role == ROLE_MAGAZZINO and _is_mulettista_person(matched_cs, mansione_label):
+        reply_markup_to_send = build_mulettista_persistent_keyboard()
     await send_telegram_message(bot_token, chat_id, reply_text, reply_markup=reply_markup_to_send)
 
     # Registra nel Feed Telegram in tempo reale
