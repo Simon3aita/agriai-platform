@@ -1348,7 +1348,7 @@ def _classify_person_order_roles(person: Optional[dict], mansione_label: str = "
         str(mansione_label or ""),
     ]).lower()
     if person.get("isOwner") or "titolare" in raw:
-        roles.update({"TITOLARE", "RAGIONIERE", "RESPONSABILE_LINEA", "LOGISTICA"})
+        roles.update({"TITOLARE", "RAGIONIERE"})
     if "ragionier" in raw or "amministr" in raw:
         roles.add("RAGIONIERE")
     if "linea" in raw or "trasformazion" in raw or "filiera" in raw or "confezion" in raw or "magazzinier" in raw:
@@ -1429,10 +1429,11 @@ def _format_order_card_text(ordine: Dict[str, Any], header_prefix: str = "📦 <
 
 
 async def _notify_responsabili_linea_nuovo_ordine(bot_token: str, company_state: dict, ordine: Dict[str, Any]) -> int:
-    """Invia notifica push con Inline Keyboard SOLO ai Responsabili Linea Trasformazione attivi."""
-    recipients = _get_order_role_recipients(company_state, "RESPONSABILE_LINEA")
-    if not recipients or not bot_token:
+    """Invia notifica push con Inline Keyboard SOLO ai Magazzinieri / Responsabili Linea, e sola comunicazione informativa al Titolare."""
+    if not bot_token:
         return 0
+    recipients = _get_order_role_recipients(company_state, "RESPONSABILE_LINEA")
+    titolari = _get_order_role_recipients(company_state, "TITOLARE")
     id_ord = ordine["id_ordine"]
     text = _format_order_card_text(ordine, header_prefix="🔔 <b>NUOVO ORDINE DI LAVORAZIONE</b>")
     markup = {
@@ -1442,8 +1443,21 @@ async def _notify_responsabili_linea_nuovo_ordine(bot_token: str, company_state:
         ]]
     }
     sent = 0
+    sent_cids = set()
     for rec in recipients:
-        await send_telegram_message(bot_token, rec["chat_id"], text, reply_markup=markup)
+        cid = str(rec.get("chat_id") or "").strip()
+        if not cid or cid in sent_cids:
+            continue
+        await send_telegram_message(bot_token, cid, text, reply_markup=markup)
+        sent_cids.add(cid)
+        sent += 1
+    for tit in titolari:
+        cid = str(tit.get("chat_id") or "").strip()
+        if not cid or cid in sent_cids:
+            continue
+        # Al Titolare arriva SOLO la comunicazione informativa, senza pulsanti operativi
+        await send_telegram_message(bot_token, cid, text, reply_markup=None)
+        sent_cids.add(cid)
         sent += 1
     return sent
 
@@ -7136,7 +7150,22 @@ async def api_create_ordine_lavorazione(request: Request):
     notified = 0
     if bot_token:
         notified = await _notify_responsabili_linea_nuovo_ordine(bot_token, state, ordine)
-    return JSONResponse(content={"ok": True, "ordine": ordine, "notified_responsabili": notified})
+        if notified == 0:
+            all_ords_chk = database.list_ordini_lavorazione(azienda_id, limit=100)
+            o_num_chk = _get_order_display_num(all_ords_chk, ordine.get("id_ordine", ""))
+            warn_msg = (
+                f"⚠️ <b>ATTENZIONE — NESSUN MAGAZZINIERE ASSEGNATO</b>\n\n"
+                f"È stato inviato l'<b>Ordine {o_num_chk}</b> ({ordine.get('prodotto', '')} — {ordine.get('cliente_canale', '')}), "
+                f"ma non risulta alcun <b>Magazziniere</b> assegnato o attivo su Telegram.\n\n"
+                f"👉 Assegna un Magazziniere dalla sezione <b>Personale &amp; Ruoli</b> in dashboard."
+            )
+            await notify_supervisors_realtime(state, bot_token, warn_msg)
+    return JSONResponse(content={
+        "ok": True,
+        "ordine": ordine,
+        "notified_responsabili": notified,
+        "warning_no_magazziniere": notified == 0,
+    })
 
 
 @app.put("/api/ordini-lavorazione/{id_ordine}")

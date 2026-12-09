@@ -588,10 +588,16 @@ async function submitNuovoOrdineLavModal() {
     if (data && data.ok) {
       window._editingOrdineLavId = '';
       document.getElementById('nuovoOrdineLavModal').style.display = 'none';
+      const nNotif = Number(data.notified_responsabili || 0);
+      if (!editId && (data.warning_no_magazziniere || nNotif === 0)) {
+        alert('⚠️ Attenzione: l\'ordine è stato registrato, ma non c\'è alcun Magazziniere assegnato o attivo su Telegram!\n\nAssegna un Magazziniere dalla sezione "Personale & Ruoli" per avviare la lavorazione.');
+      }
       if (typeof showToast === 'function') {
         showToast(editId
           ? '✅ Ordine modificato!'
-          : `✅ Ordine inviato! Notificati ${data.notified_responsabili || 0} Magazzinieri.`);
+          : (nNotif === 0
+              ? '⚠️ Ordine salvato, ma nessun Magazziniere assegnato!'
+              : `✅ Ordine inviato! Notificati ${nNotif} Magazzinieri.`));
       }
       await fetchOrdiniLavorazioneDB(true);
     } else {
