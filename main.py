@@ -2054,6 +2054,43 @@ def _get_magazziniere_linee(company_state: dict) -> list:
     return linee or ["Linea 1", "Linea 2", "Linea 3"]
 
 
+def _get_product_emoji(prodotto: str) -> str:
+    """Restituisce l'emoji corrispondente al prodotto reale, oppure stringa vuota se non mappato."""
+    p = str(prodotto or "").strip().lower()
+    if not p:
+        return ""
+    mapping = [
+        (("pomodor", "datterin", "ciliegin", "san marzano", "piccadilly"), "🍅"),
+        (("fragol",), "🍓"),
+        (("peperon", "peperonc"), "🫑"),
+        (("melanzan",), "🍆"),
+        (("zucchin", "cetriol"), "🥒"),
+        (("insalat", "lattug", "rucol", "spinac", "biet", "cavol", "verza", "finocchi"), "🥬"),
+        (("carot",), "🥕"),
+        (("patat",), "🥔"),
+        (("cipoll",), "🧅"),
+        (("aglio",), "🧄"),
+        (("broccol", "cavolfior"), "🥦"),
+        (("mais",), "🌽"),
+        (("mela", "mele"), "🍎"),
+        (("pera", "pere"), "🍐"),
+        (("aranc", "mandarin", "clementin"), "🍊"),
+        (("limon",), "🍋"),
+        (("pesca", "pesche", "nettarin"), "🍑"),
+        (("cilieg",), "🍒"),
+        (("uva",), "🍇"),
+        (("anguri", "cocomer"), "🍉"),
+        (("melon",), "🍈"),
+        (("kiwi",), "🥝"),
+        (("oliv",), "🫒"),
+        (("fagiol", "pisell", "fave"), "🫛"),
+    ]
+    for keys, ico in mapping:
+        if any(k in p for k in keys):
+            return ico
+    return ""
+
+
 def _estimate_theoretical_pedane(quantita_str: str) -> int:
     """Stima il fabbisogno teorico di pedane dalla quantità indicata dal Ragioniere."""
     txt = str(quantita_str or "").lower().strip().replace(",", ".")
@@ -2069,7 +2106,7 @@ def _estimate_theoretical_pedane(quantita_str: str) -> int:
         return max(1, int(math.ceil(val / 5.0)))
     if "kg" in txt or "chili" in txt:
         return max(1, int(math.ceil(val / 500.0)))
-    if any(k in txt for k in ("coll", "cass", "vaschett", "carton")):
+    if any(k in txt for k in ("coll", "cass", "vaschett", "carton", "conf")):
         return max(1, int(math.ceil(val / 60.0)))
     return max(1, int(math.ceil(val)))
 
@@ -4295,10 +4332,16 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     pn = str(p_rec.get("prodotto") or "").strip()
                     if pn and pn not in prods:
                         prods.append(pn)
-            kb_prod = [[{"text": f"🥬 {pr}", "callback_data": f"mg_prod:{pr[:44]}"}] for pr in prods[:8]]
+            def _fmt_prod_btn(pr_name: str) -> str:
+                ico = _get_product_emoji(pr_name)
+                return f"{ico} {pr_name}" if ico else pr_name
+
+            kb_prod = [[{"text": _fmt_prod_btn(pr), "callback_data": f"mg_prod:{pr[:44]}"}] for pr in prods[:8]]
             kb_prod.append([{"text": "❌ Annulla", "callback_data": "mg_cancel"}])
+            hdr_ico = _get_product_emoji(ord_prod)
+            hdr_prefix = f"{hdr_ico} " if hdr_ico else ""
             step3_txt = (
-                f"🥬 <b>Step 3/5 — Prodotto da Lavorare</b>\n\n"
+                f"{hdr_prefix}<b>Step 3/5 — Prodotto da Lavorare</b>\n\n"
                 f"• Ordine: <b>{sess_mg['id_ordine']}</b> — {sess_mg['cliente']}\n"
                 f"• Pedane scelte: <b>{sess_mg['pedane_scelte']}</b> (teoriche: {sess_mg['fabbisogno_pedane']})\n\n"
                 f"Seleziona il <b>prodotto da lavorare</b>:"
