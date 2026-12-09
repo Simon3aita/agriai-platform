@@ -4396,7 +4396,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 return {"ok": True}
             sess_mg["saving"] = True
             MAGAZZINIERE_FLOW_SESSIONS.pop(str(cq_chat_id), None)
-            nome_short_mg = _format_short_person_name(cq_display_name)
+            nome_short_mg = _format_short_person_name(matched_cs.get("nome", cq_sender))
             database.assign_ordine_to_linea(
                 azienda_id=azienda_id,
                 id_ordine=sess_mg["id_ordine"],
@@ -4463,7 +4463,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                         reply_markup={"inline_keyboard": []},
                     )
                 return {"ok": True}
-            nome_short_mul = _format_short_person_name(cq_display_name)
+            nome_short_mul = _format_short_person_name(matched_cs.get("nome", cq_sender))
             database.mark_ordine_consegnato_linea(azienda_id, id_ord_del, mulettista_nome=nome_short_mul)
             ln_del = str(ord_del.get("linea_assegnata") or "Linea").strip()
             ped_del = ord_del.get("pedane_assegnate") or 0
@@ -4510,7 +4510,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 return {"ok": True}
             id_ord_mc = cq_data.split(":", 1)[1].strip()
             ord_mc = database.get_ordine_lavorazione(azienda_id, id_ord_mc)
-            nome_short_mc = _format_short_person_name(cq_display_name)
+            nome_short_mc = _format_short_person_name(matched_cs.get("nome", cq_sender))
             await answer_telegram_callback_query(bot_token, cq_id, "Consegna annullata")
             if cq_msg_id:
                 await edit_telegram_message_text(
@@ -4593,7 +4593,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                         reply_markup={"inline_keyboard": []},
                     )
                 return {"ok": True}
-            nome_short_done = _format_short_person_name(cq_display_name)
+            nome_short_done = _format_short_person_name(matched_cs.get("nome", cq_sender))
             ord_done = database.complete_ordine_lavorazione(azienda_id, id_ord_done, pedane_o_lotto=str(ord_before.get("pedane_assegnate") or ""))
             ln_done = str(ord_before.get("linea_assegnata") or "Linea").strip()
             await answer_telegram_callback_query(bot_token, cq_id, "✅ Segnato Pronto per Spedizione!")
