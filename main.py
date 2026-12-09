@@ -2002,10 +2002,10 @@ def _is_mulettista_person(person: Optional[dict], mansione_label: str = "") -> b
 
 
 def build_mulettista_persistent_keyboard() -> dict:
-    """Menu persistente con il solo pulsante principale per il Mulettista / Magazziniere."""
+    """Menu persistente con pulsante grande per il Mulettista."""
     return {
         "keyboard": [[{"text": "⚖️ Registra Pesata"}]],
-        "resize_keyboard": True,
+        "resize_keyboard": False,
         "is_persistent": True,
     }
 
@@ -2058,8 +2058,10 @@ def _mw_step2_kb() -> dict:
 def _mw_step5_kb() -> dict:
     return {
         "inline_keyboard": [
-            [{"text": "✅ Conferma Pesata", "callback_data": "mw_confirm"}],
-            [{"text": "❌ Annulla", "callback_data": "mw_cancel"}],
+            [
+                {"text": "✅ Conferma Pesata", "callback_data": "mw_confirm"},
+                {"text": "❌ Annulla", "callback_data": "mw_cancel"},
+            ],
         ]
     }
 
