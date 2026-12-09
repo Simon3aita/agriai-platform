@@ -571,7 +571,7 @@ function renderTelegramSetupSection() {
             onmouseenter="this.style.filter='brightness(1.08)'; this.style.transform='translateY(-1px)';"
             onmouseleave="this.style.filter='none'; this.style.transform='translateY(0)';"
           >
-            <span>💬</span>
+            <svg width="17" height="17" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;"><path d="M16 3C8.82 3 3 8.82 3 16c0 2.3.6 4.54 1.74 6.5L3 29l6.7-1.76A12.94 12.94 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3z" fill="#25D366"/><path d="M22.6 19.3c-.36-.18-2.12-1.05-2.45-1.17-.33-.12-.57-.18-.81.18-.24.36-.93 1.17-1.14 1.41-.21.24-.42.27-.78.09-.36-.18-1.52-.56-2.9-1.79-1.07-.96-1.8-2.14-2.01-2.5-.21-.36-.02-.55.16-.73.16-.16.36-.42.54-.63.18-.21.24-.36.36-.6.12-.24.06-.45-.03-.63-.09-.18-.81-1.95-1.11-2.67-.29-.7-.59-.61-.81-.62h-.69c-.24 0-.63.09-.96.45-.33.36-1.26 1.23-1.26 3s1.29 3.48 1.47 3.72c.18.24 2.54 3.88 6.15 5.44.86.37 1.53.59 2.05.76.86.27 1.65.23 2.27.14.69-.1 2.12-.87 2.42-1.71.3-.84.3-1.56.21-1.71-.09-.15-.33-.24-.69-.42z" fill="#FFFFFF"/></svg>
             <span id="btnOpenWaConnectLabel">Collega WhatsApp</span>
           </button>
           <button type="button" id="btnTopConfigTelegram" onclick="apriPopupConfigBot('botCentrale', false)"
@@ -580,7 +580,7 @@ function renderTelegramSetupSection() {
             onmouseenter="this.style.filter='brightness(1.12)'; this.style.transform='translateY(-1px)';"
             onmouseleave="this.style.filter='none'; this.style.transform='translateY(0)';"
           >
-            <span>${(centralCfg && centralCfg.token && centralCfg.enabled !== false) ? '✈️' : '⚠️'}</span>
+            <svg width="17" height="17" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;"><circle cx="16" cy="16" r="13" fill="#26A5E4"/><path d="M22.3 10.6l-2.3 10.9c-.17.77-.63.96-1.28.6l-3.54-2.61-1.71 1.64c-.19.19-.35.35-.71.35l.25-3.61 6.58-5.94c.29-.25-.06-.4-.44-.15l-8.13 5.12-3.5-1.09c-.76-.24-.78-.76.16-1.13l13.68-5.27c.63-.23 1.19.15.98 1.19z" fill="#FFFFFF"/></svg>
             <span>${(centralCfg && centralCfg.token && centralCfg.enabled !== false) ? 'Telegram Collegato' : 'Telegram Non Collegato'}</span>
           </button>
           <button type="button" id="btnTopImportContacts" onclick="document.getElementById('tgTopImportContactsInput').click()"
