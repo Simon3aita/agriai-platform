@@ -2180,9 +2180,12 @@ def _get_mulettista_chat_ids(company_state: dict) -> list:
 
 
 def build_mulettista_persistent_keyboard(azienda_id: str = "", chat_id: str = "") -> dict:
-    """Menu persistente compatto per il Mulettista (flusso guidato step-by-step in chat)."""
+    """Menu persistente compatto per il Mulettista (Pesate + Ordini da Movimentare)."""
     return {
-        "keyboard": [[{"text": "⚖️ Registra Pesata"}]],
+        "keyboard": [
+            [{"text": "⚖️ Registra Pesata"}],
+            [{"text": "🚜 Ordini da Movimentare"}],
+        ],
         "resize_keyboard": True,
         "is_persistent": True,
     }
@@ -4563,6 +4566,24 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 )
             return {"ok": True}
 
+        if cq_data == "mg_mul_list_cancel":
+            await answer_telegram_callback_query(bot_token, cq_id, "Operazione annullata")
+            if cq_msg_id:
+                await edit_telegram_message_text(
+                    bot_token,
+                    cq_chat_id,
+                    cq_msg_id,
+                    "❌ Operazione annullata.",
+                    reply_markup={"inline_keyboard": []},
+                )
+            await send_telegram_message(
+                bot_token,
+                cq_chat_id,
+                "Seleziona un'operazione dal menu in basso.",
+                reply_markup=build_mulettista_persistent_keyboard(azienda_id, str(cq_chat_id)),
+            )
+            return {"ok": True}
+
         if cq_data.startswith("mg_mul_cancel:"):
             if ROLE_MAGAZZINO not in allowed_roles or not _is_mulettista_person(matched_cs, mansione_label):
                 await answer_telegram_callback_query(bot_token, cq_id, "⛔ Operazione riservata al Mulettista", show_alert=True)
@@ -5428,6 +5449,43 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     # --- FLUSSO GUIDATO "⚖️ Registra Pesata" SOLO PER MULETTISTA ---
     if ROLE_MAGAZZINO in allowed_roles and _is_mulettista_person(matched_cs, mansione_label) and not voice_obj and text_content:
         _mw_txt = text_content.strip()
+        if _mw_txt == "🚜 Ordini da Movimentare":
+            MULETTISTA_WEIGH_SESSIONS.pop(user_id_str, None)
+            all_ords_mul = database.list_ordini_lavorazione(azienda_id, limit=100)
+            to_move = [
+                o for o in all_ords_mul
+                if str(o.get("inviato_mulettista") or "").strip()
+                and not str(o.get("consegnato_linea") or "").strip()
+                and o.get("stato") == "IN_LAVORAZIONE"
+            ]
+            if not to_move:
+                await send_telegram_message(
+                    bot_token,
+                    chat_id,
+                    "✅ Nessun ordine da movimentare al momento.",
+                    reply_markup=build_mulettista_persistent_keyboard(azienda_id, user_id_str),
+                )
+                return {"ok": True}
+            lines_m = ["🚜 <b>Ordini da Movimentare</b>\n"]
+            kb_m = []
+            for o in to_move[:15]:
+                o_num = _get_order_display_num(all_ords_mul, o["id_ordine"])
+                ln_m = str(o.get("linea_assegnata") or "Linea").strip()
+                ped_m = o.get("pedane_assegnate") or 0
+                lines_m.append(
+                    f"• <b>Ordine {o_num}</b> ({o.get('cliente_canale', '')})\n"
+                    f"  Portare <b>{ped_m} pedane</b> di <b>{o.get('prodotto', '')}</b> → <b>{ln_m}</b>"
+                )
+                kb_m.append([{"text": f"🚚 Consegnata {o_num} → {ln_m}", "callback_data": f"mg_mul_delivered:{o['id_ordine']}"}])
+            kb_m.append([{"text": "❌ Annulla", "callback_data": "mg_mul_list_cancel"}])
+            await send_telegram_message(
+                bot_token,
+                chat_id,
+                "\n".join(lines_m) + "\n\nTocca l'ordine quando lo hai consegnato alla linea:",
+                reply_markup={"inline_keyboard": kb_m},
+            )
+            return {"ok": True}
+
         if _mw_txt == "⚖️ Registra Pesata":
             _h_fields = _get_harvesting_fields_for_weighing(company_state)
             if not _h_fields:
