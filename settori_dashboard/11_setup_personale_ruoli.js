@@ -672,7 +672,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
           ]
         },
         magazzino: {
-          headerIcon: '📦',
+          headerIcon: '<svg width="20" height="20" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;"><rect x="4" y="6" width="11" height="10" rx="1.8" fill="#D97706" stroke="#FCD34D" stroke-width="1.3"/><rect x="17" y="6" width="11" height="10" rx="1.8" fill="#B45309" stroke="#FCD34D" stroke-width="1.3"/><line x1="7.5" y1="6" x2="7.5" y2="10" stroke="#FDE68A" stroke-width="1.4"/><line x1="20.5" y1="6" x2="20.5" y2="10" stroke="#FDE68A" stroke-width="1.4"/><rect x="2" y="18" width="28" height="3.2" rx="1" fill="#A16207" stroke="#FDE68A" stroke-width="1.1"/><rect x="4" y="21.2" width="4" height="4.8" rx="0.8" fill="#78350F"/><rect x="14" y="21.2" width="4" height="4.8" rx="0.8" fill="#78350F"/><rect x="24" y="21.2" width="4" height="4.8" rx="0.8" fill="#78350F"/><rect x="2" y="25.5" width="28" height="2.2" rx="0.8" fill="#92400E"/></svg>',
           headerTitle: 'Ruoli Magazzino &amp; Assegnazione Addetti',
           hoverBg: 'rgba(52,211,153,0.05)',
           headBorder: 'rgba(52,211,153,0.22)',
