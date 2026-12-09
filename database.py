@@ -117,10 +117,16 @@ def init_db():
                 responsabile_nome VARCHAR(128) DEFAULT '',
                 note_problema TEXT DEFAULT NULL,
                 pedane_o_lotto VARCHAR(255) DEFAULT NULL,
+                linea_assegnata VARCHAR(64) DEFAULT NULL,
+                pedane_assegnate INTEGER DEFAULT 0,
+                inviato_mulettista VARCHAR(64) DEFAULT NULL,
                 timestamp_creazione VARCHAR(64) NOT NULL,
                 timestamp_aggiornamento VARCHAR(64) NOT NULL,
                 timestamp_completamento VARCHAR(64) DEFAULT NULL
             );
+            ALTER TABLE ordini_lavorazione ADD COLUMN IF NOT EXISTS linea_assegnata VARCHAR(64) DEFAULT NULL;
+            ALTER TABLE ordini_lavorazione ADD COLUMN IF NOT EXISTS pedane_assegnate INTEGER DEFAULT 0;
+            ALTER TABLE ordini_lavorazione ADD COLUMN IF NOT EXISTS inviato_mulettista VARCHAR(64) DEFAULT NULL;
         """)
     else:
         cursor.execute("""
@@ -215,11 +221,23 @@ def init_db():
                 responsabile_nome TEXT DEFAULT '',
                 note_problema TEXT DEFAULT NULL,
                 pedane_o_lotto TEXT DEFAULT NULL,
+                linea_assegnata TEXT DEFAULT NULL,
+                pedane_assegnate INTEGER DEFAULT 0,
+                inviato_mulettista TEXT DEFAULT NULL,
                 timestamp_creazione TEXT NOT NULL,
                 timestamp_aggiornamento TEXT NOT NULL,
                 timestamp_completamento TEXT DEFAULT NULL
             );
         """)
+        for _col_def in (
+            "linea_assegnata TEXT DEFAULT NULL",
+            "pedane_assegnate INTEGER DEFAULT 0",
+            "inviato_mulettista TEXT DEFAULT NULL",
+        ):
+            try:
+                cursor.execute(f"ALTER TABLE ordini_lavorazione ADD COLUMN {_col_def}")
+            except Exception:
+                pass
     
     conn.commit()
     conn.close()
@@ -958,6 +976,47 @@ def mark_ordine_spedito(azienda_id: str, id_ordine: str) -> Optional[Dict[str, A
         WHERE id_ordine = {ph} AND azienda_id = {ph}
         """,
         (now_iso, str(id_ordine).strip(), str(azienda_id or "rossi")),
+    )
+    conn.commit()
+    conn.close()
+    return get_ordine_lavorazione(azienda_id, id_ordine)
+
+
+def assign_ordine_to_linea(
+    azienda_id: str,
+    id_ordine: str,
+    linea_assegnata: str,
+    pedane_assegnate: int,
+    operatore_nome: str = "",
+    operatore_chat_id: str = "",
+) -> Optional[Dict[str, Any]]:
+    """Assegna un ordine a una linea di lavorazione con il numero di pedane e lo segna inviato al mulettista."""
+    now_iso = datetime.now().isoformat()
+    conn, db_type = get_db_connection()
+    cur = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    cur.execute(
+        f"""
+        UPDATE ordini_lavorazione
+        SET linea_assegnata = {ph},
+            pedane_assegnate = {ph},
+            inviato_mulettista = {ph},
+            stato = 'IN_LAVORAZIONE',
+            responsabile_nome = CASE WHEN COALESCE(responsabile_nome, '') = '' THEN {ph} ELSE responsabile_nome END,
+            responsabile_chat_id = CASE WHEN COALESCE(responsabile_chat_id, '') = '' THEN {ph} ELSE responsabile_chat_id END,
+            timestamp_aggiornamento = {ph}
+        WHERE id_ordine = {ph} AND azienda_id = {ph}
+        """,
+        (
+            str(linea_assegnata).strip(),
+            int(pedane_assegnate),
+            now_iso,
+            str(operatore_nome or "").strip(),
+            str(operatore_chat_id or "").strip(),
+            now_iso,
+            str(id_ordine).strip(),
+            str(azienda_id or "rossi"),
+        ),
     )
     conn.commit()
     conn.close()

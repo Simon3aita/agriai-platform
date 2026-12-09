@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -1985,6 +1986,7 @@ USER_LAST_LANG: Dict[str, str] = {}
 PENDING_LOT_EDIT: Dict[str, str] = {}
 PENDING_HARVEST_FIELD: Dict[str, dict] = {}
 MULETTISTA_WEIGH_SESSIONS: Dict[str, dict] = {}
+MAGAZZINIERE_FLOW_SESSIONS: Dict[str, dict] = {}
 LOT_EDIT_WINDOW_MINUTES = 5
 
 
@@ -1999,6 +2001,129 @@ def _is_mulettista_person(person: Optional[dict], mansione_label: str = "") -> b
         ])
     joined = " ".join(parts).lower()
     return "mulett" in joined
+
+
+def _is_magazziniere_person(person: Optional[dict], mansione_label: str = "") -> bool:
+    """Restituisce True solo per il personale Magazzino che NON è Mulettista."""
+    if _is_mulettista_person(person, mansione_label):
+        return False
+    parts = [str(mansione_label or "")]
+    if isinstance(person, dict):
+        parts.extend([
+            str(person.get("ruolo") or ""),
+            str(person.get("mansione") or ""),
+            str(person.get("qualifica") or ""),
+        ])
+    joined = " ".join(parts).lower()
+    return any(k in joined for k in ("magazzin", "trasform", "filiera", "cella", "linea", "stoccagg")) or bool(person)
+
+
+def build_magazziniere_persistent_keyboard() -> dict:
+    """Menu persistente per il Magazziniere (distinto dal Mulettista)."""
+    return {
+        "keyboard": [
+            [{"text": "📋 Lavorazioni Non Gestite"}],
+            [{"text": "📊 Stato Avanzamento"}],
+        ],
+        "resize_keyboard": True,
+        "is_persistent": True,
+    }
+
+
+def _mg_cancel_kb() -> dict:
+    return {"inline_keyboard": [[{"text": "❌ Annulla", "callback_data": "mg_cancel"}]]}
+
+
+def _get_magazziniere_linee(company_state: dict) -> list:
+    """Restituisce l'elenco delle linee di lavorazione configurate (default: Linea 1..3)."""
+    setup = company_state.get("magazzinoSetup") or {}
+    cfg = setup.get("lineeLavorazione") or setup.get("linee") or company_state.get("lineeLavorazione") or []
+    linee = []
+    if isinstance(cfg, list):
+        for item in cfg:
+            if isinstance(item, dict):
+                nm = str(item.get("nome") or item.get("name") or "").strip()
+            else:
+                nm = str(item or "").strip()
+            if nm and nm not in linee:
+                linee.append(nm)
+    return linee or ["Linea 1", "Linea 2", "Linea 3"]
+
+
+def _estimate_theoretical_pedane(quantita_str: str) -> int:
+    """Stima il fabbisogno teorico di pedane dalla quantità indicata dal Ragioniere."""
+    txt = str(quantita_str or "").lower().strip().replace(",", ".")
+    m = re.search(r"(\d+(?:\.\d+)?)", txt)
+    if not m:
+        return 1
+    val = float(m.group(1))
+    if val <= 0:
+        return 1
+    if any(k in txt for k in ("pedan", "pallet", "bins", "bin")):
+        return max(1, int(math.ceil(val)))
+    if any(k in txt for k in ("q.li", "qli", "quintal")):
+        return max(1, int(math.ceil(val / 5.0)))
+    if "kg" in txt or "chili" in txt:
+        return max(1, int(math.ceil(val / 500.0)))
+    if any(k in txt for k in ("coll", "cass", "vaschett", "carton")):
+        return max(1, int(math.ceil(val / 60.0)))
+    return max(1, int(math.ceil(val)))
+
+
+def _get_warehouse_stock_summary(company_state: dict, prodotto: str, quantita_str: str = "", active_orders: Optional[list] = None) -> dict:
+    """Calcola in tempo reale Q.li netti e pedane/bins disponibili in Cella Frigorifera per prodotto + fabbisogno teorico."""
+    prod_norm = str(prodotto or "").strip().lower()
+    kg_tot = 0.0
+    pedane_tot = 0
+    for p in (company_state.get("pesateMagazzino") or []):
+        if not isinstance(p, dict):
+            continue
+        p_prod = str(p.get("prodotto") or "").strip().lower()
+        if prod_norm and p_prod and (prod_norm in p_prod or p_prod in prod_norm):
+            try:
+                kg_tot += float(p.get("pesoNetto") or p.get("pesoLordo") or 0)
+            except Exception:
+                pass
+            try:
+                pedane_tot += int(p.get("numeroMezzi") or 1)
+            except Exception:
+                pedane_tot += 1
+    pedane_impegnate = 0
+    for o in (active_orders or []):
+        if not isinstance(o, dict):
+            continue
+        o_prod = str(o.get("prodotto") or "").strip().lower()
+        if o.get("stato") in ("IN_LAVORAZIONE", "PRONTO_PER_SPEDIZIONE", "SPEDITO"):
+            if prod_norm and o_prod and (prod_norm in o_prod or o_prod in prod_norm):
+                try:
+                    pedane_impegnate += int(o.get("pedane_assegnate") or 0)
+                except Exception:
+                    pass
+    pedane_disp = max(0, pedane_tot - pedane_impegnate)
+    qli_disp = max(0.0, kg_tot / 100.0)
+    fabbisogno = _estimate_theoretical_pedane(quantita_str)
+    return {
+        "qli_disp": round(qli_disp, 3),
+        "qli_fmt": f"{qli_disp:.3f}".replace(".", ","),
+        "pedane_disp": pedane_disp,
+        "fabbisogno_pedane": fabbisogno,
+    }
+
+
+def _get_mulettista_chat_ids(company_state: dict) -> list:
+    """Restituisce i chat_id attivi dei soli Mulettisti per le notifiche di movimentazione pedane."""
+    out = []
+    seen = set()
+    for p in (company_state.get("personale") or []):
+        if not isinstance(p, dict):
+            continue
+        cid = str(p.get("telegramChatId") or "").strip()
+        if not cid or cid in seen:
+            continue
+        if _is_mulettista_person(p, str(p.get("mansione") or p.get("ruolo") or "")):
+            seen.add(cid)
+            out.append({"chat_id": cid, "nome": _format_short_person_name(p.get("nome") or "Mulettista")})
+    return out
 
 
 def build_mulettista_persistent_keyboard(azienda_id: str = "", chat_id: str = "") -> dict:
@@ -3986,6 +4111,264 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             await notify_supervisors_realtime(company_state, bot_token, notif_mw, exclude_chat_id=str(cq_chat_id))
             return {"ok": True}
 
+        # --- CALLBACK QUERY MAGAZZINIERE (Lavorazioni Non Gestite & Stato Avanzamento) ---
+        if cq_data == "mg_cancel":
+            MAGAZZINIERE_FLOW_SESSIONS.pop(str(cq_chat_id), None)
+            await answer_telegram_callback_query(bot_token, cq_id, "Operazione annullata")
+            if cq_msg_id:
+                await edit_telegram_message_text(
+                    bot_token,
+                    cq_chat_id,
+                    cq_msg_id,
+                    "❌ Operazione annullata.",
+                    reply_markup={"inline_keyboard": []},
+                )
+            await send_telegram_message(
+                bot_token,
+                cq_chat_id,
+                "Seleziona un'operazione dal menu in basso.",
+                reply_markup=build_magazziniere_persistent_keyboard(),
+            )
+            return {"ok": True}
+
+        if cq_data.startswith("mg_ord:"):
+            if ROLE_MAGAZZINO not in allowed_roles or not _is_magazziniere_person(matched_cs, mansione_label):
+                await answer_telegram_callback_query(bot_token, cq_id, "⛔ Operazione riservata al Magazziniere", show_alert=True)
+                return {"ok": True}
+            id_ord_mg = cq_data.split(":", 1)[1].strip()
+            ord_mg = database.get_ordine_lavorazione(azienda_id, id_ord_mg)
+            if not ord_mg or ord_mg.get("stato") != "DA_LAVORARE" or ord_mg.get("linea_assegnata"):
+                await answer_telegram_callback_query(bot_token, cq_id, "⚠️ Ordine già assegnato o non più disponibile", show_alert=True)
+                if cq_msg_id:
+                    await edit_telegram_message_text(
+                        bot_token, cq_chat_id, cq_msg_id,
+                        f"⚠️ L'ordine <b>{id_ord_mg}</b> non è più in attesa di gestione.",
+                        reply_markup={"inline_keyboard": []},
+                    )
+                return {"ok": True}
+            all_ords_mg = database.list_ordini_lavorazione(azienda_id, limit=100)
+            stock_info = _get_warehouse_stock_summary(company_state, ord_mg.get("prodotto", ""), ord_mg.get("quantita", ""), all_ords_mg)
+            linee_cfg = _get_magazziniere_linee(company_state)
+            busy_map = {}
+            for o in all_ords_mg:
+                ln = str(o.get("linea_assegnata") or "").strip()
+                if ln and o.get("stato") in ("IN_LAVORAZIONE",):
+                    busy_map[ln] = o.get("id_ordine")
+            MAGAZZINIERE_FLOW_SESSIONS[str(cq_chat_id)] = {
+                "step": "linea",
+                "id_ordine": id_ord_mg,
+                "cliente": ord_mg.get("cliente_canale", ""),
+                "prodotto": ord_mg.get("prodotto", ""),
+                "formato": ord_mg.get("formato_confezione", ""),
+                "quantita": ord_mg.get("quantita", ""),
+                "fabbisogno_pedane": stock_info["fabbisogno_pedane"],
+                "pedane_disp": stock_info["pedane_disp"],
+                "qli_fmt": stock_info["qli_fmt"],
+                "ts": datetime.now().timestamp(),
+            }
+            kb_rows = []
+            for ln in linee_cfg:
+                lbl = f"🏭 {ln}" + (f" (occupata: {busy_map[ln]})" if ln in busy_map else "")
+                kb_rows.append([{"text": lbl, "callback_data": f"mg_line:{ln[:40]}"}])
+            kb_rows.append([{"text": "❌ Annulla", "callback_data": "mg_cancel"}])
+            step2_txt = (
+                f"📦 <b>Ordine {id_ord_mg}</b> — <b>{ord_mg.get('cliente_canale', '')}</b>\n"
+                f"• Prodotto: <b>{ord_mg.get('prodotto', '')}</b> ({ord_mg.get('formato_confezione', '')})\n"
+                f"• Quantità ordine: <b>{ord_mg.get('quantita', '')}</b>\n"
+                f"• Fabbisogno teorico: <b>{stock_info['fabbisogno_pedane']} pedane</b>\n"
+                f"• Disponibilità magazzino: <b>{stock_info['pedane_disp']} pedane</b> ({stock_info['qli_fmt']} Q.li)\n\n"
+                f"Seleziona la <b>linea di lavorazione</b> da assegnare:"
+            )
+            await answer_telegram_callback_query(bot_token, cq_id)
+            if cq_msg_id:
+                await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step2_txt, reply_markup={"inline_keyboard": kb_rows})
+            else:
+                await send_telegram_message(bot_token, cq_chat_id, step2_txt, reply_markup={"inline_keyboard": kb_rows})
+            return {"ok": True}
+
+        if cq_data.startswith("mg_line:"):
+            if ROLE_MAGAZZINO not in allowed_roles or not _is_magazziniere_person(matched_cs, mansione_label):
+                await answer_telegram_callback_query(bot_token, cq_id, "⛔ Operazione riservata al Magazziniere", show_alert=True)
+                return {"ok": True}
+            sess_mg = MAGAZZINIERE_FLOW_SESSIONS.get(str(cq_chat_id))
+            if not sess_mg or (datetime.now().timestamp() - float(sess_mg.get("ts") or 0)) > 600:
+                MAGAZZINIERE_FLOW_SESSIONS.pop(str(cq_chat_id), None)
+                await answer_telegram_callback_query(bot_token, cq_id, "⏱️ Sessione scaduta. Riprova dal menu.", show_alert=True)
+                return {"ok": True}
+            chosen_line = cq_data.split(":", 1)[1].strip()
+            sess_mg["linea"] = chosen_line
+            sess_mg["step"] = "pedane"
+            sess_mg["ts"] = datetime.now().timestamp()
+            step3_txt = (
+                f"🏭 <b>Linea selezionata: {chosen_line}</b>\n"
+                f"• Ordine: <b>{sess_mg['id_ordine']}</b> — {sess_mg['cliente']}\n"
+                f"• Prodotto: <b>{sess_mg['prodotto']}</b>\n"
+                f"• Fabbisogno teorico: <b>{sess_mg['fabbisogno_pedane']} pedane</b>\n"
+                f"• Disponibilità magazzino: <b>{sess_mg['pedane_disp']} pedane</b> ({sess_mg['qli_fmt']} Q.li)\n\n"
+                f"✍️ Scrivi in chat il <b>numero di pedane</b> da inviare dal magazzino alla <b>{chosen_line}</b> (scelta libera, es. <code>{sess_mg['fabbisogno_pedane']}</code>):"
+            )
+            await answer_telegram_callback_query(bot_token, cq_id)
+            if cq_msg_id:
+                await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step3_txt, reply_markup=_mg_cancel_kb())
+            else:
+                await send_telegram_message(bot_token, cq_chat_id, step3_txt, reply_markup=_mg_cancel_kb())
+            return {"ok": True}
+
+        if cq_data == "mg_confirm":
+            if ROLE_MAGAZZINO not in allowed_roles or not _is_magazziniere_person(matched_cs, mansione_label):
+                await answer_telegram_callback_query(bot_token, cq_id, "⛔ Operazione riservata al Magazziniere", show_alert=True)
+                return {"ok": True}
+            sess_mg = MAGAZZINIERE_FLOW_SESSIONS.get(str(cq_chat_id))
+            if not sess_mg or sess_mg.get("saving") or sess_mg.get("step") != "confirm":
+                await answer_telegram_callback_query(bot_token, cq_id, "⚠️ Operazione già confermata o scaduta", show_alert=True)
+                return {"ok": True}
+            sess_mg["saving"] = True
+            MAGAZZINIERE_FLOW_SESSIONS.pop(str(cq_chat_id), None)
+            nome_short_mg = _format_short_person_name(cq_display_name)
+            ord_updated = database.assign_ordine_to_linea(
+                azienda_id=azienda_id,
+                id_ordine=sess_mg["id_ordine"],
+                linea_assegnata=sess_mg["linea"],
+                pedane_assegnate=int(sess_mg["pedane_scelte"]),
+                operatore_nome=nome_short_mg,
+                operatore_chat_id=str(cq_chat_id),
+            )
+            await answer_telegram_callback_query(bot_token, cq_id, "✅ Assegnazione confermata!")
+            done_txt = (
+                f"✅ <b>Lavorazione Assegnata e Inviata al Mulettista</b>\n\n"
+                f"• Ordine: <b>{sess_mg['id_ordine']}</b> — {sess_mg['cliente']}\n"
+                f"• Prodotto: <b>{sess_mg['prodotto']}</b>\n"
+                f"• Pedane assegnate: <b>{sess_mg['pedane_scelte']}</b>\n"
+                f"• Linea: <b>{sess_mg['linea']}</b>"
+            )
+            if cq_msg_id:
+                await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, done_txt, reply_markup={"inline_keyboard": []})
+            await send_telegram_message(
+                bot_token,
+                cq_chat_id,
+                "Operazione completata. Usa il menu in basso per continuare.",
+                reply_markup=build_magazziniere_persistent_keyboard(),
+            )
+            # Notifica Push al Mulettista
+            mulettisti = _get_mulettista_chat_ids(company_state)
+            msg_mulettista = (
+                f"🚜 <b>ISTRUZIONE MOVIMENTAZIONE PEDANE</b>\n"
+                f"• Portare <b>{sess_mg['pedane_scelte']} pedane</b> di <b>{sess_mg['prodotto']}</b>\n"
+                f"• Destinazione: <b>{sess_mg['linea']}</b>\n"
+                f"• Ordine: <b>{sess_mg['id_ordine']}</b> ({sess_mg['cliente']})\n"
+                f"• Disposto da: <b>{nome_short_mg}</b>"
+            )
+            for m_rec in mulettisti:
+                if m_rec["chat_id"] != str(cq_chat_id):
+                    await send_telegram_message(
+                        bot_token,
+                        m_rec["chat_id"],
+                        msg_mulettista,
+                        reply_markup=build_mulettista_persistent_keyboard(azienda_id, m_rec["chat_id"]),
+                    )
+            # Notifica Push a Ragioniere / Titolare
+            notif_sup_mg = (
+                f"🏭 <b>LAVORAZIONE AVVIATA SU LINEA</b>\n"
+                f"• Operatore: <b>{nome_short_mg}</b>\n"
+                f"• Ordine: <b>{sess_mg['id_ordine']}</b> — {sess_mg['cliente']}\n"
+                f"• Prodotto: <b>{sess_mg['prodotto']}</b>\n"
+                f"• Pedane assegnate: <b>{sess_mg['pedane_scelte']}</b> → <b>{sess_mg['linea']}</b>"
+            )
+            await notify_supervisors_realtime(company_state, bot_token, notif_sup_mg, exclude_chat_id=str(cq_chat_id))
+            return {"ok": True}
+
+        if cq_data.startswith("mg_stat_line:"):
+            if ROLE_MAGAZZINO not in allowed_roles or not _is_magazziniere_person(matched_cs, mansione_label):
+                await answer_telegram_callback_query(bot_token, cq_id, "⛔ Operazione riservata al Magazziniere", show_alert=True)
+                return {"ok": True}
+            sel_line = cq_data.split(":", 1)[1].strip()
+            all_ords_st = database.list_ordini_lavorazione(azienda_id, limit=100)
+            line_ords = [
+                o for o in all_ords_st
+                if str(o.get("linea_assegnata") or "").strip() == sel_line
+                and o.get("stato") in ("IN_LAVORAZIONE", "PRONTO_PER_SPEDIZIONE")
+            ]
+            if not line_ords:
+                await answer_telegram_callback_query(bot_token, cq_id, "Nessuna lavorazione attiva su questa linea", show_alert=True)
+                if cq_msg_id:
+                    await edit_telegram_message_text(
+                        bot_token, cq_chat_id, cq_msg_id,
+                        f"ℹ️ Nessuna lavorazione attiva su <b>{sel_line}</b>.",
+                        reply_markup={"inline_keyboard": []},
+                    )
+                return {"ok": True}
+            ord_cur = line_ords[0]
+            st_lbl = "🟡 In lavorazione" if ord_cur.get("stato") == "IN_LAVORAZIONE" else "🟢 Pronto per spedizione"
+            det_txt = (
+                f"🏭 <b>Dettaglio {sel_line}</b>\n\n"
+                f"• Ordine: <b>{ord_cur.get('id_ordine')}</b> — <b>{ord_cur.get('cliente_canale', '')}</b>\n"
+                f"• Prodotto: <b>{ord_cur.get('prodotto', '')}</b> ({ord_cur.get('formato_confezione', '')})\n"
+                f"• Quantità ordine: <b>{ord_cur.get('quantita', '')}</b>\n"
+                f"• Pedane assegnate: <b>{ord_cur.get('pedane_assegnate') or 0}</b>\n"
+                f"• Fase corrente: <b>{st_lbl}</b>"
+            )
+            kb_det = []
+            if ord_cur.get("stato") == "IN_LAVORAZIONE":
+                kb_det.append([{"text": "✅ Segna Pronto per Spedizione", "callback_data": f"mg_line_done:{ord_cur.get('id_ordine')}"}])
+            kb_det.append([{"text": "❌ Annulla", "callback_data": "mg_cancel"}])
+            await answer_telegram_callback_query(bot_token, cq_id)
+            if cq_msg_id:
+                await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, det_txt, reply_markup={"inline_keyboard": kb_det})
+            else:
+                await send_telegram_message(bot_token, cq_chat_id, det_txt, reply_markup={"inline_keyboard": kb_det})
+            return {"ok": True}
+
+        if cq_data.startswith("mg_line_done:"):
+            if ROLE_MAGAZZINO not in allowed_roles or not _is_magazziniere_person(matched_cs, mansione_label):
+                await answer_telegram_callback_query(bot_token, cq_id, "⛔ Operazione riservata al Magazziniere", show_alert=True)
+                return {"ok": True}
+            id_ord_done = cq_data.split(":", 1)[1].strip()
+            ord_before = database.get_ordine_lavorazione(azienda_id, id_ord_done)
+            if not ord_before or ord_before.get("stato") == "PRONTO_PER_SPEDIZIONE":
+                await answer_telegram_callback_query(bot_token, cq_id, "⚠️ Ordine già segnato come pronto", show_alert=True)
+                if cq_msg_id:
+                    await edit_telegram_message_text(
+                        bot_token, cq_chat_id, cq_msg_id,
+                        f"ℹ️ L'ordine <b>{id_ord_done}</b> è già pronto per la spedizione.",
+                        reply_markup={"inline_keyboard": []},
+                    )
+                return {"ok": True}
+            nome_short_done = _format_short_person_name(cq_display_name)
+            ord_done = database.complete_ordine_lavorazione(azienda_id, id_ord_done, pedane_o_lotto=str(ord_before.get("pedane_assegnate") or ""))
+            ln_done = str(ord_before.get("linea_assegnata") or "Linea").strip()
+            await answer_telegram_callback_query(bot_token, cq_id, "✅ Segnato Pronto per Spedizione!")
+            done_msg = (
+                f"🟢 <b>ORDINE PRONTO PER SPEDIZIONE</b>\n\n"
+                f"• Linea: <b>{ln_done}</b>\n"
+                f"• Ordine: <b>{id_ord_done}</b> — {ord_before.get('cliente_canale', '')}\n"
+                f"• Prodotto: <b>{ord_before.get('prodotto', '')}</b>\n"
+                f"• Pedane: <b>{ord_before.get('pedane_assegnate') or 0}</b>"
+            )
+            if cq_msg_id:
+                await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, done_msg, reply_markup={"inline_keyboard": []})
+            await send_telegram_message(
+                bot_token,
+                cq_chat_id,
+                "Stato aggiornato. Usa il menu in basso per continuare.",
+                reply_markup=build_magazziniere_persistent_keyboard(),
+            )
+            notif_ready = (
+                f"🟢 <b>ORDINE PRONTO PER SPEDIZIONE ({ln_done})</b>\n"
+                f"• Operatore: <b>{nome_short_done}</b>\n"
+                f"• Ordine: <b>{id_ord_done}</b> — {ord_before.get('cliente_canale', '')}\n"
+                f"• Prodotto: <b>{ord_before.get('prodotto', '')}</b> • Pedane: <b>{ord_before.get('pedane_assegnate') or 0}</b>"
+            )
+            await notify_supervisors_realtime(company_state, bot_token, notif_ready, exclude_chat_id=str(cq_chat_id))
+            for m_rec in _get_mulettista_chat_ids(company_state):
+                if m_rec["chat_id"] != str(cq_chat_id):
+                    await send_telegram_message(
+                        bot_token,
+                        m_rec["chat_id"],
+                        notif_ready,
+                        reply_markup=build_mulettista_persistent_keyboard(azienda_id, m_rec["chat_id"]),
+                    )
+            return {"ok": True}
+
         if cq_data == "cancel_pending_harvest":
             lang_c = USER_LAST_LANG.get(str(cq_chat_id), "it")
             PENDING_HARVEST_FIELD.pop(str(cq_chat_id), None)
@@ -4322,7 +4705,11 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         _act_markup = (
             build_mulettista_persistent_keyboard(azienda_id, user_id_str)
             if (inv_role == ROLE_MAGAZZINO and _is_mulettista_person(matched_obj, ruolo_ok))
-            else {"remove_keyboard": True}
+            else (
+                build_magazziniere_persistent_keyboard()
+                if (inv_role == ROLE_MAGAZZINO and _is_magazziniere_person(matched_obj, ruolo_ok))
+                else {"remove_keyboard": True}
+            )
         )
         await send_telegram_message(
             bot_token,
@@ -4674,6 +5061,8 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             start_markup = build_campo_container_keyboard(company_state, _start_campo)
         elif role == ROLE_MAGAZZINO and _is_mulettista_person(matched_cs, mansione_label):
             start_markup = build_mulettista_persistent_keyboard(azienda_id, user_id_str)
+        elif role == ROLE_MAGAZZINO and _is_magazziniere_person(matched_cs, mansione_label):
+            start_markup = build_magazziniere_persistent_keyboard()
         await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup=start_markup)
         return {"ok": True}
 
@@ -4811,6 +5200,116 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     ),
                     reply_markup=_mw_step5_kb(),
                 )
+                return {"ok": True}
+
+    # --- FLUSSO GUIDATO MAGAZZINIERE ("📋 Lavorazioni Non Gestite" & "📊 Stato Avanzamento") ---
+    if ROLE_MAGAZZINO in allowed_roles and _is_magazziniere_person(matched_cs, mansione_label) and not voice_obj and text_content:
+        _mg_txt = text_content.strip()
+        if _mg_txt == "📋 Lavorazioni Non Gestite":
+            MAGAZZINIERE_FLOW_SESSIONS.pop(user_id_str, None)
+            all_ords = database.list_ordini_lavorazione(azienda_id, limit=100)
+            pending_ords = [
+                o for o in all_ords
+                if o.get("stato") == "DA_LAVORARE" and not str(o.get("linea_assegnata") or "").strip()
+            ]
+            if not pending_ords:
+                await send_telegram_message(
+                    bot_token,
+                    chat_id,
+                    "✅ Nessuna lavorazione non gestita al momento.",
+                    reply_markup=build_magazziniere_persistent_keyboard(),
+                )
+                return {"ok": True}
+            lines_txt = ["📋 <b>Lavorazioni Non Gestite</b>\n"]
+            kb_rows = []
+            for o in pending_ords[:15]:
+                st_s = _get_warehouse_stock_summary(company_state, o.get("prodotto", ""), o.get("quantita", ""), all_ords)
+                lines_txt.append(
+                    f"• <b>{o['id_ordine']}</b> — {o.get('cliente_canale', '')}\n"
+                    f"  Prodotto: <b>{o.get('prodotto', '')}</b> ({o.get('quantita', '')})\n"
+                    f"  Fabbisogno teorico: <b>{st_s['fabbisogno_pedane']} pedane</b> | Magazzino: <b>{st_s['pedane_disp']} pedane</b> ({st_s['qli_fmt']} Q.li)"
+                )
+                kb_rows.append([{"text": f"📦 {o['id_ordine']} — {str(o.get('cliente_canale', ''))[:24]}", "callback_data": f"mg_ord:{o['id_ordine']}"}])
+            kb_rows.append([{"text": "❌ Annulla", "callback_data": "mg_cancel"}])
+            await send_telegram_message(
+                bot_token,
+                chat_id,
+                "\n".join(lines_txt) + "\n\nSeleziona un ordine da gestire:",
+                reply_markup={"inline_keyboard": kb_rows},
+            )
+            return {"ok": True}
+
+        if _mg_txt == "📊 Stato Avanzamento":
+            MAGAZZINIERE_FLOW_SESSIONS.pop(user_id_str, None)
+            all_ords = database.list_ordini_lavorazione(azienda_id, limit=100)
+            by_line = {}
+            for o in all_ords:
+                ln = str(o.get("linea_assegnata") or "").strip()
+                if ln and o.get("stato") in ("IN_LAVORAZIONE", "PRONTO_PER_SPEDIZIONE"):
+                    by_line.setdefault(ln, []).append(o)
+            if not by_line:
+                await send_telegram_message(
+                    bot_token,
+                    chat_id,
+                    "ℹ️ Nessuna lavorazione attiva sulle linee al momento.",
+                    reply_markup=build_magazziniere_persistent_keyboard(),
+                )
+                return {"ok": True}
+            lines_txt = ["📊 <b>Stato Avanzamento Linee Attive</b>\n"]
+            kb_rows = []
+            for ln in sorted(by_line.keys()):
+                o = by_line[ln][0]
+                fase = "🟡 In lavorazione" if o.get("stato") == "IN_LAVORAZIONE" else "🟢 Pronto per spedizione"
+                lines_txt.append(
+                    f"🏭 <b>{ln}</b> — {fase}\n"
+                    f"  • Ordine: <b>{o['id_ordine']}</b> ({o.get('cliente_canale', '')})\n"
+                    f"  • Prodotto: <b>{o.get('prodotto', '')}</b> • Pedane: <b>{o.get('pedane_assegnate') or 0}</b>"
+                )
+                kb_rows.append([{"text": f"🏭 {ln}", "callback_data": f"mg_stat_line:{ln[:40]}"}])
+            kb_rows.append([{"text": "❌ Annulla", "callback_data": "mg_cancel"}])
+            await send_telegram_message(
+                bot_token,
+                chat_id,
+                "\n".join(lines_txt) + "\n\nSeleziona una linea per dettagli o aggiornamento:",
+                reply_markup={"inline_keyboard": kb_rows},
+            )
+            return {"ok": True}
+
+        _mg_sess = MAGAZZINIERE_FLOW_SESSIONS.get(user_id_str)
+        if _mg_sess and _mg_sess.get("step") == "pedane":
+            if (datetime.now().timestamp() - float(_mg_sess.get("ts") or 0)) > 600:
+                MAGAZZINIERE_FLOW_SESSIONS.pop(user_id_str, None)
+            else:
+                m_ped = re.match(r"^\s*(\d+)\s*$", _mg_txt)
+                if not m_ped or int(m_ped.group(1)) <= 0:
+                    await send_telegram_message(
+                        bot_token,
+                        chat_id,
+                        "⚠️ Inserisci un <b>numero intero valido di pedane</b> maggiore di 0 (es. <code>2</code>):",
+                        reply_markup=_mg_cancel_kb(),
+                    )
+                    return {"ok": True}
+                ped_val = int(m_ped.group(1))
+                _mg_sess["pedane_scelte"] = ped_val
+                _mg_sess["step"] = "confirm"
+                _mg_sess["ts"] = datetime.now().timestamp()
+                recap_txt = (
+                    f"📋 <b>Riepilogo Assegnazione Lavorazione</b>\n\n"
+                    f"• Ordine: <b>{_mg_sess['id_ordine']}</b> — {_mg_sess['cliente']}\n"
+                    f"• Prodotto: <b>{_mg_sess['prodotto']}</b>\n"
+                    f"• Pedane assegnate: <b>{ped_val}</b> (fabbisogno teorico: {_mg_sess['fabbisogno_pedane']})\n"
+                    f"• Linea: <b>{_mg_sess['linea']}</b>\n\n"
+                    f"Confermi l'assegnazione e l'invio al Mulettista?"
+                )
+                kb_confirm = {
+                    "inline_keyboard": [
+                        [
+                            {"text": "✅ Conferma e Invia", "callback_data": "mg_confirm"},
+                            {"text": "❌ Annulla", "callback_data": "mg_cancel"},
+                        ]
+                    ]
+                }
+                await send_telegram_message(bot_token, chat_id, recap_txt, reply_markup=kb_confirm)
                 return {"ok": True}
 
     # --- GESTIONE RAPIDA MODIFICA / DELTA ULTIMO CARICO (+10, -5, =174 oppure numero secco dopo tasto ✏️ Modifica) ---
@@ -5977,6 +6476,8 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
     # 2. Invia risposta su Telegram all'utente abilitato (con eventuali pulsanti rapidi Modifica / Annulla)
     if reply_markup_to_send is None and role == ROLE_MAGAZZINO and _is_mulettista_person(matched_cs, mansione_label):
         reply_markup_to_send = build_mulettista_persistent_keyboard(azienda_id, user_id_str)
+    elif reply_markup_to_send is None and role == ROLE_MAGAZZINO and _is_magazziniere_person(matched_cs, mansione_label):
+        reply_markup_to_send = build_magazziniere_persistent_keyboard()
     await send_telegram_message(bot_token, chat_id, reply_text, reply_markup=reply_markup_to_send)
 
     # Registra nel Feed Telegram in tempo reale
