@@ -571,7 +571,7 @@ function renderTelegramSetupSection() {
             onmouseenter="this.style.filter='brightness(1.08)'; this.style.transform='translateY(-1px)';"
             onmouseleave="this.style.filter='none'; this.style.transform='translateY(0)';"
           >
-            <span>📲</span>
+            <span>💬</span>
             <span id="btnOpenWaConnectLabel">Collega WhatsApp</span>
           </button>
           <button type="button" id="btnTopConfigTelegram" onclick="apriPopupConfigBot('botCentrale', false)"
@@ -580,7 +580,7 @@ function renderTelegramSetupSection() {
             onmouseenter="this.style.filter='brightness(1.12)'; this.style.transform='translateY(-1px)';"
             onmouseleave="this.style.filter='none'; this.style.transform='translateY(0)';"
           >
-            <span>${(centralCfg && centralCfg.token && centralCfg.enabled !== false) ? '✅' : '⚠️'}</span>
+            <span>${(centralCfg && centralCfg.token && centralCfg.enabled !== false) ? '✈️' : '⚠️'}</span>
             <span>${(centralCfg && centralCfg.token && centralCfg.enabled !== false) ? 'Telegram Collegato' : 'Telegram Non Collegato'}</span>
           </button>
           <button type="button" id="btnTopImportContacts" onclick="document.getElementById('tgTopImportContactsInput').click()"
@@ -589,7 +589,7 @@ function renderTelegramSetupSection() {
             onmouseenter="this.style.background='rgba(14,165,233,0.3)'; this.style.transform='translateY(-1px)';"
             onmouseleave="this.style.background='rgba(14,165,233,0.18)'; this.style.transform='translateY(0)';"
           >
-            <span>📥</span>
+            <span>📂</span>
             <span>Importa Rubrica</span>
           </button>
           <input type="file" id="tgTopImportContactsInput" accept=".json,.vcf,.csv" style="display:none;" onchange="importaContattiDaFileTelegram(event)">
@@ -599,7 +599,7 @@ function renderTelegramSetupSection() {
             onmouseenter="this.style.background='rgba(16,185,129,0.3)'; this.style.transform='translateY(-1px)';"
             onmouseleave="this.style.background='rgba(16,185,129,0.18)'; this.style.transform='translateY(0)';"
           >
-            <span>➕</span>
+            <span>👤</span>
             <span>Aggiungi Contatto</span>
           </button>
         </div>
