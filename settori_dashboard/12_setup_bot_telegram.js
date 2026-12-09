@@ -581,7 +581,7 @@ function renderTelegramSetupSection() {
             onmouseleave="this.style.filter='none'; this.style.transform='translateY(0)';"
           >
             <span>${(centralCfg && centralCfg.token && centralCfg.enabled !== false) ? '✅' : '⚠️'}</span>
-            <span>${(centralCfg && centralCfg.token && centralCfg.enabled !== false) ? (centralHandle ? 'Telegram Attivo (@' + _escapeAttrTg(centralHandle) + ')' : 'Telegram Attivo') : 'Telegram Non Attivo'}</span>
+            <span>${(centralCfg && centralCfg.token && centralCfg.enabled !== false) ? 'Telegram Collegato' : 'Telegram Non Collegato'}</span>
           </button>
           <button type="button" id="btnTopImportContacts" onclick="document.getElementById('tgTopImportContactsInput').click()"
             title="Importa contatti dalla rubrica (.vcf, .csv o Telegram .json)"
@@ -590,7 +590,7 @@ function renderTelegramSetupSection() {
             onmouseleave="this.style.background='rgba(14,165,233,0.18)'; this.style.transform='translateY(0)';"
           >
             <span>📥</span>
-            <span>Importa Rubrica Contatti</span>
+            <span>Importa Rubrica</span>
           </button>
           <input type="file" id="tgTopImportContactsInput" accept=".json,.vcf,.csv" style="display:none;" onchange="importaContattiDaFileTelegram(event)">
           <button type="button" id="btnTopAddContactManual" onclick="apriPopupAggiungiContattoRubrica()"
@@ -600,7 +600,7 @@ function renderTelegramSetupSection() {
             onmouseleave="this.style.background='rgba(16,185,129,0.18)'; this.style.transform='translateY(0)';"
           >
             <span>➕</span>
-            <span>Aggiungi Contatto in Rubrica</span>
+            <span>Aggiungi Contatto</span>
           </button>
         </div>
       </div>
@@ -3664,8 +3664,7 @@ function _updateTopWaConnectButton(data) {
   if (!btn || !lbl) return;
   const connected = Boolean(data?.connected || data?.status === 'connected');
   if (connected) {
-    const displayLabel = _resolveWaConnectedLabel(data);
-    lbl.textContent = displayLabel ? `WhatsApp Collegato (${displayLabel})` : 'WhatsApp Collegato';
+    lbl.textContent = 'WhatsApp Collegato';
     btn.style.background = 'rgba(16,185,129,0.22)';
     btn.style.borderColor = 'rgba(52,211,153,0.6)';
     btn.style.color = '#6EE7B7';
