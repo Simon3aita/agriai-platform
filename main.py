@@ -2070,10 +2070,17 @@ def _is_mulettista_person(person: Optional[dict], mansione_label: str = "") -> b
     return "mulett" in joined
 
 
-def build_mulettista_persistent_keyboard() -> dict:
-    """Menu persistente con pulsante grande per il Mulettista."""
+def build_mulettista_persistent_keyboard(azienda_id: str = "", chat_id: str = "") -> dict:
+    """Menu persistente grande (resize_keyboard=False) che apre la Mini App '⚖️ Registra Pesata' per il Mulettista."""
+    base_url = "https://app.aigrario.it/miniapp/pesata"
+    q_parts = []
+    if azienda_id:
+        q_parts.append(f"azienda_id={azienda_id}")
+    if chat_id:
+        q_parts.append(f"chat_id={chat_id}")
+    full_url = f"{base_url}?{'&'.join(q_parts)}" if q_parts else base_url
     return {
-        "keyboard": [[{"text": "⚖️ Registra Pesata"}]],
+        "keyboard": [[{"text": "⚖️ Registra Pesata", "web_app": {"url": full_url}}]],
         "resize_keyboard": False,
         "is_persistent": True,
     }
@@ -4382,7 +4389,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             f"📍 <b>Assegnazione:</b> {ass_label}"
         )
         _act_markup = (
-            build_mulettista_persistent_keyboard()
+            build_mulettista_persistent_keyboard(azienda_id, user_id_str)
             if (inv_role == ROLE_MAGAZZINO and _is_mulettista_person(matched_obj, ruolo_ok))
             else {"remove_keyboard": True}
         )
@@ -4735,7 +4742,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             )
             start_markup = build_campo_container_keyboard(company_state, _start_campo)
         elif role == ROLE_MAGAZZINO and _is_mulettista_person(matched_cs, mansione_label):
-            start_markup = build_mulettista_persistent_keyboard()
+            start_markup = build_mulettista_persistent_keyboard(azienda_id, user_id_str)
         await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup=start_markup)
         return {"ok": True}
 
@@ -6038,7 +6045,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
 
     # 2. Invia risposta su Telegram all'utente abilitato (con eventuali pulsanti rapidi Modifica / Annulla)
     if reply_markup_to_send is None and role == ROLE_MAGAZZINO and _is_mulettista_person(matched_cs, mansione_label):
-        reply_markup_to_send = build_mulettista_persistent_keyboard()
+        reply_markup_to_send = build_mulettista_persistent_keyboard(azienda_id, user_id_str)
     await send_telegram_message(bot_token, chat_id, reply_text, reply_markup=reply_markup_to_send)
 
     # Registra nel Feed Telegram in tempo reale
