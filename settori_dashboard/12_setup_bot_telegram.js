@@ -576,12 +576,12 @@ function renderTelegramSetupSection() {
           </button>
           <button type="button" id="btnTopConfigTelegram" onclick="apriPopupConfigBot('botCentrale', false)"
             title="Configura Username, Token @BotFather e Webhook del Bot Telegram Centrale"
-            style="padding:9px 16px; font-size:13px; font-weight:850; color:#042014; background:linear-gradient(135deg, #38BDF8 0%, #0EA5E9 100%); border:1px solid #7DD3FC; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(56,189,248,0.28); transition:all 0.2s ease; white-space:nowrap;"
-            onmouseenter="this.style.filter='brightness(1.08)'; this.style.transform='translateY(-1px)';"
+            style="padding:9px 16px; font-size:13px; font-weight:850; color:${(centralCfg && centralCfg.token && centralCfg.enabled !== false) ? '#86EFAC' : '#FDE68A'}; background:${(centralCfg && centralCfg.token && centralCfg.enabled !== false) ? 'rgba(34,197,94,0.18)' : 'rgba(245,158,11,0.18)'}; border:1px solid ${(centralCfg && centralCfg.token && centralCfg.enabled !== false) ? 'rgba(74,222,128,0.55)' : 'rgba(251,191,36,0.55)'}; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; transition:all 0.2s ease; white-space:nowrap;"
+            onmouseenter="this.style.filter='brightness(1.12)'; this.style.transform='translateY(-1px)';"
             onmouseleave="this.style.filter='none'; this.style.transform='translateY(0)';"
           >
-            <span>⚙️</span>
-            <span>Configura Telegram</span>
+            <span>${(centralCfg && centralCfg.token && centralCfg.enabled !== false) ? '✅' : '⚠️'}</span>
+            <span>${(centralCfg && centralCfg.token && centralCfg.enabled !== false) ? (centralHandle ? 'Telegram Attivo (@' + _escapeAttrTg(centralHandle) + ')' : 'Telegram Attivo') : 'Telegram Non Attivo'}</span>
           </button>
           <button type="button" id="btnTopImportContacts" onclick="document.getElementById('tgTopImportContactsInput').click()"
             title="Importa contatti dalla rubrica (.vcf, .csv o Telegram .json)"
