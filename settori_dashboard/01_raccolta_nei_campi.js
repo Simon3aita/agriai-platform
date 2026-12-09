@@ -582,6 +582,9 @@ function renderHarvestFieldDetail() {
   const filteredFeed = allFeed.filter(m => {
     if (!m) return false;
 
+    // Escludi pesate del Mulettista/Magazzino dalla Chat Campo (appartengono a Bilancia & Pesate)
+    if (m.role === 'magazzino' || m.intent === 'pesatura_stoccaggio') return false;
+
     // 1. Username del mittente corrisponde al caposquadra di questo campo
     if (m.username) {
       const u = m.username.replace('@', '').toLowerCase().trim();
