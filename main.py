@@ -4587,7 +4587,42 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
 
     # Flusso rapido Caposquadra con bottone singolo del contenitore + inserimento numero
     ai_result = None
-    if role == ROLE_CAMPO and text_content and not audio_bytes:
+    _pending_hf_fast = PENDING_HARVEST_FIELD.get(user_id_str)
+    if (
+        _pending_hf_fast
+        and text_content
+        and not audio_bytes
+        and (datetime.now().timestamp() - float(_pending_hf_fast.get("ts") or 0)) < 300
+    ):
+        PENDING_HARVEST_FIELD.pop(user_id_str, None)
+        _spoken_fast = text_content.strip()
+        _m_num_fast = re.match(r"^\s*(\d+)\s*$", _spoken_fast)
+        _m_campo_fast = re.search(r"\bcampo\s*(\d+)\b", _spoken_fast, re.IGNORECASE)
+        if _m_num_fast:
+            _chosen_fast = f"Campo {_m_num_fast.group(1)}"
+        elif _m_campo_fast:
+            _chosen_fast = f"Campo {_m_campo_fast.group(1)}"
+        else:
+            _chosen_fast = _spoken_fast
+        if _chosen_fast:
+            ai_result = {
+                "intent": "raccolto",
+                "target_role": ROLE_CAMPO,
+                "language_code": _pending_hf_fast.get("lang_code") or "it",
+                "transcription": _spoken_fast,
+                "italian_summary": f"{_chosen_fast}: {_pending_hf_fast.get('unita')} {_pending_hf_fast.get('tipo_contenitore')}",
+                "reply_to_user": "",
+                "raccolto": {
+                    "campo_nome": _chosen_fast,
+                    "coltura_nome": _pending_hf_fast.get("coltura_nome") or "",
+                    "unita_raccolte": int(_pending_hf_fast.get("unita") or 0),
+                    "tipo_contenitore": _pending_hf_fast.get("tipo_contenitore") or "casse",
+                    "kg_stimati": 0,
+                },
+            }
+            text_content = f"{_chosen_fast} {_pending_hf_fast.get('unita')} {_pending_hf_fast.get('tipo_contenitore')}"
+
+    if ai_result is None and role == ROLE_CAMPO and text_content and not audio_bytes:
         _txt_stripped = text_content.strip()
         _m_btn = re.match(r"^(?:(?:🗃️|🗃|📦|📥|🧺)\s*)?carica\s+(.+)$", _txt_stripped, re.IGNORECASE)
         if _m_btn:
