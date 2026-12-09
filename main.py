@@ -1984,7 +1984,71 @@ PENDING_PHONE_INVITES: Dict[str, str] = {}
 USER_LAST_LANG: Dict[str, str] = {}
 PENDING_LOT_EDIT: Dict[str, str] = {}
 PENDING_HARVEST_FIELD: Dict[str, dict] = {}
+MULETTISTA_WEIGH_SESSIONS: Dict[str, dict] = {}
 LOT_EDIT_WINDOW_MINUTES = 5
+
+
+def build_mulettista_persistent_keyboard() -> dict:
+    """Menu persistente con il solo pulsante principale per il Mulettista / Magazziniere."""
+    return {
+        "keyboard": [[{"text": "⚖️ Registra Pesata"}]],
+        "resize_keyboard": True,
+        "is_persistent": True,
+    }
+
+
+def _get_harvesting_fields_for_weighing(company_state: dict) -> list:
+    """Restituisce i campi attualmente in raccolta (con raccoltoDestinato valorizzato)."""
+    out = []
+    for f in (company_state.get("farmFields") or []):
+        if not isinstance(f, dict):
+            continue
+        name = str(f.get("name") or "").strip()
+        crop = str(f.get("raccoltoDestinato") or "").strip()
+        if name and crop:
+            out.append((name, crop))
+    return out
+
+
+def _mw_cancel_kb() -> dict:
+    return {"inline_keyboard": [[{"text": "❌ Annulla", "callback_data": "mw_cancel"}]]}
+
+
+def _mw_step1_kb(fields: list) -> dict:
+    rows = []
+    row = []
+    for name, _ in fields:
+        row.append({"text": f"🌱 {name}", "callback_data": f"mw_field:{name[:48]}"})
+        if len(row) == 2:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
+    rows.append([{"text": "❌ Annulla", "callback_data": "mw_cancel"}])
+    return {"inline_keyboard": rows}
+
+
+def _mw_step2_kb() -> dict:
+    return {
+        "inline_keyboard": [
+            [{"text": "🪵 1 Pedana", "callback_data": "mw_sup:pedana_1"}],
+            [
+                {"text": "📦 1 Bin", "callback_data": "mw_sup:bin_1"},
+                {"text": "📦 2 Bins", "callback_data": "mw_sup:bin_2"},
+                {"text": "📦 3 Bins", "callback_data": "mw_sup:bin_3"},
+            ],
+            [{"text": "❌ Annulla", "callback_data": "mw_cancel"}],
+        ]
+    }
+
+
+def _mw_step5_kb() -> dict:
+    return {
+        "inline_keyboard": [
+            [{"text": "✅ Conferma Pesata", "callback_data": "mw_confirm"}],
+            [{"text": "❌ Annulla", "callback_data": "mw_cancel"}],
+        ]
+    }
 
 
 def _is_lot_within_edit_window(lot_obj: Optional[dict], max_minutes: int = LOT_EDIT_WINDOW_MINUTES) -> bool:
@@ -3696,6 +3760,210 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             await send_telegram_message(bot_token, cq_chat_id, out_msg, reply_markup={"remove_keyboard": True})
             return {"ok": True}
 
+        if cq_data == "mw_cancel":
+            MULETTISTA_WEIGH_SESSIONS.pop(str(cq_chat_id), None)
+            await answer_telegram_callback_query(bot_token, cq_id, "❌ Annullato")
+            if cq_msg_id:
+                await edit_telegram_message_text(
+                    bot_token,
+                    cq_chat_id,
+                    cq_msg_id,
+                    "❌ <b>Registrazione pesata annullata.</b>",
+                    reply_markup={"inline_keyboard": []},
+                )
+            await send_telegram_message(
+                bot_token,
+                cq_chat_id,
+                "Premi <b>⚖️ Registra Pesata</b> quando vuoi iniziare una nuova pesata.",
+                reply_markup=build_mulettista_persistent_keyboard(),
+            )
+            return {"ok": True}
+
+        if cq_data.startswith("mw_field:"):
+            if ROLE_MAGAZZINO not in allowed_roles:
+                await answer_telegram_callback_query(bot_token, cq_id, "⛔ Non autorizzato", show_alert=True)
+                return {"ok": True}
+            sel_field = cq_data.split(":", 1)[1].strip()
+            crop_for_field = get_crop_for_field(sel_field, company_state) or ""
+            MULETTISTA_WEIGH_SESSIONS[str(cq_chat_id)] = {
+                "step": "support",
+                "campo": sel_field,
+                "prodotto": crop_for_field,
+                "msg_id": cq_msg_id,
+                "ts": datetime.now().timestamp(),
+            }
+            await answer_telegram_callback_query(bot_token, cq_id, f"🌱 {sel_field}")
+            step2_txt = (
+                f"⚖️ <b>Registra Pesata — Step 2/5</b>\n"
+                f"🌱 Campo: <b>{sel_field}</b>" + (f" ({crop_for_field})" if crop_for_field else "") + "\n\n"
+                f"Seleziona il supporto pesato sulla bilancia:"
+            )
+            if cq_msg_id:
+                await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step2_txt, reply_markup=_mw_step2_kb())
+            else:
+                await send_telegram_message(bot_token, cq_chat_id, step2_txt, reply_markup=_mw_step2_kb())
+            return {"ok": True}
+
+        if cq_data.startswith("mw_sup:"):
+            if ROLE_MAGAZZINO not in allowed_roles:
+                await answer_telegram_callback_query(bot_token, cq_id, "⛔ Non autorizzato", show_alert=True)
+                return {"ok": True}
+            sess = MULETTISTA_WEIGH_SESSIONS.get(str(cq_chat_id))
+            if not sess:
+                await answer_telegram_callback_query(bot_token, cq_id, "⏱️ Sessione scaduta", show_alert=True)
+                return {"ok": True}
+            sup_code = cq_data.split(":", 1)[1].strip()
+            sup_map = {
+                "pedana_1": ("🪵 1 Pedana", True, 1),
+                "bin_1": ("📦 1 Bin", False, 1),
+                "bin_2": ("📦 2 Bins", False, 2),
+                "bin_3": ("📦 3 Bins", False, 3),
+            }
+            if sup_code not in sup_map:
+                await answer_telegram_callback_query(bot_token, cq_id, "Opzione non valida")
+                return {"ok": True}
+            sup_label, is_pedana, num_sup = sup_map[sup_code]
+            sess["supporto_label"] = sup_label
+            sess["is_pedana"] = is_pedana
+            sess["num_supporti"] = num_sup
+            sess["cassette"] = None
+            sess["ts"] = datetime.now().timestamp()
+            await answer_telegram_callback_query(bot_token, cq_id, sup_label)
+
+            if is_pedana:
+                sess["step"] = "cassette"
+                step3_txt = (
+                    f"⚖️ <b>Registra Pesata — Step 3/5</b>\n"
+                    f"🌱 Campo: <b>{sess['campo']}</b>\n"
+                    f"🪵 Supporto: <b>{sup_label}</b>\n\n"
+                    f"Scrivi il <b>numero di cassette</b> caricate sulla pedana (es. <code>48</code>):"
+                )
+                if cq_msg_id:
+                    await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step3_txt, reply_markup=_mw_cancel_kb())
+                else:
+                    await send_telegram_message(bot_token, cq_chat_id, step3_txt, reply_markup=_mw_cancel_kb())
+            else:
+                sess["step"] = "peso"
+                step4_txt = (
+                    f"⚖️ <b>Registra Pesata — Step 4/5</b>\n"
+                    f"🌱 Campo: <b>{sess['campo']}</b>\n"
+                    f"📦 Supporto: <b>{sup_label}</b>\n\n"
+                    f"Scrivi il <b>peso netto rilevato in quintali (q.li)</b> (es. <code>7,45</code>):"
+                )
+                if cq_msg_id:
+                    await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step4_txt, reply_markup=_mw_cancel_kb())
+                else:
+                    await send_telegram_message(bot_token, cq_chat_id, step4_txt, reply_markup=_mw_cancel_kb())
+            return {"ok": True}
+
+        if cq_data == "mw_confirm":
+            if ROLE_MAGAZZINO not in allowed_roles:
+                await answer_telegram_callback_query(bot_token, cq_id, "⛔ Non autorizzato", show_alert=True)
+                return {"ok": True}
+            sess = MULETTISTA_WEIGH_SESSIONS.get(str(cq_chat_id))
+            if not sess or sess.get("step") != "confirm" or sess.get("saving"):
+                await answer_telegram_callback_query(bot_token, cq_id, "⏱️ Pesata già confermata o scaduta")
+                if cq_msg_id:
+                    await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, "✅ Pesata già elaborata.", reply_markup={"inline_keyboard": []})
+                return {"ok": True}
+            sess["saving"] = True
+            MULETTISTA_WEIGH_SESSIONS.pop(str(cq_chat_id), None)
+
+            now_dt = datetime.now()
+            now_iso_mw = now_dt.astimezone().isoformat(timespec="seconds")
+            campo_mw = sess["campo"]
+            prod_mw = sess.get("prodotto") or get_crop_for_field(campo_mw, company_state) or "Merce"
+            is_ped_mw = bool(sess.get("is_pedana"))
+            num_sup_mw = int(sess.get("num_supporti") or 1)
+            cass_mw = sess.get("cassette")
+            peso_qli_mw = float(sess.get("peso_qli") or 0.0)
+            peso_kg_mw = round(peso_qli_mw * 100.0, 2)
+            qli_fmt = f"{peso_qli_mw:.3f}".replace(".", ",")
+            nome_short_mw = _format_short_person_name(matched_cs.get("nome", cq_sender))
+            mans_mw = get_mansione_label(matched_cs, ROLE_MAGAZZINO)
+            sup_desc = f"1 Pedana ({cass_mw} cassette)" if is_ped_mw else sess.get("supporto_label", f"{num_sup_mw} Bins").replace("📦 ", "")
+
+            pesata_rec = {
+                "id": f"pes_{now_dt.strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}",
+                "timestamp": now_iso_mw,
+                "operatore": f"{nome_short_mw} ({mans_mw})",
+                "username": cq_username,
+                "campo": campo_mw,
+                "prodotto": prod_mw,
+                "mezzoTrasporto": "Pedana" if is_ped_mw else "Bins",
+                "numeroMezzi": num_sup_mw,
+                "unita": int(cass_mw) if is_ped_mw and cass_mw else num_sup_mw,
+                "contenitore": "casse" if is_ped_mw else "bins",
+                "pesoLordo": peso_kg_mw,
+                "taraMezzo": 0.0,
+                "taraImballi": 0.0,
+                "tara": 0.0,
+                "pesoNetto": peso_kg_mw,
+                "snapshotLocked": True,
+                "cellaStoccaggio": "Cella Frigorifera",
+                "tipoCanale": "text",
+                "testoTrascritto": f"Pesata guidata: {campo_mw} • {sup_desc} • {qli_fmt} Q.li",
+                "note": f"Pesata guidata {sup_desc}",
+            }
+            if "pesateMagazzino" not in company_state or not isinstance(company_state["pesateMagazzino"], list):
+                company_state["pesateMagazzino"] = []
+            company_state["pesateMagazzino"].insert(0, pesata_rec)
+            company_state["pesateMagazzino"] = company_state["pesateMagazzino"][:300]
+
+            feed_mw = {
+                "id": pesata_rec["id"],
+                "timestamp": now_iso_mw,
+                "role": ROLE_MAGAZZINO,
+                "sender": f"{nome_short_mw} ({mans_mw})",
+                "username": cq_username,
+                "type": "text",
+                "text": pesata_rec["testoTrascritto"],
+                "aiSummary": f"⚖️ Pesata {campo_mw} ({prod_mw}): {sup_desc} — {qli_fmt} Q.li",
+                "intent": "pesatura_stoccaggio",
+                "reply": f"✅ Pesata registrata: {qli_fmt} Q.li",
+                "campo": campo_mw,
+                "prodotto": prod_mw,
+                "quantita": sup_desc,
+                "kg": peso_kg_mw,
+            }
+            company_state.setdefault("telegramFeed", []).insert(0, feed_mw)
+            company_state["telegramFeed"] = company_state["telegramFeed"][:200]
+            try:
+                database.save_telegram_feed_message(feed_mw, azienda_id=azienda_id)
+            except Exception as e:
+                print(f"[DB] Errore salvataggio feed pesata guidata: {e}")
+            save_company_state_file(azienda_id, company_state)
+
+            await answer_telegram_callback_query(bot_token, cq_id, "✅ Pesata salvata!")
+            done_txt = (
+                f"✅ <b>Pesata registrata con successo!</b>\n\n"
+                f"🌱 Campo: <b>{campo_mw}</b> ({prod_mw})\n"
+                f"📦 Supporto: <b>{sup_desc}</b>\n"
+                f"⚖️ Peso netto: <b>{qli_fmt} Q.li</b>"
+            )
+            if cq_msg_id:
+                await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, done_txt, reply_markup={"inline_keyboard": []})
+            else:
+                await send_telegram_message(bot_token, cq_chat_id, done_txt)
+
+            await send_telegram_message(
+                bot_token,
+                cq_chat_id,
+                "Premi <b>⚖️ Registra Pesata</b> per una nuova pesata.",
+                reply_markup=build_mulettista_persistent_keyboard(),
+            )
+
+            notif_mw = (
+                f"⚖️ <b>NUOVA PESATA IN MAGAZZINO</b>\n"
+                f"• Data {now_dt.strftime('%d/%m/%Y')} alle ore {now_dt.strftime('%H:%M')}\n"
+                f"• {mans_mw} <b>{nome_short_mw}</b>\n"
+                f"• Campo: <b>{campo_mw}</b> • Prodotto: <b>{prod_mw}</b>\n"
+                f"• Supporto: <b>{sup_desc}</b>\n"
+                f"• Peso Netto: <b>{qli_fmt} Q.li</b>"
+            )
+            await notify_supervisors_realtime(company_state, bot_token, notif_mw, exclude_chat_id=str(cq_chat_id))
+            return {"ok": True}
+
         if cq_data == "cancel_pending_harvest":
             lang_c = USER_LAST_LANG.get(str(cq_chat_id), "it")
             PENDING_HARVEST_FIELD.pop(str(cq_chat_id), None)
@@ -4377,6 +4645,8 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 if matched_cs else ""
             )
             start_markup = build_campo_container_keyboard(company_state, _start_campo)
+        elif role == ROLE_MAGAZZINO:
+            start_markup = build_mulettista_persistent_keyboard()
         await send_telegram_message(bot_token, chat_id, welcome_msg, reply_markup=start_markup)
         return {"ok": True}
 
@@ -4420,6 +4690,101 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             print(f"[DB] Errore salvataggio feed blocco nel DB: {e}")
         save_company_state_file(azienda_id, company_state)
         return {"ok": True}
+
+    # --- FLUSSO GUIDATO "⚖️ Registra Pesata" PER MULETTISTA / MAGAZZINIERE ---
+    if ROLE_MAGAZZINO in allowed_roles and not voice_obj and text_content:
+        _mw_txt = text_content.strip()
+        if _mw_txt == "⚖️ Registra Pesata":
+            _h_fields = _get_harvesting_fields_for_weighing(company_state)
+            if not _h_fields:
+                await send_telegram_message(
+                    bot_token,
+                    chat_id,
+                    "⚠️ Al momento non ci sono campi in raccolta attivi.\nChiedi alla direzione di impostare il prodotto in raccolta su almeno un campo.",
+                    reply_markup=build_mulettista_persistent_keyboard(),
+                )
+                return {"ok": True}
+            MULETTISTA_WEIGH_SESSIONS[user_id_str] = {
+                "step": "field",
+                "ts": datetime.now().timestamp(),
+            }
+            await send_telegram_message(
+                bot_token,
+                chat_id,
+                "⚖️ <b>Registra Pesata — Step 1/5</b>\n\nSeleziona il <b>campo</b> di provenienza:",
+                reply_markup=_mw_step1_kb(_h_fields),
+            )
+            return {"ok": True}
+
+        _mw_sess = MULETTISTA_WEIGH_SESSIONS.get(user_id_str)
+        if _mw_sess and (datetime.now().timestamp() - float(_mw_sess.get("ts") or 0)) < 600:
+            if _mw_sess.get("step") == "cassette":
+                if not re.fullmatch(r"\d{1,4}", _mw_txt) or int(_mw_txt) <= 0:
+                    await send_telegram_message(
+                        bot_token,
+                        chat_id,
+                        "⚠️ Inserisci un <b>numero intero positivo</b> di cassette (es. <code>48</code>):",
+                        reply_markup=_mw_cancel_kb(),
+                    )
+                    return {"ok": True}
+                _mw_sess["cassette"] = int(_mw_txt)
+                _mw_sess["step"] = "peso"
+                _mw_sess["ts"] = datetime.now().timestamp()
+                if _mw_sess.get("msg_id"):
+                    await edit_telegram_message_text(
+                        bot_token,
+                        chat_id,
+                        _mw_sess["msg_id"],
+                        f"⚖️ <b>Registra Pesata — Step 3/5</b>\n📦 Cassette inserite: <b>{_mw_sess['cassette']}</b>",
+                        reply_markup={"inline_keyboard": []},
+                    )
+                await send_telegram_message(
+                    bot_token,
+                    chat_id,
+                    (
+                        f"⚖️ <b>Registra Pesata — Step 4/5</b>\n"
+                        f"🌱 Campo: <b>{_mw_sess['campo']}</b>\n"
+                        f"🪵 Supporto: <b>1 Pedana ({_mw_sess['cassette']} cassette)</b>\n\n"
+                        f"Scrivi il <b>peso netto rilevato in quintali (q.li)</b> (es. <code>4,85</code>):"
+                    ),
+                    reply_markup=_mw_cancel_kb(),
+                )
+                return {"ok": True}
+
+            if _mw_sess.get("step") == "peso":
+                _p_norm = _mw_txt.replace(",", ".").replace("q.li", "").replace("qli", "").replace("q", "").strip()
+                try:
+                    _p_val = float(_p_norm)
+                except Exception:
+                    _p_val = -1.0
+                if _p_val <= 0 or _p_val > 500:
+                    await send_telegram_message(
+                        bot_token,
+                        chat_id,
+                        "⚠️ Inserisci un <b>peso netto valido in quintali (q.li)</b> (es. <code>4,85</code> oppure <code>7.20</code>):",
+                        reply_markup=_mw_cancel_kb(),
+                    )
+                    return {"ok": True}
+                _mw_sess["peso_qli"] = round(_p_val, 3)
+                _mw_sess["step"] = "confirm"
+                _mw_sess["ts"] = datetime.now().timestamp()
+                _qli_str = f"{_mw_sess['peso_qli']:.3f}".replace(".", ",")
+                _cass_line = f"\n🧺 Cassette sulla pedana: <b>{_mw_sess['cassette']}</b>" if _mw_sess.get("is_pedana") else ""
+                _prod_lbl = _mw_sess.get("prodotto") or ""
+                await send_telegram_message(
+                    bot_token,
+                    chat_id,
+                    (
+                        f"📋 <b>Riepilogo Pesata — Step 5/5</b>\n\n"
+                        f"🌱 Campo: <b>{_mw_sess['campo']}</b>" + (f" ({_prod_lbl})" if _prod_lbl else "") + "\n"
+                        f"📦 Supporto: <b>{_mw_sess.get('supporto_label', '')}</b>"
+                        f"{_cass_line}\n"
+                        f"⚖️ Peso netto: <b>{_qli_str} Q.li</b>\n\n"
+                        f"Confermi la registrazione?"
+                    ),
+                    reply_markup=_mw_step5_kb(),
+                )
+                return {"ok": True}
 
     # --- GESTIONE RAPIDA MODIFICA / DELTA ULTIMO CARICO (+10, -5, =174 oppure numero secco dopo tasto ✏️ Modifica) ---
     if ROLE_CAMPO in allowed_roles and not voice_obj and text_content:
