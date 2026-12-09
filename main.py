@@ -410,6 +410,75 @@ async def serve_organigramma_produttivo():
             return HTMLResponse(content=f.read(), headers={"Cache-Control": "no-store"})
     return HTMLResponse("<h1>Organigramma non trovato</h1>", status_code=404)
 
+
+@app.get("/miniapp/pesata", response_class=HTMLResponse)
+@app.get("/miniapp_pesata.html", response_class=HTMLResponse)
+async def serve_miniapp_pesata():
+    mp_path = os.path.join(BASE_DIR, "miniapp_pesata.html")
+    if os.path.exists(mp_path):
+        with open(mp_path, "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read(), headers={"Cache-Control": "no-store"})
+    return HTMLResponse("<h1>Mini App non trovata</h1>", status_code=404)
+
+
+@app.get("/api/miniapp/pesata/fields")
+async def api_miniapp_pesata_fields(azienda_id: str = ""):
+    if not azienda_id:
+        return {"fields": []}
+    try:
+        st = load_company_state_file(azienda_id)
+        flds = [{"name": n, "crop": c} for n, c in _get_harvesting_fields_for_weighing(st)]
+        return {"fields": flds}
+    except Exception:
+        return {"fields": []}
+
+
+@app.post("/api/miniapp/pesata/submit")
+async def api_miniapp_pesata_submit(request: Request):
+    body = await request.json()
+    azienda_id = str(body.get("azienda_id") or "").strip()
+    if not azienda_id:
+        return {"ok": False, "error": "azienda_id mancante"}
+    st = load_company_state_file(azienda_id)
+    now_dt = datetime.now()
+    now_iso = now_dt.astimezone().isoformat(timespec="seconds")
+    campo = str(body.get("campo") or "").strip()
+    prodotto = str(body.get("prodotto") or get_crop_for_field(campo, st) or "Merce").strip()
+    is_pedana = bool(body.get("is_pedana"))
+    num_sup = int(body.get("num_supporti") or 1)
+    cassette = body.get("cassette")
+    peso_qli = round(float(body.get("peso_qli") or 0.0), 3)
+    peso_kg = round(peso_qli * 100.0, 2)
+    qli_fmt = f"{peso_qli:.3f}".replace(".", ",")
+    sup_desc = f"1 Pedana ({cassette} cassette)" if is_pedana else str(body.get("supporto_label") or f"{num_sup} Bins").replace("📦 ", "")
+
+    pesata_rec = {
+        "id": f"pes_{now_dt.strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}",
+        "timestamp": now_iso,
+        "operatore": "Mulettista (Mini App)",
+        "username": "",
+        "campo": campo,
+        "prodotto": prodotto,
+        "mezzoTrasporto": "Pedana" if is_pedana else "Bins",
+        "numeroMezzi": num_sup,
+        "unita": int(cassette) if is_pedana and cassette else num_sup,
+        "contenitore": "casse" if is_pedana else "bins",
+        "pesoLordo": peso_kg,
+        "taraMezzo": 0.0,
+        "taraImballi": 0.0,
+        "tara": 0.0,
+        "pesoNetto": peso_kg,
+        "snapshotLocked": True,
+        "cellaStoccaggio": "Cella Frigorifera",
+        "tipoCanale": "miniapp",
+        "testoTrascritto": f"Pesata Mini App: {campo} • {sup_desc} • {qli_fmt} Q.li",
+        "note": f"Pesata Mini App {sup_desc}",
+    }
+    st.setdefault("pesateMagazzino", []).insert(0, pesata_rec)
+    st["pesateMagazzino"] = st["pesateMagazzino"][:300]
+    save_company_state_file(azienda_id, st)
+    return {"ok": True, "id": pesata_rec["id"]}
+
 # --- API AUTENTICAZIONE, REGISTRAZIONE & RECUPERO PASSWORD ---
 
 @app.post("/api/login")

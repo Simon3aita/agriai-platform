@@ -45,6 +45,7 @@ RUNTIME_FILES = [
     "superadmin.html",
     "dashboard_titolare.html",
     "organigramma_produttivo.html",
+    "miniapp_pesata.html",
     "dati_azienda_agriagent.json",
     "parametri_piantumazione.json",
     "requirements.txt",
