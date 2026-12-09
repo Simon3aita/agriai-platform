@@ -120,6 +120,7 @@ def init_db():
                 linea_assegnata VARCHAR(64) DEFAULT NULL,
                 pedane_assegnate INTEGER DEFAULT 0,
                 inviato_mulettista VARCHAR(64) DEFAULT NULL,
+                consegnato_linea VARCHAR(64) DEFAULT NULL,
                 timestamp_creazione VARCHAR(64) NOT NULL,
                 timestamp_aggiornamento VARCHAR(64) NOT NULL,
                 timestamp_completamento VARCHAR(64) DEFAULT NULL
@@ -127,6 +128,7 @@ def init_db():
             ALTER TABLE ordini_lavorazione ADD COLUMN IF NOT EXISTS linea_assegnata VARCHAR(64) DEFAULT NULL;
             ALTER TABLE ordini_lavorazione ADD COLUMN IF NOT EXISTS pedane_assegnate INTEGER DEFAULT 0;
             ALTER TABLE ordini_lavorazione ADD COLUMN IF NOT EXISTS inviato_mulettista VARCHAR(64) DEFAULT NULL;
+            ALTER TABLE ordini_lavorazione ADD COLUMN IF NOT EXISTS consegnato_linea VARCHAR(64) DEFAULT NULL;
         """)
     else:
         cursor.execute("""
@@ -224,6 +226,7 @@ def init_db():
                 linea_assegnata TEXT DEFAULT NULL,
                 pedane_assegnate INTEGER DEFAULT 0,
                 inviato_mulettista TEXT DEFAULT NULL,
+                consegnato_linea TEXT DEFAULT NULL,
                 timestamp_creazione TEXT NOT NULL,
                 timestamp_aggiornamento TEXT NOT NULL,
                 timestamp_completamento TEXT DEFAULT NULL
@@ -233,6 +236,7 @@ def init_db():
             "linea_assegnata TEXT DEFAULT NULL",
             "pedane_assegnate INTEGER DEFAULT 0",
             "inviato_mulettista TEXT DEFAULT NULL",
+            "consegnato_linea TEXT DEFAULT NULL",
         ):
             try:
                 cursor.execute(f"ALTER TABLE ordini_lavorazione ADD COLUMN {_col_def}")
@@ -1048,6 +1052,30 @@ def assign_ordine_to_linea(
             str(id_ordine).strip(),
             str(azienda_id or "rossi"),
         ),
+    )
+    conn.commit()
+    conn.close()
+    return get_ordine_lavorazione(azienda_id, id_ordine)
+
+
+def mark_ordine_consegnato_linea(
+    azienda_id: str,
+    id_ordine: str,
+    mulettista_nome: str = "",
+) -> Optional[Dict[str, Any]]:
+    """Registra la consegna effettiva delle pedane dal Mulettista alla linea di lavorazione."""
+    now_iso = datetime.now().isoformat()
+    conn, db_type = get_db_connection()
+    cur = conn.cursor()
+    ph = "%s" if db_type == "postgres" else "?"
+    cur.execute(
+        f"""
+        UPDATE ordini_lavorazione
+        SET consegnato_linea = {ph},
+            timestamp_aggiornamento = {ph}
+        WHERE id_ordine = {ph} AND azienda_id = {ph}
+        """,
+        (now_iso, now_iso, str(id_ordine).strip(), str(azienda_id or "rossi")),
     )
     conn.commit()
     conn.close()
