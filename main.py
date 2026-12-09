@@ -3775,6 +3775,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             await send_telegram_message(bot_token, cq_chat_id, out_msg, reply_markup={"remove_keyboard": True})
             return {"ok": True}
 
+        cq_msg_id = (callback_query.get("message") or {}).get("message_id")
         if cq_data == "mw_cancel":
             MULETTISTA_WEIGH_SESSIONS.pop(str(cq_chat_id), None)
             await answer_telegram_callback_query(bot_token, cq_id, "❌ Annullato")
