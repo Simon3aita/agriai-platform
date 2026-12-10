@@ -121,6 +121,7 @@ def init_db():
                 pedane_assegnate INTEGER DEFAULT 0,
                 inviato_mulettista VARCHAR(64) DEFAULT NULL,
                 consegnato_linea VARCHAR(64) DEFAULT NULL,
+                kg_scarto DOUBLE PRECISION DEFAULT 0,
                 timestamp_creazione VARCHAR(64) NOT NULL,
                 timestamp_aggiornamento VARCHAR(64) NOT NULL,
                 timestamp_completamento VARCHAR(64) DEFAULT NULL
@@ -129,6 +130,7 @@ def init_db():
             ALTER TABLE ordini_lavorazione ADD COLUMN IF NOT EXISTS pedane_assegnate INTEGER DEFAULT 0;
             ALTER TABLE ordini_lavorazione ADD COLUMN IF NOT EXISTS inviato_mulettista VARCHAR(64) DEFAULT NULL;
             ALTER TABLE ordini_lavorazione ADD COLUMN IF NOT EXISTS consegnato_linea VARCHAR(64) DEFAULT NULL;
+            ALTER TABLE ordini_lavorazione ADD COLUMN IF NOT EXISTS kg_scarto DOUBLE PRECISION DEFAULT 0;
         """)
     else:
         cursor.execute("""
@@ -227,6 +229,7 @@ def init_db():
                 pedane_assegnate INTEGER DEFAULT 0,
                 inviato_mulettista TEXT DEFAULT NULL,
                 consegnato_linea TEXT DEFAULT NULL,
+                kg_scarto REAL DEFAULT 0,
                 timestamp_creazione TEXT NOT NULL,
                 timestamp_aggiornamento TEXT NOT NULL,
                 timestamp_completamento TEXT DEFAULT NULL
@@ -237,6 +240,7 @@ def init_db():
             "pedane_assegnate INTEGER DEFAULT 0",
             "inviato_mulettista TEXT DEFAULT NULL",
             "consegnato_linea TEXT DEFAULT NULL",
+            "kg_scarto REAL DEFAULT 0",
         ):
             try:
                 cursor.execute(f"ALTER TABLE ordini_lavorazione ADD COLUMN {_col_def}")
@@ -921,8 +925,9 @@ def complete_ordine_lavorazione(
     azienda_id: str,
     id_ordine: str,
     pedane_o_lotto: Optional[str] = None,
+    kg_scarto: float = 0.0,
 ) -> Optional[Dict[str, Any]]:
-    """Chiude la lavorazione impostando lo stato a PRONTO_PER_SPEDIZIONE con timestamp di completamento."""
+    """Chiude la lavorazione impostando lo stato a PRONTO_PER_SPEDIZIONE con timestamp di completamento e scarto."""
     conn, db_type = get_db_connection()
     cursor = conn.cursor()
     ph = "%s" if db_type == "postgres" else "?"
@@ -933,12 +938,14 @@ def complete_ordine_lavorazione(
         UPDATE ordini_lavorazione
         SET stato = 'PRONTO_PER_SPEDIZIONE',
             pedane_o_lotto = {ph},
+            kg_scarto = {ph},
             timestamp_completamento = {ph},
             timestamp_aggiornamento = {ph}
         WHERE id_ordine = {ph} AND azienda_id = {ph} AND stato IN ('DA_LAVORARE', 'IN_LAVORAZIONE')
         """,
         (
             str(pedane_o_lotto).strip() if pedane_o_lotto else None,
+            round(max(0.0, float(kg_scarto or 0.0)), 2),
             now_iso,
             now_iso,
             str(id_ordine).strip(),
