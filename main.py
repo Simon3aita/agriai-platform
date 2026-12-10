@@ -8191,7 +8191,16 @@ async def api_genera_invito_whatsapp(request: Request):
     )
 
     invite_url = f"https://t.me/{bot_handle}?start={inv_code}"
-    company_name = (state.get("companyProfile") or {}).get("ragioneSociale") or user.get("nome") or "AiGrario"
+    cp = state.get("companyProfile") if isinstance(state.get("companyProfile"), dict) else {}
+    company_name = (
+        str(cp.get("ragioneSociale") or "").strip()
+        or str(cp.get("denominazione") or "").strip()
+        or str(cp.get("nomeAzienda") or "").strip()
+        or str(cp.get("nome") or "").strip()
+        or str(user.get("nome") or "").strip()
+        or "AiGrario"
+    )
+    nome_short_inv = _format_short_person_name(nome)
     channel_labels = {
         "botCampo": "Canale Campo & Raccolta",
         "botMagazzino": "Canale Magazzino & Pesatura",
@@ -8210,7 +8219,7 @@ async def api_genera_invito_whatsapp(request: Request):
     if custom_text:
         rendered = (
             custom_text
-            .replace("{nome}", nome)
+            .replace("{nome}", nome_short_inv)
             .replace("{azienda}", company_name)
             .replace("{canale}", ch_label)
             .replace("{campo}", campo_assegnato or "")
@@ -8226,7 +8235,7 @@ async def api_genera_invito_whatsapp(request: Request):
             msg_text = f"{rendered}{extra_dest}\n\n{invite_url}"
     else:
         msg_text = (
-            f"Ciao {nome}! 👋\n"
+            f"Ciao {nome_short_inv}! 👋\n"
             f"{company_name} ti ha abilitato su AiGrario ({ch_label}{dest_part} — {ruolo}).\n\n"
             f"Per collegarti subito:\n"
             f"1) Apri questo link su Telegram: {invite_url}\n"
