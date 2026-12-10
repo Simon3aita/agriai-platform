@@ -4139,7 +4139,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     f"⚖️ <b>Registra Pesata — Step 4/5</b>\n"
                     f"🌱 Campo: <b>{sess['campo']}</b>\n"
                     f"📦 Supporto: <b>{sup_label}</b>\n\n"
-                    f"Scrivi il <b>peso netto rilevato in quintali (q.li)</b> (es. <code>7,45</code>):"
+                    f"Scrivi il <b>peso lordo rilevato in quintali (q.li)</b> (es. <code>7,45</code>):"
                 )
                 if cq_msg_id:
                     await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step4_txt, reply_markup=_mw_cancel_kb())
@@ -4168,8 +4168,25 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             num_sup_mw = int(sess.get("num_supporti") or 1)
             cass_mw = sess.get("cassette")
             peso_qli_mw = float(sess.get("peso_qli") or 0.0)
-            peso_kg_mw = round(peso_qli_mw * 100.0, 2)
-            qli_fmt = f"{peso_qli_mw:.3f}".replace(".", ",")
+            peso_lordo_kg_mw = round(peso_qli_mw * 100.0, 2)
+            tare_res_mw = resolve_magazzino_tare_breakdown(
+                {
+                    "mezzo_trasporto": "Pedana" if is_ped_mw else "Bins",
+                    "numero_mezzi": num_sup_mw,
+                    "unita": int(cass_mw) if is_ped_mw and cass_mw else num_sup_mw,
+                    "contenitore": "casse" if is_ped_mw else "bins",
+                    "peso_lordo_kg": peso_lordo_kg_mw,
+                },
+                company_state,
+                prodotto_nome=prod_mw,
+            )
+            tara_mezzo_mw = round(float(tare_res_mw.get("tara_mezzo") or 0.0), 2)
+            tara_imb_mw = round(float(tare_res_mw.get("tara_imballi") or 0.0), 2)
+            tara_tot_mw = round(float(tare_res_mw.get("tara_totale") or (tara_mezzo_mw + tara_imb_mw)), 2)
+            peso_netto_kg_mw = round(float(tare_res_mw.get("peso_netto_kg") if tare_res_mw.get("peso_netto_kg") is not None else max(0.0, peso_lordo_kg_mw - tara_tot_mw)), 2)
+            lordo_qli_fmt = f"{(peso_lordo_kg_mw / 100.0):.3f}".replace(".", ",")
+            qli_fmt = f"{(peso_netto_kg_mw / 100.0):.3f}".replace(".", ",")
+            tara_kg_fmt = f"{tara_tot_mw:.1f}".replace(".", ",")
             nome_short_mw = _format_short_person_name(matched_cs.get("nome", cq_sender))
             mans_mw = get_mansione_label(matched_cs, ROLE_MAGAZZINO)
             sup_desc = f"1 Pedana ({cass_mw} cassette)" if is_ped_mw else sess.get("supporto_label", f"{num_sup_mw} Bins").replace("📦 ", "")
@@ -4185,15 +4202,15 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 "numeroMezzi": num_sup_mw,
                 "unita": int(cass_mw) if is_ped_mw and cass_mw else num_sup_mw,
                 "contenitore": "casse" if is_ped_mw else "bins",
-                "pesoLordo": peso_kg_mw,
-                "taraMezzo": 0.0,
-                "taraImballi": 0.0,
-                "tara": 0.0,
-                "pesoNetto": peso_kg_mw,
+                "pesoLordo": peso_lordo_kg_mw,
+                "taraMezzo": tara_mezzo_mw,
+                "taraImballi": tara_imb_mw,
+                "tara": tara_tot_mw,
+                "pesoNetto": peso_netto_kg_mw,
                 "snapshotLocked": True,
                 "cellaStoccaggio": "Cella Frigorifera",
                 "tipoCanale": "text",
-                "testoTrascritto": f"Pesata guidata: {campo_mw} • {sup_desc} • {qli_fmt} Q.li",
+                "testoTrascritto": f"Pesata guidata: {campo_mw} • {sup_desc} • Lordo {lordo_qli_fmt} Q.li • Tara {tara_kg_fmt} kg • Netto {qli_fmt} Q.li",
                 "note": f"Pesata guidata {sup_desc}",
             }
             if "pesateMagazzino" not in company_state or not isinstance(company_state["pesateMagazzino"], list):
@@ -4215,7 +4232,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 "campo": campo_mw,
                 "prodotto": prod_mw,
                 "quantita": sup_desc,
-                "kg": peso_kg_mw,
+                "kg": peso_netto_kg_mw,
             }
             company_state.setdefault("telegramFeed", []).insert(0, feed_mw)
             company_state["telegramFeed"] = company_state["telegramFeed"][:200]
@@ -4230,7 +4247,9 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 f"✅ <b>Pesata registrata con successo!</b>\n\n"
                 f"🌱 Campo: <b>{campo_mw}</b> ({prod_mw})\n"
                 f"📦 Supporto: <b>{sup_desc}</b>\n"
-                f"⚖️ Peso netto: <b>{qli_fmt} Q.li</b>"
+                f"⚖️ Peso lordo: <b>{lordo_qli_fmt} Q.li</b>\n"
+                f"➖ Tara: <b>{tara_kg_fmt} kg</b> (pedana {tara_mezzo_mw:.1f} kg + cassette {tara_imb_mw:.1f} kg)\n"
+                f"✅ Peso netto: <b>{qli_fmt} Q.li</b>"
             )
             if cq_msg_id:
                 await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, done_txt, reply_markup={"inline_keyboard": []})
@@ -5545,7 +5564,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                         f"⚖️ <b>Registra Pesata — Step 4/5</b>\n"
                         f"🌱 Campo: <b>{_mw_sess['campo']}</b>\n"
                         f"🪵 Supporto: <b>1 Pedana ({_mw_sess['cassette']} cassette)</b>\n\n"
-                        f"Scrivi il <b>peso netto rilevato in quintali (q.li)</b> (es. <code>4,85</code>):"
+                        f"Scrivi il <b>peso lordo rilevato in quintali (q.li)</b> (es. <code>4,85</code>):"
                     ),
                     reply_markup=_mw_cancel_kb(),
                 )
@@ -5561,16 +5580,32 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     await send_telegram_message(
                         bot_token,
                         chat_id,
-                        "⚠️ Inserisci un <b>peso netto valido in quintali (q.li)</b> (es. <code>4,85</code> oppure <code>7.20</code>):",
+                        "⚠️ Inserisci un <b>peso lordo valido in quintali (q.li)</b> (es. <code>4,85</code> oppure <code>7.20</code>):",
                         reply_markup=_mw_cancel_kb(),
                     )
                     return {"ok": True}
                 _mw_sess["peso_qli"] = round(_p_val, 3)
                 _mw_sess["step"] = "confirm"
                 _mw_sess["ts"] = datetime.now().timestamp()
-                _qli_str = f"{_mw_sess['peso_qli']:.3f}".replace(".", ",")
+                _lordo_kg_p = round(_mw_sess["peso_qli"] * 100.0, 2)
+                _prod_lbl = _mw_sess.get("prodotto") or get_crop_for_field(_mw_sess["campo"], company_state) or ""
+                _tare_prev = resolve_magazzino_tare_breakdown(
+                    {
+                        "mezzo_trasporto": "Pedana" if _mw_sess.get("is_pedana") else "Bins",
+                        "numero_mezzi": int(_mw_sess.get("num_supporti") or 1),
+                        "unita": int(_mw_sess.get("cassette") or 1) if _mw_sess.get("is_pedana") else int(_mw_sess.get("num_supporti") or 1),
+                        "contenitore": "casse" if _mw_sess.get("is_pedana") else "bins",
+                        "peso_lordo_kg": _lordo_kg_p,
+                    },
+                    company_state,
+                    prodotto_nome=_prod_lbl,
+                )
+                _t_tot_p = round(float(_tare_prev.get("tara_totale") or 0.0), 2)
+                _netto_kg_p = round(float(_tare_prev.get("peso_netto_kg") if _tare_prev.get("peso_netto_kg") is not None else max(0.0, _lordo_kg_p - _t_tot_p)), 2)
+                _lordo_str = f"{_mw_sess['peso_qli']:.3f}".replace(".", ",")
+                _tara_str = f"{_t_tot_p:.1f}".replace(".", ",")
+                _netto_str = f"{(_netto_kg_p / 100.0):.3f}".replace(".", ",")
                 _cass_line = f"\n🧺 Cassette sulla pedana: <b>{_mw_sess['cassette']}</b>" if _mw_sess.get("is_pedana") else ""
-                _prod_lbl = _mw_sess.get("prodotto") or ""
                 await send_telegram_message(
                     bot_token,
                     chat_id,
@@ -5579,7 +5614,9 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                         f"🌱 Campo: <b>{_mw_sess['campo']}</b>" + (f" ({_prod_lbl})" if _prod_lbl else "") + "\n"
                         f"📦 Supporto: <b>{_mw_sess.get('supporto_label', '')}</b>"
                         f"{_cass_line}\n"
-                        f"⚖️ Peso netto: <b>{_qli_str} Q.li</b>\n\n"
+                        f"⚖️ Peso lordo: <b>{_lordo_str} Q.li</b>\n"
+                        f"➖ Tara stimata: <b>{_tara_str} kg</b>\n"
+                        f"✅ Peso netto: <b>{_netto_str} Q.li</b>\n\n"
                         f"Confermi la registrazione?"
                     ),
                     reply_markup=_mw_step5_kb(),
