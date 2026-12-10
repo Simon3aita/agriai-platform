@@ -133,10 +133,11 @@ function openMagTareModal(rowId) {
           <div>
             <label style="${fLbl}">Contenitore raccolta</label>
             <select id="magTareModalCont" onchange="onMagTareModalContChange(this.value)" style="${fIn}">
-              <option value="Cartone" ${curCont === 'Cartone' ? 'selected' : ''}>📦 Cartone</option>
-              <option value="Platoncino" ${curCont === 'Platoncino' ? 'selected' : ''}>🧺 Platoncino</option>
-              <option value="Cassa" ${curCont === 'Cassa' ? 'selected' : ''}>🗃️ Cassa</option>
-              <option value="Bins/Cassone" ${curCont === 'Bins/Cassone' ? 'selected' : ''}>📥 Bins/Cassone</option>
+              <option value="PLF (Poliform)" ${curCont === 'PLF (Poliform)' ? 'selected' : ''}>PLF (Poliform)</option>
+              <option value="V/PE (Vaschetta)" ${curCont === 'V/PE (Vaschetta)' ? 'selected' : ''}>V/PE (Vaschetta)</option>
+              <option value="CST (Cassa Plastica)" ${(curCont === 'CST (Cassa Plastica)' || curCont === 'CST (Cassa)' || curCont === 'Cassa') ? 'selected' : ''}>CST (Cassa Plastica)</option>
+              <option value="CTN (Cartone)" ${(curCont === 'CTN (Cartone)' || curCont === 'Cartone') ? 'selected' : ''}>CTN (Cartone)</option>
+              <option value="BNZ (Cassone)" ${(curCont === 'BNZ (Cassone)' || curCont === 'Bins/Cassone') ? 'selected' : ''}>BNZ (Cassone)</option>
             </select>
           </div>
           <div>

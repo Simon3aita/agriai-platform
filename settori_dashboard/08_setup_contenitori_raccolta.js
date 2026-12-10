@@ -251,10 +251,11 @@ function _renderProductModalForm({ isNew, cropId, name, icon, weeks, container, 
         <div class="modal-field" style="margin-bottom:0;">
           <label style="font-size:11.5px; font-weight:700; color:#94A3B8; margin-bottom:4px; display:block;">Contenitore</label>
           <select id="modalHarvestContainer" style="width:100%; font-weight:700; font-size:13px; padding:6px 10px; color:#FFFFFF;">
-            <option value="Cartone" ${container === 'Cartone' ? 'selected' : ''}>📦 Cartone</option>
-            <option value="Platoncino" ${container === 'Platoncino' ? 'selected' : ''}>🧺 Platoncino</option>
-            <option value="Cassa" ${(container === 'Cassa' || container === 'Cassetta') ? 'selected' : ''}>🗃️ Cassa</option>
-            <option value="Bins/Cassone" ${(container === 'Bins/Cassone' || container === 'Cassone (Bins)') ? 'selected' : ''}>📥 Bins/Cassone</option>
+            <option value="PLF (Poliform)" ${container === 'PLF (Poliform)' ? 'selected' : ''}>PLF (Poliform)</option>
+            <option value="V/PE (Vaschetta)" ${container === 'V/PE (Vaschetta)' ? 'selected' : ''}>V/PE (Vaschetta)</option>
+            <option value="CST (Cassa Plastica)" ${(container === 'CST (Cassa Plastica)' || container === 'CST (Cassa)' || container === 'Cassa' || container === 'Cassetta') ? 'selected' : ''}>CST (Cassa Plastica)</option>
+            <option value="CTN (Cartone)" ${(container === 'CTN (Cartone)' || container === 'Cartone') ? 'selected' : ''}>CTN (Cartone)</option>
+            <option value="BNZ (Cassone)" ${(container === 'BNZ (Cassone)' || container === 'Bins/Cassone' || container === 'Cassone (Bins)') ? 'selected' : ''}>BNZ (Cassone)</option>
           </select>
         </div>
         <div class="modal-field" style="margin-bottom:0;">

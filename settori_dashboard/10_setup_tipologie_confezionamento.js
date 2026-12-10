@@ -176,7 +176,7 @@ window.deletePackagingTypeConfig = deletePackagingTypeConfig;
 const PACKAGING_PRESET_OPTIONS_HTML = `
   <option value="PLF (Poliform)">PLF (Poliform)</option>
   <option value="V/PE (Vaschetta)">V/PE (Vaschetta)</option>
-  <option value="CST (Cassa)">CST (Cassa)</option>
+  <option value="CST (Cassa Plastica)">CST (Cassa Plastica)</option>
   <option value="CTN (Cartone)">CTN (Cartone)</option>
   <option value="BNZ (Cassone)">BNZ (Cassone)</option>
 `;
