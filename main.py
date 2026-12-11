@@ -2003,6 +2003,29 @@ PENDING_PHONE_INVITES: Dict[str, str] = {}
 USER_LAST_LANG: Dict[str, str] = {}
 PENDING_LOT_EDIT: Dict[str, str] = {}
 PENDING_HARVEST_FIELD: Dict[str, dict] = {}
+PENDING_HARVEST_CONTAINER: Dict[str, dict] = {}
+
+
+def _get_configured_containers_for_fields(company_state: dict, field_names: list) -> list:
+    """Restituisce l'elenco deduplicato dei contenitori configurati per i campi indicati."""
+    target_low = {str(n or "").strip().lower() for n in (field_names or []) if str(n or "").strip()}
+    out = []
+    seen = set()
+    for ff in (company_state.get("farmFields") or []):
+        if not isinstance(ff, dict):
+            continue
+        fname = str(ff.get("name") or "").strip().lower()
+        if target_low and fname not in target_low:
+            continue
+        raw_list = ff.get("contenitoriRaccolta") if isinstance(ff.get("contenitoriRaccolta"), list) else []
+        if not raw_list and ff.get("contenitoreRaccolta"):
+            raw_list = [x.strip() for x in str(ff.get("contenitoreRaccolta")).split(",") if x.strip()]
+        for c in raw_list:
+            cs = str(c or "").strip()
+            if cs and cs.lower() not in seen:
+                seen.add(cs.lower())
+                out.append(cs)
+    return out
 MULETTISTA_WEIGH_SESSIONS: Dict[str, dict] = {}
 MAGAZZINIERE_FLOW_SESSIONS: Dict[str, dict] = {}
 LOT_EDIT_WINDOW_MINUTES = 5
@@ -4790,6 +4813,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
         if cq_data == "cancel_pending_harvest":
             lang_c = USER_LAST_LANG.get(str(cq_chat_id), "it")
             PENDING_HARVEST_FIELD.pop(str(cq_chat_id), None)
+            PENDING_HARVEST_CONTAINER.pop(str(cq_chat_id), None)
             _canc_p_map = {
                 "en": "🗑️ Pending load cancelled.",
                 "ro": "🗑️ Încărcătura în așteptare a fost anulată.",
@@ -4799,6 +4823,46 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             }
             await answer_telegram_callback_query(bot_token, cq_id, "🗑️ OK")
             await send_telegram_message(bot_token, cq_chat_id, _canc_p_map.get(lang_c, "🗑️ Carico annullato."))
+            return {"ok": True}
+
+        if cq_data.startswith("sel_hcont:"):
+            _phc = PENDING_HARVEST_CONTAINER.pop(str(cq_chat_id), None)
+            if not _phc:
+                await answer_telegram_callback_query(bot_token, cq_id, "⏱️ Richiesta scaduta")
+                return {"ok": True}
+            try:
+                _c_idx = int(cq_data.split(":", 1)[1].strip())
+                _chosen_c = (_phc.get("containers") or [])[_c_idx]
+            except Exception:
+                await answer_telegram_callback_query(bot_token, cq_id, "Opzione non valida")
+                return {"ok": True}
+            _lc = _phc.get("lang_code") or "it"
+            _u_c = int(_phc.get("unita") or 0)
+            _flds_c = _phc.get("assigned_fields") or []
+            _fld_hint_c = ", ".join(_flds_c) if _flds_c else "Campo 1"
+            await answer_telegram_callback_query(bot_token, cq_id, f"📦 {_chosen_c}")
+            if cq_msg_id:
+                await edit_telegram_message_text(
+                    bot_token,
+                    cq_chat_id,
+                    cq_msg_id,
+                    f"📦 Contenitore selezionato: <b>{_chosen_c}</b> ({_u_c})",
+                    reply_markup={"inline_keyboard": []},
+                )
+            PENDING_HARVEST_FIELD[str(cq_chat_id)] = {
+                "unita": _u_c,
+                "tipo_contenitore": _chosen_c,
+                "coltura_nome": _phc.get("coltura_nome") or "",
+                "lang_code": _lc,
+                "ts": datetime.now().timestamp(),
+            }
+            _cancel_btn_c = {"en": "🗑️ Cancel load", "ro": "🗑️ Anulează", "es": "🗑️ Anular carga", "fr": "🗑️ Annuler", "ar": "🗑️ إلغاء الحمولة"}.get(_lc, "🗑️ Annulla carico")
+            await send_telegram_message(
+                bot_token,
+                cq_chat_id,
+                f"📍 A quale campo appartengono queste <b>{_u_c} {_chosen_c}</b>?\nSpecifica il campo (es. <b>{_fld_hint_c}</b>).",
+                reply_markup={"inline_keyboard": [[{"text": _cancel_btn_c, "callback_data": "cancel_pending_harvest"}]]},
+            )
             return {"ok": True}
 
         if cq_data.startswith("edit_lot:"):
@@ -6420,8 +6484,35 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             r_info = ai_result["raccolto"]
             lot_code = f"car_{datetime.now().strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}"
 
-            # Controlla se il caposquadra ha ESPLICITAMENTE nominato un campo nel testo/vocale
+            # Controlla se il caposquadra ha ESPLICITAMENTE nominato un contenitore quando il campo ne ha più di uno
             _raw_spoken = (text_content or ai_result.get("transcription") or ai_result.get("italian_summary") or "").lower()
+            _explicit_cont_mentioned = bool(
+                re.search(r"\b(cassa|casse|cassetta|cassette|bins?|casson[ei]|cst|platoncin[oi]|padellin[ae]|carton[ei]|colli?)\b", _raw_spoken)
+            )
+            if execution_role == ROLE_CAMPO and not _explicit_cont_mentioned:
+                _cfg_conts = _get_configured_containers_for_fields(company_state, assigned_fields_list)
+                if len(_cfg_conts) > 1:
+                    _u_tmp_c = int(r_info.get("unita_raccolte") or 0)
+                    PENDING_HARVEST_CONTAINER[user_id_str] = {
+                        "unita": _u_tmp_c,
+                        "containers": _cfg_conts,
+                        "assigned_fields": assigned_fields_list,
+                        "coltura_nome": r_info.get("coltura_nome") or "",
+                        "lang_code": lang_code,
+                        "ts": datetime.now().timestamp(),
+                    }
+                    _cancel_btn_hc = {"en": "🗑️ Cancel load", "ro": "🗑️ Anulează", "es": "🗑️ Anular carga", "fr": "🗑️ Annuler", "ar": "🗑️ إلغاء الحمولة"}.get(lang_code, "🗑️ Annulla carico")
+                    _hc_rows = [[{"text": f"📦 {c}", "callback_data": f"sel_hcont:{idx}"}] for idx, c in enumerate(_cfg_conts)]
+                    _hc_rows.append([{"text": _cancel_btn_hc, "callback_data": "cancel_pending_harvest"}])
+                    await send_telegram_message(
+                        bot_token,
+                        chat_id,
+                        f"📦 Quale contenitore hai utilizzato per questi <b>{_u_tmp_c}</b>?",
+                        reply_markup={"inline_keyboard": _hc_rows},
+                    )
+                    return {"ok": True}
+
+            # Controlla se il caposquadra ha ESPLICITAMENTE nominato un campo nel testo/vocale
             _explicit_field_mentioned = bool(
                 re.search(r"\b(campo|campi|field|serra|tunnel|appezzamento|câmp|champ|حقل)\b", _raw_spoken)
                 or any(f.lower() in _raw_spoken for f in assigned_fields_list)
