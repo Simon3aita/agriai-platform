@@ -9161,11 +9161,9 @@ async def sync_telegram_bot_branding(token: str, role_key: str, company_name: st
         return {"applied": False, "reason": "role_or_token_missing"}
 
     clean_company = (company_name or "AiGrario").strip()
-    suffix = meta["suffix"]
-    max_comp_len = max(8, 64 - len(suffix) - 3)
-    display_name = f"{clean_company[:max_comp_len].strip()} • {suffix}"[:64]
-    short_desc = meta["short_desc"].format(company=clean_company)[:120]
-    desc = meta["desc"].format(company=clean_company)[:512]
+    display_name = clean_company[:64]
+    short_desc = f"Automazione Centrale AiGrario per l'azienda {clean_company}"[:120]
+    desc = f"Automazione Centrale AiGrario per l'azienda {clean_company}"[:512]
     avatar_path = os.path.join(BASE_DIR, "bot_avatars", meta["avatar"])
 
     results = {
