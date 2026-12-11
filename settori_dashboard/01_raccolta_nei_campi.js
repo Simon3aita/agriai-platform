@@ -353,8 +353,8 @@ function renderHarvestFieldsOverview() {
                   `}
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap; cursor: default;">
-                  <span style="font-size: 18px; font-weight: 900; color: #F8FAFC;">${todayUnits.toLocaleString('it-IT')}</span>
-                  <div style="margin-top: 4px;">
+                  <div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px;">
+                    <span style="font-size: 18px; font-weight: 900; color: #F8FAFC;">${todayUnits.toLocaleString('it-IT')}</span>
                     ${destName ? `
                       <button type="button" onclick="event.stopPropagation(); if (typeof openFieldContainersMultiModal === 'function') openFieldContainersMultiModal('${ff.id}');"
                         title="Seleziona uno o più contenitori per la raccolta di ${ff.name}"
