@@ -260,8 +260,17 @@ function renderHarvestFieldsOverview() {
                   || [...harvests].reverse().find(h => String(h.name || '').trim().toLowerCase() === destName.toLowerCase())
                 )
               : null;
-            const todayKg = todayLots.reduce((sum, l) => sum + _computeLotNetEstimatedKg(l, crp), 0);
+            const todayBreakdown = todayLots.reduce((acc, l) => {
+              const b = _computeLotWeightBreakdown(l, crp);
+              acc.netKg += b.netKg;
+              acc.tareKg += b.tareKg;
+              acc.grossKg += b.grossKg;
+              return acc;
+            }, { netKg: 0, tareKg: 0, grossKg: 0 });
+            const todayKg = todayBreakdown.netKg;
             const todayQliStr = (todayKg / 100).toFixed(3).replace('.', ',') + ' Q.li';
+            const todayGrossQliStr = (todayBreakdown.grossKg / 100).toFixed(3).replace('.', ',') + ' Q.li';
+            const todayTareQliStr = (todayBreakdown.tareKg / 100).toFixed(3).replace('.', ',') + ' Q.li';
             const cropIcon = destName ? ((prodMatch && prodMatch.icon) || (crp && crp.icon) || '🌱') : '—';
             const cropName = destName || 'Da assegnare';
             const containerName = String(ff.contenitoreRaccolta || '').trim();
@@ -367,7 +376,12 @@ function renderHarvestFieldsOverview() {
                   </div>
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap; cursor: default;">
-                  <span style="font-size: 15.5px; font-weight: 900; color: ${todayKg > 0 ? '#34D399' : '#64748B'};">${todayQliStr}</span>
+                  <div style="font-size: 15.5px; font-weight: 900; color: ${todayKg > 0 ? '#34D399' : '#64748B'};">Netto: ${todayQliStr}</div>
+                  ${todayBreakdown.grossKg > 0 ? `
+                    <div style="font-size: 11px; color: #94A3B8; font-weight: 700; margin-top: 2px;">
+                      Lordo: <strong style="color:#E2E8F0;">${todayGrossQliStr}</strong> • Tara: <strong style="color:#FBBF24;">${todayTareQliStr}</strong>
+                    </div>
+                  ` : ''}
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
                   ${destName ? `
@@ -990,6 +1004,32 @@ function renderTelegramFeedBubble(m) {
 }
 
 // Rendering singola riga carico
+function _computeLotWeightBreakdown(lot, fallbackCrop) {
+  const netKg = _computeLotNetEstimatedKg(lot, fallbackCrop);
+  if (!lot) return { netKg: 0, tareKg: 0, grossKg: 0 };
+  const unita = Number(lot.unita || lot.count) || 0;
+  let tareUnitKg = Number(lot.taraContenitoreUnitKg) || 0;
+  if (tareUnitKg <= 0 && unita > 0) {
+    const cRaw = String(lot.contenitore || (fallbackCrop && fallbackCrop.harvestContainer) || '').toLowerCase();
+    const contCfg = Array.isArray(window.contenitoriConfig) ? window.contenitoriConfig : [];
+    const cfgMatch = contCfg.find(c => c && String(c.name || '').toLowerCase() === cRaw);
+    if (cfgMatch && Number(cfgMatch.tareKg || cfgMatch.taraKg) > 0) {
+      tareUnitKg = Number(cfgMatch.tareKg || cfgMatch.taraKg);
+    } else if (cRaw.includes('bin') || cRaw.includes('casson')) {
+      tareUnitKg = 35;
+    } else if (cRaw.includes('cass') || cRaw.includes('cst')) {
+      tareUnitKg = 1.5;
+    } else if (cRaw.includes('carton') || cRaw.includes('platon')) {
+      tareUnitKg = 0.8;
+    }
+  }
+  const lordoUnitKg = Number(lot.pesoLordoUnitKg) || 0;
+  let grossKg = (lordoUnitKg > 0 && unita > 0) ? (unita * lordoUnitKg) : (netKg + unita * tareUnitKg);
+  if (grossKg < netKg) grossKg = netKg + unita * tareUnitKg;
+  const tareKg = Math.max(0, grossKg - netKg);
+  return { netKg, tareKg, grossKg };
+}
+
 function _computeLotNetEstimatedKg(lot, fallbackCrop) {
   if (!lot) return 0;
   // Snapshot storico congelato al momento della registrazione: non ricalcolare mai se bloccato
