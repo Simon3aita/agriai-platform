@@ -2074,13 +2074,13 @@ def _cc_step4_kb() -> dict:
 
 def _get_configured_containers_for_fields(company_state: dict, field_names: list) -> list:
     """Restituisce l'elenco deduplicato dei contenitori configurati per i campi indicati."""
-    target_low = {str(n or "").strip().lower() for n in (field_names or []) if str(n or "").strip()}
+    target_low = {" ".join(str(n or "").split()).lower() for n in (field_names or []) if str(n or "").strip()}
     out = []
     seen = set()
     for ff in (company_state.get("farmFields") or []):
         if not isinstance(ff, dict):
             continue
-        fname = str(ff.get("name") or "").strip().lower()
+        fname = " ".join(str(ff.get("name") or "").split()).lower()
         if target_low and fname not in target_low:
             continue
         raw_list = ff.get("contenitoriRaccolta") if isinstance(ff.get("contenitoriRaccolta"), list) else []
