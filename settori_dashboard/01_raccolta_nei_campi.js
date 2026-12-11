@@ -354,7 +354,17 @@ function renderHarvestFieldsOverview() {
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap; cursor: default;">
                   <span style="font-size: 18px; font-weight: 900; color: #F8FAFC;">${todayUnits.toLocaleString('it-IT')}</span>
-                  <div style="font-size: 11px; color: #94A3B8; font-weight: 600; margin-top: 1px;">${containerName || '—'}</div>
+                  <div style="margin-top: 4px;">
+                    ${destName ? `
+                      <button type="button" onclick="event.stopPropagation(); if (typeof openFieldContainersMultiModal === 'function') openFieldContainersMultiModal('${ff.id}');"
+                        title="Seleziona uno o più contenitori per la raccolta di ${ff.name}"
+                        style="display: inline-flex; align-items: center; gap: 5px; background: rgba(16,185,129,0.14); border: 1px solid rgba(52,211,153,0.42); color: ${containerName ? '#A7F3D0' : '#94A3B8'}; border-radius: 7px; padding: 4px 9px; font-size: 11.5px; font-weight: 800; cursor: pointer;">
+                        <span>📦</span>
+                        <span>${containerName || 'Seleziona contenitori'}</span>
+                        <span style="font-size: 9px; opacity: 0.8;">▾</span>
+                      </button>
+                    ` : `<span style="font-size: 11px; color: #64748B; font-weight: 600;">—</span>`}
+                  </div>
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap; cursor: default;">
                   <span style="font-size: 15.5px; font-weight: 900; color: ${todayKg > 0 ? '#34D399' : '#64748B'};">${todayQliStr}</span>
