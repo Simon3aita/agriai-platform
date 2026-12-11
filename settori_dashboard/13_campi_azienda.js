@@ -479,26 +479,10 @@ function renderFarmFieldsSection() {
   }).join('');
 }
 
-// ========================================================
-// POP-UP MODALE: CAMPI IN COLTIVAZIONE (DESTINA RACCOLTO AL CAMPO)
-// ========================================================
-function openCampiColtivazioneModal() {
-  let overlay = document.getElementById('campiColtivazioneModalOverlay');
-  if (!overlay) {
-    overlay = document.createElement('div');
-    overlay.id = 'campiColtivazioneModalOverlay';
-    overlay.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.72); backdrop-filter:blur(4px); z-index:9998; display:flex; align-items:center; justify-content:center; padding:16px;';
-    overlay.onclick = (e) => { if (e.target === overlay) closeCampiColtivazioneModal(); };
-    document.body.appendChild(overlay);
-  }
-  overlay.style.display = 'flex';
-  _renderCampiColtivazioneModalContent();
-}
-window.openCampiColtivazioneModal = openCampiColtivazioneModal;
-
+// Pop-up Campi in Raccolta rimosso su richiesta utente (assegnazione gestita direttamente dalla tabella Campi)
 function closeCampiColtivazioneModal() {
   const overlay = document.getElementById('campiColtivazioneModalOverlay');
-  if (overlay) overlay.style.display = 'none';
+  if (overlay) overlay.remove();
 }
 window.closeCampiColtivazioneModal = closeCampiColtivazioneModal;
 
