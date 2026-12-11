@@ -655,7 +655,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
     ${(normKey === 'campo' || normKey === 'magazzino' || normKey === 'direzione') ? (() => {
       const roleTablesConfig = {
         campo: {
-          headerIcon: '🌾',
+          headerIcon: '🗺️',
           headerTitle: 'Ruoli Campo &amp; Raccolta (assegna il campo dal popup Campi in Raccolta)',
           hoverBg: 'rgba(52,211,153,0.05)',
           headBorder: 'rgba(52,211,153,0.22)',
@@ -665,7 +665,7 @@ function renderRepartoDetailPanel(container, list, repartoKey) {
           roles: [
             {
               ruolo: 'Caposquadra',
-              icon: '🌾',
+              icon: '🗺️',
               desc: 'Coordinamento raccolta nei campi e invio carichi giornalieri (campo assegnato in Campi in Raccolta)',
               btnLabel: 'Aggiungi Caposquadra'
             }
