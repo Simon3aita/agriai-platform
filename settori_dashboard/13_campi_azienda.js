@@ -304,7 +304,8 @@ function saveEditedFarmField() {
   const ff = farmFields.find(x => x.id === fieldId);
   if (!ff) return;
 
-  const name = (document.getElementById('editFieldName').value || '').trim();
+  const oldName = String(ff.name || '').replace(/\s+/g, ' ').trim();
+  const name = (document.getElementById('editFieldName').value || '').replace(/\s+/g, ' ').trim();
   if (!name) {
     showToast('Inserisci il nome del campo.');
     document.getElementById('editFieldName').focus();
@@ -327,6 +328,40 @@ function saveEditedFarmField() {
   ff.sqm = sqm;
   ff.raccoltoDestinato = cropEl ? String(cropEl.value || '').trim() : (ff.raccoltoDestinato || '');
   ff.notes = notes;
+
+  // Se il campo è stato rinominato, aggiorna subito anche i lotti di raccolto e le assegnazioni dei capisquadra
+  if (oldName && oldName.toLowerCase() !== name.toLowerCase()) {
+    const normLow = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const oldLow = normLow(oldName);
+    const renameFieldInCsv = (csv) => {
+      const parts = String(csv || '').split(',').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      const out = [];
+      const seen = new Set();
+      parts.forEach(p => {
+        const val = normLow(p) === oldLow ? name : p;
+        const k = normLow(val);
+        if (!seen.has(k)) { seen.add(k); out.push(val); }
+      });
+      return out.join(', ');
+    };
+    [window.lottiRaccolto, window.realHarvestLots].forEach(arr => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(l => {
+        if (l && (l.fieldId === fieldId || normLow(l.campo) === oldLow)) {
+          l.campo = name;
+          l.fieldId = fieldId;
+        }
+      });
+    });
+    [window.personale, window.capisquadra].forEach(arr => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(p => {
+        if (!p) return;
+        if (p.campoAssegnato) p.campoAssegnato = renameFieldInCsv(p.campoAssegnato);
+        if (p.assegnazione) p.assegnazione = renameFieldInCsv(p.assegnazione);
+      });
+    });
+  }
 
   // Sincronizza anche nei raccolti che usano questo campo
   harvests.forEach(c => {

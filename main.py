@@ -2021,12 +2021,12 @@ def _get_assigned_harvesting_fields_for_capo(company_state: dict, matched_cs: Op
     raw_ass = ""
     if isinstance(matched_cs, dict):
         raw_ass = str(matched_cs.get("campoAssegnato") or matched_cs.get("assegnazione") or "").strip()
-    assigned_low = {x.strip().lower() for x in raw_ass.split(",") if x.strip() and x.strip().lower() != "caposquadra"}
+    assigned_low = {" ".join(x.split()).lower() for x in raw_ass.split(",") if x.strip() and x.strip().lower() != "caposquadra"}
     out = []
     for f in (company_state.get("farmFields") or []):
         if not isinstance(f, dict):
             continue
-        name = str(f.get("name") or "").strip()
+        name = " ".join(str(f.get("name") or "").split())
         crop = str(f.get("raccoltoDestinato") or "").strip()
         if not name or not crop:
             continue
