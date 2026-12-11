@@ -571,20 +571,26 @@ function renderTreCardReparti(container, list) {
                   <div style="display:flex; flex-direction:column; gap:6px;">
                     ${addettiRep.length > 0 ? addettiRep.map(p => {
                       const rawCampo = String(p.campoAssegnato || p.assegnazione || '').trim();
-                      const campo = (rawCampo && rawCampo.toLowerCase() !== 'caposquadra') ? rawCampo : 'Da assegnare';
+                      const campiArr = rawCampo
+                        .split(',')
+                        .map(c => c.replace(/\s+/g, ' ').trim())
+                        .filter(c => c && c.toLowerCase() !== 'caposquadra');
+                      const campiDisplay = campiArr.length > 0 ? campiArr : ['Da assegnare'];
                       return `
                         <div style="display:grid; grid-template-columns: 1fr auto; gap:10px; align-items:center; padding:7px 8px; background:rgba(255,255,255,0.03); border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
                           <!-- Colonna 1: Nome -->
                           <div style="display:flex; align-items:center; gap:6px; min-width:0;">
                             <span style="font-size:13px; flex-shrink:0;">👤</span>
-                            <span style="font-size:12.5px; font-weight:800; color:#FFFFFF; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_formatShortPersonName(p.nome)}</span>
+                            <span style="font-size:12.5px; font-weight:800; color:#FFFFFF; white-space:nowrap;">${_formatShortPersonName(p.nome)}</span>
                           </div>
 
-                          <!-- Colonna 2: Campo -->
-                          <div style="text-align:right; min-width:0;">
-                            <span style="font-size:11px; font-weight:750; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.25); padding:3px 8px; border-radius:6px; display:inline-block; white-space:nowrap;">
-                              ${campo}
-                            </span>
+                          <!-- Colonna 2: Campi su più righe -->
+                          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; min-width:0;">
+                            ${campiDisplay.map(cName => `
+                              <span style="font-size:11px; font-weight:750; color:#38BDF8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.25); padding:2px 8px; border-radius:6px; display:inline-block; white-space:nowrap;">
+                                ${cName}
+                              </span>
+                            `).join('')}
                           </div>
                         </div>
                       `;
