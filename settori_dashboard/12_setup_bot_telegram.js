@@ -674,13 +674,27 @@ function salvaContattoRubricaManuale() {
     canaleRevocato: false,
     note: 'Contatto Rubrica'
   });
-  if (typeof saveHarvests === 'function') saveHarvests();
+  _persistExtraContactsNow();
   chiudiPopupAggiungiContattoRubrica();
   if (typeof showToast === 'function') showToast(`✅ ${nomeCompleto} aggiunto alla rubrica!`);
 }
 window.apriPopupAggiungiContattoRubrica = apriPopupAggiungiContattoRubrica;
 window.chiudiPopupAggiungiContattoRubrica = chiudiPopupAggiungiContattoRubrica;
 window.salvaContattoRubricaManuale = salvaContattoRubricaManuale;
+
+function _persistExtraContactsNow() {
+  try {
+    if (window.telegramBots) {
+      localStorage.setItem('agri_telegram_bots', JSON.stringify(window.telegramBots));
+      fetch('/api/sync-state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ telegramBots: window.telegramBots })
+      }).catch(() => {});
+    }
+  } catch (e) {}
+  if (typeof saveHarvests === 'function') saveHarvests();
+}
 
 function apriPopupCollegaWhatsApp() {
   chiudiPopupCollegaWhatsApp();
@@ -4150,7 +4164,7 @@ function importaContattiDaFileTelegram(event) {
         addedCount++;
       });
 
-      if (typeof saveHarvests === 'function') saveHarvests();
+      _persistExtraContactsNow();
       _refreshPopupContactsList();
       if (window._lastWaBridgeData) _updateTopWaConnectButton(window._lastWaBridgeData);
       if (typeof showToast === 'function') {
