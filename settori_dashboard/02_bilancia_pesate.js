@@ -685,29 +685,42 @@ function _renderMagPesateLivePanel() {
             // mostra sempre i dati memorizzati al momento della pesata senza ricalcolarli con eventuali modifiche successive
             const numMezzi = Number(p.numeroMezzi) || (p.mezzoTrasporto ? 1 : 0);
             const numColli = Number(p.unita) || 0;
-            const hasFrozenSnapshot = !!(p.snapshotLocked || (p.taraMezzo != null && p.taraImballi != null));
-            let pesoPedaneKg = p.taraMezzo != null ? Number(p.taraMezzo) : (p.tara_mezzo_kg != null ? Number(p.tara_mezzo_kg) : null);
-            let pesoCassetteKg = p.taraImballi != null ? Number(p.taraImballi) : (p.tara_imballi_kg != null ? Number(p.tara_imballi_kg) : null);
+            const isBinsRow = /bin|casson/i.test(String(p.mezzoTrasporto || p.contenitore || ''));
+            let pesoPedaneKg = p.taraMezzo != null ? Number(p.taraMezzo) : (p.tara_mezzo_kg != null ? Number(p.tara_mezzo_kg) : 0);
+            let pesoCassetteKg = p.taraImballi != null ? Number(p.taraImballi) : (p.tara_imballi_kg != null ? Number(p.tara_imballi_kg) : 0);
+            let taraTotKg = p.tara != null ? Number(p.tara) : Number((pesoPedaneKg + pesoCassetteKg).toFixed(2));
             let usedLiveTareConfig = false;
-            if (!hasFrozenSnapshot && typeof _getMagTareRows === 'function') {
-              const tareRows = _getMagTareRows() || [];
+
+            if (taraTotKg <= 0) {
+              const tareRows = (typeof _getMagTareRows === 'function') ? (_getMagTareRows() || []) : [];
               const prodLow = String(p.prodotto || (selectedCrop && selectedCrop.name) || '').trim().toLowerCase();
               const tr = tareRows.find(r => String((r && r.prodotto) || '').trim().toLowerCase() === prodLow);
-              if (tr) {
-                pesoPedaneKg = Number((numMezzi * (Number(tr.taraMezzoKg) || 0)).toFixed(2));
-                pesoCassetteKg = Number((numColli * (Number(tr.taraContenitoreKg) || 0)).toFixed(2));
-                usedLiveTareConfig = true;
+              if (isBinsRow) {
+                const nBins = numMezzi || numColli || 1;
+                const binUnitTare = (tr && Number(tr.taraBinsKg || tr.taraContenitoreKg) > 0) ? Number(tr.taraBinsKg || tr.taraContenitoreKg) : 35;
+                pesoPedaneKg = Number((nBins * binUnitTare).toFixed(2));
+                pesoCassetteKg = 0;
+                taraTotKg = pesoPedaneKg;
+              } else {
+                const pedUnit = (tr && Number(tr.taraMezzoKg) > 0) ? Number(tr.taraMezzoKg) : 15;
+                const cassUnit = (tr && Number(tr.taraContenitoreKg) > 0) ? Number(tr.taraContenitoreKg) : 1.5;
+                pesoPedaneKg = Number(((numMezzi || 1) * pedUnit).toFixed(2));
+                pesoCassetteKg = Number((numColli * cassUnit).toFixed(2));
+                taraTotKg = Number((pesoPedaneKg + pesoCassetteKg).toFixed(2));
               }
+              usedLiveTareConfig = !p.snapshotLocked;
             }
-            if (pesoCassetteKg === null) pesoCassetteKg = 0;
-            if (pesoPedaneKg === null) pesoPedaneKg = 0;
-            const taraTotKg = usedLiveTareConfig
-              ? Number((pesoPedaneKg + pesoCassetteKg).toFixed(2))
-              : (p.tara != null ? Number(p.tara) : Number((pesoPedaneKg + pesoCassetteKg).toFixed(2)));
             const nettoKgVal = (usedLiveTareConfig && p.pesoLordo != null)
               ? Math.max(0, Number((Number(p.pesoLordo) - taraTotKg).toFixed(2)))
               : (p.pesoNetto != null ? Number(p.pesoNetto) : null);
             const netto = nettoKgVal != null ? _formatMagQli(nettoKgVal) : '—';
+            const taraCellHtml = isBinsRow
+              ? `<div style="font-size:12px; font-weight:800; color:white;">Peso bins: ${_formatMagTaraKg(taraTotKg)}</div>`
+              : `
+                <div style="font-size:12px; font-weight:800; color:white;">Peso pedane: ${_formatMagTaraKg(pesoPedaneKg)}</div>
+                <div style="font-size:12px; font-weight:700; color:#CBD5E1; margin-top:2px;">Peso cassette: ${_formatMagTaraKg(pesoCassetteKg)}</div>
+                <div style="font-size:10.5px; font-weight:600; color:#94A3B8; margin-top:3px;">Totale: ${_formatMagTaraKg(taraTotKg)}</div>
+              `;
             return `
               <tr style="border-bottom:1px solid rgba(255,255,255,0.05); background:${idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)'};">
                 <td style="padding:10px 10px; font-weight:700; color:white; white-space:nowrap;">
@@ -723,9 +736,7 @@ function _renderMagPesateLivePanel() {
                   ${(!mezzoStr && !colliStr) ? `<div>${_escapeMagHtml(p.prodotto || 'Merce')}</div>` : ''}
                 </td>
                 <td style="padding:10px 12px; color:white; white-space:normal; line-height:1.3;">
-                  <div style="font-size:12px; font-weight:800; color:white;">Peso pedane: ${_formatMagTaraKg(pesoPedaneKg)}</div>
-                  <div style="font-size:12px; font-weight:700; color:#CBD5E1; margin-top:2px;">Peso cassette: ${_formatMagTaraKg(pesoCassetteKg)}</div>
-                  <div style="font-size:10.5px; font-weight:600; color:#94A3B8; margin-top:3px;">Totale: ${_formatMagTaraKg(taraTotKg)}</div>
+                  ${taraCellHtml}
                 </td>
                 <td style="padding:10px 10px; font-weight:800; color:#FCD34D; white-space:nowrap; text-align:right;">
                   ${netto}
