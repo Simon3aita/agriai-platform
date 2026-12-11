@@ -714,15 +714,15 @@ function _renderMagPesateLivePanel() {
                   <div>${ora}</div>
                   <div style="font-size:10.5px; color:#94A3B8;">${data}</div>
                 </td>
-                <td style="padding:10px 10px; font-weight:700; color:white; white-space:nowrap;">
+                <td style="padding:10px 12px; font-weight:700; color:white; white-space:normal; word-break:break-word; line-height:1.3; min-width:110px; max-width:160px;">
                   ${campoOriginTxt}
                 </td>
-                <td style="padding:10px 10px; font-weight:800; color:white; white-space:nowrap;">
+                <td style="padding:10px 12px; font-weight:800; color:white; white-space:normal; line-height:1.3; min-width:95px;">
                   ${mezzoStr ? `<div>${mezzoStr}</div>` : ''}
                   ${colliStr ? `<div style="margin-top:2px; color:#CBD5E1; font-weight:700;">${colliStr}</div>` : ''}
                   ${(!mezzoStr && !colliStr) ? `<div>${_escapeMagHtml(p.prodotto || 'Merce')}</div>` : ''}
                 </td>
-                <td style="padding:10px 10px; color:white; white-space:nowrap;">
+                <td style="padding:10px 12px; color:white; white-space:normal; line-height:1.3;">
                   <div style="font-size:12px; font-weight:800; color:white;">Peso pedane: ${_formatMagTaraKg(pesoPedaneKg)}</div>
                   <div style="font-size:12px; font-weight:700; color:#CBD5E1; margin-top:2px;">Peso cassette: ${_formatMagTaraKg(pesoCassetteKg)}</div>
                   <div style="font-size:10.5px; font-weight:600; color:#94A3B8; margin-top:3px;">Totale: ${_formatMagTaraKg(taraTotKg)}</div>
