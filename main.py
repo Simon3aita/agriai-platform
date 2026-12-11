@@ -2004,6 +2004,72 @@ USER_LAST_LANG: Dict[str, str] = {}
 PENDING_LOT_EDIT: Dict[str, str] = {}
 PENDING_HARVEST_FIELD: Dict[str, dict] = {}
 PENDING_HARVEST_CONTAINER: Dict[str, dict] = {}
+CAPOSQUADRA_LOAD_SESSIONS: Dict[str, dict] = {}
+
+
+def build_caposquadra_persistent_keyboard() -> dict:
+    """Menu persistente compatto per il Caposquadra (flusso guidato 4 step in chat)."""
+    return {
+        "keyboard": [[{"text": "🗺️ Registra Carico"}]],
+        "resize_keyboard": True,
+        "is_persistent": True,
+    }
+
+
+def _get_assigned_harvesting_fields_for_capo(company_state: dict, matched_cs: Optional[dict]) -> list:
+    """Restituisce i campi in raccolta assegnati al Caposquadra: lista di (nome_campo, prodotto)."""
+    raw_ass = ""
+    if isinstance(matched_cs, dict):
+        raw_ass = str(matched_cs.get("campoAssegnato") or matched_cs.get("assegnazione") or "").strip()
+    assigned_low = {x.strip().lower() for x in raw_ass.split(",") if x.strip() and x.strip().lower() != "caposquadra"}
+    out = []
+    for f in (company_state.get("farmFields") or []):
+        if not isinstance(f, dict):
+            continue
+        name = str(f.get("name") or "").strip()
+        crop = str(f.get("raccoltoDestinato") or "").strip()
+        if not name or not crop:
+            continue
+        if assigned_low and name.lower() not in assigned_low:
+            continue
+        out.append((name, crop))
+    return out
+
+
+def _cc_cancel_kb() -> dict:
+    return {"inline_keyboard": [[{"text": "❌ Annulla", "callback_data": "cc_cancel"}]]}
+
+
+def _cc_step1_kb(fields: list) -> dict:
+    rows = []
+    row = []
+    for name, _ in fields:
+        row.append({"text": f"🗺️ {name}", "callback_data": f"cc_field:{name[:48]}"})
+        if len(row) == 2:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
+    rows.append([{"text": "❌ Annulla", "callback_data": "cc_cancel"}])
+    return {"inline_keyboard": rows}
+
+
+def _cc_step2_kb(containers: list) -> dict:
+    rows = []
+    for idx, c in enumerate(containers):
+        ico = "📥" if "bin" in c.lower() else ("🧺" if "platon" in c.lower() else "📦")
+        rows.append([{"text": f"{ico} {c}", "callback_data": f"cc_cont:{idx}"}])
+    rows.append([{"text": "❌ Annulla", "callback_data": "cc_cancel"}])
+    return {"inline_keyboard": rows}
+
+
+def _cc_step4_kb() -> dict:
+    return {
+        "inline_keyboard": [
+            [{"text": "✅ Conferma Carico", "callback_data": "cc_confirm"}],
+            [{"text": "❌ Annulla", "callback_data": "cc_cancel"}],
+        ]
+    }
 
 
 def _get_configured_containers_for_fields(company_state: dict, field_names: list) -> list:
@@ -4810,6 +4876,185 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     )
             return {"ok": True}
 
+        if cq_data == "cc_cancel":
+            CAPOSQUADRA_LOAD_SESSIONS.pop(str(cq_chat_id), None)
+            await answer_telegram_callback_query(bot_token, cq_id, "❌ Annullato")
+            if cq_msg_id:
+                await edit_telegram_message_text(
+                    bot_token,
+                    cq_chat_id,
+                    cq_msg_id,
+                    "❌ <b>Registrazione carico annullata.</b>",
+                    reply_markup={"inline_keyboard": []},
+                )
+            await send_telegram_message(
+                bot_token,
+                cq_chat_id,
+                "Premi <b>🗺️ Registra Carico</b> quando vuoi iniziare un nuovo carico.",
+                reply_markup=build_caposquadra_persistent_keyboard(),
+            )
+            return {"ok": True}
+
+        if cq_data.startswith("cc_field:"):
+            if ROLE_CAMPO not in allowed_roles:
+                await answer_telegram_callback_query(bot_token, cq_id, "⛔ Non autorizzato", show_alert=True)
+                return {"ok": True}
+            sel_field = cq_data.split(":", 1)[1].strip()
+            crop_f = get_crop_for_field(sel_field, company_state) or ""
+            conts_f = _get_configured_containers_for_fields(company_state, [sel_field]) or ["Cassa"]
+            CAPOSQUADRA_LOAD_SESSIONS[str(cq_chat_id)] = {
+                "step": "container",
+                "campo": sel_field,
+                "prodotto": crop_f,
+                "containers": conts_f,
+                "msg_id": cq_msg_id,
+                "ts": datetime.now().timestamp(),
+            }
+            await answer_telegram_callback_query(bot_token, cq_id, f"🗺️ {sel_field}")
+            step2_txt = (
+                f"🗺️ <b>Registra Carico — Step 2/4</b>\n"
+                f"📍 Campo: <b>{sel_field}</b>" + (f" ({crop_f})" if crop_f else "") + "\n\n"
+                f"Seleziona il <b>contenitore</b> utilizzato:"
+            )
+            if cq_msg_id:
+                await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step2_txt, reply_markup=_cc_step2_kb(conts_f))
+            else:
+                await send_telegram_message(bot_token, cq_chat_id, step2_txt, reply_markup=_cc_step2_kb(conts_f))
+            return {"ok": True}
+
+        if cq_data.startswith("cc_cont:"):
+            if ROLE_CAMPO not in allowed_roles:
+                await answer_telegram_callback_query(bot_token, cq_id, "⛔ Non autorizzato", show_alert=True)
+                return {"ok": True}
+            sess = CAPOSQUADRA_LOAD_SESSIONS.get(str(cq_chat_id))
+            if not sess:
+                await answer_telegram_callback_query(bot_token, cq_id, "⏱️ Sessione scaduta", show_alert=True)
+                return {"ok": True}
+            try:
+                c_idx = int(cq_data.split(":", 1)[1].strip())
+                chosen_c = (sess.get("containers") or [])[c_idx]
+            except Exception:
+                await answer_telegram_callback_query(bot_token, cq_id, "Opzione non valida")
+                return {"ok": True}
+            sess["contenitore"] = chosen_c
+            sess["step"] = "qty"
+            sess["ts"] = datetime.now().timestamp()
+            await answer_telegram_callback_query(bot_token, cq_id, f"📦 {chosen_c}")
+            step3_txt = (
+                f"🗺️ <b>Registra Carico — Step 3/4</b>\n"
+                f"📍 Campo: <b>{sess['campo']}</b>\n"
+                f"📦 Contenitore: <b>{chosen_c}</b>\n\n"
+                f"Scrivi il <b>numero di contenitori</b> caricati (es. <code>120</code>):"
+            )
+            if cq_msg_id:
+                await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step3_txt, reply_markup=_cc_cancel_kb())
+            else:
+                await send_telegram_message(bot_token, cq_chat_id, step3_txt, reply_markup=_cc_cancel_kb())
+            return {"ok": True}
+
+        if cq_data == "cc_confirm":
+            if ROLE_CAMPO not in allowed_roles:
+                await answer_telegram_callback_query(bot_token, cq_id, "⛔ Non autorizzato", show_alert=True)
+                return {"ok": True}
+            sess = CAPOSQUADRA_LOAD_SESSIONS.get(str(cq_chat_id))
+            if not sess or sess.get("step") != "confirm" or sess.get("saving"):
+                await answer_telegram_callback_query(bot_token, cq_id, "⏱️ Carico già confermato o scaduto")
+                if cq_msg_id:
+                    await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, "✅ Carico già elaborato.", reply_markup={"inline_keyboard": []})
+                return {"ok": True}
+            sess["saving"] = True
+            CAPOSQUADRA_LOAD_SESSIONS.pop(str(cq_chat_id), None)
+
+            now_dt = datetime.now()
+            now_iso_cc = now_dt.astimezone().isoformat(timespec="seconds")
+            campo_cc = sess["campo"]
+            colt_cc = sess.get("prodotto") or get_crop_for_field(campo_cc, company_state) or "Prodotto"
+            cont_cc = sess.get("contenitore") or "Cassa"
+            qty_cc = int(sess.get("qty") or 0)
+            _, c_icon_cc = resolve_field_crop_info(campo_cc, company_state)
+            unit_w_cc = get_container_weight_for_crop(colt_cc, company_state) or 0.0
+            kg_cc = round(qty_cc * float(unit_w_cc), 1)
+            nome_short_cc = _format_short_person_name(matched_cs.get("nome", cq_sender))
+            mans_cc = get_mansione_label(matched_cs, ROLE_CAMPO)
+            lot_code_cc = f"car_{now_dt.strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}"
+
+            nuovo_lotto_cc = {
+                "id": lot_code_cc,
+                "timestamp": now_iso_cc,
+                "campo": campo_cc,
+                "coltura": colt_cc,
+                "unita": qty_cc,
+                "contenitore": cont_cc,
+                "pesoLordoUnitKg": float(unit_w_cc),
+                "taraContenitoreUnitKg": 0.0,
+                "kgStimati": kg_cc,
+                "snapshotLocked": True,
+                "stato": "In Viaggio Verso Magazzino",
+                "linguaRilevata": "Italiano",
+                "operaio": f"{nome_short_cc} ({mans_cc})",
+                "username": cq_username,
+                "tipoCanale": "text",
+                "testoTrascritto": f"Carico guidato: {campo_cc} • {qty_cc} {cont_cc}",
+                "note": f"Carico guidato {qty_cc} {cont_cc}",
+            }
+            company_state.setdefault("lottiRaccolto", []).insert(0, nuovo_lotto_cc)
+            try:
+                database.save_harvest_lot(nuovo_lotto_cc, azienda_id=azienda_id)
+            except Exception as e:
+                print(f"[DB] Errore salvataggio lotto guidato nel DB: {e}")
+
+            feed_cc = {
+                "id": lot_code_cc,
+                "timestamp": now_iso_cc,
+                "role": ROLE_CAMPO,
+                "sender": f"{nome_short_cc} ({mans_cc})",
+                "username": cq_username,
+                "type": "text",
+                "text": f"{campo_cc} — {qty_cc} {cont_cc}",
+                "aiSummary": f"🌾 Carico {campo_cc} ({colt_cc}): {qty_cc} {cont_cc}",
+                "intent": "raccolto",
+                "reply": f"✅ Carico registrato: {qty_cc} {cont_cc} ({campo_cc})",
+                "campo": campo_cc,
+                "prodotto": colt_cc,
+                "quantita": f"{qty_cc} {cont_cc}",
+                "kg": kg_cc,
+            }
+            company_state.setdefault("telegramFeed", []).insert(0, feed_cc)
+            company_state["telegramFeed"] = company_state["telegramFeed"][:200]
+            try:
+                database.save_telegram_feed_message(feed_cc, azienda_id=azienda_id)
+            except Exception as e:
+                print(f"[DB] Errore salvataggio feed carico guidato: {e}")
+            save_company_state_file(azienda_id, company_state)
+
+            await answer_telegram_callback_query(bot_token, cq_id, "✅ Carico salvato!")
+            done_cc = (
+                f"✅ <b>Carico registrato!</b>\n\n"
+                f"📍 Campo: <b>{campo_cc}</b> — {c_icon_cc} <b>{colt_cc}</b>\n"
+                f"📦 Quantità: <b>{qty_cc} {cont_cc}</b>"
+            )
+            if cq_msg_id:
+                await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, done_cc, reply_markup=build_lot_action_keyboard(lot_code_cc, "it"))
+            else:
+                await send_telegram_message(bot_token, cq_chat_id, done_cc, reply_markup=build_lot_action_keyboard(lot_code_cc, "it"))
+
+            await send_telegram_message(
+                bot_token,
+                cq_chat_id,
+                "Premi <b>🗺️ Registra Carico</b> per un nuovo carico.",
+                reply_markup=build_caposquadra_persistent_keyboard(),
+            )
+
+            notif_cc = (
+                f"🌾 <b>NUOVO CARICO DAL CAMPO</b>\n"
+                f"• Data {now_dt.strftime('%d/%m/%Y')} alle ore {now_dt.strftime('%H:%M')}\n"
+                f"• {mans_cc} <b>{nome_short_cc}</b>\n"
+                f"• Campo: <b>{campo_cc}</b> • {c_icon_cc} <b>{colt_cc}</b>\n"
+                f"• Quantità: <b>{qty_cc} {cont_cc}</b>"
+            )
+            await notify_supervisors_realtime(company_state, bot_token, notif_cc, exclude_chat_id=str(cq_chat_id))
+            return {"ok": True}
+
         if cq_data == "cancel_pending_harvest":
             lang_c = USER_LAST_LANG.get(str(cq_chat_id), "it")
             PENDING_HARVEST_FIELD.pop(str(cq_chat_id), None)
@@ -5189,7 +5434,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             else (
                 build_magazziniere_persistent_keyboard()
                 if (inv_role == ROLE_MAGAZZINO and _is_magazziniere_person(matched_obj, ruolo_ok))
-                else {"remove_keyboard": True}
+                else (build_caposquadra_persistent_keyboard() if inv_role == ROLE_CAMPO else {"remove_keyboard": True})
             )
         )
         await send_telegram_message(
@@ -5535,11 +5780,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             welcome_msg = build_supervisor_welcome_message(mansione_label, nome_display)
         start_markup = {"remove_keyboard": True}
         if role == ROLE_CAMPO:
-            _start_campo = (
-                (matched_cs.get("campoAssegnato") or matched_cs.get("assegnazione") or "")
-                if matched_cs else ""
-            )
-            start_markup = build_campo_container_keyboard(company_state, _start_campo)
+            start_markup = build_caposquadra_persistent_keyboard()
         elif role == ROLE_MAGAZZINO and _is_mulettista_person(matched_cs, mansione_label):
             start_markup = build_mulettista_persistent_keyboard(azienda_id, user_id_str)
         elif role == ROLE_MAGAZZINO and _is_magazziniere_person(matched_cs, mansione_label):
@@ -5587,6 +5828,60 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             print(f"[DB] Errore salvataggio feed blocco nel DB: {e}")
         save_company_state_file(azienda_id, company_state)
         return {"ok": True}
+
+    # --- FLUSSO GUIDATO "🗺️ Registra Carico" PER CAPOSQUADRA ---
+    if ROLE_CAMPO in allowed_roles and not voice_obj and text_content:
+        _cc_txt = text_content.strip()
+        if _cc_txt == "🗺️ Registra Carico":
+            _capo_fields = _get_assigned_harvesting_fields_for_capo(company_state, matched_cs)
+            if not _capo_fields:
+                await send_telegram_message(
+                    bot_token,
+                    chat_id,
+                    "⚠️ Al momento non hai campi in raccolta assegnati.\nChiedi alla direzione di assegnarti un campo attivo.",
+                    reply_markup=build_caposquadra_persistent_keyboard(),
+                )
+                return {"ok": True}
+            CAPOSQUADRA_LOAD_SESSIONS[user_id_str] = {
+                "step": "field",
+                "ts": datetime.now().timestamp(),
+            }
+            await send_telegram_message(
+                bot_token,
+                chat_id,
+                "🗺️ <b>Registra Carico — Step 1/4</b>\n\nSeleziona il <b>campo</b> di provenienza:",
+                reply_markup=_cc_step1_kb(_capo_fields),
+            )
+            return {"ok": True}
+
+        _cc_sess = CAPOSQUADRA_LOAD_SESSIONS.get(user_id_str)
+        if _cc_sess and (datetime.now().timestamp() - float(_cc_sess.get("ts") or 0)) < 600:
+            if _cc_sess.get("step") == "qty":
+                if not re.fullmatch(r"\d{1,5}", _cc_txt) or int(_cc_txt) <= 0:
+                    await send_telegram_message(
+                        bot_token,
+                        chat_id,
+                        "⚠️ Inserisci un <b>numero intero positivo</b> di contenitori (es. <code>120</code>):",
+                        reply_markup=_cc_cancel_kb(),
+                    )
+                    return {"ok": True}
+                _cc_sess["qty"] = int(_cc_txt)
+                _cc_sess["step"] = "confirm"
+                _cc_sess["ts"] = datetime.now().timestamp()
+                _prod_cc_lbl = _cc_sess.get("prodotto") or ""
+                await send_telegram_message(
+                    bot_token,
+                    chat_id,
+                    (
+                        f"📋 <b>Riepilogo Carico — Step 4/4</b>\n\n"
+                        f"🗺️ Campo: <b>{_cc_sess['campo']}</b>" + (f" ({_prod_cc_lbl})" if _prod_cc_lbl else "") + "\n"
+                        f"📦 Contenitore: <b>{_cc_sess.get('contenitore', '')}</b>\n"
+                        f"🔢 Quantità: <b>{_cc_sess['qty']}</b>\n\n"
+                        f"Confermi la registrazione?"
+                    ),
+                    reply_markup=_cc_step4_kb(),
+                )
+                return {"ok": True}
 
     # --- FLUSSO GUIDATO "⚖️ Registra Pesata" SOLO PER MULETTISTA ---
     if ROLE_MAGAZZINO in allowed_roles and _is_mulettista_person(matched_cs, mansione_label) and not voice_obj and text_content:
