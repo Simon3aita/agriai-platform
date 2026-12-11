@@ -1102,10 +1102,11 @@ function renderHarvestLotRow(lot, idx, fallbackCrop) {
   const timeStr = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   const rawOperaio = String(lot.operaio || 'Operaio').trim();
   const cleanCapoName = _formatShortPersonName(rawOperaio.replace(/\s*\(.*?\)\s*/g, ' ').trim() || rawOperaio);
-  const kgVal = _computeLotNetEstimatedKg(lot, fallbackCrop || null);
-  const qliStr = kgVal === 0
-    ? '0 Q.li'
-    : (kgVal / 100).toLocaleString('it-IT', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' Q.li';
+  const wb = _computeLotWeightBreakdown(lot, fallbackCrop || null);
+  const kgVal = wb.netKg;
+  const qliStr = (kgVal / 100).toLocaleString('it-IT', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' Q.li';
+  const grossQliStr = (wb.grossKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' Q.li';
+  const tareQliStr = (wb.tareKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' Q.li';
 
   return `
     <tr style="border-bottom:1px solid rgba(255,255,255,0.05); background:${idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)'};">
@@ -1119,8 +1120,9 @@ function renderHarvestLotRow(lot, idx, fallbackCrop) {
       <td style="padding:10px 12px; font-weight:800; color:white;">
         ${lot.unita} ${lot.contenitore || 'colli'}
       </td>
-      <td style="padding:10px 12px; font-weight:800; color:#FCD34D; white-space:nowrap;">
-        ${qliStr}
+      <td style="padding:10px 12px; white-space:nowrap;">
+        <div style="font-weight:900; color:#34D399;">Netto: ${qliStr}</div>
+        ${wb.grossKg > 0 ? `<div style="font-size:10.5px; color:#94A3B8; font-weight:700; margin-top:2px;">Lordo: <strong style="color:#E2E8F0;">${grossQliStr}</strong> • Tara: <strong style="color:#FBBF24;">${tareQliStr}</strong></div>` : ''}
       </td>
       <td style="padding:8px 12px; text-align:center; white-space:nowrap;">
         <button type="button" 
