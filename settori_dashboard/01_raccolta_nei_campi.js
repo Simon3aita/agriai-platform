@@ -213,15 +213,15 @@ function renderHarvestFieldsOverview() {
   let html = `
     <!-- Tabella Campi Aziendali (Desktop) -->
     <div class="campi-desktop-table" style="background: linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border: 1.5px solid rgba(52, 211, 153, 0.25); border-radius: 14px; overflow-x: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
-      <table style="width: 100%; border-collapse: collapse; min-width: 720px; text-align: left;">
+      <table style="width: 100%; border-collapse: collapse; table-layout: auto; text-align: left;">
         <thead>
           <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
-            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Campo</th>
-            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Destinato a</th>
-            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Caposquadra</th>
-            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Raccolto Oggi</th>
-            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Peso Previsto</th>
-            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Registro</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #94A3B8; padding: 11px 10px 11px 14px; white-space: nowrap;">Campo</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #94A3B8; padding: 11px 10px; white-space: nowrap;">Destinato a</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #94A3B8; padding: 11px 10px; white-space: nowrap;">Caposquadra</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #94A3B8; padding: 11px 10px; white-space: nowrap; text-align: right;">Raccolto Oggi</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #94A3B8; padding: 11px 10px; white-space: nowrap; text-align: right;">Peso Previsto</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #94A3B8; padding: 11px 14px 11px 10px; white-space: nowrap; text-align: right;">Registro</th>
           </tr>
         </thead>
         <tbody>
@@ -361,32 +361,32 @@ function renderHarvestFieldsOverview() {
                     </button>
                   `}
                 </td>
-                <td style="padding: 13px 16px; text-align: right; white-space: nowrap; cursor: default;">
-                  <div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px;">
-                    <span style="font-size: 18px; font-weight: 900; color: #F8FAFC;">${todayUnits.toLocaleString('it-IT')}</span>
+                <td style="padding: 10px 10px; text-align: right; cursor: default;">
+                  <div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px;">
+                    <span style="font-size: 17px; font-weight: 900; color: #F8FAFC;">${todayUnits.toLocaleString('it-IT')}</span>
                     ${destName ? `
                       <button type="button" onclick="event.stopPropagation(); if (typeof openFieldContainersMultiModal === 'function') openFieldContainersMultiModal('${ff.id}');"
                         title="Seleziona uno o più contenitori per la raccolta di ${ff.name}"
-                        style="display: inline-flex; align-items: center; gap: 5px; background: rgba(16,185,129,0.14); border: 1px solid rgba(52,211,153,0.42); color: ${containerName ? '#A7F3D0' : '#94A3B8'}; border-radius: 7px; padding: 4px 9px; font-size: 11.5px; font-weight: 800; cursor: pointer;">
-                        <span>📦</span>
+                        style="display: inline-flex; align-items: center; gap: 5px; background: rgba(16,185,129,0.14); border: 1px solid rgba(52,211,153,0.42); color: ${containerName ? '#A7F3D0' : '#94A3B8'}; border-radius: 7px; padding: 4px 8px; font-size: 11px; font-weight: 800; cursor: pointer; max-width: 190px; white-space: normal; text-align: left; line-height: 1.25;">
+                        <span style="flex-shrink:0;">📦</span>
                         <span>${containerName || 'Seleziona contenitori'}</span>
-                        <span style="font-size: 9px; opacity: 0.8;">▾</span>
+                        <span style="font-size: 9px; opacity: 0.8; flex-shrink:0;">▾</span>
                       </button>
                     ` : `<span style="font-size: 11px; color: #64748B; font-weight: 600;">—</span>`}
                   </div>
                 </td>
-                <td style="padding: 13px 16px; text-align: right; white-space: nowrap; cursor: default;">
-                  <div style="font-size: 15.5px; font-weight: 900; color: ${todayKg > 0 ? '#34D399' : '#64748B'};">Netto: ${todayQliStr}</div>
+                <td style="padding: 10px 10px; text-align: right; white-space: nowrap; cursor: default;">
+                  <div style="font-size: 14.5px; font-weight: 900; color: ${todayKg > 0 ? '#34D399' : '#64748B'};">Netto: ${todayQliStr}</div>
                   ${todayBreakdown.grossKg > 0 ? `
-                    <div style="font-size: 11px; color: #94A3B8; font-weight: 700; margin-top: 2px;">
+                    <div style="font-size: 10.5px; color: #94A3B8; font-weight: 700; margin-top: 2px;">
                       Lordo: <strong style="color:#E2E8F0;">${todayGrossQliStr}</strong> • Tara: <strong style="color:#FBBF24;">${todayTareQliStr}</strong>
                     </div>
                   ` : ''}
                 </td>
-                <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
+                <td style="padding: 10px 14px 10px 10px; text-align: right; white-space: nowrap;">
                   ${destName ? `
                     <button type="button" onclick="event.stopPropagation(); apriDettaglioCampo('${ff.id}')"
-                      style="background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.45); color: #34D399; font-weight: 800; font-size: 12px; padding: 7px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                      style="background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.45); color: #34D399; font-weight: 800; font-size: 12px; padding: 6px 10px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
                       <span>📋</span>
                       <span>Registro${fieldLots.length > 0 ? ` (${fieldLots.length})` : ''}</span>
                     </button>
