@@ -628,6 +628,9 @@ function openFieldCropPickerModal(fieldId) {
         <button type="button" onclick="closeFieldCropPickerModal()"
           style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#CBD5E1; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:15px; font-weight:800; display:flex; align-items:center; justify-content:center;">✕</button>
       </div>
+      <div style="margin:12px 18px 0; padding:9px 12px; border-radius:9px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.38); color:#FDE68A; font-size:12px; font-weight:700; line-height:1.4;">
+        ⚠️ Le modifiche avranno effetto solo sulle <strong>prossime registrazioni del raccolto</strong> e non su quelle precedenti.
+      </div>
       <div id="fieldCropPickerList" style="padding:14px 18px; display:flex; flex-direction:column; gap:8px; max-height:56vh; overflow-y:auto;"></div>
       <div style="display:flex; align-items:center; justify-content:flex-end; gap:10px; padding:12px 18px; border-top:1px solid rgba(52,211,153,0.16); background:rgba(0,0,0,0.22);">
         <button type="button" onclick="closeFieldCropPickerModal()"
@@ -771,6 +774,9 @@ function openFieldCaposquadraModal(fieldId) {
         </div>
         <button type="button" onclick="closeFieldCaposquadraModal()"
           style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#CBD5E1; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:15px; font-weight:800; display:flex; align-items:center; justify-content:center;">✕</button>
+      </div>
+      <div style="margin:12px 18px 0; padding:9px 12px; border-radius:9px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.38); color:#FDE68A; font-size:12px; font-weight:700; line-height:1.4;">
+        ⚠️ Le modifiche avranno effetto solo sulle <strong>prossime registrazioni del raccolto</strong> e non su quelle precedenti.
       </div>
       <div id="fieldCapoPickerList" style="padding:14px 18px; display:flex; flex-direction:column; gap:8px; max-height:56vh; overflow-y:auto;"></div>
       <div style="display:flex; align-items:center; justify-content:flex-end; gap:10px; padding:12px 18px; border-top:1px solid rgba(52,211,153,0.16); background:rgba(0,0,0,0.22);">
@@ -1062,6 +1068,9 @@ function openFieldContainersMultiModal(fieldId) {
           <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Seleziona uno o più contenitori per ${esc(curCrop)}.</div>
         </div>
         <button type="button" onclick="document.getElementById('fieldContainersMultiModal')?.remove()" style="background:rgba(255,255,255,0.08); border:none; color:#CBD5E1; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:15px;">✕</button>
+      </div>
+      <div style="margin:12px 20px 0; padding:9px 12px; border-radius:9px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.38); color:#FDE68A; font-size:12px; font-weight:700; line-height:1.4;">
+        ⚠️ Le modifiche avranno effetto solo sulle <strong>prossime registrazioni del raccolto</strong> e non su quelle precedenti.
       </div>
       <div style="padding:16px 20px; display:flex; flex-direction:column; gap:10px; max-height:55vh; overflow-y:auto;">
         ${itemsHtml}
