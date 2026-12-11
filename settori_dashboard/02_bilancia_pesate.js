@@ -446,9 +446,44 @@ function _renderMagPesateProductsHub() {
                 .map(ff => ff.name)
                 .filter(Boolean);
               const campoLabel = campiNomi.length > 0 ? campiNomi.join(', ') : '—';
-              const qliLordoTxt = _formatMagQli(st.todayPesateLordoKg);
-              const qliTaraTxt = _formatMagQli(st.todayPesateTaraKg);
-              const qliTodayTxt = _formatMagQli(st.todayPesateKg);
+              const tareRowsOv = (typeof _getMagTareRows === 'function') ? (_getMagTareRows() || []) : [];
+              const trOv = tareRowsOv.find(r => String((r && r.prodotto) || '').trim().toLowerCase() === cropKey);
+              let ovTaraKg = 0;
+              let ovPedane = 0;
+              let ovCasse = 0;
+              let ovBins = 0;
+              (st.todayPesate || []).forEach(p => {
+                const nm = Number(p.numeroMezzi) || (p.mezzoTrasporto ? 1 : 0);
+                const nc = Number(p.unita) || 0;
+                const isB = /bin|casson/i.test(String(p.mezzoTrasporto || p.contenitore || ''));
+                if (isB) ovBins += (nm || nc || 1);
+                else {
+                  ovPedane += (nm || 1);
+                  ovCasse += nc;
+                }
+                let pt = Number(p.tara) || ((Number(p.taraMezzo) || 0) + (Number(p.taraImballi) || 0));
+                if (pt <= 0) {
+                  if (isB) {
+                    const bUnit = (trOv && Number(trOv.taraBinsKg || trOv.taraContenitoreKg) > 0) ? Number(trOv.taraBinsKg || trOv.taraContenitoreKg) : 35;
+                    pt = (nm || nc || 1) * bUnit;
+                  } else {
+                    const pUnit = (trOv && Number(trOv.taraMezzoKg) > 0) ? Number(trOv.taraMezzoKg) : 15;
+                    const cUnit = (trOv && Number(trOv.taraContenitoreKg) > 0) ? Number(trOv.taraContenitoreKg) : 1.5;
+                    pt = (nm || 1) * pUnit + nc * cUnit;
+                  }
+                }
+                ovTaraKg += pt;
+              });
+              const ovNettoKg = Number(st.todayPesateKg) || 0;
+              const ovLordoKg = Math.max(Number(st.todayPesateLordoKg) || 0, ovNettoKg + ovTaraKg);
+              const qliLordoTxt = _formatMagQli(ovLordoKg);
+              const qliTaraTxt = _formatMagQli(ovTaraKg);
+              const qliTodayTxt = _formatMagQli(ovNettoKg);
+              const taraParts = [];
+              if (ovPedane > 0) taraParts.push(`${ovPedane} ${ovPedane === 1 ? 'pedana' : 'pedane'}`);
+              if (ovCasse > 0) taraParts.push(`${ovCasse} casse`);
+              if (ovBins > 0) taraParts.push(`${ovBins} ${ovBins === 1 ? 'bin' : 'bins'}`);
+              const taraSubTxt = taraParts.join(' • ');
               const hasActivity = st.todayPesate.length > 0;
               const baseBg = hasActivity ? 'rgba(52,211,153,0.05)' : 'transparent';
 
@@ -468,13 +503,14 @@ function _renderMagPesateProductsHub() {
                     </div>
                   </td>
                   <td style="padding: 13px 16px; font-size: 13.5px; font-weight: 750; color: #CBD5E1; white-space: nowrap;">
-                    🌾 ${_escapeMagHtml(campoLabel)}
+                    🗺️ ${_escapeMagHtml(campoLabel)}
                   </td>
                   <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
                     <span style="font-size: 15px; font-weight: 800; color: #E2E8F0;">${qliLordoTxt}</span>
                   </td>
                   <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
-                    <span style="font-size: 14.5px; font-weight: 750; color: #94A3B8;">${qliTaraTxt}</span>
+                    <div style="font-size: 14.5px; font-weight: 800; color: ${ovTaraKg > 0 ? '#FBBF24' : '#94A3B8'};">${qliTaraTxt}</div>
+                    ${taraSubTxt ? `<div style="font-size: 10.5px; color: #94A3B8; font-weight: 700; margin-top: 2px;">${taraSubTxt}</div>` : ''}
                   </td>
                   <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
                     <span style="font-size: 17px; font-weight: 900; color: #34D399;">${qliTodayTxt}</span>
