@@ -951,20 +951,18 @@ function _renderCampiColtivazioneModalContent() {
                 const opts = `<option value="">— Da assegnare —</option>` +
                   sortedProds.map(p => `<option value="${esc(p.name)}" ${String(p.name || '').toLowerCase() === cur.toLowerCase() ? 'selected' : ''}>${esc((p.icon || '🌱') + ' ' + p.name)}</option>`).join('');
                 const contList = _getFieldContainersForProduct(cur);
-                const curCont = String(ff.contenitoreRaccolta || '').trim();
+                const curContArr = Array.isArray(ff.contenitoriRaccolta) && ff.contenitoriRaccolta.length > 0
+                  ? ff.contenitoriRaccolta.map(x => String(x || '').trim()).filter(Boolean)
+                  : String(ff.contenitoreRaccolta || '').split(',').map(x => x.trim()).filter(Boolean);
                 const contIcon = (name) => name === 'Platoncino' ? '🧺' : (name === 'Cassa' || name === 'Cassetta') ? '🗃️' : (name === 'Bins/Cassone' || name === 'Cassone (Bins)') ? '📥' : '📦';
-                const contOpts = !cur
-                  ? `<option value="">— Seleziona prodotto —</option>`
-                  : contList.length === 0
-                    ? `<option value="">— Nessuno in setup —</option>`
-                    : `<option value="">— Da assegnare —</option>` + contList.map(c => {
-                        const cName = String(c.harvestContainer || '').trim();
-                        const w = Number(c.harvestContainerWeight || c.unitWeight) || 0;
-                        const wLabel = w > 0 ? ` (${w} kg)` : '';
-                        const sel = cName.toLowerCase() === curCont.toLowerCase() ? 'selected' : '';
-                        return `<option value="${esc(cName)}" ${sel}>${contIcon(cName)} ${esc(cName + wLabel)}</option>`;
-                      }).join('');
                 const contDisabled = !cur || contList.length === 0;
+                const contBtnLabel = !cur
+                  ? '— Seleziona prodotto —'
+                  : contList.length === 0
+                    ? '— Nessuno in setup —'
+                    : curContArr.length === 0
+                      ? '— Da assegnare —'
+                      : curContArr.map(c => `${contIcon(c)} ${c}`).join(', ');
                 const allPers = (typeof getPersonaleList === 'function')
                   ? getPersonaleList()
                   : (Array.isArray(window.personale) ? window.personale : []);
@@ -999,10 +997,11 @@ function _renderCampiColtivazioneModalContent() {
                       </select>
                     </td>
                     <td style="padding:11px 14px;">
-                      <select onchange="setFieldContainerQuick('${esc(ff.id)}', this.value)" ${contDisabled ? 'disabled' : ''}
-                        style="width:100%; min-width:170px; background:#07130D; border:1px solid ${contDisabled ? 'rgba(255,255,255,0.12)' : 'rgba(52,211,153,0.4)'}; color:${contDisabled ? '#64748B' : '#F8FAFC'}; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:750; ${contDisabled ? 'opacity:0.7; cursor:not-allowed;' : ''}">
-                        ${contOpts}
-                      </select>
+                      <button type="button" onclick="openFieldContainersMultiModal('${esc(ff.id)}')" ${contDisabled ? 'disabled' : ''}
+                        style="width:100%; min-width:170px; text-align:left; background:#07130D; border:1px solid ${contDisabled ? 'rgba(255,255,255,0.12)' : 'rgba(52,211,153,0.4)'}; color:${contDisabled ? '#64748B' : '#F8FAFC'}; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:750; display:flex; align-items:center; justify-content:space-between; gap:8px; ${contDisabled ? 'opacity:0.7; cursor:not-allowed;' : 'cursor:pointer;'}">
+                        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(contBtnLabel)}</span>
+                        <span style="font-size:10px; color:#94A3B8; flex-shrink:0;">▾</span>
+                      </button>
                     </td>
                     <td style="padding:11px 14px;">
                       <select onchange="setFieldCaposquadraQuick('${esc(ff.id)}', this.value)" ${capoDisabled ? 'disabled' : ''}
@@ -1031,3 +1030,80 @@ function _renderCampiColtivazioneModalContent() {
     </div>
   `;
 }
+
+function openFieldContainersMultiModal(fieldId) {
+  const ff = (farmFields || []).find(f => String(f.id) === String(fieldId));
+  if (!ff) return;
+  const curCrop = String(ff.raccoltoDestinato || '').trim();
+  const contList = _getFieldContainersForProduct(curCrop);
+  if (!curCrop || contList.length === 0) return;
+
+  const selectedSet = new Set(
+    (Array.isArray(ff.contenitoriRaccolta) && ff.contenitoriRaccolta.length > 0
+      ? ff.contenitoriRaccolta
+      : String(ff.contenitoreRaccolta || '').split(',')
+    ).map(x => String(x || '').trim().toLowerCase()).filter(Boolean)
+  );
+  const contIcon = (name) => name === 'Platoncino' ? '🧺' : (name === 'Cassa' || name === 'Cassetta') ? '🗃️' : (name === 'Bins/Cassone' || name === 'Cassone (Bins)') ? '📥' : '📦';
+  const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  const old = document.getElementById('fieldContainersMultiModal');
+  if (old) old.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'fieldContainersMultiModal';
+  overlay.style.cssText = 'position:fixed; inset:0; background:rgba(2,10,6,0.78); backdrop-filter:blur(4px); z-index:10050; display:flex; align-items:center; justify-content:center; padding:16px;';
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+
+  const itemsHtml = contList.map((c, idx) => {
+    const cName = String(c.harvestContainer || '').trim();
+    const w = Number(c.harvestContainerWeight || c.unitWeight) || 0;
+    const wLabel = w > 0 ? ` (${w} kg)` : '';
+    const checked = selectedSet.has(cName.toLowerCase()) ? 'checked' : '';
+    return `
+      <label style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 14px; border-radius:11px; border:1px solid rgba(52,211,153,0.32); background:rgba(16,185,129,0.08); cursor:pointer; font-size:14px; font-weight:750; color:#F8FAFC;">
+        <span style="display:flex; align-items:center; gap:10px;">
+          <input type="checkbox" class="fcm-chk" value="${esc(cName)}" ${checked} style="width:18px; height:18px; accent-color:#10B981; cursor:pointer;">
+          <span>${contIcon(cName)} ${esc(cName + wLabel)}</span>
+        </span>
+      </label>
+    `;
+  }).join('');
+
+  overlay.innerHTML = `
+    <div style="width:100%; max-width:440px; background:#091B12; border:1.5px solid rgba(52,211,153,0.45); border-radius:16px; box-shadow:0 24px 60px rgba(0,0,0,0.65); overflow:hidden;">
+      <div style="padding:16px 20px; border-bottom:1px solid rgba(52,211,153,0.2); display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <div style="font-size:16px; font-weight:900; color:#F8FAFC;">📦 Contenitori — ${esc(ff.name)}</div>
+          <div style="font-size:12px; color:#94A3B8; margin-top:2px;">Seleziona uno o più contenitori per ${esc(curCrop)}.</div>
+        </div>
+        <button type="button" onclick="document.getElementById('fieldContainersMultiModal')?.remove()" style="background:rgba(255,255,255,0.08); border:none; color:#CBD5E1; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:15px;">✕</button>
+      </div>
+      <div style="padding:16px 20px; display:flex; flex-direction:column; gap:10px; max-height:55vh; overflow-y:auto;">
+        ${itemsHtml}
+      </div>
+      <div style="padding:14px 20px; border-top:1px solid rgba(52,211,153,0.2); display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" onclick="document.getElementById('fieldContainersMultiModal')?.remove()" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); color:#E2E8F0; padding:8px 16px; border-radius:9px; font-size:13px; font-weight:800; cursor:pointer;">Annulla</button>
+        <button type="button" id="btnConfirmFieldContainersMulti" style="background:linear-gradient(135deg,#10B981,#059669); border:none; color:#041E14; padding:8px 18px; border-radius:9px; font-size:13px; font-weight:900; cursor:pointer;">✓ Conferma</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  const btnOk = document.getElementById('btnConfirmFieldContainersMulti');
+  if (btnOk) {
+    btnOk.onclick = () => {
+      const chosen = Array.from(overlay.querySelectorAll('.fcm-chk:checked')).map(el => String(el.value || '').trim()).filter(Boolean);
+      ff.contenitoriRaccolta = chosen;
+      ff.contenitoreRaccolta = chosen.join(', ');
+      if (typeof saveHarvests === 'function') saveHarvests();
+      overlay.remove();
+      if (typeof renderCampiColtivazioneModal === 'function') renderCampiColtivazioneModal();
+      if (typeof renderHarvestView === 'function') renderHarvestView();
+      if (typeof showToast === 'function') {
+        showToast(chosen.length ? `Contenitori di ${ff.name}: ${chosen.join(', ')}` : `Contenitori di ${ff.name} rimossi.`);
+      }
+    };
+  }
+}
+window.openFieldContainersMultiModal = openFieldContainersMultiModal;

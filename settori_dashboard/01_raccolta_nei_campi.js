@@ -270,7 +270,7 @@ function renderHarvestFieldsOverview() {
             const todayQliStr = (todayKg / 100).toFixed(3).replace('.', ',') + ' Q.li';
             const cropIcon = destName ? ((prodMatch && prodMatch.icon) || (crp && crp.icon) || '🌱') : '—';
             const cropName = destName || 'Da assegnare';
-            const containerName = ff.contenitoreRaccolta || ((crp && crp.harvestContainer) ? crp.harvestContainer : 'Cassa');
+            const containerName = String(ff.contenitoreRaccolta || '').trim();
 
             // Caposquadra assegnato
             const capis = getCapisquadraForField(ff);
@@ -360,7 +360,7 @@ function renderHarvestFieldsOverview() {
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap; cursor: default;">
                   <span style="font-size: 18px; font-weight: 900; color: #F8FAFC;">${todayUnits.toLocaleString('it-IT')}</span>
-                  <div style="font-size: 11px; color: #94A3B8; font-weight: 600; margin-top: 1px;">Contenitori (${containerName})</div>
+                  <div style="font-size: 11px; color: #94A3B8; font-weight: 600; margin-top: 1px;">${containerName || '—'}</div>
                 </td>
                 <td style="padding: 13px 16px; text-align: right; white-space: nowrap; cursor: default;">
                   <span style="font-size: 15.5px; font-weight: 900; color: ${todayKg > 0 ? '#34D399' : '#64748B'};">${todayQliStr}</span>
@@ -544,7 +544,7 @@ function renderHarvestFieldDetail() {
 
   // Calcolo KPI reali da Telegram (solo per il campo selezionato)
   const containerName = currCrop?.harvestContainer || '';
-  const containerSubLabel = containerName ? `Contenitori (${containerName})` : 'Contenitori';
+  const containerSubLabel = containerName || '—';
   const unitW = Number(currCrop?.harvestContainerWeight || currCrop?.unitWeight || 2);
   const calcLotKg = (l) => _computeLotNetEstimatedKg(l, currCrop);
   const formatKgDisplay = (kg) => {
