@@ -420,7 +420,7 @@ function renderMagLavorazioniPanel() {
               const isAct = activeGroup && g.key === activeGroup.key;
               return `
                 <button type="button"
-                  onclick="window._activeLineaQueueTab='${g.key}'; if(typeof renderMagLavorazionePanel==='function') renderMagLavorazionePanel();"
+                  onclick="window._activeLineaQueueTab='${g.key}'; if(typeof renderMagLavorazioniPanel==='function') renderMagLavorazioniPanel();"
                   style="display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; gap:8px; padding:16px 18px; border-radius:14px; cursor:pointer; text-align:left; transition:all 0.16s ease; ${isAct ? 'background:linear-gradient(135deg, rgba(16,185,129,0.26) 0%, rgba(5,150,105,0.18) 100%); border:2px solid #34D399; box-shadow:0 6px 20px rgba(16,185,129,0.22);' : 'background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.22);'}">
                   <div style="font-size:13.5px; font-weight:850; color:${isAct ? '#FFFFFF' : g.color};">${g.title}</div>
                   <div style="display:flex; align-items:baseline; gap:8px;">
