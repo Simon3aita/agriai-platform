@@ -809,7 +809,6 @@ function renderSpedizioniPanel() {
                   </td>
                   <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
                     <div style="font-size:15px; font-weight:900; color:#34D399;">${_escapeMagHtml(numConfDisp)}</div>
-                    ${qliSubDisp ? `<div style="font-size:11px; color:#94A3B8; margin-top:2px;">${_escapeMagHtml(qliSubDisp)}</div>` : ''}
                   </td>
                   <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
                     <div style="font-size:14.5px; font-weight:900; color:${isNeg ? '#F87171' : '#38BDF8'};">
@@ -1001,7 +1000,6 @@ function renderSpedizioniPanel() {
                   </td>
                   <td style="padding:12px 14px; text-align:right; white-space:nowrap;">
                     <div style="font-weight:900; color:#34D399; font-size:13.5px;">${numConfVal > 0 ? numConfVal.toLocaleString('it-IT') : '—'}</div>
-                    ${r.pesoKg > 0 ? `<div style="font-size:11px; color:#94A3B8;">${_fmtSpedQli(r.pesoKg)}</div>` : ''}
                   </td>
                   <td style="padding:12px 14px; min-width:175px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
