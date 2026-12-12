@@ -587,7 +587,8 @@ function _renderMagPesateLivePanel() {
       .filter(p => p && /magazzin|mulett/i.test(`${p.ruolo || ''} ${p.reparto || ''} ${p.role || ''}`))
       .map(p => String(p.nome || p.name || '').trim())
       .filter(Boolean);
-    chatSubEl.textContent = magNames.length > 0 ? magNames.join(', ') : 'Bot Magazzino';
+    chatSubEl.textContent = magNames.length > 0 ? magNames.join(', ') : '';
+    chatSubEl.style.display = magNames.length > 0 ? '' : 'none';
   }
 
   const tableTitleEl = document.getElementById('magPesateTableTitle');
