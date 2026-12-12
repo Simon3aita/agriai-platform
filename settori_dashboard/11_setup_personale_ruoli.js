@@ -221,7 +221,7 @@ async function syncPersonaleWithServer(userFeedback = false) {
         }
 
         if (userFeedback && typeof showToast === 'function') {
-          showToast('🔄 Stato collegamenti Bot Telegram sincronizzato!');
+          showToast('🔄 Stato collegamenti Telegram sincronizzato!');
         }
       }
     }
@@ -1255,12 +1255,12 @@ async function inviaMessaggioTurnoTelegram() {
         }
       } else if (data.totaleInviati > 0 && data.totaleFalliti > 0) {
         const fallitiTxt = data.falliti.map(f => `• ${f.nome}: ${f.motivo}`).join('\n');
-        alert(`✅ Notifiche consegnate su Telegram a:\n${data.inviati.join(', ')}\n\n⚠️ Non consegnate a:\n${fallitiTxt}\n\n👉 NOTA: Ciascun collaboratore deve aver avviato il Bot Centrale (${_getCentralBotHandleForStaff()}) con /start per ricevere la notifica.`);
+        alert(`✅ Notifiche consegnate su Telegram a:\n${data.inviati.join(', ')}\n\n⚠️ Non consegnate a:\n${fallitiTxt}\n\n👉 NOTA: Ciascun collaboratore deve aver avviato il canale Telegram (${_getCentralBotHandleForStaff()}) con /start per ricevere la notifica.`);
       } else {
         const fallitiTxt = data.falliti && data.falliti.length > 0 
           ? data.falliti.map(f => `• ${f.nome}: ${f.motivo}`).join('\n')
           : 'Nessun addetto ha il Chat ID Telegram collegato.';
-        alert(`⚠️ ATTENZIONE: Nessun messaggio recapitato su Telegram!\n\nMotivo:\n${fallitiTxt}\n\n👉 COME RISOLVERE:\nCiascun collaboratore deve aprire il Bot Centrale (${_getCentralBotHandleForStaff()}) e premere AVVIA (/start).`);
+        alert(`⚠️ ATTENZIONE: Nessun messaggio recapitato su Telegram!\n\nMotivo:\n${fallitiTxt}\n\n👉 COME RISOLVERE:\nCiascun collaboratore deve aprire il canale Telegram (${_getCentralBotHandleForStaff()}) e premere AVVIA (/start).`);
       }
       return;
     }

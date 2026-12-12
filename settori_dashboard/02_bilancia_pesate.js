@@ -606,7 +606,7 @@ function _renderMagPesateLivePanel() {
       chatCont.innerHTML = `
         <div style="text-align:center; padding:40px 18px; color:#94A3B8;">
           <div style="font-size:32px; margin-bottom:10px;">📡</div>
-          <div style="font-size:14px; font-weight:800; color:white;">In attesa di messaggi sul Bot Magazzino</div>
+          <div style="font-size:14px; font-weight:800; color:white;">In attesa di messaggi Telegram</div>
           <div style="font-size:11.5px; margin-top:6px; line-height:1.5; color:#94A3B8;">
             I messaggi testuali e le note vocali inviate dai magazzinieri o mulettisti${selectedCrop ? ` per <b>${_escapeMagHtml(selectedCrop.name || selectedCrop.id)}</b>` : ''} appariranno qui in tempo reale con trascrizione e calcolo automatico delle tare.
           </div>
@@ -643,7 +643,7 @@ function _renderMagPesateLivePanel() {
             ${botReply ? `
               <div style="align-self:flex-start; max-width:90%; background:#182533; border:1px solid rgba(56,189,248,0.3); color:white; border-radius:12px 12px 12px 2px; padding:10px 14px; box-shadow:0 2px 6px rgba(0,0,0,0.25);">
                 <div style="font-size:10.5px; font-weight:800; color:#38BDF8; margin-bottom:4px; display:flex; align-items:center; gap:4px;">
-                  <span>🤖 AiGrario Bot</span>
+                  <span>🤖 AiGrario</span>
                   ${m.campo ? `<span style="font-size:10px; color:#94A3B8; font-weight:600;">[${_escapeMagHtml(m.campo)}]</span>` : ''}
                 </div>
                 <div style="font-size:12px; line-height:1.4; word-break:break-word;">${botReply}</div>

@@ -158,8 +158,8 @@ async function resendMagLavToTelegram(orderId) {
       window.lavorazioniMagazzino = data.lavorazioniMagazzino || _getMagLavorazioniList();
       renderMagLavorazioniPanel();
       const msg = data.telegram && data.telegram.sent
-        ? `Ordine inoltrato al Bot Telegram Magazzino!`
-        : 'Bot Magazzino non ancora collegato nelle Impostazioni Telegram.';
+        ? `Ordine inoltrato su Telegram Magazzino!`
+        : 'Canale Telegram Magazzino non ancora collegato nelle Impostazioni Telegram.';
       if (typeof showToast === 'function') showToast(msg);
     }
   } catch (err) {
@@ -500,7 +500,7 @@ function renderMagLavorazioniPanel() {
       <div style="font-size:32px; margin-bottom:10px;">📡</div>
       <div style="font-size:14px; font-weight:800; color:white;">Nessuna richiesta inviata</div>
       <div style="font-size:11.5px; margin-top:6px; line-height:1.5;">
-        Il Titolare o il Ragioniere scrivono (o mandano un vocale) al Bot Telegram, ad esempio:<br>
+        Il Titolare o il Ragioniere scrivono (o mandano un vocale) su Telegram, ad esempio:<br>
         <i style="color:#CBD5E1;">«Prepara 80 cassette di fragole per Ortofrutta Centrale»</i><br>
         L'ordine compare nella tabella e il Responsabile della Linea Produttiva lo riceve subito su Telegram.
       </div>
@@ -530,7 +530,7 @@ function renderMagLavorazioniPanel() {
         </div>
         ${reply ? `
           <div style="align-self:${isRequest ? 'flex-start' : 'flex-end'}; max-width:88%; background:#182533; border:1px solid rgba(56,189,248,0.3); color:#E2E8F0; border-radius:12px; padding:8px 12px;">
-            <div style="font-size:10.5px; font-weight:800; color:#38BDF8; margin-bottom:3px;">🤖 AiGrario Bot</div>
+            <div style="font-size:10.5px; font-weight:800; color:#38BDF8; margin-bottom:3px;">🤖 AiGrario</div>
             <div style="font-size:11.5px; line-height:1.4; word-break:break-word;">${reply}</div>
           </div>
         ` : ''}

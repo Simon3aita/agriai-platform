@@ -1001,7 +1001,7 @@ function renderTelegramFeedBubble(m) {
       ${m.reply ? `
         <div style="align-self:flex-start; max-width:90%; background:#182533; border:1px solid rgba(56,189,248,0.3); color:white; border-radius:12px 12px 12px 2px; padding:10px 14px; box-shadow:0 2px 6px rgba(0,0,0,0.25);">
           <div style="font-size:10.5px; font-weight:800; color:#38BDF8; margin-bottom:4px; display:flex; align-items:center; gap:4px;">
-            <span>🤖 AiGrario Bot</span>
+            <span>🤖 AiGrario</span>
             ${m.campo ? `<span style="font-size:10px; color:#94A3B8; font-weight:600;">[${m.campo}]</span>` : ''}
           </div>
           <div style="font-size:12px; line-height:1.4; word-break:break-word;">

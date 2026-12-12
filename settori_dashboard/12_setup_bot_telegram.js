@@ -50,7 +50,7 @@ const BOT_ROLE_META = {
     icon: '🤖',
     reparto: 'all',
     defaultInvite: (azienda, botHandle) =>
-      `Ciao! Ti invito ad attivare il Bot Telegram Centrale "${botHandle}" di ${azienda}. Il bot riconoscerà automaticamente il tuo ruolo autorizzato. Apri il link qui sotto e premi AVVIA:`
+      `Ciao! Ti invito ad attivare l'AI Telegram "${botHandle}" di ${azienda}. Riconoscerà automaticamente il tuo ruolo autorizzato. Apri il link qui sotto e premi AVVIA:`
   },
   botCampo: {
     label: '1. Ruolo Campo & Raccolta',
@@ -58,7 +58,7 @@ const BOT_ROLE_META = {
     icon: '🌾',
     reparto: 'campo',
     defaultInvite: (azienda, botHandle) =>
-      `Ciao! Ti invito ad attivare il Bot Telegram Centrale "${botHandle}" di ${azienda} per il tuo ruolo Campo & Raccolta (invio carichi e note vocali). Apri il link qui sotto e premi AVVIA:`
+      `Ciao! Ti invito ad attivare l'AI Telegram "${botHandle}" di ${azienda} per il tuo ruolo Campo & Raccolta (invio carichi e note vocali). Apri il link qui sotto e premi AVVIA:`
   },
   botMagazzino: {
     label: '2. Ruolo Magazzino & Celle Frigo',
@@ -66,7 +66,7 @@ const BOT_ROLE_META = {
     icon: '📦',
     reparto: 'magazzino',
     defaultInvite: (azienda, botHandle) =>
-      `Ciao! Ti invito ad attivare il Bot Telegram Centrale "${botHandle}" di ${azienda} per il tuo ruolo Magazzino (bilancia, pesate e celle frigorifere). Apri il link qui sotto e premi AVVIA:`
+      `Ciao! Ti invito ad attivare l'AI Telegram "${botHandle}" di ${azienda} per il tuo ruolo Magazzino (bilancia, pesate e celle frigorifere). Apri il link qui sotto e premi AVVIA:`
   },
   botCommerciale: {
     label: '3. Ruolo Commerciale & Ordini',
@@ -74,7 +74,7 @@ const BOT_ROLE_META = {
     icon: '💼',
     reparto: 'commerciale',
     defaultInvite: (azienda, botHandle) =>
-      `Ciao! Ti invito ad attivare il Bot Telegram Centrale "${botHandle}" di ${azienda} per il tuo ruolo Commerciale & Spedizioni (ordini B2B e partenze). Apri il link qui sotto e premi AVVIA:`
+      `Ciao! Ti invito ad attivare l'AI Telegram "${botHandle}" di ${azienda} per il tuo ruolo Commerciale & Spedizioni (ordini B2B e partenze). Apri il link qui sotto e premi AVVIA:`
   },
   botTitolare: {
     label: '4. Ruolo Titolare & Direzione',
@@ -82,7 +82,7 @@ const BOT_ROLE_META = {
     icon: '👑',
     reparto: 'direzione',
     defaultInvite: (azienda, botHandle) =>
-      `Ciao! Ti invito ad attivare il Bot Telegram Centrale "${botHandle}" di ${azienda} con accesso completo Direzione & Supervisione. Apri il link qui sotto e premi AVVIA:`
+      `Ciao! Ti invito ad attivare l'AI Telegram "${botHandle}" di ${azienda} con accesso completo Direzione & Supervisione. Apri il link qui sotto e premi AVVIA:`
   }
 };
 
@@ -4525,7 +4525,7 @@ async function attivaWebhookBot(roleKey = 'botCentrale', btnEl) {
       if (typeof saveHarvests === 'function') saveHarvests();
       updateTelegramBadge();
       const brandLine = _formatBrandingSummaryMsg(data.branding);
-      alert(`✅ Webhook Telegram collegato con successo!\nIl Bot Centrale è ora attivo e in ascolto multi-ruolo con Gemini.${brandLine}`);
+      alert(`✅ Webhook Telegram collegato con successo!\nAiGrario AI Telegram è ora attivo e in ascolto multi-ruolo.${brandLine}`);
       const badgeHtml = _getBotStatusBadgeHtml(store[targetKey]);
       const stEl = document.getElementById('status_' + targetKey);
       if (stEl) stEl.innerHTML = badgeHtml;
