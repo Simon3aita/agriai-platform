@@ -1303,9 +1303,14 @@ async def edit_telegram_message_text(
         body["reply_markup"] = reply_markup
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
-            await client.post(url, json=body)
+            resp = await client.post(url, json=body)
+            if resp.status_code == 200 and resp.json().get("ok"):
+                return True
+            print(f"[TELEGRAM] editMessageText non ok: {resp.status_code} {resp.text[:200]}")
+            return False
     except Exception as e:
         print(f"[TELEGRAM] Errore editMessageText: {e}")
+        return False
 
 
 # ============================================================================
@@ -4991,14 +4996,18 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 f"Seleziona il <b>contenitore</b> utilizzato:"
             )
             if cq_msg_id:
-                await asyncio.gather(
+                _, _edit_ok = await asyncio.gather(
                     answer_telegram_callback_query(bot_token, cq_id, f"🗺️ {sel_field}"),
                     edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step2_txt, reply_markup=_cc_step2_kb(conts_f)),
+                    return_exceptions=True,
                 )
+                if _edit_ok is not True:
+                    await send_telegram_message(bot_token, cq_chat_id, step2_txt, reply_markup=_cc_step2_kb(conts_f))
             else:
                 await asyncio.gather(
                     answer_telegram_callback_query(bot_token, cq_id, f"🗺️ {sel_field}"),
                     send_telegram_message(bot_token, cq_chat_id, step2_txt, reply_markup=_cc_step2_kb(conts_f)),
+                    return_exceptions=True,
                 )
             return {"ok": True}
 
@@ -5927,17 +5936,34 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     reply_markup=build_caposquadra_persistent_keyboard(),
                 )
                 return {"ok": True}
-            CAPOSQUADRA_LOAD_SESSIONS[user_id_str] = {
-                "step": "field",
-                "ts": datetime.now().timestamp(),
-            }
             await send_telegram_message(bot_token, chat_id, "🗺️ Avvio registrazione carico...", reply_markup={"remove_keyboard": True})
-            await send_telegram_message(
-                bot_token,
-                chat_id,
-                "🗺️ <b>Registra Carico — Step 1/4</b>\n\nSeleziona il <b>campo</b> di provenienza:",
-                reply_markup=_cc_step1_kb(_capo_fields),
-            )
+            if len(_capo_fields) == 1:
+                _only_field, _only_crop = _capo_fields[0]
+                _only_conts = _get_configured_containers_for_fields(company_state, [_only_field]) or ["Cassa"]
+                CAPOSQUADRA_LOAD_SESSIONS[user_id_str] = {
+                    "step": "container",
+                    "campo": _only_field,
+                    "prodotto": _only_crop or "",
+                    "containers": _only_conts,
+                    "ts": datetime.now().timestamp(),
+                }
+                _s2_txt = (
+                    f"🗺️ <b>Registra Carico — Step 2/4</b>\n"
+                    f"📍 Campo: <b>{_only_field}</b>" + (f" ({_only_crop})" if _only_crop else "") + "\n\n"
+                    f"Seleziona il <b>contenitore</b> utilizzato:"
+                )
+                await send_telegram_message(bot_token, chat_id, _s2_txt, reply_markup=_cc_step2_kb(_only_conts))
+            else:
+                CAPOSQUADRA_LOAD_SESSIONS[user_id_str] = {
+                    "step": "field",
+                    "ts": datetime.now().timestamp(),
+                }
+                await send_telegram_message(
+                    bot_token,
+                    chat_id,
+                    "🗺️ <b>Registra Carico — Step 1/4</b>\n\nSeleziona il <b>campo</b> di provenienza:",
+                    reply_markup=_cc_step1_kb(_capo_fields),
+                )
             return {"ok": True}
 
         _cc_sess = CAPOSQUADRA_LOAD_SESSIONS.get(user_id_str)
