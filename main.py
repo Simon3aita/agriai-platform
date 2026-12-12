@@ -1604,6 +1604,61 @@ def resolve_magazzino_tare_breakdown(p_info: dict, company_state: dict, prodotto
     mezzo_raw = str(p_info.get("mezzo_trasporto") or "").strip()
     num_mezzi = _to_int(p_info.get("numero_mezzi"))
 
+    # Priorità 0: Setup Tare Contenitori per il Trasporto (magazzinoSetup.tareRighe)
+    tare_righe = mag_setup.get("tareRighe") if isinstance(mag_setup.get("tareRighe"), list) else []
+    prod_low = (prodotto_nome or "").strip().lower()
+    is_bin_req = ("bin" in mezzo_raw.lower() or "casson" in mezzo_raw.lower() or "bnz" in mezzo_raw.lower()
+                  or "bin" in cont_pes.lower() or "casson" in cont_pes.lower() or "bnz" in cont_pes.lower())
+    if tare_righe and prod_low:
+        matched_riga = None
+        for r in tare_righe:
+            if not isinstance(r, dict):
+                continue
+            r_prod = str(r.get("prodotto") or "").strip().lower()
+            if not r_prod or (r_prod != prod_low and prod_low not in r_prod and r_prod not in prod_low):
+                continue
+            r_cont = str(r.get("contenitore") or "").strip().lower()
+            r_is_bin = ("bnz" in r_cont or "bin" in r_cont or "casson" in r_cont)
+            if r_is_bin == is_bin_req:
+                matched_riga = r
+                break
+        if matched_riga:
+            t_cont_u = _to_float(matched_riga.get("taraContenitoreKg")) or 0.0
+            t_mez_u = _to_float(matched_riga.get("taraMezzoKg")) or 0.0
+            if is_bin_req:
+                n_b = num_mezzi or unita_pes or 1
+                tara_mezzo_val = round(n_b * t_cont_u, 2)
+                tara_imb_val = 0.0
+                tara_tot_val = tara_mezzo_val
+                netto_val = round(max(0.0, p_lordo - tara_tot_val), 2) if p_lordo is not None else p_netto_ai
+                return {
+                    "mezzo_nome": str(matched_riga.get("contenitore") or "Bins"),
+                    "numero_mezzi": n_b,
+                    "contenitore_nome": str(matched_riga.get("contenitore") or "Bins"),
+                    "unita": n_b,
+                    "tara_mezzo": tara_mezzo_val,
+                    "tara_imballi": tara_imb_val,
+                    "tara_totale": tara_tot_val,
+                    "peso_netto_kg": netto_val,
+                }
+            else:
+                n_m = num_mezzi or 1
+                n_c = unita_pes or 0
+                tara_mezzo_val = round(n_m * t_mez_u, 2)
+                tara_imb_val = round(n_c * t_cont_u, 2)
+                tara_tot_val = round(tara_mezzo_val + tara_imb_val, 2)
+                netto_val = round(max(0.0, p_lordo - tara_tot_val), 2) if p_lordo is not None else p_netto_ai
+                return {
+                    "mezzo_nome": str(matched_riga.get("mezzo") or "Pedana"),
+                    "numero_mezzi": n_m,
+                    "contenitore_nome": str(matched_riga.get("contenitore") or cont_pes or "Cassa"),
+                    "unita": n_c,
+                    "tara_mezzo": tara_mezzo_val,
+                    "tara_imballi": tara_imb_val,
+                    "tara_totale": tara_tot_val,
+                    "peso_netto_kg": netto_val,
+                }
+
     # Match eventuale prodotto nel setup Livello 3
     prod_cfg = None
     prod_low = (prodotto_nome or "").strip().lower()
