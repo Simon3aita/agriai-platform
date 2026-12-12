@@ -5856,6 +5856,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 "step": "field",
                 "ts": datetime.now().timestamp(),
             }
+            await send_telegram_message(bot_token, chat_id, "🗺️ Avvio registrazione carico...", reply_markup={"remove_keyboard": True})
             await send_telegram_message(
                 bot_token,
                 chat_id,
@@ -5913,6 +5914,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     reply_markup=build_mulettista_persistent_keyboard(azienda_id, user_id_str),
                 )
                 return {"ok": True}
+            await send_telegram_message(bot_token, chat_id, "🚜 Apertura ordini da movimentare...", reply_markup={"remove_keyboard": True})
             lines_m = ["🚜 <b>Ordini da Movimentare</b>\n"]
             kb_m = []
             for o in to_move[:15]:
@@ -5947,6 +5949,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 "step": "field",
                 "ts": datetime.now().timestamp(),
             }
+            await send_telegram_message(bot_token, chat_id, "⚖️ Avvio registrazione pesata...", reply_markup={"remove_keyboard": True})
             await send_telegram_message(
                 bot_token,
                 chat_id,
