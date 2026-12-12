@@ -5067,8 +5067,44 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             cont_cc = sess.get("contenitore") or "Cassa"
             qty_cc = int(sess.get("qty") or 0)
             _, c_icon_cc = resolve_field_crop_info(campo_cc, company_state)
-            unit_w_cc = get_container_weight_for_crop(colt_cc, company_state) or 0.0
-            kg_cc = round(qty_cc * float(unit_w_cc), 1)
+            _cont_low_cc = str(cont_cc or "").lower()
+            _is_bin_cc = ("bns" in _cont_low_cc or "bnz" in _cont_low_cc or "bin" in _cont_low_cc or "casson" in _cont_low_cc)
+            _prod_low_cc = str(colt_cc or "").strip().lower()
+            def _same_prod_cc(a: str, b: str) -> bool:
+                if not a or not b:
+                    return False
+                return a == b or a in b or b in a or (len(a) >= 4 and len(b) >= 4 and a[:-1] == b[:-1])
+
+            unit_w_cc = 0.0
+            for _cr in (company_state.get("cropsData") or company_state.get("crops") or []):
+                if not isinstance(_cr, dict):
+                    continue
+                _cn = str(_cr.get("name") or "").strip().lower()
+                if not _same_prod_cc(_cn, _prod_low_cc):
+                    continue
+                _ccont = str(_cr.get("harvestContainer") or "").strip().lower()
+                _c_is_bin = ("bns" in _ccont or "bnz" in _ccont or "bin" in _ccont or "casson" in _ccont)
+                if _c_is_bin == _is_bin_cc and float(_cr.get("harvestContainerWeight") or 0) > 0:
+                    unit_w_cc = float(_cr.get("harvestContainerWeight"))
+                    break
+            if unit_w_cc <= 0:
+                unit_w_cc = float(get_container_weight_for_crop(colt_cc, company_state) or 0.0)
+
+            tara_u_cc = 0.0
+            _mag_setup_cc = company_state.get("magazzinoSetup") if isinstance(company_state.get("magazzinoSetup"), dict) else {}
+            for _tr in (_mag_setup_cc.get("tareRighe") or []):
+                if not isinstance(_tr, dict):
+                    continue
+                _tp = str(_tr.get("prodotto") or "").strip().lower()
+                if not _same_prod_cc(_tp, _prod_low_cc):
+                    continue
+                _tc = str(_tr.get("contenitoreTipo") or _tr.get("contenitore") or _tr.get("mezzoTipo") or "").strip().lower()
+                _t_is_bin = ("bns" in _tc or "bnz" in _tc or "bin" in _tc or "casson" in _tc)
+                if _t_is_bin == _is_bin_cc and float(_tr.get("taraContenitoreKg") or 0) > 0:
+                    tara_u_cc = float(_tr.get("taraContenitoreKg"))
+                    break
+
+            kg_cc = round(qty_cc * max(0.0, float(unit_w_cc) - float(tara_u_cc)), 2)
             nome_short_cc = _format_short_person_name(matched_cs.get("nome", cq_sender))
             mans_cc = get_mansione_label(matched_cs, ROLE_CAMPO)
             lot_code_cc = f"car_{now_dt.strftime('%y%m%d%H%M%S')}_{secrets.token_hex(2)}"
@@ -5081,7 +5117,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 "unita": qty_cc,
                 "contenitore": cont_cc,
                 "pesoLordoUnitKg": float(unit_w_cc),
-                "taraContenitoreUnitKg": 0.0,
+                "taraContenitoreUnitKg": float(tara_u_cc),
                 "kgStimati": kg_cc,
                 "snapshotLocked": True,
                 "stato": "In Viaggio Verso Magazzino",

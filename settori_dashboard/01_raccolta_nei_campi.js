@@ -1050,7 +1050,7 @@ function _computeLotWeightBreakdown(lot, fallbackCrop) {
   }
 
   // 2. Peso lordo unitario dal Setup Contenitori Raccolta (CROPS_DATA.harvestContainerWeight)
-  let lordoUnitKg = Number(lot.pesoLordoUnitKg) || 0;
+  let lordoUnitKg = (Number(lot.taraContenitoreUnitKg) > 0 && Number(lot.pesoLordoUnitKg) > 0) ? Number(lot.pesoLordoUnitKg) : 0;
   if (lordoUnitKg <= 0 && unita > 0 && typeof CROPS_DATA !== 'undefined' && Array.isArray(CROPS_DATA)) {
     const cropMatch = CROPS_DATA.find(c => {
       if (!c || !_sameProd(String(c.name || '').trim().toLowerCase(), prodLow)) return false;
@@ -1060,6 +1060,9 @@ function _computeLotWeightBreakdown(lot, fallbackCrop) {
     if (cropMatch && Number(cropMatch.harvestContainerWeight) > 0) {
       lordoUnitKg = Number(cropMatch.harvestContainerWeight);
     }
+  }
+  if (lordoUnitKg <= 0 && Number(lot.pesoLordoUnitKg) > 0) {
+    lordoUnitKg = Number(lot.pesoLordoUnitKg);
   }
 
   if (lordoUnitKg > 0 && unita > 0) {
