@@ -4354,7 +4354,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 "snapshotLocked": True,
                 "cellaStoccaggio": "Cella Frigorifera",
                 "tipoCanale": "text",
-                "testoTrascritto": f"Pesata guidata: {campo_mw} • {sup_desc} • Lordo {lordo_qli_fmt} Q.li • Tara {tara_kg_fmt} kg • Netto {qli_fmt} Q.li",
+                "testoTrascritto": f"Pesata registrata: {campo_mw} • {sup_desc} • Lordo {lordo_qli_fmt} Q.li • Tara {tara_kg_fmt} kg • Netto {qli_fmt} Q.li",
                 "note": f"Pesata guidata {sup_desc}",
             }
             if "pesateMagazzino" not in company_state or not isinstance(company_state["pesateMagazzino"], list):
