@@ -4267,12 +4267,14 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 f"🌱 Campo: <b>{sel_field}</b>" + (f" ({crop_for_field})" if crop_for_field else "") + "\n\n"
                 f"Seleziona il supporto pesato sulla bilancia:"
             )
-            await asyncio.gather(
+            _, _edit_ok_f = await asyncio.gather(
                 answer_telegram_callback_query(bot_token, cq_id, f"🌱 {sel_field}"),
                 edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step2_txt, reply_markup=_mw_step2_kb())
                 if cq_msg_id else send_telegram_message(bot_token, cq_chat_id, step2_txt, reply_markup=_mw_step2_kb()),
                 return_exceptions=True,
             )
+            if cq_msg_id and _edit_ok_f is not True:
+                await send_telegram_message(bot_token, cq_chat_id, step2_txt, reply_markup=_mw_step2_kb())
             return {"ok": True}
 
         if cq_data.startswith("mw_sup:"):
@@ -4292,9 +4294,6 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             }
             if sup_code not in sup_map:
                 await answer_telegram_callback_query(bot_token, cq_id, "Opzione non valida")
-                return {"ok": True}
-            if sess.get("step") != "support":
-                await answer_telegram_callback_query(bot_token, cq_id)
                 return {"ok": True}
             sup_label, is_pedana, num_sup = sup_map[sup_code]
             sess["supporto_label"] = sup_label
@@ -4319,12 +4318,14 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     f"📦 Supporto: <b>{sup_label}</b>\n\n"
                     f"Scrivi il <b>peso lordo rilevato in quintali (q.li)</b> (es. <code>7,45</code>):"
                 )
-            await asyncio.gather(
+            _, _edit_ok_s = await asyncio.gather(
                 answer_telegram_callback_query(bot_token, cq_id, sup_label),
                 edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step_next_txt, reply_markup=_mw_cancel_kb())
                 if cq_msg_id else send_telegram_message(bot_token, cq_chat_id, step_next_txt, reply_markup=_mw_cancel_kb()),
                 return_exceptions=True,
             )
+            if cq_msg_id and _edit_ok_s is not True:
+                await send_telegram_message(bot_token, cq_chat_id, step_next_txt, reply_markup=_mw_cancel_kb())
             return {"ok": True}
 
         if cq_data == "mw_confirm":
