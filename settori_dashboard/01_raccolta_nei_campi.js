@@ -595,7 +595,7 @@ function renderHarvestFieldDetail() {
     return ds === todayStr;
   });
   const targetTodayUnits = todayLots.reduce((sum, l) => sum + (Number(l.unita || l.count) || 0), 0);
-  const targetTodayKg = todayLots.reduce((sum, l) => sum + calcLotKg(l), 0);
+  const targetTodayKg = todayLots.reduce((sum, l) => sum + _computeLotWeightBreakdown(l, fieldCrop).netKg, 0);
 
   // Capisquadra assegnati a questo campo specifico
   const capisquadraDelCampo = getCapisquadraForField(currField);
