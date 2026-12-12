@@ -818,7 +818,6 @@ function renderSpedizioniPanel() {
                   <td style="padding:13px 16px; text-align:right;">
                     <div>${_renderOrdiniLavStatoBadge(o.stato)}</div>
                     ${o.note_problema ? `<div style="font-size:11px; color:#FCA5A5; margin-top:3px;">⚠️ ${_escapeMagHtml(o.note_problema)}</div>` : ''}
-                    ${o.pedane_o_lotto ? `<div style="font-size:11px; color:#6EE7B7; margin-top:3px;">🪵 ${_escapeMagHtml(o.pedane_o_lotto)}</div>` : ''}
                   </td>
                   <td style="padding:13px 16px; text-align:right; white-space:nowrap;">
                     ${(() => {
