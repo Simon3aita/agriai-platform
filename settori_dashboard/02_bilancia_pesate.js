@@ -1028,7 +1028,7 @@ function openMagazzinoSection(sectionKey) {
   } else if (key === 'lavorazioni') {
     openMagLavorazioniHub();
   } else {
-    if (title) title.textContent = '⚙️ Magazzino — Setup Pesi & Tare Trasporto';
+    if (title) title.textContent = '⚙️ Setup Tare Contenitori per il Trasporto';
     if (sub) sub.textContent = 'Livello 1: Pedana EPAL / Pedana Leggera / Bin • Livello 2: Cassetta o Cartone su pedana • Livello 3: Prodotto.';
     renderMagazzinoSetupPanel();
   }
