@@ -1615,7 +1615,13 @@ def resolve_magazzino_tare_breakdown(p_info: dict, company_state: dict, prodotto
             if not isinstance(r, dict):
                 continue
             r_prod = str(r.get("prodotto") or "").strip().lower()
-            if not r_prod or (r_prod != prod_low and prod_low not in r_prod and r_prod not in prod_low):
+            _same_prod = bool(r_prod) and (
+                r_prod == prod_low
+                or prod_low in r_prod
+                or r_prod in prod_low
+                or (len(r_prod) >= 4 and len(prod_low) >= 4 and r_prod[:-1] == prod_low[:-1])
+            )
+            if not _same_prod:
                 continue
             r_cont = str(r.get("contenitore") or "").strip().lower()
             r_is_bin = ("bns" in r_cont or "bnz" in r_cont or "bin" in r_cont or "casson" in r_cont)

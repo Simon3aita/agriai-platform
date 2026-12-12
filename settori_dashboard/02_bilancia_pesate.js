@@ -731,7 +731,16 @@ function _renderMagPesateLivePanel() {
             if (taraTotKg <= 0) {
               const tareRows = (typeof _getMagTareRows === 'function') ? (_getMagTareRows() || []) : [];
               const prodLow = String(p.prodotto || (selectedCrop && selectedCrop.name) || '').trim().toLowerCase();
-              const tr = tareRows.find(r => String((r && r.prodotto) || '').trim().toLowerCase() === prodLow);
+              const _prodMatch = (a, b) => {
+                if (!a || !b) return false;
+                if (a === b || a.includes(b) || b.includes(a)) return true;
+                return a.length >= 4 && b.length >= 4 && a.slice(0, -1) === b.slice(0, -1);
+              };
+              const tr = tareRows.find(r => {
+                if (!r || !_prodMatch(String(r.prodotto || '').trim().toLowerCase(), prodLow)) return false;
+                const rIsBin = /bns|bnz|bin|casson/i.test(String(r.contenitore || ''));
+                return rIsBin === isBinsRow;
+              }) || tareRows.find(r => r && _prodMatch(String(r.prodotto || '').trim().toLowerCase(), prodLow));
               if (isBinsRow) {
                 const nBins = numMezzi || numColli || 1;
                 const binUnitTare = (tr && Number(tr.taraBinsKg || tr.taraContenitoreKg) > 0) ? Number(tr.taraBinsKg || tr.taraContenitoreKg) : 35;
