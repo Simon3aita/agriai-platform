@@ -131,6 +131,9 @@ def init_db():
             ALTER TABLE ordini_lavorazione ADD COLUMN IF NOT EXISTS inviato_mulettista VARCHAR(64) DEFAULT NULL;
             ALTER TABLE ordini_lavorazione ADD COLUMN IF NOT EXISTS consegnato_linea VARCHAR(64) DEFAULT NULL;
             ALTER TABLE ordini_lavorazione ADD COLUMN IF NOT EXISTS kg_scarto DOUBLE PRECISION DEFAULT 0;
+            ALTER TABLE carichi_raccolta ADD COLUMN IF NOT EXISTS peso_lordo_unit_kg DOUBLE PRECISION DEFAULT 0;
+            ALTER TABLE carichi_raccolta ADD COLUMN IF NOT EXISTS tara_contenitore_unit_kg DOUBLE PRECISION DEFAULT 0;
+            ALTER TABLE carichi_raccolta ADD COLUMN IF NOT EXISTS snapshot_locked INTEGER DEFAULT 0;
         """)
     else:
         cursor.execute("""
@@ -246,6 +249,15 @@ def init_db():
                 cursor.execute(f"ALTER TABLE ordini_lavorazione ADD COLUMN {_col_def}")
             except Exception:
                 pass
+        for _col_def in (
+            "peso_lordo_unit_kg REAL DEFAULT 0",
+            "tara_contenitore_unit_kg REAL DEFAULT 0",
+            "snapshot_locked INTEGER DEFAULT 0",
+        ):
+            try:
+                cursor.execute(f"ALTER TABLE carichi_raccolta ADD COLUMN {_col_def}")
+            except Exception:
+                pass
     
     conn.commit()
     conn.close()
@@ -262,14 +274,18 @@ def save_harvest_lot(lot: Dict[str, Any], azienda_id: str = "rossi") -> bool:
     sql = f"""
         INSERT INTO carichi_raccolta (
             id, azienda_id, timestamp, campo, coltura, unita, contenitore, 
-            kg_stimati, stato, operaio, username, tipo_canale, testo_trascritto, note
-        ) VALUES ({','.join([ph]*14)})
+            kg_stimati, stato, operaio, username, tipo_canale, testo_trascritto, note,
+            peso_lordo_unit_kg, tara_contenitore_unit_kg, snapshot_locked
+        ) VALUES ({','.join([ph]*17)})
         ON CONFLICT(id) DO UPDATE SET
             unita = EXCLUDED.unita,
             contenitore = EXCLUDED.contenitore,
             kg_stimati = EXCLUDED.kg_stimati,
             note = EXCLUDED.note,
-            stato = EXCLUDED.stato;
+            stato = EXCLUDED.stato,
+            peso_lordo_unit_kg = EXCLUDED.peso_lordo_unit_kg,
+            tara_contenitore_unit_kg = EXCLUDED.tara_contenitore_unit_kg,
+            snapshot_locked = EXCLUDED.snapshot_locked;
     """
     
     params = (
@@ -286,7 +302,10 @@ def save_harvest_lot(lot: Dict[str, Any], azienda_id: str = "rossi") -> bool:
         lot.get("username", ""),
         lot.get("tipoCanale", lot.get("tipo_canale", "text")),
         lot.get("testoTrascritto", lot.get("testo_trascritto", "")),
-        lot.get("note", "")
+        lot.get("note", ""),
+        float(lot.get("pesoLordoUnitKg", lot.get("peso_lordo_unit_kg", 0)) or 0),
+        float(lot.get("taraContenitoreUnitKg", lot.get("tara_contenitore_unit_kg", 0)) or 0),
+        1 if lot.get("snapshotLocked", lot.get("snapshot_locked", False)) else 0
     )
     
     cursor.execute(sql, params)
@@ -315,6 +334,9 @@ def get_harvest_lots(azienda_id: str = "rossi") -> List[Dict[str, Any]]:
             "unita": d["unita"],
             "contenitore": d["contenitore"],
             "kgStimati": float(d["kg_stimati"] or 0),
+            "pesoLordoUnitKg": float(d.get("peso_lordo_unit_kg") or 0),
+            "taraContenitoreUnitKg": float(d.get("tara_contenitore_unit_kg") or 0),
+            "snapshotLocked": bool(d.get("snapshot_locked")),
             "stato": d["stato"],
             "operaio": d["operaio"],
             "username": d["username"],
