@@ -405,15 +405,37 @@ function renderMagLavorazioniPanel() {
           }
         ];
 
+        const visibleGroups = groups.filter(g => g.alwaysShow || g.items.length > 0);
+        if (!window._activeLineaQueueTab || !visibleGroups.some(g => g.key === window._activeLineaQueueTab)) {
+          window._activeLineaQueueTab = 'IN_LAVORAZIONE';
+        }
+        const activeGroup = visibleGroups.find(g => g.key === window._activeLineaQueueTab) || visibleGroups[0];
+
         const headerBar = `
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
             <div style="font-size:13px; font-weight:800; color:#34D399;">⚙️ Coda Ordini in Linea di Lavorazione (${dbOrdiniLinea.length})</div>
             <button type="button" onclick="if(typeof fetchOrdiniLavorazioneDB==='function') fetchOrdiniLavorazioneDB(true);" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.16); color:#CBD5E1; font-weight:750; font-size:11.5px; padding:6px 11px; border-radius:8px; cursor:pointer;">🔄 Aggiorna Coda</button>
           </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px; margin-bottom:18px;">
+            ${visibleGroups.map(g => {
+              const isAct = activeGroup && g.key === activeGroup.key;
+              return `
+                <button type="button"
+                  onclick="window._activeLineaQueueTab='${g.key}'; if(typeof renderMagLavorazionePanel==='function') renderMagLavorazionePanel();"
+                  style="display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; gap:8px; padding:16px 18px; border-radius:14px; cursor:pointer; text-align:left; transition:all 0.16s ease; ${isAct ? 'background:linear-gradient(135deg, rgba(16,185,129,0.26) 0%, rgba(5,150,105,0.18) 100%); border:2px solid #34D399; box-shadow:0 6px 20px rgba(16,185,129,0.22);' : 'background:linear-gradient(145deg, #0A1C13 0%, #0E261B 100%); border:1.5px solid rgba(52,211,153,0.22);'}">
+                  <div style="font-size:13.5px; font-weight:850; color:${isAct ? '#FFFFFF' : g.color};">${g.title}</div>
+                  <div style="display:flex; align-items:baseline; gap:8px;">
+                    <span style="font-size:28px; font-weight:900; line-height:1; color:${isAct ? '#34D399' : '#F8FAFC'};">${g.items.length}</span>
+                    <span style="font-size:11.5px; font-weight:700; color:#94A3B8;">${g.items.length === 1 ? 'ordine' : 'ordini'}</span>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
         `;
 
-        const sectionsHtml = groups
-          .filter(g => g.alwaysShow || g.items.length > 0)
+        const sectionsHtml = [activeGroup]
+          .filter(Boolean)
           .map(g => `
             <div style="margin-bottom:18px;">
               <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
