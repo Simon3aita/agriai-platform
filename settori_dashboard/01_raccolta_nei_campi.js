@@ -274,6 +274,19 @@ function renderHarvestFieldsOverview() {
             const cropIcon = destName ? ((prodMatch && prodMatch.icon) || (crp && crp.icon) || '🌱') : '—';
             const cropName = destName || 'Da assegnare';
             const containerName = String(ff.contenitoreRaccolta || '').trim();
+            const containerShortLabel = containerName
+              ? containerName
+                  .split(',')
+                  .map(s => {
+                    const clean = s.replace(/\s*\([^)]*\)/g, '').trim();
+                    const low = clean.toLowerCase();
+                    if (low === 'cst' || low === 'cts' || low.includes('cassa')) return 'CTS';
+                    if (low.includes('bin') || low.includes('casson')) return 'BNS';
+                    return clean;
+                  })
+                  .filter(Boolean)
+                  .join(', ')
+              : '';
 
             // Caposquadra assegnato
             const capis = getCapisquadraForField(ff);
@@ -369,7 +382,7 @@ function renderHarvestFieldsOverview() {
                         title="Seleziona uno o più contenitori per la raccolta di ${ff.name}"
                         style="display: inline-flex; align-items: center; gap: 5px; background: rgba(16,185,129,0.14); border: 1px solid rgba(52,211,153,0.42); color: ${containerName ? '#A7F3D0' : '#94A3B8'}; border-radius: 7px; padding: 4px 8px; font-size: 11px; font-weight: 800; cursor: pointer; max-width: 190px; white-space: normal; text-align: left; line-height: 1.25;">
                         <span style="flex-shrink:0;">📦</span>
-                        <span>${containerName || 'Seleziona contenitori'}</span>
+                        <span>${containerShortLabel || 'Seleziona contenitori'}</span>
                         <span style="font-size: 9px; opacity: 0.8; flex-shrink:0;">▾</span>
                       </button>
                     ` : `<span style="font-size: 11px; color: #64748B; font-weight: 600;">—</span>`}
