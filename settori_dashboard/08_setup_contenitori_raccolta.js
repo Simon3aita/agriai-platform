@@ -255,7 +255,7 @@ function _renderProductModalForm({ isNew, cropId, name, icon, weeks, container, 
             <option value="V/PE (Vaschetta)" ${container === 'V/PE (Vaschetta)' ? 'selected' : ''}>V/PE (Vaschetta)</option>
             <option value="CST (Cassa Plastica)" ${(container === 'CST (Cassa Plastica)' || container === 'CST (Cassa)' || container === 'Cassa' || container === 'Cassetta') ? 'selected' : ''}>CST (Cassa Plastica)</option>
             <option value="CTN (Cartone)" ${(container === 'CTN (Cartone)' || container === 'Cartone') ? 'selected' : ''}>CTN (Cartone)</option>
-            <option value="BNZ (Cassone)" ${(container === 'BNZ (Cassone)' || container === 'Bins/Cassone' || container === 'Cassone (Bins)') ? 'selected' : ''}>BNZ (Cassone)</option>
+            <option value="BNS (Cassone)" ${(container === 'BNS (Cassone)' || container === 'BNZ (Cassone)' || container === 'Bins/Cassone' || container === 'Cassone (Bins)') ? 'selected' : ''}>BNS (Cassone)</option>
           </select>
         </div>
         <div class="modal-field" style="margin-bottom:0;">

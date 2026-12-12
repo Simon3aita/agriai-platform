@@ -1607,8 +1607,8 @@ def resolve_magazzino_tare_breakdown(p_info: dict, company_state: dict, prodotto
     # Priorità 0: Setup Tare Contenitori per il Trasporto (magazzinoSetup.tareRighe)
     tare_righe = mag_setup.get("tareRighe") if isinstance(mag_setup.get("tareRighe"), list) else []
     prod_low = (prodotto_nome or "").strip().lower()
-    is_bin_req = ("bin" in mezzo_raw.lower() or "casson" in mezzo_raw.lower() or "bnz" in mezzo_raw.lower()
-                  or "bin" in cont_pes.lower() or "casson" in cont_pes.lower() or "bnz" in cont_pes.lower())
+    is_bin_req = ("bin" in mezzo_raw.lower() or "casson" in mezzo_raw.lower() or "bns" in mezzo_raw.lower() or "bnz" in mezzo_raw.lower()
+                  or "bin" in cont_pes.lower() or "casson" in cont_pes.lower() or "bns" in cont_pes.lower() or "bnz" in cont_pes.lower())
     if tare_righe and prod_low:
         matched_riga = None
         for r in tare_righe:
@@ -1618,7 +1618,7 @@ def resolve_magazzino_tare_breakdown(p_info: dict, company_state: dict, prodotto
             if not r_prod or (r_prod != prod_low and prod_low not in r_prod and r_prod not in prod_low):
                 continue
             r_cont = str(r.get("contenitore") or "").strip().lower()
-            r_is_bin = ("bnz" in r_cont or "bin" in r_cont or "casson" in r_cont)
+            r_is_bin = ("bns" in r_cont or "bnz" in r_cont or "bin" in r_cont or "casson" in r_cont)
             if r_is_bin == is_bin_req:
                 matched_riga = r
                 break

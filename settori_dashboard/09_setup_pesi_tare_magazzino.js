@@ -137,7 +137,7 @@ function openMagTareModal(rowId) {
               <option value="V/PE (Vaschetta)" ${curCont === 'V/PE (Vaschetta)' ? 'selected' : ''}>V/PE (Vaschetta)</option>
               <option value="CST (Cassa Plastica)" ${(curCont === 'CST (Cassa Plastica)' || curCont === 'CST (Cassa)' || curCont === 'Cassa') ? 'selected' : ''}>CST (Cassa Plastica)</option>
               <option value="CTN (Cartone)" ${(curCont === 'CTN (Cartone)' || curCont === 'Cartone') ? 'selected' : ''}>CTN (Cartone)</option>
-              <option value="BNZ (Cassone)" ${(curCont === 'BNZ (Cassone)' || curCont === 'Bins/Cassone') ? 'selected' : ''}>BNZ (Cassone)</option>
+              <option value="BNS (Cassone)" ${(curCont === 'BNS (Cassone)' || curCont === 'BNZ (Cassone)' || curCont === 'Bins/Cassone') ? 'selected' : ''}>BNS (Cassone)</option>
             </select>
           </div>
           <div>
@@ -183,7 +183,7 @@ function onMagTareModalContChange(val, preserveExistingWeights) {
   const mezzoEl = document.getElementById('magTareModalMezzo');
   const taraContEl = document.getElementById('magTareModalTaraCont');
   const taraMezzoEl = document.getElementById('magTareModalTaraMezzo');
-  const isBin = /bnz|bin|casson/i.test(String(val || ''));
+  const isBin = /bns|bnz|bin|casson/i.test(String(val || ''));
   if (isBin) {
     if (mezzoEl) {
       mezzoEl.value = 'Diretto nel Bin';
