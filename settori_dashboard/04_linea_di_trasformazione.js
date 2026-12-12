@@ -337,7 +337,6 @@ function renderMagLavorazioniPanel() {
               <td style="padding:11px 16px; text-align:right;">
                 <div>${(o.inviato_mulettista && !o.consegnato_linea && String(o.stato || '').toUpperCase() !== 'PRONTO_PER_SPEDIZIONE' && String(o.stato || '').toUpperCase() !== 'COMPLETATO') ? '<span style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.4); padding:4px 10px; border-radius:999px; white-space:nowrap;">🚜 In movimentazione</span>' : renderStatoBadge(o.stato)}</div>
                 ${o.note_problema ? `<div style="font-size:11px; color:#FCA5A5; margin-top:3px;">⚠️ ${_escapeMagHtml(o.note_problema)}</div>` : ''}
-                ${o.pedane_o_lotto ? `<div style="font-size:11px; color:#6EE7B7; margin-top:3px;">🪵 ${_escapeMagHtml(o.pedane_o_lotto)}</div>` : ''}
               </td>
             </tr>
           `;
