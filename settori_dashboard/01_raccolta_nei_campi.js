@@ -219,7 +219,7 @@ function renderHarvestFieldsOverview() {
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #94A3B8; padding: 11px 10px 11px 14px; white-space: nowrap;">Campo</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #94A3B8; padding: 11px 10px; white-space: nowrap;">Destinato a</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #94A3B8; padding: 11px 10px; white-space: nowrap;">Caposquadra</th>
-            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #94A3B8; padding: 11px 10px; white-space: nowrap; text-align: right;">Raccolto Oggi</th>
+            <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #94A3B8; padding: 11px 10px; white-space: nowrap; text-align: left;">Raccolto Oggi</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #94A3B8; padding: 11px 10px; white-space: nowrap; text-align: right;">Peso Previsto</th>
             <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #94A3B8; padding: 11px 14px 11px 10px; white-space: nowrap; text-align: right;">Registro</th>
           </tr>
@@ -361,8 +361,8 @@ function renderHarvestFieldsOverview() {
                     </button>
                   `}
                 </td>
-                <td style="padding: 10px 10px; text-align: right; cursor: default;">
-                  <div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px;">
+                <td style="padding: 10px 10px; text-align: left; cursor: default;">
+                  <div style="display: inline-flex; align-items: center; justify-content: flex-start; gap: 8px;">
                     <span style="font-size: 17px; font-weight: 900; color: #F8FAFC;">${todayUnits.toLocaleString('it-IT')}</span>
                     ${destName ? `
                       <button type="button" onclick="event.stopPropagation(); if (typeof openFieldContainersMultiModal === 'function') openFieldContainersMultiModal('${ff.id}');"
