@@ -4246,16 +4246,17 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 "msg_id": cq_msg_id,
                 "ts": datetime.now().timestamp(),
             }
-            await answer_telegram_callback_query(bot_token, cq_id, f"🌱 {sel_field}")
             step2_txt = (
                 f"⚖️ <b>Registra Pesata — Step 2/5</b>\n"
                 f"🌱 Campo: <b>{sel_field}</b>" + (f" ({crop_for_field})" if crop_for_field else "") + "\n\n"
                 f"Seleziona il supporto pesato sulla bilancia:"
             )
-            if cq_msg_id:
-                await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step2_txt, reply_markup=_mw_step2_kb())
-            else:
-                await send_telegram_message(bot_token, cq_chat_id, step2_txt, reply_markup=_mw_step2_kb())
+            await asyncio.gather(
+                answer_telegram_callback_query(bot_token, cq_id, f"🌱 {sel_field}"),
+                edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step2_txt, reply_markup=_mw_step2_kb())
+                if cq_msg_id else send_telegram_message(bot_token, cq_chat_id, step2_txt, reply_markup=_mw_step2_kb()),
+                return_exceptions=True,
+            )
             return {"ok": True}
 
         if cq_data.startswith("mw_sup:"):
@@ -4276,38 +4277,38 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             if sup_code not in sup_map:
                 await answer_telegram_callback_query(bot_token, cq_id, "Opzione non valida")
                 return {"ok": True}
+            if sess.get("step") != "support":
+                await answer_telegram_callback_query(bot_token, cq_id)
+                return {"ok": True}
             sup_label, is_pedana, num_sup = sup_map[sup_code]
             sess["supporto_label"] = sup_label
             sess["is_pedana"] = is_pedana
             sess["num_supporti"] = num_sup
             sess["cassette"] = None
             sess["ts"] = datetime.now().timestamp()
-            await answer_telegram_callback_query(bot_token, cq_id, sup_label)
 
             if is_pedana:
                 sess["step"] = "cassette"
-                step3_txt = (
+                step_next_txt = (
                     f"⚖️ <b>Registra Pesata — Step 3/5</b>\n"
                     f"🌱 Campo: <b>{sess['campo']}</b>\n"
                     f"🪵 Supporto: <b>{sup_label}</b>\n\n"
                     f"Scrivi il <b>numero di cassette</b> caricate sulla pedana (es. <code>48</code>):"
                 )
-                if cq_msg_id:
-                    await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step3_txt, reply_markup=_mw_cancel_kb())
-                else:
-                    await send_telegram_message(bot_token, cq_chat_id, step3_txt, reply_markup=_mw_cancel_kb())
             else:
                 sess["step"] = "peso"
-                step4_txt = (
+                step_next_txt = (
                     f"⚖️ <b>Registra Pesata — Step 4/5</b>\n"
                     f"🌱 Campo: <b>{sess['campo']}</b>\n"
                     f"📦 Supporto: <b>{sup_label}</b>\n\n"
                     f"Scrivi il <b>peso lordo rilevato in quintali (q.li)</b> (es. <code>7,45</code>):"
                 )
-                if cq_msg_id:
-                    await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step4_txt, reply_markup=_mw_cancel_kb())
-                else:
-                    await send_telegram_message(bot_token, cq_chat_id, step4_txt, reply_markup=_mw_cancel_kb())
+            await asyncio.gather(
+                answer_telegram_callback_query(bot_token, cq_id, sup_label),
+                edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step_next_txt, reply_markup=_mw_cancel_kb())
+                if cq_msg_id else send_telegram_message(bot_token, cq_chat_id, step_next_txt, reply_markup=_mw_cancel_kb()),
+                return_exceptions=True,
+            )
             return {"ok": True}
 
         if cq_data == "mw_confirm":
