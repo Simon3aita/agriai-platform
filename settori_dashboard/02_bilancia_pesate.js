@@ -432,9 +432,9 @@ function _renderMagPesateProductsHub() {
             <tr style="background: rgba(0,0,0,0.35); border-bottom: 1px solid rgba(52,211,153,0.22);">
               <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Prodotto</th>
               <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap;">Campo di Raccolta</th>
+              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Peso Netto</th>
               <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Peso Lordo</th>
               <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Tara</th>
-              <th style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #94A3B8; padding: 13px 16px; white-space: nowrap; text-align: right;">Peso Netto</th>
             </tr>
           </thead>
           <tbody>
@@ -506,14 +506,14 @@ function _renderMagPesateProductsHub() {
                     🗺️ ${_escapeMagHtml(campoLabel)}
                   </td>
                   <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
-                    <span style="font-size: 15px; font-weight: 800; color: #E2E8F0;">${qliLordoTxt}</span>
+                    <span style="font-size: 19px; font-weight: 900; color: #34D399;">${qliTodayTxt}</span>
                   </td>
                   <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
-                    <div style="font-size: 14.5px; font-weight: 800; color: ${ovTaraKg > 0 ? '#FBBF24' : '#94A3B8'};">${qliTaraTxt}</div>
-                    ${taraSubTxt ? `<div style="font-size: 10.5px; color: #94A3B8; font-weight: 700; margin-top: 2px;">${taraSubTxt}</div>` : ''}
+                    <span style="font-size: 13.5px; font-weight: 800; color: #E2E8F0;">${qliLordoTxt}</span>
                   </td>
                   <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
-                    <span style="font-size: 17px; font-weight: 900; color: #34D399;">${qliTodayTxt}</span>
+                    <div style="font-size: 13px; font-weight: 800; color: ${ovTaraKg > 0 ? '#FBBF24' : '#94A3B8'};">${qliTaraTxt}</div>
+                    ${taraSubTxt ? `<div style="font-size: 10px; color: #94A3B8; font-weight: 700; margin-top: 2px;">${taraSubTxt}</div>` : ''}
                   </td>
                 </tr>
               `;
