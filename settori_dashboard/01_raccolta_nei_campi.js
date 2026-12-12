@@ -1156,6 +1156,15 @@ function renderHarvestLotRow(lot, idx, fallbackCrop) {
   const grossQliStr = (wb.grossKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' Q.li';
   const tareQliStr = (wb.tareKg / 100).toLocaleString('it-IT', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' Q.li';
 
+  const _shortLotCont = (raw) => {
+    const s = String(raw || '').trim();
+    const low = s.toLowerCase();
+    if (/bns|bnz|bin|casson/i.test(low)) return 'BNS';
+    if (/cts|cst|cassa|cassett/i.test(low)) return 'CTS';
+    return s.replace(/\s*\([^)]*\)/g, '').trim() || 'colli';
+  };
+  const contCodeStr = _shortLotCont(lot.contenitore);
+
   return `
     <tr style="border-bottom:1px solid rgba(255,255,255,0.05); background:${idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)'};">
       <td style="padding:10px 12px; font-weight:700; color:white;">
@@ -1165,8 +1174,8 @@ function renderHarvestLotRow(lot, idx, fallbackCrop) {
       <td style="padding:10px 12px; font-weight:700; color:white;">
         ${cleanCapoName}
       </td>
-      <td style="padding:10px 12px; font-weight:800; color:white;">
-        ${lot.unita} ${lot.contenitore || 'colli'}
+      <td style="padding:10px 12px; font-weight:800; color:white; white-space:nowrap;">
+        ${lot.unita} ${contCodeStr}
       </td>
       <td style="padding:10px 12px; white-space:nowrap;">
         <div style="font-weight:900; color:#34D399;">Netto: ${qliStr}</div>
