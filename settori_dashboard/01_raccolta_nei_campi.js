@@ -1020,6 +1020,26 @@ function renderTelegramFeedBubble(m) {
 function _computeLotWeightBreakdown(lot, fallbackCrop) {
   if (!lot) return { netKg: 0, tareKg: 0, grossKg: 0 };
   const unita = Number(lot.unita || lot.count) || 0;
+
+  // Snapshot storico congelato al momento della registrazione:
+  // modifiche future ai pesi lordi o alle tare NON devono mai alterare le righe già registrate.
+  if (lot.snapshotLocked && unita > 0 && (Number(lot.pesoLordoUnitKg) > 0 || lot.kgStimati != null)) {
+    const frozenLordoUnit = Number(lot.pesoLordoUnitKg) || 0;
+    const frozenTaraUnit = Number(lot.taraContenitoreUnitKg) || 0;
+    if (frozenLordoUnit > 0) {
+      const grossKg = Number((unita * frozenLordoUnit).toFixed(2));
+      const tareKg = Number((unita * frozenTaraUnit).toFixed(2));
+      const netKg = lot.kgStimati != null
+        ? Number(Number(lot.kgStimati).toFixed(2))
+        : Number(Math.max(0, grossKg - tareKg).toFixed(2));
+      return { netKg, tareKg, grossKg };
+    }
+    const netKg = Number(Number(lot.kgStimati || 0).toFixed(2));
+    const tareKg = Number((unita * frozenTaraUnit).toFixed(2));
+    const grossKg = Number((netKg + tareKg).toFixed(2));
+    return { netKg, tareKg, grossKg };
+  }
+
   const cRaw = String(lot.contenitore || (fallbackCrop && fallbackCrop.harvestContainer) || '').toLowerCase();
   const isBinsLot = /bns|bnz|bin|casson/i.test(cRaw);
   const prodLow = String(lot.coltura || lot.prodotto || (fallbackCrop && fallbackCrop.name) || '').trim().toLowerCase();
