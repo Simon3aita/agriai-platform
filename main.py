@@ -2407,11 +2407,9 @@ def _mw_step2_kb() -> dict:
     return {
         "inline_keyboard": [
             [{"text": "🪵 1 Pedana", "callback_data": "mw_sup:pedana_1"}],
-            [
-                {"text": "📦 1 Bin", "callback_data": "mw_sup:bin_1"},
-                {"text": "📦 2 Bins", "callback_data": "mw_sup:bin_2"},
-                {"text": "📦 3 Bins", "callback_data": "mw_sup:bin_3"},
-            ],
+            [{"text": "📦 1 Bin", "callback_data": "mw_sup:bin_1"}],
+            [{"text": "📦 2 Bins", "callback_data": "mw_sup:bin_2"}],
+            [{"text": "📦 3 Bins", "callback_data": "mw_sup:bin_3"}],
             [{"text": "❌ Annulla", "callback_data": "mw_cancel"}],
         ]
     }
