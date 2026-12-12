@@ -342,7 +342,9 @@ function _getOrdLavAvailableFrigoKg(prodName) {
   const dbOrdini = Array.isArray(window._ordiniLavorazioneDB) ? window._ordiniLavorazioneDB : [];
   dbOrdini.forEach(o => {
     if (!o || String(o.prodotto || '').trim().toLowerCase() !== pKey) return;
-    if (String(o.stato || '').toUpperCase() === 'COMPLETATO') return;
+    const stUp = String(o.stato || '').toUpperCase();
+    // Sottrai solo le lavorazioni in corso/attive (esclude già completate, pronte, spedite o annullate)
+    if (stUp === 'COMPLETATO' || stUp === 'PRONTO_PER_SPEDIZIONE' || stUp === 'SPEDITO' || stUp === 'ANNULLATO') return;
     const mP = String(o.quantita || '').trim().match(/^(\d+)\s*conf\.?\s*[×x]\s*([\d.,]+)\s*kg/i);
     if (mP) frigoKg -= Number(mP[1]) * (parseFloat(mP[2].replace(',', '.')) || 0);
   });
