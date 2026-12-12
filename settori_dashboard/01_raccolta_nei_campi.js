@@ -389,7 +389,7 @@ function renderHarvestFieldsOverview() {
                   </div>
                 </td>
                 <td style="padding: 10px 10px; text-align: right; white-space: nowrap; cursor: default;">
-                  <div style="font-size: 14.5px; font-weight: 900; color: ${todayKg > 0 ? '#34D399' : '#64748B'};">Netto: ${todayQliStr}</div>
+                  <div style="font-size: 17.5px; font-weight: 900; color: ${todayKg > 0 ? '#34D399' : '#64748B'};">Netto: ${todayQliStr}</div>
                   ${todayBreakdown.grossKg > 0 ? `
                     <div style="font-size: 10.5px; color: #94A3B8; font-weight: 700; margin-top: 2px;">
                       Lordo: <strong style="color:#E2E8F0;">${todayGrossQliStr}</strong> • Tara: <strong style="color:#FBBF24;">${todayTareQliStr}</strong>
@@ -1179,7 +1179,7 @@ function renderHarvestLotRow(lot, idx, fallbackCrop) {
         ${lot.unita} ${contCodeStr}
       </td>
       <td style="padding:10px 12px; white-space:nowrap;">
-        <div style="font-weight:900; color:#34D399;">Netto: ${qliStr}</div>
+        <div style="font-size:16px; font-weight:900; color:#34D399;">Netto: ${qliStr}</div>
         ${wb.grossKg > 0 ? `<div style="font-size:10.5px; color:#94A3B8; font-weight:700; margin-top:2px;">Lordo: <strong style="color:#E2E8F0;">${grossQliStr}</strong> • Tara: <strong style="color:#FBBF24;">${tareQliStr}</strong></div>` : ''}
       </td>
       <td style="padding:8px 12px; text-align:center; white-space:nowrap;">
