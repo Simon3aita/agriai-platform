@@ -248,10 +248,6 @@ function renderMagFrigoPanel() {
     return `
       <div style="display:inline-flex; align-items:center; gap:8px; justify-content:flex-end;">
         <span>${valHtml}</span>
-        <span style="display:inline-flex; gap:4px;">
-          <button type="button" onclick="startEditMagFrigoQty('${tipo}','${cid}')" style="${editMini}" title="Modifica quantità">✏️</button>
-          <button type="button" onclick="resetMagFrigoQty('${tipo}','${cid}',${rawKg},'${String(cropName || '').replace(/'/g, "\\'")}')" style="${zeroMini}" title="Azzera quantità">↺</button>
-        </span>
       </div>
     `;
   };
