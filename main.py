@@ -4215,7 +4215,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
 
         cq_msg_id = (callback_query.get("message") or {}).get("message_id")
         if cq_data == "mw_cancel":
-            had_mw_session = MULETTISTA_WEIGH_SESSIONS.pop(str(cq_chat_id), None) is not None
+            MULETTISTA_WEIGH_SESSIONS.pop(str(cq_chat_id), None)
             await answer_telegram_callback_query(bot_token, cq_id, "❌ Annullato")
             if cq_msg_id:
                 await edit_telegram_message_text(
@@ -4225,13 +4225,12 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     "❌ <b>Registrazione pesata annullata.</b>",
                     reply_markup={"inline_keyboard": []},
                 )
-            if had_mw_session:
-                await send_telegram_message(
-                    bot_token,
-                    cq_chat_id,
-                    "Premi <b>⚖️ Registra Pesata</b> quando vuoi iniziare una nuova pesata.",
-                    reply_markup=build_mulettista_persistent_keyboard(),
-                )
+            await send_telegram_message(
+                bot_token,
+                cq_chat_id,
+                "Premi <b>⚖️ Registra Pesata</b> quando vuoi iniziare una nuova pesata.",
+                reply_markup=build_mulettista_persistent_keyboard(),
+            )
             return {"ok": True}
 
         if cq_data.startswith("mw_field:"):
@@ -4953,7 +4952,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             return {"ok": True}
 
         if cq_data == "cc_cancel":
-            had_cc_session = CAPOSQUADRA_LOAD_SESSIONS.pop(str(cq_chat_id), None) is not None
+            CAPOSQUADRA_LOAD_SESSIONS.pop(str(cq_chat_id), None)
             await answer_telegram_callback_query(bot_token, cq_id, "❌ Annullato")
             if cq_msg_id:
                 await edit_telegram_message_text(
@@ -4963,13 +4962,12 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     "❌ <b>Registrazione carico annullata.</b>",
                     reply_markup={"inline_keyboard": []},
                 )
-            if had_cc_session:
-                await send_telegram_message(
-                    bot_token,
-                    cq_chat_id,
-                    "Premi <b>🗺️ Registra Carico</b> quando vuoi iniziare un nuovo carico.",
-                    reply_markup=build_caposquadra_persistent_keyboard(),
-                )
+            await send_telegram_message(
+                bot_token,
+                cq_chat_id,
+                "Premi <b>🗺️ Registra Carico</b> quando vuoi iniziare un nuovo carico.",
+                reply_markup=build_caposquadra_persistent_keyboard(),
+            )
             return {"ok": True}
 
         if cq_data.startswith("cc_field:"):
