@@ -1623,8 +1623,9 @@ def resolve_magazzino_tare_breakdown(p_info: dict, company_state: dict, prodotto
             )
             if not _same_prod:
                 continue
-            r_cont = str(r.get("contenitore") or "").strip().lower()
-            r_is_bin = ("bns" in r_cont or "bnz" in r_cont or "bin" in r_cont or "casson" in r_cont)
+            r_cont = str(r.get("contenitoreTipo") or r.get("contenitore") or "").strip().lower()
+            r_mezzo = str(r.get("mezzoTipo") or r.get("mezzo") or "").strip().lower()
+            r_is_bin = ("bns" in r_cont or "bnz" in r_cont or "bin" in r_cont or "casson" in r_cont or "bin" in r_mezzo)
             if r_is_bin == is_bin_req:
                 matched_riga = r
                 break
@@ -1638,9 +1639,9 @@ def resolve_magazzino_tare_breakdown(p_info: dict, company_state: dict, prodotto
                 tara_tot_val = tara_mezzo_val
                 netto_val = round(max(0.0, p_lordo - tara_tot_val), 2) if p_lordo is not None else p_netto_ai
                 return {
-                    "mezzo_nome": str(matched_riga.get("contenitore") or "Bins"),
+                    "mezzo_nome": str(matched_riga.get("contenitoreTipo") or matched_riga.get("contenitore") or "Bins"),
                     "numero_mezzi": n_b,
-                    "contenitore_nome": str(matched_riga.get("contenitore") or "Bins"),
+                    "contenitore_nome": str(matched_riga.get("contenitoreTipo") or matched_riga.get("contenitore") or "Bins"),
                     "unita": n_b,
                     "tara_mezzo": tara_mezzo_val,
                     "tara_imballi": tara_imb_val,

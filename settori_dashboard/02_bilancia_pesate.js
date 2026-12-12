@@ -738,7 +738,7 @@ function _renderMagPesateLivePanel() {
               };
               const tr = tareRows.find(r => {
                 if (!r || !_prodMatch(String(r.prodotto || '').trim().toLowerCase(), prodLow)) return false;
-                const rIsBin = /bns|bnz|bin|casson/i.test(String(r.contenitore || ''));
+                const rIsBin = /bns|bnz|bin|casson/i.test(String(r.contenitoreTipo || r.contenitore || r.mezzoTipo || ''));
                 return rIsBin === isBinsRow;
               }) || tareRows.find(r => r && _prodMatch(String(r.prodotto || '').trim().toLowerCase(), prodLow));
               if (isBinsRow) {
