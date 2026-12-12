@@ -335,7 +335,7 @@ function renderMagLavorazioniPanel() {
               <td style="padding:11px 16px; font-size:13px; font-weight:850; color:#34D399; white-space:nowrap;">${_escapeMagHtml(o.quantita || '—')}</td>
               <td style="padding:11px 16px; font-size:12.5px; font-weight:700; color:#CBD5E1;">${respShort ? `👷 ${_escapeMagHtml(respShort)}` : '<span style="color:#64748B;">In attesa</span>'}</td>
               <td style="padding:11px 16px; text-align:right;">
-                <div>${renderStatoBadge(o.stato)}</div>
+                <div>${(o.inviato_mulettista && !o.consegnato_linea && String(o.stato || '').toUpperCase() !== 'PRONTO_PER_SPEDIZIONE' && String(o.stato || '').toUpperCase() !== 'COMPLETATO') ? '<span style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:800; color:#38BDF8; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.4); padding:4px 10px; border-radius:999px; white-space:nowrap;">🚜 In movimentazione</span>' : renderStatoBadge(o.stato)}</div>
                 ${o.note_problema ? `<div style="font-size:11px; color:#FCA5A5; margin-top:3px;">⚠️ ${_escapeMagHtml(o.note_problema)}</div>` : ''}
                 ${o.pedane_o_lotto ? `<div style="font-size:11px; color:#6EE7B7; margin-top:3px;">🪵 ${_escapeMagHtml(o.pedane_o_lotto)}</div>` : ''}
               </td>
@@ -362,7 +362,24 @@ function renderMagLavorazioniPanel() {
             border: 'rgba(251,191,36,0.38)',
             color: '#FBBF24',
             emptyMsg: 'Nessun ordine attualmente in lavorazione.',
-            items: dbOrdiniLinea.filter(o => String(o.stato || '').toUpperCase() === 'IN_LAVORAZIONE'),
+            items: dbOrdiniLinea.filter(o => {
+              const s = String(o.stato || '').toUpperCase();
+              const isMov = Boolean(o.inviato_mulettista) && !o.consegnato_linea;
+              return s === 'IN_LAVORAZIONE' && !isMov;
+            }),
+            alwaysShow: true
+          },
+          {
+            key: 'IN_MOVIMENTAZIONE',
+            title: '🚜 In Movimentazione',
+            border: 'rgba(56,189,248,0.42)',
+            color: '#38BDF8',
+            emptyMsg: 'Nessun ordine in movimentazione verso la linea.',
+            items: dbOrdiniLinea.filter(o => {
+              const s = String(o.stato || '').toUpperCase();
+              if (s === 'PRONTO_PER_SPEDIZIONE' || s === 'COMPLETATO' || s === 'SPEDITO' || s === 'BLOCCATO') return false;
+              return Boolean(o.inviato_mulettista) && !o.consegnato_linea;
+            }),
             alwaysShow: true
           },
           {
@@ -373,7 +390,7 @@ function renderMagLavorazioniPanel() {
             emptyMsg: 'Nessun ordine in attesa di lavorazione.',
             items: dbOrdiniLinea.filter(o => {
               const s = String(o.stato || '').toUpperCase();
-              return !s || s === 'DA_LAVORARE';
+              return (!s || s === 'DA_LAVORARE') && !o.inviato_mulettista;
             }),
             alwaysShow: true
           },
