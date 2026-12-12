@@ -4910,16 +4910,21 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 "msg_id": cq_msg_id,
                 "ts": datetime.now().timestamp(),
             }
-            await answer_telegram_callback_query(bot_token, cq_id, f"🗺️ {sel_field}")
             step2_txt = (
                 f"🗺️ <b>Registra Carico — Step 2/4</b>\n"
                 f"📍 Campo: <b>{sel_field}</b>" + (f" ({crop_f})" if crop_f else "") + "\n\n"
                 f"Seleziona il <b>contenitore</b> utilizzato:"
             )
             if cq_msg_id:
-                await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step2_txt, reply_markup=_cc_step2_kb(conts_f))
+                await asyncio.gather(
+                    answer_telegram_callback_query(bot_token, cq_id, f"🗺️ {sel_field}"),
+                    edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step2_txt, reply_markup=_cc_step2_kb(conts_f)),
+                )
             else:
-                await send_telegram_message(bot_token, cq_chat_id, step2_txt, reply_markup=_cc_step2_kb(conts_f))
+                await asyncio.gather(
+                    answer_telegram_callback_query(bot_token, cq_id, f"🗺️ {sel_field}"),
+                    send_telegram_message(bot_token, cq_chat_id, step2_txt, reply_markup=_cc_step2_kb(conts_f)),
+                )
             return {"ok": True}
 
         if cq_data.startswith("cc_cont:"):
@@ -4939,7 +4944,6 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             sess["contenitore"] = chosen_c
             sess["step"] = "qty"
             sess["ts"] = datetime.now().timestamp()
-            await answer_telegram_callback_query(bot_token, cq_id, f"📦 {chosen_c}")
             step3_txt = (
                 f"🗺️ <b>Registra Carico — Step 3/4</b>\n"
                 f"📍 Campo: <b>{sess['campo']}</b>\n"
@@ -4947,9 +4951,15 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 f"Scrivi il <b>numero di contenitori</b> caricati (es. <code>120</code>):"
             )
             if cq_msg_id:
-                await edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step3_txt, reply_markup=_cc_cancel_kb())
+                await asyncio.gather(
+                    answer_telegram_callback_query(bot_token, cq_id, f"📦 {chosen_c}"),
+                    edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step3_txt, reply_markup=_cc_cancel_kb()),
+                )
             else:
-                await send_telegram_message(bot_token, cq_chat_id, step3_txt, reply_markup=_cc_cancel_kb())
+                await asyncio.gather(
+                    answer_telegram_callback_query(bot_token, cq_id, f"📦 {chosen_c}"),
+                    send_telegram_message(bot_token, cq_chat_id, step3_txt, reply_markup=_cc_cancel_kb()),
+                )
             return {"ok": True}
 
         if cq_data == "cc_confirm":
