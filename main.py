@@ -5937,33 +5937,16 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 )
                 return {"ok": True}
             await send_telegram_message(bot_token, chat_id, "🗺️ Avvio registrazione carico...", reply_markup={"remove_keyboard": True})
-            if len(_capo_fields) == 1:
-                _only_field, _only_crop = _capo_fields[0]
-                _only_conts = _get_configured_containers_for_fields(company_state, [_only_field]) or ["Cassa"]
-                CAPOSQUADRA_LOAD_SESSIONS[user_id_str] = {
-                    "step": "container",
-                    "campo": _only_field,
-                    "prodotto": _only_crop or "",
-                    "containers": _only_conts,
-                    "ts": datetime.now().timestamp(),
-                }
-                _s2_txt = (
-                    f"🗺️ <b>Registra Carico — Step 2/4</b>\n"
-                    f"📍 Campo: <b>{_only_field}</b>" + (f" ({_only_crop})" if _only_crop else "") + "\n\n"
-                    f"Seleziona il <b>contenitore</b> utilizzato:"
-                )
-                await send_telegram_message(bot_token, chat_id, _s2_txt, reply_markup=_cc_step2_kb(_only_conts))
-            else:
-                CAPOSQUADRA_LOAD_SESSIONS[user_id_str] = {
-                    "step": "field",
-                    "ts": datetime.now().timestamp(),
-                }
-                await send_telegram_message(
-                    bot_token,
-                    chat_id,
-                    "🗺️ <b>Registra Carico — Step 1/4</b>\n\nSeleziona il <b>campo</b> di provenienza:",
-                    reply_markup=_cc_step1_kb(_capo_fields),
-                )
+            CAPOSQUADRA_LOAD_SESSIONS[user_id_str] = {
+                "step": "field",
+                "ts": datetime.now().timestamp(),
+            }
+            await send_telegram_message(
+                bot_token,
+                chat_id,
+                "🗺️ <b>Registra Carico — Step 1/4</b>\n\nSeleziona il <b>campo</b> di provenienza:",
+                reply_markup=_cc_step1_kb(_capo_fields),
+            )
             return {"ok": True}
 
         _cc_sess = CAPOSQUADRA_LOAD_SESSIONS.get(user_id_str)
