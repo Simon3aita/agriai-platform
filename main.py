@@ -870,8 +870,18 @@ async def api_superadmin_save_company_config(azienda_id: str, request: Request, 
                 "comune", "provincia", "ateco", "regimeFiscale", "banca", "iban"
             )
         }
+        _old_rag = str(az.get("nome") or "").strip()
         if merged_cp.get("ragioneSociale"):
-            az["nome"] = merged_cp["ragioneSociale"].strip()
+            _new_rag = merged_cp["ragioneSociale"].strip()
+            az["nome"] = _new_rag
+            if _new_rag and _new_rag != _old_rag:
+                _tb = st.get("telegramBots") if isinstance(st.get("telegramBots"), dict) else {}
+                _tok_b = str((_tb.get("botCampo") or {}).get("token") or (_tb.get("botMagazzino") or {}).get("token") or "").strip()
+                if _tok_b:
+                    try:
+                        asyncio.create_task(sync_telegram_bot_branding(_tok_b, "botCampo", _new_rag))
+                    except Exception:
+                        pass
 
     if isinstance(body.get("harvests"), list):
         st["harvests"] = body["harvests"]
