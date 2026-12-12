@@ -138,13 +138,13 @@ function _computeMagFrigoInventory() {
           }
         }
       }
+      const scCol = Number(o.kg_scarto) || 0;
       const mSc = String(o.pedane_o_lotto || '').match(/scarto\s*:\s*(\d+(?:[.,]\d+)?)\s*kg/i);
-      if (mSc) {
-        const scKg = parseFloat(mSc[1].replace(',', '.')) || 0;
-        if (scKg > 0) {
-          prelevatoKg += scKg;
-          scartoKg += scKg;
-        }
+      const scFromTxt = mSc ? (parseFloat(mSc[1].replace(',', '.')) || 0) : 0;
+      const scKg = scCol > 0 ? scCol : scFromTxt;
+      if (scKg > 0) {
+        prelevatoKg += scKg;
+        scartoKg += scKg;
       }
     });
     const confezioniSummary = Object.entries(confByType).map(([tipo, count]) => ({ tipo, count }));
@@ -153,14 +153,11 @@ function _computeMagFrigoInventory() {
     inLavorazioneKg = Number(inLavorazioneKg.toFixed(2));
     lavoratoKg = Number(lavoratoKg.toFixed(2));
     scartoKg = Number(scartoKg.toFixed(2));
-    const rett = (window.frigoRettifiche && typeof window.frigoRettifiche === 'object') ? window.frigoRettifiche : {};
-    const campoKgRaw = Math.max(0, Number((pesatoKg - prelevatoKg).toFixed(2)));
-    const campoOff = Number((rett.campo && rett.campo[crop.id]) || 0);
-    const campoKg = Math.max(0, Number((campoKgRaw + campoOff).toFixed(2)));
+    // Formula ufficiale: Pesato Raccolto = Pesato dal Mulettista - Confezionato - Scarto
+    const campoKgRaw = Math.max(0, Number((pesatoKg - lavoratoKg - scartoKg).toFixed(2)));
+    const campoKg = campoKgRaw;
 
     const lavoratoKgRaw = lavoratoKg;
-    const lavOff = Number((rett.lavorato && rett.lavorato[crop.id]) || 0);
-    lavoratoKg = Math.max(0, Number((lavoratoKgRaw + lavOff).toFixed(2)));
     if (lavoratoKg <= 0) lavoratoBatches = 0;
 
     totCampoKg += campoKg;
