@@ -1069,7 +1069,7 @@ function renderSpedizioniProntePanel() {
           ${_escapeMagHtml(o.quantita || '—')}
         </td>
         <td style="padding:12px 16px; font-size:12.5px; font-weight:700; color:#6EE7B7;">
-          ${o.pedane_o_lotto ? `🪵 ${_escapeMagHtml(o.pedane_o_lotto)}` : '<span style="color:#64748B;">—</span>'}
+          ${o.pedane_o_lotto ? `<span style="display:inline-flex; align-items:center; gap:6px;"><svg width="18" height="14" viewBox="0 0 24 18" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle; flex-shrink:0;"><rect x="1" y="2" width="22" height="3.5" rx="1" fill="#D97706" stroke="#FBBF24" stroke-width="0.8"/><rect x="2.5" y="6" width="3.5" height="6" rx="0.6" fill="#B45309"/><rect x="10.25" y="6" width="3.5" height="6" rx="0.6" fill="#B45309"/><rect x="18" y="6" width="3.5" height="6" rx="0.6" fill="#B45309"/><rect x="1" y="12.5" width="22" height="3" rx="1" fill="#D97706" stroke="#FBBF24" stroke-width="0.8"/></svg>${_escapeMagHtml(o.pedane_o_lotto)}</span>` : '<span style="color:#64748B;">—</span>'}
         </td>
         <td style="padding:12px 16px; font-size:12.5px; font-weight:700; color:#CBD5E1; white-space:nowrap;">
           👷 ${_escapeMagHtml(respShort)}
