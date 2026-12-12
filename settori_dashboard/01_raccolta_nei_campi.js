@@ -1018,28 +1018,60 @@ function renderTelegramFeedBubble(m) {
 
 // Rendering singola riga carico
 function _computeLotWeightBreakdown(lot, fallbackCrop) {
-  const netKg = _computeLotNetEstimatedKg(lot, fallbackCrop);
   if (!lot) return { netKg: 0, tareKg: 0, grossKg: 0 };
   const unita = Number(lot.unita || lot.count) || 0;
+  const cRaw = String(lot.contenitore || (fallbackCrop && fallbackCrop.harvestContainer) || '').toLowerCase();
+  const isBinsLot = /bns|bnz|bin|casson/i.test(cRaw);
+  const prodLow = String(lot.coltura || lot.prodotto || (fallbackCrop && fallbackCrop.name) || '').trim().toLowerCase();
+  const _sameProd = (a, b) => {
+    if (!a || !b) return false;
+    if (a === b || a.includes(b) || b.includes(a)) return true;
+    return a.length >= 4 && b.length >= 4 && a.slice(0, -1) === b.slice(0, -1);
+  };
+
+  // 1. Tara unitaria dal Setup Tare Contenitori per il Trasporto (magazzinoSetup.tareRighe)
   let tareUnitKg = Number(lot.taraContenitoreUnitKg) || 0;
   if (tareUnitKg <= 0 && unita > 0) {
-    const cRaw = String(lot.contenitore || (fallbackCrop && fallbackCrop.harvestContainer) || '').toLowerCase();
-    const contCfg = Array.isArray(window.contenitoriConfig) ? window.contenitoriConfig : [];
-    const cfgMatch = contCfg.find(c => c && String(c.name || '').toLowerCase() === cRaw);
-    if (cfgMatch && Number(cfgMatch.tareKg || cfgMatch.taraKg) > 0) {
-      tareUnitKg = Number(cfgMatch.tareKg || cfgMatch.taraKg);
-    } else if (cRaw.includes('bin') || cRaw.includes('casson')) {
-      tareUnitKg = 35;
+    const tareRows = (typeof _getMagTareRows === 'function') ? (_getMagTareRows() || []) : [];
+    const trMatch = tareRows.find(r => {
+      if (!r || !_sameProd(String(r.prodotto || '').trim().toLowerCase(), prodLow)) return false;
+      const rIsBin = /bns|bnz|bin|casson/i.test(String(r.contenitoreTipo || r.contenitore || r.mezzoTipo || ''));
+      return rIsBin === isBinsLot;
+    });
+    if (trMatch && Number(trMatch.taraContenitoreKg) > 0) {
+      tareUnitKg = Number(trMatch.taraContenitoreKg);
+    } else if (isBinsLot) {
+      tareUnitKg = 7;
     } else if (cRaw.includes('cass') || cRaw.includes('cst')) {
       tareUnitKg = 1.5;
     } else if (cRaw.includes('carton') || cRaw.includes('platon')) {
       tareUnitKg = 0.8;
     }
   }
-  const lordoUnitKg = Number(lot.pesoLordoUnitKg) || 0;
-  let grossKg = (lordoUnitKg > 0 && unita > 0) ? (unita * lordoUnitKg) : (netKg + unita * tareUnitKg);
-  if (grossKg < netKg) grossKg = netKg + unita * tareUnitKg;
-  const tareKg = Math.max(0, grossKg - netKg);
+
+  // 2. Peso lordo unitario dal Setup Contenitori Raccolta (CROPS_DATA.harvestContainerWeight)
+  let lordoUnitKg = Number(lot.pesoLordoUnitKg) || 0;
+  if (lordoUnitKg <= 0 && unita > 0 && typeof CROPS_DATA !== 'undefined' && Array.isArray(CROPS_DATA)) {
+    const cropMatch = CROPS_DATA.find(c => {
+      if (!c || !_sameProd(String(c.name || '').trim().toLowerCase(), prodLow)) return false;
+      const cIsBin = /bns|bnz|bin|casson/i.test(String(c.harvestContainer || ''));
+      return cIsBin === isBinsLot;
+    });
+    if (cropMatch && Number(cropMatch.harvestContainerWeight) > 0) {
+      lordoUnitKg = Number(cropMatch.harvestContainerWeight);
+    }
+  }
+
+  if (lordoUnitKg > 0 && unita > 0) {
+    const grossKg = Number((unita * lordoUnitKg).toFixed(2));
+    const tareKg = Number((unita * tareUnitKg).toFixed(2));
+    const netKg = Number(Math.max(0, grossKg - tareKg).toFixed(2));
+    return { netKg, tareKg, grossKg };
+  }
+
+  const netKg = _computeLotNetEstimatedKg(lot, fallbackCrop);
+  const tareKg = Number((unita * tareUnitKg).toFixed(2));
+  const grossKg = Number((netKg + tareKg).toFixed(2));
   return { netKg, tareKg, grossKg };
 }
 
