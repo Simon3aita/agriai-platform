@@ -4312,13 +4312,8 @@ function chiudiPopupInvitiTelegram() {
 
 
 function _getInviteTextForRole(roleKey) {
-  const tb = _ensureTelegramContactsStore();
-  const saved = tb.customInviteTexts && typeof tb.customInviteTexts === 'object'
-    ? (tb.customInviteTexts[roleKey] || '').trim()
-    : '';
-  if (saved) return saved;
   const meta = BOT_ROLE_META[roleKey] || BOT_ROLE_META.botCampo;
-  const handle = _getBotHandleForRole(roleKey);
+  const handle = _getBotHandleForRole('botCentrale') || _getBotHandleForRole(roleKey);
   const companyName = _getCompanyDisplayName();
   return meta.defaultInvite(companyName, handle ? '@' + handle : meta.shortLabel);
 }
