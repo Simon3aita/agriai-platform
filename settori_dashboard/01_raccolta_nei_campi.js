@@ -336,7 +336,7 @@ function renderHarvestFieldsOverview() {
                 onmouseenter="this.style.background='rgba(52,211,153,0.05)';"
                 onmouseleave="this.style.background='transparent';"
               >
-                <td style="padding: 13px 16px; white-space: nowrap;">
+                <td style="padding: 10px 10px 10px 14px; white-space: nowrap;">
                   <div onclick="if(typeof openEditFieldModal==='function') openEditFieldModal('${ff.id}')" title="Clicca per modificare il nome del campo"
                     style="display: inline-flex; align-items: center; gap: 10px; cursor: pointer; padding: 3px 6px; margin: -3px -6px; border-radius: 8px; transition: background 0.15s ease;"
                     onmouseenter="this.style.background='rgba(52,211,153,0.14)';"
@@ -348,7 +348,7 @@ function renderHarvestFieldsOverview() {
                     <span style="font-size: 15px; font-weight: 850; color: #FFFFFF;">${ff.name}</span>
                   </div>
                 </td>
-                <td style="padding: 13px 16px; white-space: nowrap;">
+                <td style="padding: 10px 10px; white-space: nowrap;">
                   <div onclick="if(typeof openFieldCropPickerModal==='function') openFieldCropPickerModal('${ff.id}')" title="Clicca per cambiare il prodotto di raccolta"
                     style="display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 800; color: ${destName ? '#34D399' : '#94A3B8'}; cursor: pointer; padding: 5px 10px; margin: -5px -10px; border-radius: 8px; transition: background 0.15s ease;"
                     onmouseenter="this.style.background='rgba(52,211,153,0.14)';"
@@ -357,7 +357,7 @@ function renderHarvestFieldsOverview() {
                     <span>${cropName}</span>
                   </div>
                 </td>
-                <td style="padding: 13px 16px; white-space: nowrap;">
+                <td style="padding: 10px 10px; white-space: nowrap;">
                   ${destName ? `
                     <button type="button" onclick="if(typeof openFieldCaposquadraModal==='function') openFieldCaposquadraModal('${ff.id}')" title="${capoTooltip} — Clicca per gestire il caposquadra"
                       style="display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 6px 11px; font-size: 12.5px; font-weight: 800; cursor: pointer; transition: filter 0.15s ease; ${capoBadgeStyle}"
