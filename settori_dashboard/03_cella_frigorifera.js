@@ -67,6 +67,7 @@ function _computeMagFrigoInventory() {
     let prelevatoKg = 0;
     let inLavorazioneKg = 0;
     let lavoratoKg = 0;
+    let speditoKg = 0;
     let lavoratoBatches = 0;
     let scartoKg = 0;
 
@@ -87,6 +88,9 @@ function _computeMagFrigoInventory() {
         const nettoReady = Number(o.pesoNettoLavoratoKg) || Number(o.pesoRichiestoTotKg) || 0;
         lavoratoKg += nettoReady;
         lavoratoBatches += 1;
+      } else if (o.speditoCompletato) {
+        const nettoShipped = Number(o.pesoNettoLavoratoKg) || Number(o.pesoRichiestoTotKg) || 0;
+        speditoKg += nettoShipped;
       }
       scartoKg += (Number(o.pesoScartoKg) || 0);
     });
@@ -124,7 +128,9 @@ function _computeMagFrigoInventory() {
         const wConf = parseFloat(mP[2].replace(',', '.')) || 0;
         const oKg = Number((nConf * wConf).toFixed(2));
         prelevatoKg += oKg;
-        if (stUp !== 'SPEDITO') {
+        if (stUp === 'SPEDITO') {
+          speditoKg += oKg;
+        } else {
           lavoratoKg += oKg;
           totConfezioni += nConf;
           const tipo = String(o.formato_confezione || 'Confezione').trim();
@@ -152,9 +158,10 @@ function _computeMagFrigoInventory() {
     prelevatoKg = Number(prelevatoKg.toFixed(2));
     inLavorazioneKg = Number(inLavorazioneKg.toFixed(2));
     lavoratoKg = Number(lavoratoKg.toFixed(2));
+    speditoKg = Number(speditoKg.toFixed(2));
     scartoKg = Number(scartoKg.toFixed(2));
-    // Formula ufficiale: Pesato Raccolto = Pesato dal Mulettista - Confezionato - Scarto
-    const campoKgRaw = Math.max(0, Number((pesatoKg - lavoratoKg - scartoKg).toFixed(2)));
+    // Formula ufficiale: Pesato Raccolto = Pesato dal Mulettista - Confezionato - Spedito - Scarto
+    const campoKgRaw = Math.max(0, Number((pesatoKg - lavoratoKg - speditoKg - scartoKg).toFixed(2)));
     const campoKg = campoKgRaw;
 
     const lavoratoKgRaw = lavoratoKg;
