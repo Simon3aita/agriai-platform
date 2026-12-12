@@ -4265,14 +4265,12 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 f"🌱 Campo: <b>{sel_field}</b>" + (f" ({crop_for_field})" if crop_for_field else "") + "\n\n"
                 f"Seleziona il supporto pesato sulla bilancia:"
             )
-            _, _edit_ok_f = await asyncio.gather(
+            await asyncio.gather(
                 answer_telegram_callback_query(bot_token, cq_id, f"🌱 {sel_field}"),
-                edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step2_txt, reply_markup=_mw_step2_kb())
-                if cq_msg_id else send_telegram_message(bot_token, cq_chat_id, step2_txt, reply_markup=_mw_step2_kb()),
+                edit_telegram_reply_markup(bot_token, cq_chat_id, cq_msg_id, {"inline_keyboard": []}) if cq_msg_id else asyncio.sleep(0),
+                send_telegram_message(bot_token, cq_chat_id, step2_txt, reply_markup=_mw_step2_kb()),
                 return_exceptions=True,
             )
-            if cq_msg_id and _edit_ok_f is not True:
-                await send_telegram_message(bot_token, cq_chat_id, step2_txt, reply_markup=_mw_step2_kb())
             return {"ok": True}
 
         if cq_data.startswith("mw_sup:"):
