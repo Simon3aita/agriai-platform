@@ -3921,9 +3921,21 @@ def get_container_weight_for_crop(colt_nome: str, company_state: dict) -> float:
 
 # --- WEBHOOK TELEGRAM DINAMICO MULTI-AZIENDA (BOT CENTRALE UNICO) ---
 
+PROCESSED_TG_UPDATE_IDS: set = set()
+PROCESSED_TG_UPDATE_ORDER: list = []
+
 @app.post("/api/webhook/telegram/{bot_token}")
 async def telegram_webhook_handler(bot_token: str, request: Request):
     payload = await request.json()
+    _upd_id = payload.get("update_id")
+    if _upd_id is not None:
+        if _upd_id in PROCESSED_TG_UPDATE_IDS:
+            return {"ok": True}
+        PROCESSED_TG_UPDATE_IDS.add(_upd_id)
+        PROCESSED_TG_UPDATE_ORDER.append(_upd_id)
+        if len(PROCESSED_TG_UPDATE_ORDER) > 1000:
+            _old_id = PROCESSED_TG_UPDATE_ORDER.pop(0)
+            PROCESSED_TG_UPDATE_IDS.discard(_old_id)
     
     # 1. Gestione Callback Query (Click su pulsanti selezione campi / inviti / modifica carico)
     callback_query = payload.get("callback_query")
@@ -4196,7 +4208,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
 
         cq_msg_id = (callback_query.get("message") or {}).get("message_id")
         if cq_data == "mw_cancel":
-            MULETTISTA_WEIGH_SESSIONS.pop(str(cq_chat_id), None)
+            had_mw_session = MULETTISTA_WEIGH_SESSIONS.pop(str(cq_chat_id), None) is not None
             await answer_telegram_callback_query(bot_token, cq_id, "❌ Annullato")
             if cq_msg_id:
                 await edit_telegram_message_text(
@@ -4206,12 +4218,13 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     "❌ <b>Registrazione pesata annullata.</b>",
                     reply_markup={"inline_keyboard": []},
                 )
-            await send_telegram_message(
-                bot_token,
-                cq_chat_id,
-                "Premi <b>⚖️ Registra Pesata</b> quando vuoi iniziare una nuova pesata.",
-                reply_markup=build_mulettista_persistent_keyboard(),
-            )
+            if had_mw_session:
+                await send_telegram_message(
+                    bot_token,
+                    cq_chat_id,
+                    "Premi <b>⚖️ Registra Pesata</b> quando vuoi iniziare una nuova pesata.",
+                    reply_markup=build_mulettista_persistent_keyboard(),
+                )
             return {"ok": True}
 
         if cq_data.startswith("mw_field:"):
@@ -4932,7 +4945,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             return {"ok": True}
 
         if cq_data == "cc_cancel":
-            CAPOSQUADRA_LOAD_SESSIONS.pop(str(cq_chat_id), None)
+            had_cc_session = CAPOSQUADRA_LOAD_SESSIONS.pop(str(cq_chat_id), None) is not None
             await answer_telegram_callback_query(bot_token, cq_id, "❌ Annullato")
             if cq_msg_id:
                 await edit_telegram_message_text(
@@ -4942,12 +4955,13 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     "❌ <b>Registrazione carico annullata.</b>",
                     reply_markup={"inline_keyboard": []},
                 )
-            await send_telegram_message(
-                bot_token,
-                cq_chat_id,
-                "Premi <b>🗺️ Registra Carico</b> quando vuoi iniziare un nuovo carico.",
-                reply_markup=build_caposquadra_persistent_keyboard(),
-            )
+            if had_cc_session:
+                await send_telegram_message(
+                    bot_token,
+                    cq_chat_id,
+                    "Premi <b>🗺️ Registra Carico</b> quando vuoi iniziare un nuovo carico.",
+                    reply_markup=build_caposquadra_persistent_keyboard(),
+                )
             return {"ok": True}
 
         if cq_data.startswith("cc_field:"):
