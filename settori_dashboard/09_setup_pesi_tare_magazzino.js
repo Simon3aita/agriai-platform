@@ -166,6 +166,10 @@ function openMagTareModal(rowId) {
       </div>
     </div>
   `;
+  setTimeout(() => {
+    const cEl = document.getElementById('magTareModalCont');
+    if (cEl) onMagTareModalContChange(cEl.value, true);
+  }, 0);
 }
 window.openMagTareModal = openMagTareModal;
 
@@ -175,18 +179,43 @@ function closeMagTareModal() {
 }
 window.closeMagTareModal = closeMagTareModal;
 
-function onMagTareModalContChange(val) {
+function onMagTareModalContChange(val, preserveExistingWeights) {
   const mezzoEl = document.getElementById('magTareModalMezzo');
   const taraContEl = document.getElementById('magTareModalTaraCont');
   const taraMezzoEl = document.getElementById('magTareModalTaraMezzo');
-  if (val === 'Bins/Cassone') {
-    if (mezzoEl) mezzoEl.value = 'Diretto nel Bin';
-    if (taraContEl) taraContEl.value = 35;
-    if (taraMezzoEl) taraMezzoEl.value = 0;
-  } else if (mezzoEl && mezzoEl.value === 'Diretto nel Bin') {
-    mezzoEl.value = 'Pedana in EPAL';
-    if (taraContEl) taraContEl.value = 1.5;
-    if (taraMezzoEl) taraMezzoEl.value = 5;
+  const isBin = /bnz|bin|casson/i.test(String(val || ''));
+  if (isBin) {
+    if (mezzoEl) {
+      mezzoEl.value = 'Diretto nel Bin';
+      mezzoEl.disabled = true;
+      mezzoEl.style.opacity = '0.45';
+      mezzoEl.style.cursor = 'not-allowed';
+    }
+    if (taraMezzoEl) {
+      taraMezzoEl.value = 0;
+      taraMezzoEl.disabled = true;
+      taraMezzoEl.style.opacity = '0.45';
+      taraMezzoEl.style.cursor = 'not-allowed';
+    }
+    if (!preserveExistingWeights && taraContEl && Number(taraContEl.value) <= 5) {
+      taraContEl.value = 35;
+    }
+  } else {
+    if (mezzoEl) {
+      mezzoEl.disabled = false;
+      mezzoEl.style.opacity = '1';
+      mezzoEl.style.cursor = '';
+      if (mezzoEl.value === 'Diretto nel Bin') {
+        mezzoEl.value = 'Pedana in EPAL';
+        if (!preserveExistingWeights && taraContEl) taraContEl.value = 1.5;
+        if (!preserveExistingWeights && taraMezzoEl) taraMezzoEl.value = 5;
+      }
+    }
+    if (taraMezzoEl) {
+      taraMezzoEl.disabled = false;
+      taraMezzoEl.style.opacity = '1';
+      taraMezzoEl.style.cursor = '';
+    }
   }
 }
 window.onMagTareModalContChange = onMagTareModalContChange;
