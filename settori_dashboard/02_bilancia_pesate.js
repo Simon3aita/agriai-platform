@@ -513,7 +513,6 @@ function _renderMagPesateProductsHub() {
                   </td>
                   <td style="padding: 13px 16px; text-align: right; white-space: nowrap;">
                     <div style="font-size: 13px; font-weight: 800; color: ${ovTaraKg > 0 ? '#FBBF24' : '#94A3B8'};">${qliTaraTxt}</div>
-                    ${taraSubTxt ? `<div style="font-size: 10px; color: #94A3B8; font-weight: 700; margin-top: 2px;">${taraSubTxt}</div>` : ''}
                   </td>
                 </tr>
               `;
