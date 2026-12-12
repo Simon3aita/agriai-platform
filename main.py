@@ -4314,14 +4314,12 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     f"📦 Supporto: <b>{sup_label}</b>\n\n"
                     f"Scrivi il <b>peso lordo rilevato in quintali (q.li)</b> (es. <code>7,45</code>):"
                 )
-            _, _edit_ok_s = await asyncio.gather(
+            await asyncio.gather(
                 answer_telegram_callback_query(bot_token, cq_id, sup_label),
-                edit_telegram_message_text(bot_token, cq_chat_id, cq_msg_id, step_next_txt, reply_markup=_mw_cancel_kb())
-                if cq_msg_id else send_telegram_message(bot_token, cq_chat_id, step_next_txt, reply_markup=_mw_cancel_kb()),
+                edit_telegram_reply_markup(bot_token, cq_chat_id, cq_msg_id, {"inline_keyboard": []}) if cq_msg_id else asyncio.sleep(0),
+                send_telegram_message(bot_token, cq_chat_id, step_next_txt, reply_markup=_mw_cancel_kb()),
                 return_exceptions=True,
             )
-            if cq_msg_id and _edit_ok_s is not True:
-                await send_telegram_message(bot_token, cq_chat_id, step_next_txt, reply_markup=_mw_cancel_kb())
             return {"ok": True}
 
         if cq_data == "mw_confirm":
