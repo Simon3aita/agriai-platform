@@ -5076,7 +5076,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                 return a == b or a in b or b in a or (len(a) >= 4 and len(b) >= 4 and a[:-1] == b[:-1])
 
             unit_w_cc = 0.0
-            for _cr in (company_state.get("cropsData") or company_state.get("crops") or []):
+            for _cr in (company_state.get("harvests") or company_state.get("cropsData") or company_state.get("crops") or []):
                 if not isinstance(_cr, dict):
                     continue
                 _cn = str(_cr.get("name") or "").strip().lower()

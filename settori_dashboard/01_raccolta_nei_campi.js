@@ -1049,16 +1049,17 @@ function _computeLotWeightBreakdown(lot, fallbackCrop) {
     }
   }
 
-  // 2. Peso lordo unitario dal Setup Contenitori Raccolta (CROPS_DATA.harvestContainerWeight)
+  // 2. Peso lordo unitario dal Setup Contenitori Raccolta (harvests[].harvestContainerWeight)
   let lordoUnitKg = (Number(lot.taraContenitoreUnitKg) > 0 && Number(lot.pesoLordoUnitKg) > 0) ? Number(lot.pesoLordoUnitKg) : 0;
-  if (lordoUnitKg <= 0 && unita > 0 && typeof CROPS_DATA !== 'undefined' && Array.isArray(CROPS_DATA)) {
-    const cropMatch = CROPS_DATA.find(c => {
+  const _harvestArr = (typeof harvests !== 'undefined' && Array.isArray(harvests)) ? harvests : [];
+  if (lordoUnitKg <= 0 && unita > 0 && _harvestArr.length > 0) {
+    const cropMatch = _harvestArr.find(c => {
       if (!c || !_sameProd(String(c.name || '').trim().toLowerCase(), prodLow)) return false;
-      const cIsBin = /bns|bnz|bin|casson/i.test(String(c.harvestContainer || ''));
+      const cIsBin = /bns|bnz|bin|casson/i.test(String(c.harvestContainer || c.container || ''));
       return cIsBin === isBinsLot;
     });
-    if (cropMatch && Number(cropMatch.harvestContainerWeight) > 0) {
-      lordoUnitKg = Number(cropMatch.harvestContainerWeight);
+    if (cropMatch && Number(cropMatch.harvestContainerWeight || cropMatch.unitWeight) > 0) {
+      lordoUnitKg = Number(cropMatch.harvestContainerWeight || cropMatch.unitWeight);
     }
   }
   if (lordoUnitKg <= 0 && Number(lot.pesoLordoUnitKg) > 0) {
