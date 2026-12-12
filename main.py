@@ -4309,7 +4309,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
             else:
                 sess["step"] = "peso"
                 step_next_txt = (
-                    f"⚖️ <b>Registra Pesata — Step 4/5</b>\n"
+                    f"⚖️ <b>Registra Pesata — Step 3/4</b>\n"
                     f"🌱 Campo: <b>{sess['campo']}</b>\n"
                     f"📦 Supporto: <b>{sup_label}</b>\n\n"
                     f"Scrivi il <b>peso lordo rilevato in quintali (q.li)</b> (es. <code>7,45</code>):"
@@ -6159,7 +6159,7 @@ async def telegram_webhook_handler(bot_token: str, request: Request):
                     bot_token,
                     chat_id,
                     (
-                        f"📋 <b>Riepilogo Pesata — Step 5/5</b>\n\n"
+                        f"📋 <b>Riepilogo Pesata — {'Step 5/5' if _mw_sess.get('is_pedana') else 'Step 4/4'}</b>\n\n"
                         f"🌱 Campo: <b>{_mw_sess['campo']}</b>" + (f" ({_prod_lbl})" if _prod_lbl else "") + "\n"
                         f"📦 Supporto: <b>{_mw_sess.get('supporto_label', '')}</b>"
                         f"{_cass_line}\n"
