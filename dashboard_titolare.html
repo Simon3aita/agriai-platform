@@ -94,16 +94,13 @@
       background: var(--surface-2); color: var(--muted);
     }
 
-    .sector-btn.active[data-sector="campi"] { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); }
-    .sector-btn.active[data-sector="piantumazione"] { background: rgba(34, 197, 94, 0.16); border-color: #22C55E; color: #4ADE80; }
-    .sector-btn.active[data-sector="raccolti"] { background: var(--green-bg); border-color: var(--green); color: var(--green); }
-    .sector-btn.active[data-sector="simulatore-campo"] { background: rgba(14, 165, 233, 0.18); border-color: #0EA5E9; color: #38BDF8; }
-    .sector-btn.active[data-sector="magazzino"],
-    .sector-btn.active[data-sector="magazzino-pesate"],
-    .sector-btn.active[data-sector="magazzino-frigo"],
-    .sector-btn.active[data-sector="magazzino-lavorazioni"] { background: var(--amber-bg); border-color: var(--amber); color: var(--amber); }
-    .sector-btn.active[data-sector="spedizioni"] { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); }
-    .sector-btn.active[data-sector="setup-azienda"] { background: var(--green-bg); border-color: var(--green); color: var(--green); }
+    .sector-btn:focus,
+    .sector-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.35); }
+    .sector-btn.active {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: #10B981;
+      color: #34D399;
+    }
 
     .sidebar-footer {
       border-top: 1px solid var(--border); padding-top: 16px;
